@@ -20,6 +20,13 @@ public class GameState
     public HashSet<string> visited = new HashSet<string>();
     public Dictionary<string, int> hintsGiven = new Dictionary<string, int>();
     public string[] gods = { "RA", "ISIS", "THOTH", "ANUBIS", "OSIRIS" }; // Shuffled at the start of a new game.
+    // Weapons and supplies (kept between levels, not in the satchel).
+    public List<string> weapons = new List<string> { "fists" };
+    public string weapon = "fists";
+    public int arrows, flasks, potions;
+    public bool hasShield;
+    public float stamina = 100f, maxStamina = 100f;
+
     public Dictionary<int, string> niches = new Dictionary<int, string>(); // Final chamber: niche number -> god.
     public bool won;
     public int mummiesDefeated;

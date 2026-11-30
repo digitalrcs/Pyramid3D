@@ -53,6 +53,20 @@ public static class WorldBuilder
             if (room == null) continue;
             if (spawn.kind == "ankh") PlaceAnkh(room, view.root);
             if (spawn.kind == "mummy") PlaceMummy(room, view.root, level.mummyStrength);
+            if (spawn.kind == "guardian") Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Guardian);
+            if (spawn.kind == "boss") Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Boss);
+            if (spawn.kind == "scarabs")
+            {
+                Vector3 nest = NextSpot(room);
+                for (int i = 0; i < 4; i++)
+                    Mummy.Spawn(nest + Quaternion.Euler(0, i * 90f, 0) * Vector3.forward * 0.7f, view.root, room.id, level.mummyStrength, EnemyKind.Scarab);
+            }
+        }
+
+        foreach (TrapData trap in level.traps)
+        {
+            Trap.Build(trap, level, view.root);
+            if (!string.IsNullOrEmpty(trap.room)) Taken(trap.room).Add(Center(LevelLoader.FindRoom(level, trap.room)));
         }
 
         // Furnishings go in last, so they keep clear of everything placed above.
@@ -274,7 +288,8 @@ public static class WorldBuilder
 
         GameObject corridor = Shapes.Root("Corridor " + exit.from + " to " + exit.to, parent, mid);
         Transform c = corridor.transform;
-        bool chasm = exit.block == "chasm";
+        bool collapsing = HasCorridorTrap(level, "floor", exit);
+        bool chasm = exit.block == "chasm" || collapsing;
         float gap = 4f;
 
         // Floor (split around the shaft if there is one).
@@ -353,6 +368,34 @@ public static class WorldBuilder
             open.flag = exit.requiresFlag;
             open.effect = FlagEffect.Disappear;
         }
+    }
+
+    static bool HasCorridorTrap(LevelData level, string kind, ExitData exit)
+    {
+        foreach (TrapData trap in level.traps)
+            if (trap.kind == kind && ((trap.from == exit.from && trap.to == exit.to) || (trap.from == exit.to && trap.to == exit.from))) return true;
+        return false;
+    }
+
+    // The two ends of the corridor joining rooms "from" and "to" (at floor level).
+    public static bool CorridorSpan(LevelData level, string from, string to, out Vector3 start, out Vector3 end)
+    {
+        start = end = Vector3.zero;
+        foreach (ExitData exit in level.exits)
+        {
+            bool forward = exit.from == from && exit.to == to;
+            bool backward = exit.from == to && exit.to == from;
+            if (!forward && !backward) continue;
+            RoomData a = LevelLoader.FindRoom(level, exit.from), b = LevelLoader.FindRoom(level, exit.to);
+            Vector3 dir = Direction(exit.direction);
+            bool runsAlongX = Mathf.Abs(dir.x) > 0.5f;
+            Vector3 s = Center(a) + dir * ((runsAlongX ? a.width : a.depth) / 2f + WallThickness);
+            Vector3 e = Center(b) - dir * ((runsAlongX ? b.width : b.depth) / 2f + WallThickness);
+            start = forward ? s : e;
+            end = forward ? e : s;
+            return true;
+        }
+        return false;
     }
 
     static void AddSealed(GameObject target, string label, string message)
@@ -525,9 +568,11 @@ public static class WorldBuilder
 
     static bool IsRelic(string item, LevelData level) => System.Array.IndexOf(level.relics, item) >= 0;
 
-    public static GameObject PlaceItem(string item, RoomData room, Transform parent)
+    public static GameObject PlaceItem(string item, RoomData room, Transform parent) => PlaceItemAt(item, NextSpot(room), parent);
+
+    public static GameObject PlaceItemAt(string item, Vector3 position, Transform parent)
     {
-        GameObject root = Shapes.Root("Item " + item, parent, NextSpot(room));
+        GameObject root = Shapes.Root("Item " + item, parent, position);
         Shapes.Part(PrimitiveType.Cylinder, "Plinth", root.transform, new Vector3(0, 0.25f, 0), new Vector3(0.6f, 0.25f, 0.6f), Art.Stone());
         GameObject model = Shapes.ItemModel(item, root.transform);
         model.transform.localPosition = new Vector3(0, 0.5f, 0);

@@ -90,6 +90,26 @@ LEVELS_3D = {
 }
 
 
+# Version 1.1: weapons and supplies, extra enemies and traps for each level.
+COMBAT = {
+    2: {"items": {"hub": ["spear"], "study": ["healing potion"]},
+        "guardians": ["gallery", "east-shrine"], "scarabs": ["west"],
+        "traps": [("spikes", "hub"), ("darts", "camp", "hub"), ("floor", "gallery", "study")]},
+    3: {"items": {"study": ["bow", "arrows"], "camp": ["healing potion"]},
+        "guardians": ["gallery", "north-shrine"], "scarabs": ["west-shrine", "study"],
+        "traps": [("firejet", "hub"), ("spikes", "gallery"), ("boulder", "hub", "gallery"), ("darts", "gallery", "gate")]},
+    4: {"items": {"hub": ["war axe"], "camp": ["arrows", "healing potion"], "study": ["fire flasks"]},
+        "guardians": ["west-shrine", "gallery", "gate"], "scarabs": ["east", "north-shrine"],
+        "traps": [("floor", "hub", "west"), ("firejet", "east"), ("spikes", "study"), ("darts", "gallery", "study"), ("boulder", "hub", "gallery")]},
+    5: {"items": {"hub": ["fire flasks"], "camp": ["arrows", "healing potion"], "study": ["healing potion"]},
+        "guardians": ["gallery", "study", "east-shrine"], "scarabs": ["west", "north-shrine", "hub"],
+        "traps": [("spikes", "hub"), ("firejet", "west"), ("floor", "hub", "east"), ("boulder", "hub", "gallery"), ("darts", "camp", "hub")]},
+    6: {"items": {"camp": ["arrows", "fire flasks", "healing potion"], "hub": ["healing potion"]},
+        "guardians": ["west", "east", "gallery", "north-shrine"], "scarabs": ["west-shrine", "east-shrine", "study"],
+        "traps": [("spikes", "hub"), ("firejet", "gallery"), ("floor", "hub", "west"), ("darts", "gallery", "study"), ("boulder", "hub", "gallery")]},
+}
+
+
 def load_world():
     text = open(WORLD, encoding="utf-8").read()
     start = text.index("return [") + len("return ")
@@ -146,11 +166,20 @@ def build(level):
             entry["options"], entry["answer"] = spec[2], spec[3]
         puzzle_list.append(entry)
 
+    combat = COMBAT[number]
+    for room in rooms:
+        room["items"] = room["items"] + combat["items"].get(room["id"], [])
     spawns = [{"kind": "mummy", "room": r} for r in extra["mummies"]] + [{"kind": "ankh", "room": r} for r in extra["ankhs"]]
+    spawns += [{"kind": "guardian", "room": r} for r in combat["guardians"]]
+    spawns += [{"kind": "scarabs", "room": r} for r in combat["scarabs"]]
+    spawns.append({"kind": "boss", "room": "gate"})
+    traps = []
+    for trap in combat["traps"]:
+        traps.append({"kind": trap[0], "room": trap[1]} if len(trap) == 2 else {"kind": trap[0], "from": trap[1], "to": trap[2]})
     readables = [{"item": item, "text": text} for item, text in READABLE.items() if item in sum(items.values(), [])]
     return {"number": number, "name": name, "objective": objective, "word": word, "riddle": riddle_from(descriptions[7]),
             "relics": relics, "mummyStrength": extra["strength"], "rooms": rooms, "exits": exits, "hotspots": hotspots,
-            "puzzles": puzzle_list, "spawns": spawns, "readables": readables}
+            "puzzles": puzzle_list, "spawns": spawns, "readables": readables, "traps": traps}
 
 
 if __name__ == "__main__":

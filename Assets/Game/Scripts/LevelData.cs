@@ -70,6 +70,14 @@ public class SpawnData
 }
 
 [Serializable]
+public class TrapData
+{
+    public string kind;          // spikes, firejet (in a room) or darts, boulder, floor (in a corridor).
+    public string room;          // For room traps.
+    public string from, to;      // For corridor traps: the two rooms the corridor joins.
+}
+
+[Serializable]
 public class ReadableData
 {
     public string item;          // Picking up this item copies its text into the journal.
@@ -91,6 +99,7 @@ public class LevelData
     public PuzzleData[] puzzles = new PuzzleData[0];
     public SpawnData[] spawns = new SpawnData[0];
     public ReadableData[] readables = new ReadableData[0];
+    public TrapData[] traps = new TrapData[0];
     public float mummyStrength = 1f; // Multiplies Mummy health, damage and speed on harder levels.
 }
 

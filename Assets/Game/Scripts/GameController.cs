@@ -38,6 +38,9 @@ public class GameController : MonoBehaviour
     public struct Message { public string text; public float time; public bool important; }
 
     const float AnkhHealing = 40f;
+    const float PotionHealing = 60f;
+    public Vector3 SafeSpot;          // Last safe place the player stood (for falls).
+    float hitStopUntil;
     float gateOpenTimer = -1f;
     float advanceTimer = -1f;
     bool warnedAboutFists;
@@ -71,8 +74,18 @@ public class GameController : MonoBehaviour
         string[] args = System.Environment.GetCommandLineArgs();
         for (int i = 0; i < args.Length - 1; i++)
             if (args[i] == "-level" && int.TryParse(args[i + 1], out int chosen) && LevelLoader.Load(chosen) != null) start = chosen;
-        if (start > 1) { State.inventory.Add("lamp"); State.inventory.Add("bronze khopesh"); State.lampOn = true; }
+        if (start > 1) { State.inventory.Add("lamp"); GiveWeapon("khopesh"); State.lampOn = true; }
         LoadLevel(start);
+    }
+
+    // Continues a saved expedition from the start of the level it reached.
+    public void ContinueGame()
+    {
+        GameState saved = SaveGame.Load();
+        if (saved == null) { NewGame(); return; }
+        State = saved;
+        LoadLevel(State.level);
+        Say("Expedition continued.", true);
     }
 
     void LoadLevel(int number)
@@ -83,6 +96,8 @@ public class GameController : MonoBehaviour
         State.flags.Clear();
         State.banked.Clear();
         State.visited.Clear();
+        State.stamina = State.maxStamina;
+        State.niches.Clear();
         LevelFinished = false;
         gateOpenTimer = -1f;
 
@@ -91,8 +106,10 @@ public class GameController : MonoBehaviour
         if (Player == null) Player = PlayerController.Spawn(View.playerStart);
         else Player.TeleportTo(View.playerStart);
 
+        SafeSpot = View.playerStart;
         RefreshWorld();
         Sound.StartAmbience(Player.transform);
+        if (!IsAutomatedRun()) SaveGame.Save(State);
         Say("LEVEL " + number + ": " + Level.name.ToUpperInvariant(), true);
         Say(Level.objective);
         EnterRoom(Level.rooms[0].id);
@@ -114,6 +131,7 @@ public class GameController : MonoBehaviour
     {
         UpdateMenus();
         UpdateCursor();
+        Time.timeScale = Time.unscaledTime < hitStopUntil ? 0.05f : 1f;
         HurtFlash = Mathf.Max(0f, HurtFlash - Time.deltaTime);
 
         if (DeathTimer > 0f)
@@ -243,6 +261,7 @@ public class GameController : MonoBehaviour
     void PickUp(Interactable target)
     {
         string item = target.itemName;
+        if (Weapons.IsSupply(item)) { TakeSupply(item); Destroy(target.gameObject); return; }
         if (State.inventory.Count >= GameState.SatchelSize)
         {
             Say("Your satchel holds eight objects. Lay your relics on the altar first.");
@@ -398,6 +417,7 @@ public class GameController : MonoBehaviour
         int missingRelics = 0;
         foreach (string relic in Level.relics) if (!State.banked.Contains(relic)) missingRelics++;
         if (missingRelics > 0) needed.Add(missingRelics + " more relic" + (missingRelics == 1 ? "" : "s") + " on the threshold altar");
+        if (BossAlive()) needed.Add("the defeat of its guardian, Anubis"); 
         if (!State.journal.Contains(TabletText(State.level))) needed.Add("the scribe's tablet in your journal");
         if (needed.Count > 0) { Say("The gate requires " + string.Join(" and ", needed) + "."); return; }
 
@@ -413,7 +433,7 @@ public class GameController : MonoBehaviour
     // Tools stay behind; the lamp and the khopesh travel with the explorer.
     void AdvanceLevel()
     {
-        State.inventory.RemoveAll(item => item != "lamp" && item != "bronze khopesh");
+        State.inventory.RemoveAll(item => item != "lamp");
         LoadLevel(State.level + 1);
     }
 
@@ -536,6 +556,7 @@ public class GameController : MonoBehaviour
         int missingRelics = 0;
         foreach (string relic in Level.relics) if (!State.banked.Contains(relic)) missingRelics++;
         if (missingRelics > 0) { Say("The gods will not hear you until " + missingRelics + " more offering" + (missingRelics == 1 ? " rests" : "s rest") + " at the threshold."); return; }
+        if (BossAlive()) { Say("Anubis still guards the throne. Defeat him first."); return; }
         for (int niche = 1; niche <= 5; niche++)
             if (!State.niches.ContainsKey(niche)) { Say("Niche " + niche + " is empty. Every niche needs its god."); return; }
         for (int niche = 1; niche <= 5; niche++)
@@ -600,6 +621,7 @@ public class GameController : MonoBehaviour
     void Revive()
     {
         State.health = State.maxHealth;
+        State.stamina = State.maxStamina;
         State.room = "";
         Player.TeleportTo(View.playerStart);
         Say("You wake at the threshold, sand in your mouth. Your satchel is still with you.", true);
@@ -608,10 +630,9 @@ public class GameController : MonoBehaviour
 
     public void PlayerFell()
     {
-        State.health = Mathf.Max(1f, State.health - 20f);
-        State.room = "";
-        Player.TeleportTo(View.playerStart);
-        Say("You fall into the shaft... and crawl back to the threshold, bruised.", true);
+        State.health = Mathf.Max(1f, State.health - 15f);
+        Player.TeleportTo(SafeSpot);
+        Say("You fall... and claw your way back up, bruised.", true);
     }
 
     float lastWakeMessage = -100f;
@@ -626,9 +647,98 @@ public class GameController : MonoBehaviour
     public void OnMummyDefeated(Mummy mummy)
     {
         State.mummiesDefeated++;
-        State.score += 15;
-        Say("The Mummy collapses into dust and linen.", true);
-        if (Random.value < 0.35f) WorldBuilder.PlaceAnkhAt(mummy.transform.position, View.root);
+        switch (mummy.kind)
+        {
+            case EnemyKind.Boss:
+                State.score += 200;
+                Say("ANUBIS FALLS. The way to the stair is open.", true);
+                WorldBuilder.PlaceItemAt("healing potion", mummy.transform.position + Vector3.left, View.root);
+                WorldBuilder.PlaceItemAt("arrows", mummy.transform.position + Vector3.right, View.root);
+                break;
+            case EnemyKind.Guardian:
+                State.score += 40;
+                Say("The guardian crashes to the floor.", true);
+                WorldBuilder.PlaceItemAt(Random.value < 0.5f ? "arrows" : "fire flasks", mummy.transform.position, View.root);
+                break;
+            case EnemyKind.Scarab:
+                State.score += 3;
+                break;
+            default:
+                State.score += 15;
+                Say("The Mummy collapses into dust and linen.", true);
+                if (Random.value < 0.3f) WorldBuilder.PlaceAnkhAt(mummy.transform.position, View.root);
+                else if (Random.value < 0.15f) WorldBuilder.PlaceItemAt("healing potion", mummy.transform.position, View.root);
+                break;
+        }
+    }
+
+    // ----- Weapons, supplies and combat feedback -----
+
+    public void GiveWeapon(string id)
+    {
+        if (!State.weapons.Contains(id)) State.weapons.Add(id);
+        State.weapon = id;
+    }
+
+    void TakeSupply(string item)
+    {
+        Sound.Play("weapon_pickup", 0.8f, 0.05f);
+        string weapon = Weapons.FromItem(item);
+        if (weapon != null)
+        {
+            bool isNew = !State.weapons.Contains(weapon);
+            GiveWeapon(weapon);
+            if (weapon == "bow") State.arrows += 10;
+            Say(isNew ? "You take up the " + Weapons.Get(weapon).display.ToLowerInvariant() + ". Press " + (State.weapons.IndexOf(weapon) + 1) + " to wield it." : "Another " + item + ".", true);
+            if (weapon == "khopesh") Sound.Play("sword_draw", 0.8f, 0f);
+            return;
+        }
+        switch (item)
+        {
+            case "arrows": State.arrows += 8; Say("Arrows: " + State.arrows + "."); break;
+            case "fire flasks":
+                State.flasks += 3;
+                if (!State.weapons.Contains("flask")) State.weapons.Add("flask");
+                Say("Fire flasks: " + State.flasks + ". Throw one with the flask selected."); break;
+            case "healing potion": State.potions++; Say("A healing potion. Press R to drink. Potions: " + State.potions + "."); break;
+            case "shield": State.hasShield = true; Say("A hide shield. Blocking (right mouse) now stops almost every blow.", true); break;
+        }
+    }
+
+    public void DrinkPotion()
+    {
+        if (State.potions <= 0) { Say("You have no healing potions."); return; }
+        if (State.health >= State.maxHealth) { Say("You are already at full strength."); return; }
+        State.potions--;
+        State.health = Mathf.Min(State.maxHealth, State.health + PotionHealing);
+        Sound.Play("potion_drink", 0.8f, 0f);
+        Say("Warmth spreads through you.");
+    }
+
+    // A tiny pause on a solid hit makes blows feel weighty.
+    public void HitStop(float seconds) => hitStopUntil = Mathf.Max(hitStopUntil, Time.unscaledTime + seconds);
+
+    public void Shake(float amount) { if (Player != null) Player.Shake(amount); }
+
+    public bool BossAlive()
+    {
+        foreach (Mummy enemy in FindObjectsByType<Mummy>())
+            if (enemy.IsBoss && !enemy.IsDead) return true;
+        return false;
+    }
+
+    public Mummy HuntingBoss()
+    {
+        foreach (Mummy enemy in FindObjectsByType<Mummy>())
+            if (enemy.IsBoss && enemy.IsHunting) return enemy;
+        return null;
+    }
+
+    static bool IsAutomatedRun()
+    {
+        foreach (string arg in System.Environment.GetCommandLineArgs())
+            if (arg == "-playtest" || arg == "-capture") return true;
+        return false;
     }
 
     public void OnPlayerAttack(bool hitSomething, bool armed)

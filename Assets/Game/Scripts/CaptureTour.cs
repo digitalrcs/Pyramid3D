@@ -35,7 +35,7 @@ public class CaptureTour : MonoBehaviour
         yield return new WaitForSeconds(0.5f);
 
         if (!game.State.Has("lamp")) game.State.inventory.Add("lamp");
-        if (!game.State.Has("bronze khopesh")) game.State.inventory.Add("bronze khopesh");
+        game.GiveWeapon("khopesh");
         game.State.lampOn = true;
         int index = 1;
         foreach (RoomData room in game.Level.rooms)

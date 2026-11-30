@@ -35,7 +35,9 @@
       "depth": 14,
       "height": 9,
       "lit": false,
-      "items": []
+      "items": [
+        "spear"
+      ]
     },
     {
       "id": "west",
@@ -122,7 +124,8 @@
       "height": 6,
       "lit": false,
       "items": [
-        "cedar plank"
+        "cedar plank",
+        "healing potion"
       ]
     },
     {
@@ -367,12 +370,44 @@
     {
       "kind": "ankh",
       "room": "gate"
+    },
+    {
+      "kind": "guardian",
+      "room": "gallery"
+    },
+    {
+      "kind": "guardian",
+      "room": "east-shrine"
+    },
+    {
+      "kind": "scarabs",
+      "room": "west"
+    },
+    {
+      "kind": "boss",
+      "room": "gate"
     }
   ],
   "readables": [
     {
       "item": "lapis tablet",
       "text": "The archivist's record reads: 'Water may carry away ink, but what is remembered survives. Preserve the words, restore the crossings, and return the offerings to the landing.'"
+    }
+  ],
+  "traps": [
+    {
+      "kind": "spikes",
+      "room": "hub"
+    },
+    {
+      "kind": "darts",
+      "from": "camp",
+      "to": "hub"
+    },
+    {
+      "kind": "floor",
+      "from": "gallery",
+      "to": "study"
     }
   ]
 }

@@ -49,6 +49,13 @@ public static class Shapes
             case "sun disk": model = "sun_disk"; scale = 1.1f; break;
             case "ankh": model = "ankh"; scale = 1.1f; break;
             case "cedar plank": model = "cedar_plank"; scale = 0.8f; break;
+            case "spear": model = "weapon_spear"; scale = 0.5f; break;
+            case "war axe": model = "weapon_axe"; scale = 0.8f; break;
+            case "bow": model = "weapon_bow"; scale = 0.6f; break;
+            case "arrows": model = "weapon_arrow"; break;
+            case "fire flasks": model = "weapon_flask"; scale = 1.5f; break;
+            case "shield": model = "weapon_shield"; scale = 0.8f; break;
+            case "healing potion": model = "pickup_potion"; scale = 1.5f; break;
             default: model = item.Replace(' ', '_'); scale = 1.4f; break; // Levels 2 to 6 items.
         }
         return model != null;

@@ -102,21 +102,68 @@ public class Hud : MonoBehaviour
         Outlined(new Rect(left.x + 12 * scale, left.y + 46 * scale, left.width, 30 * scale), room != null ? room.name : "Passage", text);
 
         // Top right: health, relics, score, lamp.
-        Rect right = new Rect(Screen.width - 360 * scale, 20 * scale, 340 * scale, 130 * scale);
+        Rect right = new Rect(Screen.width - 360 * scale, 20 * scale, 340 * scale, 160 * scale);
         Frame(right);
         float bar = right.width - 24 * scale;
         Rect health = new Rect(right.x + 12 * scale, right.y + 14 * scale, bar, 22 * scale);
         Fill(health, new Color(0.25f, 0.05f, 0.05f));
         Fill(new Rect(health.x, health.y, bar * state.health / state.maxHealth, health.height), new Color(0.75f, 0.15f, 0.1f));
         Outlined(health, "Life " + Mathf.CeilToInt(state.health), new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        Rect stamina = new Rect(right.x + 12 * scale, right.y + 40 * scale, bar, 10 * scale);
+        Fill(stamina, new Color(0.12f, 0.12f, 0.05f));
+        Fill(new Rect(stamina.x, stamina.y, bar * state.stamina / state.maxStamina, stamina.height), state.stamina < 20f ? new Color(0.8f, 0.4f, 0.1f) : new Color(0.85f, 0.75f, 0.25f));
+        right.y += 30 * scale;
         Outlined(new Rect(right.x + 12 * scale, right.y + 44 * scale, bar, 28 * scale), "Relics on altar: " + state.banked.Count + " / " + game.Level.relics.Length, text);
         Outlined(new Rect(right.x + 12 * scale, right.y + 70 * scale, bar, 28 * scale), "Score " + state.score + "   Mummies " + state.mummiesDefeated, text);
         string lamp = !state.Has("lamp") ? "No lamp" : state.lampOn ? "Lamp lit (L)" : "Lamp dark (L)";
         Outlined(new Rect(right.x + 12 * scale, right.y + 96 * scale, bar, 28 * scale), lamp, small);
 
+        DrawWeapons(state);
+        DrawBoss();
+
         // Bottom right: controls reminder.
-        Outlined(new Rect(Screen.width - 620 * scale, Screen.height - 40 * scale, 600 * scale, 30 * scale),
-            "WASD move · E use · Click strike · L lamp · J journal · H hint · Esc menu", new GUIStyle(small) { alignment = TextAnchor.MiddleRight });
+        Outlined(new Rect(Screen.width - 900 * scale, Screen.height - 40 * scale, 880 * scale, 30 * scale),
+            "Click attack (hold: heavy) · Right click block · Space dodge · 1-6 weapons · R potion · E use · L lamp · J journal · Esc menu",
+            new GUIStyle(small) { alignment = TextAnchor.MiddleRight });
+    }
+
+    // Weapon slots on the right side, with ammunition and potions.
+    void DrawWeapons(GameState state)
+    {
+        float x = Screen.width - 230 * scale, y = 210 * scale;
+        for (int i = 0; i < state.weapons.Count; i++)
+        {
+            WeaponInfo weapon = Weapons.Get(state.weapons[i]);
+            bool current = state.weapons[i] == state.weapon;
+            Rect slot = new Rect(x, y + i * 36 * scale, 210 * scale, 32 * scale);
+            Fill(slot, current ? new Color(0.35f, 0.25f, 0.05f, 0.85f) : new Color(0, 0, 0, 0.6f));
+            if (current) Fill(new Rect(slot.x, slot.y, 4, slot.height), Gold);
+            string label = (i + 1) + "  " + weapon.display;
+            if (weapon.id == "bow") label += "  (" + state.arrows + ")";
+            if (weapon.id == "flask") label += "  (" + state.flasks + ")";
+            Outlined(new Rect(slot.x + 10 * scale, slot.y, slot.width, slot.height), label, new GUIStyle(small) { alignment = TextAnchor.MiddleLeft });
+        }
+        float below = y + state.weapons.Count * 36 * scale + 6 * scale;
+        string extras = "Potions " + state.potions + " (R)" + (state.hasShield ? "   Shield" : "");
+        Outlined(new Rect(x, below, 220 * scale, 28 * scale), extras, small);
+        if (game.Player != null && game.Player.BowDraw > 0f)
+        {
+            float cx = Screen.width / 2f, cy = Screen.height / 2f;
+            Fill(new Rect(cx - 40 * scale, cy + 70 * scale, 80 * scale * game.Player.BowDraw, 6 * scale), Gold);
+        }
+    }
+
+    // A health bar across the top while the level's boss is fighting.
+    void DrawBoss()
+    {
+        Mummy boss = game.HuntingBoss();
+        if (boss == null) return;
+        float width = Screen.width * 0.45f;
+        Rect area = new Rect(Screen.width / 2f - width / 2f, 110 * scale, width, 18 * scale);
+        Fill(new Rect(area.x - 3, area.y - 3, area.width + 6, area.height + 6), new Color(0, 0, 0, 0.8f));
+        Fill(area, new Color(0.2f, 0.05f, 0.05f));
+        Fill(new Rect(area.x, area.y, area.width * Mathf.Clamp01(boss.health / boss.maxHealth), area.height), new Color(0.7f, 0.12f, 0.08f));
+        Outlined(new Rect(area.x, area.y - 30 * scale, area.width, 28 * scale), boss.DisplayName, new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(22 * scale) });
     }
 
     void DrawInventory(GameState state)
@@ -264,7 +311,12 @@ public class Hud : MonoBehaviour
         Outlined(new Rect(0, y + 80 * scale, Screen.width, 36 * scale), "Six chambers beneath the sands. Recover the relics. Beware the Mummies.", new GUIStyle(text) { alignment = TextAnchor.MiddleCenter });
         float bx = Screen.width / 2f - 160 * scale;
         float by = y + 140 * scale;
-        if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Begin the expedition", button)) game.TitleOpen = false;
+        if (SaveGame.Exists)
+        {
+            if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Continue the expedition", button)) { game.TitleOpen = false; game.ContinueGame(); }
+            by += 66 * scale;
+        }
+        if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), SaveGame.Exists ? "New expedition" : "Begin the expedition", button)) { game.TitleOpen = false; game.NewGame(); }
         by += 66 * scale;
         if (DrawUpdateButton(new Rect(bx, by, 320 * scale, 56 * scale))) by += 66 * scale;
         if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Quit", button)) game.QuitGame();

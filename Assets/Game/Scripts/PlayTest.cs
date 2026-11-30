@@ -62,6 +62,11 @@ public class PlayTest : MonoBehaviour
             yield return new WaitForSeconds(0.3f);
         }
 
+        // Defeat the gate's guardian (the test does not fight, it just settles the matter).
+        foreach (Mummy enemy in FindObjectsByType<Mummy>())
+            if (enemy.IsBoss) enemy.TakeHit(100000f, enemy.transform.position + Vector3.forward, true);
+        yield return new WaitForSeconds(0.2f);
+
         game.Interact(FindHotspot("altar"));
         game.Interact(FindHotspot("tablet"));
         game.Interact(FindHotspot("gate"));      // Opens the word prompt.

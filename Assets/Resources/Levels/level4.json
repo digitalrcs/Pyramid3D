@@ -22,7 +22,10 @@
       "depth": 12,
       "height": 7,
       "lit": false,
-      "items": []
+      "items": [
+        "arrows",
+        "healing potion"
+      ]
     },
     {
       "id": "hub",
@@ -35,7 +38,9 @@
       "depth": 14,
       "height": 9,
       "lit": false,
-      "items": []
+      "items": [
+        "war axe"
+      ]
     },
     {
       "id": "west",
@@ -122,7 +127,8 @@
       "height": 6,
       "lit": false,
       "items": [
-        "wooden mallet"
+        "wooden mallet",
+        "fire flasks"
       ]
     },
     {
@@ -373,7 +379,56 @@
     {
       "kind": "ankh",
       "room": "gate"
+    },
+    {
+      "kind": "guardian",
+      "room": "west-shrine"
+    },
+    {
+      "kind": "guardian",
+      "room": "gallery"
+    },
+    {
+      "kind": "guardian",
+      "room": "gate"
+    },
+    {
+      "kind": "scarabs",
+      "room": "east"
+    },
+    {
+      "kind": "scarabs",
+      "room": "north-shrine"
+    },
+    {
+      "kind": "boss",
+      "room": "gate"
     }
   ],
-  "readables": []
+  "readables": [],
+  "traps": [
+    {
+      "kind": "floor",
+      "from": "hub",
+      "to": "west"
+    },
+    {
+      "kind": "firejet",
+      "room": "east"
+    },
+    {
+      "kind": "spikes",
+      "room": "study"
+    },
+    {
+      "kind": "darts",
+      "from": "gallery",
+      "to": "study"
+    },
+    {
+      "kind": "boulder",
+      "from": "hub",
+      "to": "gallery"
+    }
+  ]
 }
