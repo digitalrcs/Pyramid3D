@@ -118,13 +118,8 @@ public class GameController : MonoBehaviour
     // Darkness, a touch of dust in the air, and no sky.
     static void SetAtmosphere()
     {
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.05f, 0.043f, 0.036f);
-        RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = 0.03f;
-        RenderSettings.fogColor = new Color(0.02f, 0.015f, 0.01f);
-        RenderSettings.skybox = null;
+        // Fog, exposure and colour grading come from the scene's HDRP volume
+        // (made by Editor/PyramidSetup.cs); nothing to set here.
     }
 
     void Update()

@@ -4,9 +4,10 @@
 // game runs without any downloaded art. The gold relief friezes reuse the
 // room illustrations from the original text game.
 //
-// All materials are copies of Resources/Materials/BaseLit, a URP Lit
-// material created by the editor setup script. Copying a saved material
-// keeps the shader included in Windows builds.
+// All materials are copies of Resources/Materials/BaseLit, an HDRP Lit
+// material created by the editor setup script with the normal map, mask map
+// and emissive map features switched on. Copying a saved material keeps
+// those shader versions included in Windows builds.
 
 using System.Collections.Generic;
 using UnityEngine;
@@ -92,13 +93,17 @@ public static class Art
         }
     }
 
+    // HDRP measures light physically, so self-lit (emissive) colours need large
+    // values. One factor converts the game's simple "strength" numbers.
+    public const float EmissionScale = 4f;
+
     public static Material Glow(Color color, float strength)
     {
         string key = "glow" + color + strength;
         if (cache.TryGetValue(key, out Material found)) return found;
         Material material = NewMaterial();
         material.SetColor("_BaseColor", color);
-        material.SetColor("_EmissionColor", color * strength);
+        SetEmission(material, color * strength);
         cache[key] = material;
         return material;
     }
@@ -116,47 +121,69 @@ public static class Art
         {
             image.filterMode = FilterMode.Point;
             image.wrapMode = TextureWrapMode.Repeat;
-            material.SetTexture("_BaseMap", image);
-            material.SetTexture("_EmissionMap", image);
-            material.SetTextureScale("_BaseMap", new Vector2(rounded, 1));
+            material.SetTexture("_BaseColorMap", image);
+            material.SetTexture("_EmissiveColorMap", image);
+            material.SetTextureScale("_BaseColorMap", new Vector2(rounded, 1));
         }
         material.SetColor("_BaseColor", Color.white);
-        material.SetColor("_EmissionColor", new Color(0.30f, 0.24f, 0.10f));
-        material.SetFloat("_Smoothness", 0.45f);
+        SetSurface(material, 0f, 0.45f);
+        SetEmission(material, new Color(0.30f, 0.24f, 0.10f) * 0.6f);
         cache[key] = material;
         return material;
     }
 
-    // A self-lit copy of a material for objects held right in front of the camera.
-    // Base colour is black so lights add nothing; the colour comes from emission.
+    // An unlit copy of a material for objects held right in front of the camera,
+    // so the lamp (only a hand's width away) cannot glare off them.
     public static Material Held(Material source)
     {
-        // Unlit, so the lamp (only a hand's width away) cannot glare off them.
+        if (source == null) return null;
         if (heldCache.TryGetValue(source, out Material found)) return found;
         Material unlit = Resources.Load<Material>("Materials/BaseUnlit");
         Material material = unlit != null ? new Material(unlit) : new Material(source);
-        Color colour = source.GetColor("_BaseColor") * 0.6f + source.GetColor("_EmissionColor") * 0.5f;
+        Color colour = source.GetColor("_BaseColor") * 0.9f;
+        if (source.HasProperty("_EmissiveColor")) colour += source.GetColor("_EmissiveColor") * 0.5f;
         colour.a = 1f;
-        material.SetColor("_BaseColor", colour);
+        material.SetColor("_UnlitColor", colour);
         heldCache[source] = material;
         return material;
     }
 
-    // ----- Internal helpers -----
+    // ----- Internal helpers (HDRP Lit material properties) -----
+
+    static Texture2D whiteMask;
 
     static Material NewMaterial()
     {
         if (baseMaterial == null)
         {
             baseMaterial = Resources.Load<Material>("Materials/BaseLit");
-            if (baseMaterial == null) baseMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            if (baseMaterial == null) baseMaterial = new Material(Shader.Find("HDRP/Lit"));
         }
+        if (whiteMask == null) whiteMask = Texture2D.whiteTexture;
         Material material = new Material(baseMaterial);
-        material.EnableKeyword("_EMISSION");
-        material.SetColor("_EmissionColor", Color.black);
-        material.SetFloat("_Metallic", 0f);
-        material.SetFloat("_Smoothness", 0.2f);
+        material.SetTexture("_MaskMap", whiteMask);
+        SetSurface(material, 0f, 0.2f);
+        SetEmission(material, Color.black);
         return material;
+    }
+
+    // Metal and smoothness are fixed through the mask map's remapping ranges.
+    static void SetSurface(Material material, float metallic, float smoothness)
+    {
+        material.SetFloat("_Metallic", metallic);
+        material.SetFloat("_Smoothness", smoothness);
+        material.SetFloat("_MetallicRemapMin", metallic);
+        material.SetFloat("_MetallicRemapMax", metallic);
+        material.SetFloat("_SmoothnessRemapMin", smoothness);
+        material.SetFloat("_SmoothnessRemapMax", smoothness);
+        material.SetFloat("_AORemapMin", 1f);
+        material.SetFloat("_AORemapMax", 1f);
+    }
+
+    static void SetEmission(Material material, Color colour)
+    {
+        material.SetColor("_EmissiveColor", colour * EmissionScale);
+        material.SetColor("_EmissiveColorLDR", colour);
     }
 
     static Material Plain(string key, Color color, float metallic, float smoothness)
@@ -164,8 +191,7 @@ public static class Art
         if (cache.TryGetValue(key, out Material found)) return found;
         Material material = NewMaterial();
         material.SetColor("_BaseColor", color);
-        material.SetFloat("_Metallic", metallic);
-        material.SetFloat("_Smoothness", smoothness);
+        SetSurface(material, metallic, smoothness);
         cache[key] = material;
         return material;
     }
@@ -177,15 +203,22 @@ public static class Art
         string key = name + rounded;
         if (cache.TryGetValue(key, out Material found)) return found;
         Material material = NewMaterial();
+        SetSurface(material, 0f, smoothness);
         Texture2D colour = scan != null ? Resources.Load<Texture2D>("Textures/" + scan + "_diff") : null;
         if (colour != null)
         {
-            // Colour, surface bumps (normal map) and crevice shading (ambient occlusion).
-            material.SetTexture("_BaseMap", colour);
+            // Colour, surface bumps (normal map), and crevice shading plus smoothness (mask map).
+            material.SetTexture("_BaseColorMap", colour);
             Texture2D normal = Resources.Load<Texture2D>("Textures/" + scan + "_nor");
-            if (normal != null) { material.SetTexture("_BumpMap", normal); material.SetFloat("_BumpScale", 1.2f); material.EnableKeyword("_NORMALMAP"); }
-            Texture2D occlusion = Resources.Load<Texture2D>("Textures/" + scan + "_ao");
-            if (occlusion != null) { material.SetTexture("_OcclusionMap", occlusion); material.SetFloat("_OcclusionStrength", 1f); material.EnableKeyword("_OCCLUSIONMAP"); }
+            if (normal != null) { material.SetTexture("_NormalMap", normal); material.SetFloat("_NormalScale", 1.3f); }
+            Texture2D mask = Resources.Load<Texture2D>("Textures/" + scan + "_mask");
+            if (mask != null)
+            {
+                material.SetTexture("_MaskMap", mask);
+                material.SetFloat("_AORemapMin", 0f);
+                material.SetFloat("_SmoothnessRemapMin", 0f);
+                material.SetFloat("_SmoothnessRemapMax", Mathf.Min(1f, smoothness * 2.5f + 0.15f));
+            }
         }
         else
         {
@@ -194,11 +227,10 @@ public static class Art
                 texture = painter();
                 textures[name] = texture;
             }
-            material.SetTexture("_BaseMap", texture);
+            material.SetTexture("_BaseColorMap", texture);
         }
-        material.SetTextureScale("_BaseMap", rounded);
+        material.SetTextureScale("_BaseColorMap", rounded);
         material.SetColor("_BaseColor", Color.white);
-        material.SetFloat("_Smoothness", smoothness);
         cache[key] = material;
         return material;
     }

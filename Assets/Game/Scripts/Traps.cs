@@ -214,13 +214,13 @@ public class Trap : MonoBehaviour
         if (burning)
         {
             moving.localScale = new Vector3(0.9f, 1.5f + Mathf.Sin(Time.time * 20f) * 0.1f, 0.9f);
-            glow.intensity = 25f;
+            glow.intensity = Atmosphere.Brightness(25f);
             if (!loop.isPlaying && loop.clip != null) loop.Play();
             if (Near(player, transform.position, 1.1f, 3.5f)) Hurt(game, 12f, transform.position, false);
         }
         else
         {
-            glow.intensity = t >= quiet ? 4f : 0f;
+            glow.intensity = Atmosphere.Brightness(t >= quiet ? 4f : 0f);
             if (loop.isPlaying) loop.Stop();
         }
     }

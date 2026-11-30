@@ -1,23 +1,29 @@
 // Atmosphere.cs
-// One place for lights and camera look. Every light in the game is made
-// here, so its brightness can be tuned (or converted for a different render
-// pipeline) in a single spot. "strength" is a relative brightness: about 1
-// for a faint glow, 3 for a torch, 11 for the lamp, 60 for daylight.
+// One place for lights and the camera's look. Every light in the game is
+// made here, so brightness can be tuned in a single spot.
+//
+// The game describes brightness with a simple "strength" number: about 1 for
+// a faint glow, 3 for a torch, 11 for the lamp, 60 for daylight through a
+// hole in the roof. HDRP measures lights in lumens, so Brightness() converts.
+// Exposure, fog and colour grading live in the HDRP volume profile made by
+// Editor/PyramidSetup.cs.
 
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 public static class Atmosphere
 {
     public const float LampStrength = 11f;
+    const float LumensPerStrength = 150f;
+
+    public static float Brightness(float strength) => strength * LumensPerStrength;
 
     public static Light PointLight(GameObject holder, Color colour, float range, float strength, bool shadows)
     {
         Light light = holder.AddComponent<Light>();
         light.type = LightType.Point;
-        light.color = colour;
-        light.range = range;
-        light.intensity = strength;
-        light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
+        Setup(light, colour, range, strength, shadows);
         return light;
     }
 
@@ -25,21 +31,33 @@ public static class Atmosphere
     {
         Light light = holder.AddComponent<Light>();
         light.type = LightType.Spot;
-        light.color = colour;
-        light.range = range;
         light.spotAngle = angle;
-        light.intensity = strength;
-        light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
+        light.innerSpotAngle = angle * 0.6f;
+        Setup(light, colour, range, strength, shadows);
         return light;
     }
 
-    // Post-processing, anti-aliasing and such for the player's camera.
+    static void Setup(Light light, Color colour, float range, float strength, bool shadows)
+    {
+        light.color = colour;
+        light.range = range;
+        light.lightUnit = LightUnit.Lumen;
+        light.intensity = Brightness(strength);
+        light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
+        HDAdditionalLightData data = light.GetComponent<HDAdditionalLightData>();
+        if (data == null) data = light.gameObject.AddComponent<HDAdditionalLightData>();
+        data.affectsVolumetric = true;      // Light shafts through the dusty air.
+        data.volumetricDimmer = 1f;
+        if (shadows) data.SetShadowResolution(1024);
+    }
+
+    // Anti-aliasing and a black background for the player's camera.
     public static void SetUpCamera(Camera camera)
     {
-        var data = camera.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
-        if (data == null) data = camera.gameObject.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
-        data.renderPostProcessing = true;
-        data.antialiasing = UnityEngine.Rendering.Universal.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
-        data.antialiasingQuality = UnityEngine.Rendering.Universal.AntialiasingQuality.High;
+        HDAdditionalCameraData data = camera.GetComponent<HDAdditionalCameraData>();
+        if (data == null) data = camera.gameObject.AddComponent<HDAdditionalCameraData>();
+        data.antialiasing = HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
+        data.clearColorMode = HDAdditionalCameraData.ClearColorMode.Color;
+        data.backgroundColorHDR = Color.black;
     }
 }

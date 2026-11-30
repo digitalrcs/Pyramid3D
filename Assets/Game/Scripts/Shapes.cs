@@ -198,8 +198,12 @@ public static class Shapes
     public static void Brazier(Transform parent, Vector3 position, float range)
     {
         GameObject root = Root("Brazier", parent, position);
-        if (Models.Spawn("brazier", root.transform, Vector3.zero) != null)
+        GameObject brazier = Models.Spawn("brazier", root.transform, Vector3.zero);
+        if (brazier != null)
+        {
             root.AddComponent<CapsuleCollider>().center = new Vector3(0, 0.6f, 0);
+            foreach (Renderer part in brazier.GetComponentsInChildren<Renderer>()) part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
         else
         {
         Part(PrimitiveType.Cylinder, "Stand", root.transform, new Vector3(0, 0.5f, 0), new Vector3(0.12f, 0.5f, 0.12f), Art.Bronze(), true);
@@ -207,12 +211,7 @@ public static class Shapes
         Part(PrimitiveType.Sphere, "Fire", root.transform, new Vector3(0, 1.2f, 0), new Vector3(0.35f, 0.4f, 0.35f), Art.Glow(new Color(1f, 0.45f, 0.1f), 4f));
         }
         GameObject lightObject = Root("Light", root.transform, new Vector3(0, 1.6f, 0));
-        Light light = lightObject.AddComponent<Light>();
-        light.type = LightType.Point;
-        light.color = new Color(1f, 0.6f, 0.3f);
-        light.range = range;
-        light.intensity = 2.2f;
-        light.shadows = LightShadows.None;
+        Atmosphere.PointLight(lightObject, new Color(1f, 0.6f, 0.3f), range, 2.5f, true);
         lightObject.AddComponent<Flicker>();
     }
 }

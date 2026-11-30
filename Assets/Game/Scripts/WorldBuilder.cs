@@ -259,13 +259,7 @@ public static class WorldBuilder
 
         GameObject sun = Shapes.Root("Sunlight", r, new Vector3(0, h + 3f, 0));
         sun.transform.localEulerAngles = new Vector3(90, 0, 0);
-        Light light = sun.AddComponent<Light>();
-        light.type = LightType.Spot;
-        light.spotAngle = 95f;
-        light.range = h + 12f;
-        light.intensity = 60f;
-        light.color = new Color(1f, 0.88f, 0.68f);
-        light.shadows = LightShadows.Soft;
+        Atmosphere.SpotLight(sun, new Color(1f, 0.88f, 0.68f), h + 12f, 95f, 60f, true);
     }
 
     // ----- Corridors -----
@@ -621,12 +615,7 @@ public static class WorldBuilder
     public static void AddGlow(Transform parent, Color color, float range)
     {
         GameObject glow = Shapes.Root("Glow", parent, new Vector3(0, 1f, 0));
-        Light light = glow.AddComponent<Light>();
-        light.type = LightType.Point;
-        light.color = color;
-        light.range = range;
-        light.intensity = 3f;
-        light.shadows = LightShadows.None;
+        Atmosphere.PointLight(glow, color, range, 2f, false);
     }
 
     public static string Capitalise(string text) =>

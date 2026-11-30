@@ -1,7 +1,7 @@
 # Pyramid 3D
 
 A first-person 3D version of the Pyramid text adventure, built with Unity 6 (6000.6, URP) for Windows 11.
-All six levels of the original campaign are playable: the Buried Gate, the Drowned Archive, the Observatory, the Halls of Echoes, the Hall of Judgment and the Chamber of the Gods. Each has ten rooms, three relics, three or four puzzles, a riddle and Mummies that grow stronger as you climb. The final chamber asks you to place five gods in the order the five tablets describe.
+All six levels of the original campaign are playable in first person: the Buried Gate, the Drowned Archive, the Observatory, the Halls of Echoes, the Hall of Judgment and the Chamber of the Gods. Each has ten rooms, three relics, three or four puzzles, a riddle and Mummies that grow stronger as you climb. The final chamber asks you to place five gods in the order the five tablets describe.
 
 ## Install
 
@@ -17,12 +17,20 @@ Run `Builds/Windows/Pyramid3D.exe` after building (see below).
 | --- | --- | --- |
 | Walk / run | W A S D, Shift to run | Left stick (press to run) |
 | Look | Mouse | Right stick |
-| Take or use what you face | E | A |
-| Strike | Left click | Right trigger |
+| Take or use what the centre dot points at | E | A |
+| Quick attack / heavy attack | Click / hold and release | RT tap / hold |
+| Block (block just before a blow lands to parry) | Hold right click | Hold LT |
+| Dodge | Space | B |
+| Change weapon | 1-6 or mouse wheel | LB / RB |
+| Drink a healing potion | R | X |
 | Lamp on or off | L | Y |
-| Journal | J or Tab | |
-| Hint for the current room | H | |
-| Menu | Esc | Start |
+| Journal / hint / menu | J / H / Esc | Start |
+
+Weapons: fists, khopesh, spear (long reach), war axe (slow, staggers), bow (hold to draw) and fire flasks (thrown). A shield makes blocking much stronger. Running, attacking, blocking and dodging use stamina.
+
+Enemies: Mummies, scarab swarms, armoured tomb guardians, and Anubis, who guards every level's gate. Traps: spike plates, fire jets, dart corridors, a rolling boulder and collapsing floors. The game saves at the start of each level; choose Continue on the title screen.
+
+Graphics: Unity's High Definition Render Pipeline on DirectX 12 (volumetric fog and light shafts, physically based lights, ambient occlusion). Built for RTX-class graphics cards.
 
 ## Build
 

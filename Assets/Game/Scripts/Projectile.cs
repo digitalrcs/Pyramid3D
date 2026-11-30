@@ -111,11 +111,7 @@ public class FireBurst : MonoBehaviour
         root.transform.position = position + Vector3.up * 0.3f;
         FireBurst burst = root.AddComponent<FireBurst>();
         burst.ball = Shapes.Part(PrimitiveType.Sphere, "Fireball", root.transform, Vector3.zero, Vector3.one * 0.5f, Art.Glow(new Color(1f, 0.45f, 0.1f), 6f)).transform;
-        burst.glow = root.AddComponent<Light>();
-        burst.glow.type = LightType.Point;
-        burst.glow.color = new Color(1f, 0.55f, 0.2f);
-        burst.glow.range = 10f;
-        burst.glow.intensity = 40f;
+        burst.glow = Atmosphere.PointLight(root, new Color(1f, 0.55f, 0.2f), 12f, 40f, false);
         Sound.PlayAt("fire_burst", position, 1f, 0.05f);
 
         const float radius = 3f;
@@ -135,7 +131,7 @@ public class FireBurst : MonoBehaviour
         age += Time.deltaTime;
         float t = age / 0.8f;
         ball.localScale = Vector3.one * Mathf.Lerp(0.5f, 4.5f, Mathf.Sqrt(Mathf.Clamp01(t)));
-        glow.intensity = Mathf.Lerp(40f, 0f, t);
+        glow.intensity = Mathf.Lerp(Atmosphere.Brightness(40f), 0f, t);
         if (t >= 1f) Destroy(gameObject);
     }
 }

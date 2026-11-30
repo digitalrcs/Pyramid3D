@@ -44,22 +44,15 @@ public static class Props
     static GameObject Part(PrimitiveType type, string name, Transform parent, Vector3 position, Vector3 scale, Material material, Vector3 rotation = default)
         => Shapes.Part(type, name, parent, position, scale, material, false, rotation);
 
-    // Gold lettering floating just in front of a surface.
-    public static TextMesh Label(Transform parent, string text, Vector3 position, float size, Color colour)
+    // Carved gold lettering (models made by ArtSource/build_labels.py).
+    // "size" is the letter height in metres. Returns the label object.
+    public static GameObject Label(Transform parent, string text, Vector3 position, float size, Color colour)
     {
         GameObject holder = Shapes.Root("Label " + text, parent, position);
-        holder.transform.localRotation = Quaternion.Euler(0, 180, 0); // Readable from the room side.
-        TextMesh label = holder.AddComponent<TextMesh>();
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        label.font = font;
-        holder.GetComponent<MeshRenderer>().sharedMaterial = font.material;
-        label.text = text;
-        label.fontSize = 64;
-        label.characterSize = size;
-        label.anchor = TextAnchor.MiddleCenter;
-        label.alignment = TextAlignment.Center;
-        label.color = colour;
-        return label;
+        Material material = colour.b > 0.6f ? Art.Glow(colour, 0.6f) : Art.Gold();
+        GameObject letters = Models.Spawn("label_" + text.Replace(" ", ""), holder.transform, Vector3.zero, size, 0f, material);
+        if (letters == null) Object.Destroy(holder);
+        return holder;
     }
 
     static readonly Color GoldText = new Color(1f, 0.8f, 0.35f);
@@ -152,16 +145,11 @@ public static class Props
         for (int i = 0; i < 4; i++)
         {
             float a = i * 90f * Mathf.Deg2Rad;
-            TextMesh mark = Label(t, marks[i], new Vector3(Mathf.Sin(a) * 0.36f, 1.06f, Mathf.Cos(a) * 0.36f), 0.012f, GoldText);
-            mark.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            GameObject mark = Label(t, marks[i], new Vector3(Mathf.Sin(a) * 0.36f, 1.07f, Mathf.Cos(a) * 0.36f), 0.12f, GoldText);
+            mark.transform.localRotation = Quaternion.Euler(90, 0, 0);  // Lying flat on the dial.
         }
         GameObject beam = Shapes.Root("Sunbeam", t, new Vector3(0, 2.5f, 0));
-        Light sun = beam.AddComponent<Light>();
-        sun.type = LightType.Spot;
-        sun.spotAngle = 30f;
-        sun.range = 14f;
-        sun.intensity = 40f;
-        sun.color = new Color(1f, 0.85f, 0.55f);
+        Atmosphere.SpotLight(beam, new Color(1f, 0.85f, 0.55f), 14f, 30f, 40f, true);
         beam.transform.localRotation = Quaternion.Euler(30, 90, 0);
         WorldBuilder.Hide(beam, setFlag);
     }
@@ -176,7 +164,7 @@ public static class Props
         Part(PrimitiveType.Cylinder, "Hanger", t, new Vector3(0, 2.55f, 0), new Vector3(0.05f, 0.2f, 0.05f), Art.Bronze());
         if (Models.Spawn("bell", t, new Vector3(0, 1.45f, 0), 1.1f) == null)
             Part(PrimitiveType.Sphere, "Bell", t, new Vector3(0, 1.9f, 0), new Vector3(0.9f, 1f, 0.9f), Art.Bronze());
-        Label(t, "SUN   RIVER   MOON", new Vector3(0, 0.9f, 0.5f), 0.01f, GoldText);
+        Label(t, "SUN   RIVER   MOON", new Vector3(0, 0.9f, 0.5f), 0.14f, GoldText);
     }
 
     static void Reed(Transform t, string openFlag)
@@ -207,9 +195,9 @@ public static class Props
     {
         Part(PrimitiveType.Cube, "Frame", t, new Vector3(0, 1.4f, -0.8f), new Vector3(2.2f, 2.8f, 0.3f), Art.Sandstone(Vector2.one));
         Part(PrimitiveType.Cube, "Veil", t, new Vector3(0, 1.3f, -0.64f), new Vector3(1.6f, 2.2f, 0.04f), Art.Named("velvet"));
-        Label(t, "NEMA", new Vector3(0, 2.6f, -0.62f), 0.035f, GoldText);
-        TextMesh reflected = Label(t, "AMEN", new Vector3(0, 1.6f, -0.6f), 0.035f, new Color(0.7f, 0.9f, 1f));
-        WorldBuilder.Hide(reflected.gameObject, seenFlag);
+        Label(t, "NEMA", new Vector3(0, 2.6f, -0.62f), 0.3f, GoldText);
+        GameObject reflected = Label(t, "AMEN", new Vector3(0, 1.6f, -0.58f), 0.3f, new Color(0.7f, 0.9f, 1f));
+        WorldBuilder.Hide(reflected, seenFlag);
     }
 
     static void Serpent(Transform t, RoomData room, string passFlag)
@@ -266,13 +254,14 @@ public static class Props
         Part(PrimitiveType.Cube, "Post L", t, new Vector3(-0.9f, 1.5f, -0.1f), new Vector3(0.16f, 3f, 0.4f), Art.Gold());
         Part(PrimitiveType.Cube, "Post R", t, new Vector3(0.9f, 1.5f, -0.1f), new Vector3(0.16f, 3f, 0.4f), Art.Gold());
         Part(PrimitiveType.Cube, "Lintel", t, new Vector3(0, 3.05f, -0.1f), new Vector3(2f, 0.2f, 0.45f), Art.Gold());
-        Label(t, number.ToString(), new Vector3(0, 3.05f, 0.14f), 0.02f, new Color(0.1f, 0.15f, 0.4f));
+        Label(t, number.ToString(), new Vector3(0, 3.05f, 0.25f), 0.16f, GoldText);
 
         NicheView view = t.gameObject.AddComponent<NicheView>();
         view.number = number;
         view.statue = Models.Spawn("statue", t, new Vector3(0, 0, 0), 1.1f, 180f);
         if (view.statue == null) view.statue = Part(PrimitiveType.Capsule, "Statue", t, new Vector3(0, 1f, 0), new Vector3(0.6f, 1f, 0.6f), Art.Gold());
-        view.nameplate = Label(t, "", new Vector3(0, 0.45f, 0.4f), 0.016f, GoldText);
+        foreach (string god in GameController.GodNames)
+            view.names[god] = Label(t, god, new Vector3(0, 0.45f, 0.45f), 0.16f, GoldText);
         view.Show("");
     }
 }
@@ -282,12 +271,11 @@ public class NicheView : MonoBehaviour
 {
     public int number;
     public GameObject statue;
-    public TextMesh nameplate;
+    public readonly System.Collections.Generic.Dictionary<string, GameObject> names = new System.Collections.Generic.Dictionary<string, GameObject>();
 
     public void Show(string god)
     {
-        bool filled = !string.IsNullOrEmpty(god);
-        statue.SetActive(filled);
-        nameplate.text = filled ? god : "empty";
+        statue.SetActive(!string.IsNullOrEmpty(god));
+        foreach (var pair in names) if (pair.Value != null) pair.Value.SetActive(pair.Key == god);
     }
 }

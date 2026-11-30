@@ -72,14 +72,12 @@ public static class Decor
     static void AddTorch(Vector3 position, float yaw, Transform parent)
     {
         GameObject root = Shapes.Root("Wall torch", parent, position);
-        if (Models.Spawn("decor_torch", root.transform, Vector3.zero, 1.3f, yaw) == null) return;
+        GameObject torch = Models.Spawn("decor_torch", root.transform, Vector3.zero, 1.3f, yaw);
+        if (torch == null) return;
+        // The flame sits inside the bowl; without this the bowl would throw a huge shadow through the fog.
+        foreach (Renderer part in torch.GetComponentsInChildren<Renderer>()) part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         GameObject glow = Shapes.Root("Flame light", root.transform, Quaternion.Euler(0, yaw, 0) * new Vector3(0, 0.4f, 0.45f));
-        Light light = glow.AddComponent<Light>();
-        light.type = LightType.Point;
-        light.color = new Color(1f, 0.6f, 0.3f);
-        light.range = 7f;
-        light.intensity = 3f;
-        light.shadows = LightShadows.None;
+        Atmosphere.PointLight(glow, new Color(1f, 0.6f, 0.3f), 8f, 3f, true);
         glow.AddComponent<Flicker>();
     }
 
