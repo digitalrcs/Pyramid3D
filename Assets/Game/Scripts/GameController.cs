@@ -109,7 +109,7 @@ public class GameController : MonoBehaviour
         SafeSpot = View.playerStart;
         RefreshWorld();
         Sound.StartAmbience(Player.transform);
-        if (!IsAutomatedRun()) SaveGame.Save(State);
+        if (!IsAutomatedRun()) { SaveGame.Save(State); if (number > 1) Sound.Play("save_chime", 0.5f, 0f); }
         Say("LEVEL " + number + ": " + Level.name.ToUpperInvariant(), true);
         Say(Level.objective);
         EnterRoom(Level.rooms[0].id);

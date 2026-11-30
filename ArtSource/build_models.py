@@ -810,9 +810,10 @@ def build_decor():
 
 # ----- Run -----
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-for build in (build_orientation_marker, build_mummy, build_khopesh, build_lamp, build_ankh, build_scarab,
-              build_ibis_relic, build_living_ibis, build_sun_disk, build_bottle, build_grain, build_rope,
-              build_sarcophagus, build_pillar, build_jar, build_brazier, build_items, build_props, build_decor):
-    build()
-print("All models exported to", OUT)
+if __name__ == "__main__":
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for build in (build_orientation_marker, build_mummy, build_khopesh, build_lamp, build_ankh, build_scarab,
+                  build_ibis_relic, build_living_ibis, build_sun_disk, build_bottle, build_grain, build_rope,
+                  build_sarcophagus, build_pillar, build_jar, build_brazier, build_items, build_props, build_decor):
+        build()
+    print("All models exported to", OUT)
