@@ -42,7 +42,9 @@ The scene holds one object, `Game`, with `GameController`. Everything else is bu
 | `Assets/Resources/Levels/level1.json` | The level: rooms, exits, hotspots, puzzles, Mummy and ankh spawns. Text comes from the original game's `World.cs`. |
 | `LevelData.cs` | Plain classes matching the JSON, and `LevelLoader.Load(number)`. |
 | `WorldBuilder.cs` | Turns level data into rooms, corridors, sealed doors, the rope-bridge shaft, hotspots and items. |
-| `Shapes.cs` | Builds models (items, ibis, ankh, pillars, sarcophagus, braziers) from simple shapes. Blender models replace these in Phase 2. |
+| `Shapes.cs` | Places item and prop models; falls back to simple shapes if a Blender model is missing. |
+| `Models.cs` | Loads a Blender model and applies the game materials. |
+| `Sound.cs` | Plays sound effects and the ambience. |
 | `Art.cs` | Creates materials. Sandstone, floor, starry ceiling and bandage textures are painted in code; the gold friezes reuse the original room art. |
 | `GameController.cs` | The rules: pickups, puzzles, altar, tablet, gate word, damage, healing, hints, level advance. |
 | `PlayerController.cs` | First-person movement, looking, using, striking and the lamp. |
@@ -50,6 +52,20 @@ The scene holds one object, `Game`, with `GameController`. Everything else is bu
 | `Hud.cs` | The on-screen display, journal, gate word prompt and menu. |
 | `FlagReactor.cs` | Makes the world respond to a solved puzzle (a door sinks, a bridge appears, the ibis steps aside). |
 | `Editor/PyramidSetup.cs` | Creates the base material and scene, sets URP shadows and player settings, and builds the Windows player. |
+
+## Art and sound
+
+All models and sounds are generated from scripts, so they can be changed and rebuilt:
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.2lender.exe" -b --factory-startup --python ArtSourceuild_models.py
+python ArtSourceuild_sounds.py
+```
+
+- `ArtSource/build_models.py` builds the Mummy, khopesh, lamp, ankh, relics, bottle, grain, rope, sarcophagus, papyrus pillar, jar, brazier and ibis, and exports FBX files to `Assets/Resources/Models`. Blender material names (gold, bandage, sandstone and so on) are swapped for the game's materials by `Art.Named()`.
+- The Mummy's arms and legs are separate pieces pivoting at the shoulders and hips; `Mummy.cs` swings them to walk and strike.
+- `ArtSource/build_sounds.py` synthesises footsteps, sword swings and hits, Mummy groans, chimes, stone grinding, healing, the gate and the looping tomb ambience into `Assets/Resources/Sounds`. `Sound.cs` plays them; Mummy sounds are positional.
+- `ArtSource/TextGameReference` keeps the original text game's level data, rules and room art for building Levels 2 to 6.
 
 ## Adding a level
 

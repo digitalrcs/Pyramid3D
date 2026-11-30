@@ -33,9 +33,30 @@ public static class Shapes
 
     // ----- Collectable items -----
 
+    // Blender model name and scale for each item.
+    static bool BlenderModel(string item, out string model, out float scale)
+    {
+        model = null; scale = 1f;
+        switch (item)
+        {
+            case "lamp": model = "lamp"; scale = 1.5f; break;
+            case "bottle": model = "bottle"; scale = 1.2f; break;
+            case "grain": model = "grain"; scale = 1.2f; break;
+            case "rope": model = "rope"; break;
+            case "bronze khopesh": model = "khopesh"; break;
+            case "golden scarab": model = "scarab"; scale = 1.5f; break;
+            case "ivory ibis": model = "ibis_relic"; scale = 1.1f; break;
+            case "sun disk": model = "sun_disk"; scale = 1.1f; break;
+            case "ankh": model = "ankh"; scale = 1.1f; break;
+        }
+        return model != null;
+    }
+
     public static GameObject ItemModel(string item, Transform parent)
     {
         GameObject root = Root("Model " + item, parent, Vector3.zero);
+        if (BlenderModel(item, out string modelName, out float modelScale) && Models.Spawn(modelName, root.transform, Vector3.zero, modelScale) != null)
+            return root;
         Transform t = root.transform;
         switch (item)
         {
@@ -114,6 +135,16 @@ public static class Shapes
     public static void Pillar(Transform parent, Vector3 position, float height)
     {
         GameObject root = Root("Pillar", parent, position);
+        GameObject model = Models.Spawn("pillar", root.transform, Vector3.zero);
+        if (model != null)
+        {
+            model.transform.localScale = new Vector3(1f, height / 8f, 1f); // Modelled 8 m tall.
+            CapsuleCollider collider = root.AddComponent<CapsuleCollider>();
+            collider.radius = 0.5f;
+            collider.height = height;
+            collider.center = new Vector3(0, height / 2f, 0);
+            return;
+        }
         Part(PrimitiveType.Cylinder, "Shaft", root.transform, new Vector3(0, height / 2f, 0), new Vector3(0.9f, height / 2f, 0.9f), Art.Sandstone(new Vector2(2, 2)), true);
         Part(PrimitiveType.Cylinder, "Base", root.transform, new Vector3(0, 0.15f, 0), new Vector3(1.2f, 0.15f, 1.2f), Art.Stone());
         Part(PrimitiveType.Cylinder, "Capital", root.transform, new Vector3(0, height - 0.5f, 0), new Vector3(1.25f, 0.25f, 1.25f), Art.Gold());
@@ -123,6 +154,14 @@ public static class Shapes
     public static void Jar(Transform parent, Vector3 position, float size)
     {
         GameObject root = Root("Jar", parent, position);
+        if (Models.Spawn("jar", root.transform, Vector3.zero, size, Random.Range(0f, 360f)) != null)
+        {
+            CapsuleCollider collider = root.AddComponent<CapsuleCollider>();
+            collider.radius = 0.3f * size;
+            collider.height = size;
+            collider.center = new Vector3(0, size / 2f, 0);
+            return;
+        }
         Part(PrimitiveType.Sphere, "Body", root.transform, new Vector3(0, size * 0.45f, 0), new Vector3(size * 0.6f, size * 0.8f, size * 0.6f), Art.Stone(), true);
         Part(PrimitiveType.Cylinder, "Neck", root.transform, new Vector3(0, size * 0.9f, 0), new Vector3(size * 0.28f, size * 0.1f, size * 0.28f), Art.Stone());
     }
@@ -133,6 +172,13 @@ public static class Shapes
         GameObject root = Root("Sarcophagus", parent, position);
         root.transform.localEulerAngles = new Vector3(0, yaw, 0);
         Transform t = root.transform;
+        if (Models.Spawn("sarcophagus", t, Vector3.zero) != null)
+        {
+            BoxCollider collider = root.AddComponent<BoxCollider>();
+            collider.center = new Vector3(0, 0.5f, 0);
+            collider.size = new Vector3(1.05f, 1f, 2.3f);
+            return;
+        }
         Part(PrimitiveType.Cube, "Box", t, new Vector3(0, 0.45f, 0), new Vector3(0.9f, 0.9f, 2.2f), Art.Basalt(), true);
         Part(PrimitiveType.Cube, "Lid", t, new Vector3(0.35f, 0.95f, 0.1f), new Vector3(0.95f, 0.12f, 2.25f), Art.Gold(), false, new Vector3(0, 12, 8));
         Part(PrimitiveType.Sphere, "Face", t, new Vector3(0.35f, 1.05f, 0.95f), new Vector3(0.45f, 0.15f, 0.4f), Art.Gold());
@@ -143,9 +189,14 @@ public static class Shapes
     public static void Brazier(Transform parent, Vector3 position, float range)
     {
         GameObject root = Root("Brazier", parent, position);
+        if (Models.Spawn("brazier", root.transform, Vector3.zero) != null)
+            root.AddComponent<CapsuleCollider>().center = new Vector3(0, 0.6f, 0);
+        else
+        {
         Part(PrimitiveType.Cylinder, "Stand", root.transform, new Vector3(0, 0.5f, 0), new Vector3(0.12f, 0.5f, 0.12f), Art.Bronze(), true);
         Part(PrimitiveType.Cylinder, "Bowl", root.transform, new Vector3(0, 1.05f, 0), new Vector3(0.55f, 0.1f, 0.55f), Art.Bronze());
         Part(PrimitiveType.Sphere, "Fire", root.transform, new Vector3(0, 1.2f, 0), new Vector3(0.35f, 0.4f, 0.35f), Art.Glow(new Color(1f, 0.45f, 0.1f), 4f));
+        }
         GameObject lightObject = Root("Light", root.transform, new Vector3(0, 1.6f, 0));
         Light light = lightObject.AddComponent<Light>();
         light.type = LightType.Point;

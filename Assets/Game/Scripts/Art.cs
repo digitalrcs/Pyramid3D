@@ -41,6 +41,39 @@ public static class Art
     public static Material Water() => Plain("water", new Color(0.05f, 0.18f, 0.22f), 0.2f, 0.95f);
     public static Material Lapis() => Plain("lapis", new Color(0.10f, 0.22f, 0.60f), 0f, 0.7f);
 
+    public static Material Clay() => Plain("clay", new Color(0.62f, 0.36f, 0.22f), 0f, 0.25f);
+    public static Material BandageDark() => Plain("bandage_dark", new Color(0.50f, 0.45f, 0.36f), 0f, 0.05f);
+
+    // The game material for a Blender material name (see ArtSource/build_models.py).
+    public static Material Named(string name)
+    {
+        int dot = name.IndexOf('.');
+        if (dot > 0) name = name.Substring(0, dot);   // "gold.001" becomes "gold".
+        switch (name)
+        {
+            case "sandstone": return Sandstone(new Vector2(2, 2));
+            case "stone": return Stone();
+            case "basalt": return Basalt();
+            case "gold": return Gold();
+            case "bronze": return Bronze();
+            case "wood": return Wood();
+            case "rope": return Rope();
+            case "ivory": return Ivory();
+            case "white": return White();
+            case "black": return Black();
+            case "grain": return Grain();
+            case "clay": return Clay();
+            case "lapis": return Lapis();
+            case "bandage": return Bandage();
+            case "bandage_dark": return BandageDark();
+            case "eye_glow": return Glow(new Color(0.4f, 1f, 0.5f), 6f);
+            case "flame_glow": return Glow(new Color(1f, 0.6f, 0.2f), 3f);
+            case "ember_glow": return Glow(new Color(1f, 0.4f, 0.1f), 4f);
+            case "sun_glow": return Glow(new Color(1f, 0.75f, 0.3f), 1.5f);
+            default: return Stone();
+        }
+    }
+
     public static Material Glow(Color color, float strength)
     {
         string key = "glow" + color + strength;

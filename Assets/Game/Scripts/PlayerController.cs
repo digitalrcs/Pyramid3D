@@ -34,6 +34,8 @@ public class PlayerController : MonoBehaviour
     float verticalSpeed;
     float attackCooldown;
     float swingTimer;
+    float stepDistance;    // Metres walked since the last footstep sound.
+    int stepVariant;
 
     // Creates the player, the camera, the lamp light and the held models.
     public static PlayerController Spawn(Vector3 position)
@@ -71,11 +73,11 @@ public class PlayerController : MonoBehaviour
 
         player.lampModel = Shapes.ItemModel("lamp", cameraObject.transform);
         player.lampModel.transform.localPosition = new Vector3(-0.42f, -0.5f, 0.75f);
-        player.lampModel.transform.localScale = Vector3.one * 0.45f;
+        player.lampModel.transform.localScale = Vector3.one * 0.9f;
         player.swordPivot = Shapes.Root("Sword pivot", cameraObject.transform, new Vector3(0.42f, -0.52f, 0.7f)).transform;
         player.swordModel = Shapes.ItemModel("bronze khopesh", player.swordPivot);
-        player.swordModel.transform.localEulerAngles = new Vector3(-25, 0, 0);
-        player.swordModel.transform.localScale = Vector3.one * 0.9f;
+        player.swordModel.transform.localEulerAngles = new Vector3(-15, -20, 0);
+        player.swordModel.transform.localScale = Vector3.one * 1.1f;
 
         // The lamp is so close to the held models that it would glare off them,
         // so they use self-lit copies of their materials instead.
@@ -165,6 +167,19 @@ public class PlayerController : MonoBehaviour
         verticalSpeed = body.isGrounded ? -2f : verticalSpeed + Gravity * Time.deltaTime;
         move.y = verticalSpeed;
         body.Move(move * Time.deltaTime);
+
+        // A footstep every stride while walking on the ground.
+        if (body.isGrounded && input.sqrMagnitude > 0.01f)
+        {
+            stepDistance += speed * input.magnitude * Time.deltaTime;
+            float stride = Running() ? 2.4f : 1.9f;
+            if (stepDistance > stride)
+            {
+                stepDistance = 0f;
+                stepVariant = (stepVariant + 1) % 3;
+                Sound.Play("footstep" + stepVariant, 0.35f, 0.1f);
+            }
+        }
     }
 
     // Looks straight ahead for something usable within reach.
@@ -193,6 +208,8 @@ public class PlayerController : MonoBehaviour
             mummy.TakeHit(armed ? SwordDamage : FistDamage, transform.position);
             hitSomething = true;
         }
+        Sound.Play("sword_swing", armed ? 0.6f : 0.35f, 0.15f);
+        if (hitSomething) Sound.Play(armed ? "sword_hit" : "punch_hit", 0.9f, 0.1f);
         GameController.Instance.OnPlayerAttack(hitSomething, armed);
     }
 

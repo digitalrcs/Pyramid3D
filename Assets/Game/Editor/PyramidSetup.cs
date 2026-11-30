@@ -46,6 +46,18 @@ public static class PyramidSetup
             EditorApplication.Exit(1);
     }
 
+    // Prints where Blender's "front" and "right" markers land in Unity.
+    public static void ReportOrientation()
+    {
+        AssetDatabase.Refresh();
+        GameObject marker = Resources.Load<GameObject>("Models/orientation");
+        foreach (Renderer part in marker.GetComponentsInChildren<Renderer>())
+            Debug.Log("ORIENT " + part.name + " centre " + part.bounds.center + " rotation " + part.transform.rotation.eulerAngles + " scale " + part.transform.lossyScale);
+        GameObject mummy = Resources.Load<GameObject>("Models/mummy");
+        foreach (Transform child in mummy.GetComponentsInChildren<Transform>())
+            Debug.Log("MUMMY " + child.name + " at " + child.position + " rot " + child.rotation.eulerAngles + " mats " + (child.GetComponent<Renderer>() ? string.Join(",", System.Array.ConvertAll(child.GetComponent<Renderer>().sharedMaterials, m => m.name)) : ""));
+    }
+
     static void CreateBaseMaterial()
     {
         if (AssetDatabase.LoadAssetAtPath<Material>(MaterialPath) != null) return;
@@ -94,6 +106,22 @@ public static class PyramidSetup
         PlayerSettings.defaultScreenHeight = 1080;
         PlayerSettings.resizableWindow = true;
         PlayerSettings.runInBackground = false;
+    }
+}
+
+// Blender models: no cameras, lights or animation; keep material names for Art.Named().
+public class ModelImporterSettings : AssetPostprocessor
+{
+    void OnPreprocessModel()
+    {
+        if (!assetPath.Contains("Resources/Models")) return;
+        ModelImporter importer = (ModelImporter)assetImporter;
+        importer.importCameras = false;
+        importer.importLights = false;
+        importer.importAnimation = false;
+        importer.animationType = ModelImporterAnimationType.None;
+        importer.addCollider = false;
+        importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
     }
 }
 

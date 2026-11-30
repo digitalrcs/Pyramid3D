@@ -70,6 +70,7 @@ public class GameController : MonoBehaviour
         else Player.TeleportTo(View.playerStart);
 
         RefreshWorld();
+        Sound.StartAmbience(Player.transform);
         Say("LEVEL " + number + ": " + Level.name.ToUpperInvariant(), true);
         Say(Level.objective);
         EnterRoom(Level.rooms[0].id);
@@ -213,6 +214,7 @@ public class GameController : MonoBehaviour
         State.inventory.Add(item);
         Destroy(target.gameObject);
         Say("Taken: " + item + ".");
+        Sound.Play(IsRelic(item) ? "relic" : "pickup", 0.8f, 0f);
         if (item == "lamp") Say("A steady brass lamp. Press L to light it.");
         if (item == "bronze khopesh") Say("A curved bronze sword. Click to strike.");
         if (IsRelic(item)) { Say("A relic of this level. Lay it on the threshold altar.", true); State.score += 10; }
@@ -227,6 +229,7 @@ public class GameController : MonoBehaviour
         }
         State.health = Mathf.Min(State.maxHealth, State.health + AnkhHealing);
         Destroy(target.gameObject);
+        Sound.Play("ankh_heal", 0.8f, 0f);
         Say("The ankh warms in your hand. Life returns to you.");
     }
 
@@ -234,6 +237,7 @@ public class GameController : MonoBehaviour
     {
         if (!State.Has("lamp")) { Say("You have no lamp."); return; }
         State.lampOn = !State.lampOn;
+        Sound.Play("lamp", 0.6f);
         Say(State.lampOn ? "The lamp is lit." : "The lamp is extinguished.");
     }
 
@@ -269,6 +273,8 @@ public class GameController : MonoBehaviour
         State.flags.Add(puzzle.flag);
         State.score += 25;
         Say(puzzle.response, true);
+        Sound.Play("puzzle", 0.7f, 0f);
+        if (IsOpeningFlag(puzzle.flag)) Sound.Play("door_grind", 0.7f, 0f);
         RefreshWorld();
     }
 
@@ -280,6 +286,7 @@ public class GameController : MonoBehaviour
         if (laid.Count > 0)
         {
             State.score += 20 * laid.Count;
+            Sound.Play("relic", 0.8f, 0f);
             Say("Secured: " + string.Join(", ", laid) + ". The altar holds " + State.banked.Count + " of " + Level.relics.Length + " relics.", true);
             RefreshWorld();
         }
@@ -345,6 +352,7 @@ public class GameController : MonoBehaviour
         LevelFinished = true;
         State.score += 100;
         gateOpenTimer = 0f;
+        Sound.Play("gate_open", 1f, 0f);
         Say("LEVEL " + State.level + " COMPLETE. The gate grinds open onto light.", true);
         advanceTimer = LevelLoader.Load(State.level + 1) != null ? 5f : -1f;
         if (advanceTimer < 0f) Say("You have completed every level built so far. More chambers lie above.", true);
@@ -374,6 +382,13 @@ public class GameController : MonoBehaviour
         }
         for (int i = 0; i < View.gateLights.Count; i++)
             View.gateLights[i].SetActive(i < State.banked.Count);
+    }
+
+    // True when a flag opens a passage (so the door-grinding sound fits).
+    bool IsOpeningFlag(string flag)
+    {
+        foreach (ExitData exit in Level.exits) if (exit.requiresFlag == flag) return true;
+        return false;
     }
 
     bool IsRelic(string item) => System.Array.IndexOf(Level.relics, item) >= 0;
@@ -411,10 +426,12 @@ public class GameController : MonoBehaviour
         if (DeathTimer > 0f || LevelFinished) return;
         State.health -= amount;
         HurtFlash = 0.4f;
+        Sound.Play("player_hurt", 0.7f, 0.1f);
         if (State.health <= 0f)
         {
             State.health = 0f;
             DeathTimer = 3f;
+            Sound.Play("death", 0.9f, 0f);
             Say("The Mummy's grip closes. Darkness takes you...", true);
         }
     }

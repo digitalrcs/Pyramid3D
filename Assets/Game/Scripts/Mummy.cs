@@ -27,6 +27,7 @@ public class Mummy : MonoBehaviour
     float hurtTimer;
     float deathTimer;
     float walkCycle;
+    float groanTimer = 3f;
     Vector3 knockback;
 
     // Builds a Mummy from simple shapes and places it in the level.
@@ -38,22 +39,21 @@ public class Mummy : MonoBehaviour
         controller.radius = 0.35f;
         controller.center = new Vector3(0, 0.95f, 0);
 
-        Material wraps = Art.Bandage();
-        Transform model = Shapes.Root("Model", root.transform, Vector3.zero).transform;
-        Transform legLeft = Shapes.Root("Leg L", model, new Vector3(-0.14f, 0.95f, 0)).transform;
-        Transform legRight = Shapes.Root("Leg R", model, new Vector3(0.14f, 0.95f, 0)).transform;
-        Shapes.Part(PrimitiveType.Capsule, "Shin", legLeft, new Vector3(0, -0.47f, 0), new Vector3(0.2f, 0.48f, 0.2f), wraps);
-        Shapes.Part(PrimitiveType.Capsule, "Shin", legRight, new Vector3(0, -0.47f, 0), new Vector3(0.2f, 0.48f, 0.2f), wraps);
-        Shapes.Part(PrimitiveType.Capsule, "Torso", model, new Vector3(0, 1.3f, 0), new Vector3(0.55f, 0.42f, 0.36f), wraps);
-        Shapes.Part(PrimitiveType.Sphere, "Head", model, new Vector3(0, 1.86f, 0.02f), new Vector3(0.32f, 0.36f, 0.32f), wraps);
-        Transform armLeft = Shapes.Root("Arm L", model, new Vector3(-0.33f, 1.55f, 0)).transform;
-        Transform armRight = Shapes.Root("Arm R", model, new Vector3(0.33f, 1.55f, 0)).transform;
-        // Arms reach forward, the classic Mummy pose.
-        Shapes.Part(PrimitiveType.Capsule, "Arm", armLeft, new Vector3(0, 0, 0.32f), new Vector3(0.14f, 0.34f, 0.14f), wraps, false, new Vector3(90, 0, 0));
-        Shapes.Part(PrimitiveType.Capsule, "Arm", armRight, new Vector3(0, 0, 0.32f), new Vector3(0.14f, 0.34f, 0.14f), wraps, false, new Vector3(90, 0, 0));
-        Material eyes = Art.Glow(new Color(0.4f, 1f, 0.5f), 6f);
-        Shapes.Part(PrimitiveType.Sphere, "Eye L", model, new Vector3(-0.07f, 1.9f, 0.16f), new Vector3(0.06f, 0.04f, 0.03f), eyes);
-        Shapes.Part(PrimitiveType.Sphere, "Eye R", model, new Vector3(0.07f, 1.9f, 0.16f), new Vector3(0.06f, 0.04f, 0.03f), eyes);
+        // Prefer the Blender model, whose limbs pivot at the hips and shoulders.
+        Transform model, legLeft, legRight, armLeft, armRight;
+        GameObject blender = Models.Spawn("mummy", root.transform, Vector3.zero);
+        if (blender != null)
+        {
+            model = blender.transform;
+            legLeft = model.Find("LegL");
+            legRight = model.Find("LegR");
+            armLeft = model.Find("ArmL");
+            armRight = model.Find("ArmR");
+        }
+        else
+        {
+            BuildSimpleBody(root.transform, out model, out legLeft, out legRight, out armLeft, out armRight);
+        }
 
         Mummy mummy = root.AddComponent<Mummy>();
         mummy.roomId = roomId;
@@ -66,6 +66,26 @@ public class Mummy : MonoBehaviour
         // Start resting, slightly slumped.
         model.localEulerAngles = new Vector3(8, 0, 0);
         return mummy;
+    }
+
+    // Fallback body made of capsules and spheres, used if the Blender model is missing.
+    static void BuildSimpleBody(Transform root, out Transform model, out Transform legLeft, out Transform legRight, out Transform armLeft, out Transform armRight)
+    {
+        Material wraps = Art.Bandage();
+        model = Shapes.Root("Model", root, Vector3.zero).transform;
+        legLeft = Shapes.Root("Leg L", model, new Vector3(-0.14f, 0.95f, 0)).transform;
+        legRight = Shapes.Root("Leg R", model, new Vector3(0.14f, 0.95f, 0)).transform;
+        Shapes.Part(PrimitiveType.Capsule, "Shin", legLeft, new Vector3(0, -0.47f, 0), new Vector3(0.2f, 0.48f, 0.2f), wraps);
+        Shapes.Part(PrimitiveType.Capsule, "Shin", legRight, new Vector3(0, -0.47f, 0), new Vector3(0.2f, 0.48f, 0.2f), wraps);
+        Shapes.Part(PrimitiveType.Capsule, "Torso", model, new Vector3(0, 1.3f, 0), new Vector3(0.55f, 0.42f, 0.36f), wraps);
+        Shapes.Part(PrimitiveType.Sphere, "Head", model, new Vector3(0, 1.86f, 0.02f), new Vector3(0.32f, 0.36f, 0.32f), wraps);
+        armLeft = Shapes.Root("Arm L", model, new Vector3(-0.33f, 1.55f, 0)).transform;
+        armRight = Shapes.Root("Arm R", model, new Vector3(0.33f, 1.55f, 0)).transform;
+        Shapes.Part(PrimitiveType.Capsule, "Arm", armLeft, new Vector3(0, 0, 0.32f), new Vector3(0.14f, 0.34f, 0.14f), wraps, false, new Vector3(90, 0, 0));
+        Shapes.Part(PrimitiveType.Capsule, "Arm", armRight, new Vector3(0, 0, 0.32f), new Vector3(0.14f, 0.34f, 0.14f), wraps, false, new Vector3(90, 0, 0));
+        Material eyes = Art.Glow(new Color(0.4f, 1f, 0.5f), 6f);
+        Shapes.Part(PrimitiveType.Sphere, "Eye L", model, new Vector3(-0.07f, 1.9f, 0.16f), new Vector3(0.06f, 0.04f, 0.03f), eyes);
+        Shapes.Part(PrimitiveType.Sphere, "Eye R", model, new Vector3(0.07f, 1.9f, 0.16f), new Vector3(0.06f, 0.04f, 0.03f), eyes);
     }
 
     public bool IsDead => state == State.Dead;
@@ -100,6 +120,14 @@ public class Mummy : MonoBehaviour
         knockback = Vector3.MoveTowards(knockback, Vector3.zero, 12f * Time.deltaTime);
         Animate(walking);
 
+        // An occasional groan while it hunts.
+        groanTimer -= Time.deltaTime;
+        if (groanTimer <= 0f)
+        {
+            groanTimer = Random.Range(4f, 8f);
+            Sound.PlayAt(Random.value < 0.5f ? "mummy_groan1" : "mummy_groan2", transform.position + Vector3.up * 1.7f, 0.8f, 0.1f);
+        }
+
         // Strike when close enough.
         attackTimer -= Time.deltaTime;
         if (distance < AttackRange && attackTimer <= 0f)
@@ -115,6 +143,7 @@ public class Mummy : MonoBehaviour
         if (state != State.Dormant) return;
         state = State.Chasing;
         model.localEulerAngles = Vector3.zero;
+        Sound.PlayAt("mummy_wake", transform.position + Vector3.up * 1.7f, 1f, 0.1f);
         GameController.Instance.OnMummyWakes(this);
     }
 
@@ -164,6 +193,7 @@ public class Mummy : MonoBehaviour
     {
         state = State.Dead;
         body.enabled = false;
+        Sound.PlayAt("mummy_death", transform.position + Vector3.up * 1.2f, 1f, 0.05f);
         GameController.Instance.OnMummyDefeated(this);
     }
 

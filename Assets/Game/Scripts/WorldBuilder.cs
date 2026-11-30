@@ -398,14 +398,15 @@ public static class WorldBuilder
                 Shapes.Part(PrimitiveType.Cylinder, "Water", t, new Vector3(0, 0.5f, 0), new Vector3(2.7f, 0.02f, 2.7f), Art.Water());
                 Shapes.Part(PrimitiveType.Cube, "Plinth", t, new Vector3(0, 0.6f, -1.3f), new Vector3(1f, 1.2f, 0.6f), Art.Stone());
                 GameObject carving = Shapes.Root("Ibis carving", t, new Vector3(0, 1.2f, -1.3f));
-                Shapes.Ibis(carving.transform, 1.4f, Art.Sandstone(Vector2.one));
+                if (Models.Spawn("ibis", carving.transform, Vector3.zero, 1.1f, 0f, Art.Sandstone(Vector2.one)) == null)
+                    Shapes.Ibis(carving.transform, 1.4f, Art.Sandstone(Vector2.one));
                 collider.center = new Vector3(0, 0.5f, 0);
                 collider.size = new Vector3(3f, 1f, 3f);
                 break;
 
             case "ibis":
             {
-                Shapes.Ibis(t, 1.9f, Art.White());
+                if (Models.Spawn("ibis", t, Vector3.zero, 1.3f) == null) Shapes.Ibis(t, 1.9f, Art.White());
                 FlagReactor move = root.AddComponent<FlagReactor>();
                 move.flag = flag;
                 move.effect = FlagEffect.MoveTo;
@@ -516,8 +517,8 @@ public static class WorldBuilder
     public static void PlaceAnkhAt(Vector3 position, Transform parent)
     {
         GameObject root = Shapes.Root("Ankh", parent, position);
-        GameObject model = Shapes.Root("Model", root.transform, new Vector3(0, 0.3f, 0));
-        Shapes.Ankh(model.transform, 0.7f);
+        GameObject model = Shapes.ItemModel("ankh", root.transform);
+        model.transform.localPosition = new Vector3(0, 0.3f, 0);
         model.AddComponent<Hover>();
         Interactable pickup = root.AddComponent<Interactable>();
         pickup.kind = InteractKind.Ankh;
