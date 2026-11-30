@@ -1,0 +1,553 @@
+// WorldBuilder.cs
+// Turns a LevelData file into 3D chambers. Each room sits on a grid cell;
+// exits become corridors cut through the walls. Sealed exits get a stone
+// door, an invisible barrier (the ibis) or a shaft that needs a rope bridge.
+// Hotspots, items, ankhs and Mummies are then placed inside the rooms.
+//
+// Coordinates: X runs east, Z runs north, Y is up. One unit is one metre.
+
+using System.Collections.Generic;
+using UnityEngine;
+
+// What the game needs to remember about a built level.
+public class LevelView
+{
+    public Transform root;
+    public Vector3 playerStart;
+    public Transform altarSlots;                        // Banked relics are shown here.
+    public Transform gateLeft, gateRight;               // The two gate leaves, which slide open.
+    public List<GameObject> gateLights = new List<GameObject>(); // One glow per banked relic.
+}
+
+public static class WorldBuilder
+{
+    public const float CellSize = 20f;   // Distance between room centres.
+    const float WallThickness = 1f;
+    const float DoorWidth = 3f;
+    const float DoorHeight = 3.6f;       // Also the corridor height.
+
+    static readonly Dictionary<string, int> spotsUsed = new Dictionary<string, int>();
+
+    public static LevelView Build(LevelData level)
+    {
+        spotsUsed.Clear();
+        LevelView view = new LevelView();
+        view.root = new GameObject("Level " + level.number).transform;
+
+        foreach (RoomData room in level.rooms)
+            BuildRoom(level, room, view.root);
+        foreach (ExitData exit in level.exits)
+            BuildCorridor(level, exit, view.root);
+        foreach (HotspotData hotspot in level.hotspots)
+            BuildHotspot(level, hotspot, view);
+
+        foreach (RoomData room in level.rooms)
+            foreach (string item in room.items)
+                PlaceItem(item, room, view.root);
+
+        foreach (SpawnData spawn in level.spawns)
+        {
+            RoomData room = LevelLoader.FindRoom(level, spawn.room);
+            if (room == null) continue;
+            if (spawn.kind == "ankh") PlaceAnkh(room, view.root);
+            if (spawn.kind == "mummy") PlaceMummy(room, view.root);
+        }
+
+        RoomData start = level.rooms[0];
+        view.playerStart = Center(start) + new Vector3(0, 0.2f, -start.depth / 2f + 2.5f);
+        return view;
+    }
+
+    // ----- Positions -----
+
+    public static Vector3 Center(RoomData room) => new Vector3(room.gridX * CellSize, 0, room.gridZ * CellSize);
+
+    static Vector3 Direction(string direction)
+    {
+        switch (direction)
+        {
+            case "north": return Vector3.forward;
+            case "south": return Vector3.back;
+            case "east": return Vector3.right;
+            default: return Vector3.left;
+        }
+    }
+
+    static string Opposite(string direction)
+    {
+        switch (direction)
+        {
+            case "north": return "south";
+            case "south": return "north";
+            case "east": return "west";
+            default: return "east";
+        }
+    }
+
+    // Offset from the room centre for a named slot, 1.6 m in from the walls.
+    static Vector3 SlotOffset(RoomData room, string slot)
+    {
+        float x = room.width / 2f - 1.6f, z = room.depth / 2f - 1.6f;
+        switch (slot)
+        {
+            case "n": return new Vector3(0, 0, z);
+            case "s": return new Vector3(0, 0, -z);
+            case "e": return new Vector3(x, 0, 0);
+            case "w": return new Vector3(-x, 0, 0);
+            case "ne": return new Vector3(x, 0, z);
+            case "nw": return new Vector3(-x, 0, z);
+            case "se": return new Vector3(x, 0, -z);
+            case "sw": return new Vector3(-x, 0, -z);
+            default: return Vector3.zero;
+        }
+    }
+
+    // Free floor positions on a ring around the room centre, handed out in turn.
+    static Vector3 NextSpot(RoomData room)
+    {
+        spotsUsed.TryGetValue(room.id, out int index);
+        spotsUsed[room.id] = index + 1;
+        float angle = (45f + index * 97f) * Mathf.Deg2Rad;
+        float radius = 0.27f * Mathf.Min(room.width, room.depth);
+        return Center(room) + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * radius;
+    }
+
+    // Size of a box that runs "length" along the given axis.
+    static Vector3 AlongSize(Vector3 axis, float length, float across, float height)
+    {
+        return Mathf.Abs(axis.x) > 0.5f ? new Vector3(length, height, across) : new Vector3(across, height, length);
+    }
+
+    static GameObject Box(string name, Transform parent, Vector3 position, Vector3 size, Material material)
+    {
+        return Shapes.Part(PrimitiveType.Cube, name, parent, position, size, material, true);
+    }
+
+    // ----- Rooms -----
+
+    static void BuildRoom(LevelData level, RoomData room, Transform parent)
+    {
+        float w = room.width, d = room.depth, h = room.height;
+        GameObject roomObject = Shapes.Root(room.name, parent, Center(room));
+        Transform r = roomObject.transform;
+
+        // Floor and ceiling extend under and over the walls.
+        Material floor = room.lit ? Art.Sand(new Vector2(w / 4f, d / 4f)) : Art.Floor(new Vector2(w / 4f, d / 4f));
+        Box("Floor", r, new Vector3(0, -0.25f, 0), new Vector3(w + 2, 0.5f, d + 2), floor);
+        if (room.lit) BuildOpenCeiling(room, r);
+        else Box("Ceiling", r, new Vector3(0, h + 0.25f, 0), new Vector3(w + 2, 0.5f, d + 2), Art.Ceiling(new Vector2(w / 4f, d / 4f)));
+
+        // Which walls have a doorway.
+        HashSet<string> openings = new HashSet<string>();
+        foreach (ExitData exit in level.exits)
+        {
+            if (exit.from == room.id) openings.Add(exit.direction);
+            if (exit.to == room.id) openings.Add(Opposite(exit.direction));
+        }
+        foreach (string side in new[] { "north", "south", "east", "west" })
+            BuildWall(room, r, side, openings.Contains(side));
+
+        // Pillars in the larger halls, jars in empty corners.
+        if (w >= 14f)
+            foreach (Vector3 corner in new[] { new Vector3(1, 0, 1), new Vector3(-1, 0, 1), new Vector3(1, 0, -1), new Vector3(-1, 0, -1) })
+                Shapes.Pillar(r, new Vector3(corner.x * w * 0.3f, 0, corner.z * d * 0.3f), h);
+        HashSet<string> usedSlots = new HashSet<string>();
+        foreach (HotspotData hotspot in level.hotspots) if (hotspot.room == room.id) usedSlots.Add(hotspot.slot);
+        foreach (string corner in new[] { "ne", "nw", "se", "sw" })
+        {
+            if (usedSlots.Contains(corner) || (room.id.Length + corner[1]) % 2 == 0) continue;
+            Vector3 offset = SlotOffset(room, corner) * 1.1f;
+            Shapes.Jar(r, offset, 1.1f);
+            Shapes.Jar(r, offset + new Vector3(-Mathf.Sign(offset.x) * 0.8f, 0, 0), 0.8f);
+        }
+
+        // Invisible box that tells the game which room the player is in.
+        GameObject zone = Shapes.Root("Zone " + room.id, r, new Vector3(0, h / 2f, 0));
+        zone.layer = 2; // "Ignore Raycast", so the player's look ray passes through it.
+        BoxCollider trigger = zone.AddComponent<BoxCollider>();
+        trigger.isTrigger = true;
+        trigger.size = new Vector3(w, h, d);
+        zone.AddComponent<RoomZone>().roomId = room.id;
+    }
+
+    // One wall, split around a central doorway when needed, with the gold frieze on its inner face.
+    static void BuildWall(RoomData room, Transform r, string side, bool hasDoor)
+    {
+        float w = room.width, d = room.depth, h = room.height;
+        Vector3 outward = Direction(side);
+        Vector3 along = new Vector3(Mathf.Abs(outward.z), 0, Mathf.Abs(outward.x));
+        bool runsAlongX = along.x > 0.5f;
+        float innerLength = runsAlongX ? w : d;
+        float length = runsAlongX ? w + 2 * WallThickness : d;
+        float inner = runsAlongX ? d / 2f : w / 2f;
+        Vector3 center = outward * (inner + WallThickness / 2f) + Vector3.up * (h / 2f);
+
+        if (!hasDoor)
+        {
+            Box("Wall " + side, r, center, AlongSize(along, length, WallThickness, h), Art.Sandstone(new Vector2(length / 3f, h / 3f)));
+        }
+        else
+        {
+            float piece = (length - DoorWidth) / 2f;
+            Material stone = Art.Sandstone(new Vector2(piece / 3f, h / 3f));
+            Box("Wall " + side + " A", r, center - along * (DoorWidth / 2f + piece / 2f), AlongSize(along, piece, WallThickness, h), stone);
+            Box("Wall " + side + " B", r, center + along * (DoorWidth / 2f + piece / 2f), AlongSize(along, piece, WallThickness, h), stone);
+            float lintel = h - DoorHeight;
+            Vector3 lintelCenter = outward * (inner + WallThickness / 2f) + Vector3.up * (DoorHeight + lintel / 2f);
+            Box("Lintel " + side, r, lintelCenter, AlongSize(along, DoorWidth, WallThickness, lintel), Art.Sandstone(new Vector2(1, lintel / 3f)));
+            // Gold trim over the doorway.
+            Vector3 trim = outward * (inner - 0.05f) + Vector3.up * (DoorHeight + 0.15f);
+            Shapes.Part(PrimitiveType.Cube, "Door trim", r, trim, AlongSize(along, DoorWidth + 0.6f, 0.15f, 0.3f), Art.Gold());
+        }
+
+        // Frieze band using this room's gold relief illustration (3:1 image).
+        float bandHeight = 1.2f;
+        float bandY = Mathf.Min(h - 0.9f, 4.4f);
+        Vector3 bandCenter = outward * (inner - 0.03f) + Vector3.up * bandY;
+        Shapes.Part(PrimitiveType.Cube, "Frieze " + side, r, bandCenter, AlongSize(along, innerLength, 0.04f, bandHeight),
+                    Art.Frieze(room.art, innerLength / (bandHeight * 3f)));
+        Shapes.Part(PrimitiveType.Cube, "Trim high " + side, r, bandCenter + Vector3.up * (bandHeight / 2f + 0.06f), AlongSize(along, innerLength, 0.08f, 0.12f), Art.Gold());
+        Shapes.Part(PrimitiveType.Cube, "Trim low " + side, r, bandCenter - Vector3.up * (bandHeight / 2f + 0.06f), AlongSize(along, innerLength, 0.08f, 0.12f), Art.Gold());
+    }
+
+    // The threshold has a broken seal overhead: daylight falls through a square opening.
+    static void BuildOpenCeiling(RoomData room, Transform r)
+    {
+        float w = room.width + 2, d = room.depth + 2, h = room.height, hole = 4f;
+        Material ceiling = Art.Ceiling(new Vector2(w / 4f, d / 8f));
+        float strip = (d - hole) / 2f;
+        Box("Ceiling N", r, new Vector3(0, h + 0.25f, hole / 2f + strip / 2f), new Vector3(w, 0.5f, strip), ceiling);
+        Box("Ceiling S", r, new Vector3(0, h + 0.25f, -hole / 2f - strip / 2f), new Vector3(w, 0.5f, strip), ceiling);
+        float side = (w - hole) / 2f;
+        Box("Ceiling E", r, new Vector3(hole / 2f + side / 2f, h + 0.25f, 0), new Vector3(side, 0.5f, hole), ceiling);
+        Box("Ceiling W", r, new Vector3(-hole / 2f - side / 2f, h + 0.25f, 0), new Vector3(side, 0.5f, hole), ceiling);
+        // A bright patch of sky above the opening.
+        Shapes.Part(PrimitiveType.Cube, "Sky", r, new Vector3(0, h + 4f, 0), new Vector3(8, 0.1f, 8), Art.Glow(new Color(1f, 0.92f, 0.75f), 2.5f));
+
+        GameObject sun = Shapes.Root("Sunlight", r, new Vector3(0, h + 3f, 0));
+        sun.transform.localEulerAngles = new Vector3(90, 0, 0);
+        Light light = sun.AddComponent<Light>();
+        light.type = LightType.Spot;
+        light.spotAngle = 95f;
+        light.range = h + 12f;
+        light.intensity = 60f;
+        light.color = new Color(1f, 0.88f, 0.68f);
+        light.shadows = LightShadows.Soft;
+    }
+
+    // ----- Corridors -----
+
+    static void BuildCorridor(LevelData level, ExitData exit, Transform parent)
+    {
+        RoomData a = LevelLoader.FindRoom(level, exit.from);
+        RoomData b = LevelLoader.FindRoom(level, exit.to);
+        if (a == null || b == null) return;
+
+        Vector3 dir = Direction(exit.direction);
+        bool runsAlongX = Mathf.Abs(dir.x) > 0.5f;
+        float halfA = (runsAlongX ? a.width : a.depth) / 2f + WallThickness;
+        float halfB = (runsAlongX ? b.width : b.depth) / 2f + WallThickness;
+        Vector3 start = Center(a) + dir * halfA;
+        Vector3 end = Center(b) - dir * halfB;
+        float length = Vector3.Dot(end - start, dir);
+        Vector3 mid = (start + end) / 2f;
+        Vector3 across = new Vector3(Mathf.Abs(dir.z), 0, Mathf.Abs(dir.x));
+
+        GameObject corridor = Shapes.Root("Corridor " + exit.from + " to " + exit.to, parent, mid);
+        Transform c = corridor.transform;
+        bool chasm = exit.block == "chasm";
+        float gap = 4f;
+
+        // Floor (split around the shaft if there is one).
+        Material floor = Art.Floor(new Vector2(1, length / 4f));
+        if (!chasm)
+        {
+            Box("Floor", c, new Vector3(0, -0.25f, 0), AlongSize(dir, length, DoorWidth + 2, 0.5f), floor);
+        }
+        else
+        {
+            float piece = (length - gap) / 2f;
+            Box("Floor A", c, -dir * (gap / 2f + piece / 2f) + Vector3.down * 0.25f, AlongSize(dir, piece, DoorWidth + 2, 0.5f), floor);
+            Box("Floor B", c, dir * (gap / 2f + piece / 2f) + Vector3.down * 0.25f, AlongSize(dir, piece, DoorWidth + 2, 0.5f), floor);
+            Box("Shaft bottom", c, new Vector3(0, -10f, 0), AlongSize(dir, gap, DoorWidth, 0.5f), Art.Basalt());
+            Material dark = Art.DarkStone();
+            Box("Shaft wall A", c, across * (DoorWidth / 2f + 0.5f) + Vector3.down * 5f, AlongSize(dir, gap, 1f, 10f), dark);
+            Box("Shaft wall B", c, -across * (DoorWidth / 2f + 0.5f) + Vector3.down * 5f, AlongSize(dir, gap, 1f, 10f), dark);
+            Box("Shaft end A", c, -dir * (gap / 2f + 0.25f) + Vector3.down * 5.25f, AlongSize(dir, 0.5f, DoorWidth, 9.5f), dark);
+            Box("Shaft end B", c, dir * (gap / 2f + 0.25f) + Vector3.down * 5.25f, AlongSize(dir, 0.5f, DoorWidth, 9.5f), dark);
+        }
+        Box("Ceiling", c, new Vector3(0, DoorHeight + 0.25f, 0), AlongSize(dir, length, DoorWidth + 2, 0.5f), Art.Ceiling(new Vector2(1, length / 4f)));
+        Material walls = Art.Sandstone(new Vector2(length / 3f, DoorHeight / 3f));
+        Box("Wall A", c, across * (DoorWidth / 2f + 0.5f) + Vector3.up * (DoorHeight / 2f), AlongSize(dir, length, 1f, DoorHeight), walls);
+        Box("Wall B", c, -across * (DoorWidth / 2f + 0.5f) + Vector3.up * (DoorHeight / 2f), AlongSize(dir, length, 1f, DoorHeight), walls);
+
+        if (string.IsNullOrEmpty(exit.requiresFlag)) return;
+
+        // Sealed passages.
+        if (exit.block == "door")
+        {
+            GameObject door = Shapes.Root("Sealed door", c, Vector3.zero);
+            BoxCollider collider = door.AddComponent<BoxCollider>();
+            collider.center = new Vector3(0, DoorHeight / 2f, 0);
+            collider.size = AlongSize(dir, 0.6f, DoorWidth, DoorHeight);
+            Shapes.Part(PrimitiveType.Cube, "Slab", door.transform, new Vector3(0, DoorHeight / 2f, 0), AlongSize(dir, 0.6f, DoorWidth, DoorHeight), Art.Sandstone(new Vector2(1, 1)));
+            Shapes.Part(PrimitiveType.Cube, "Seal", door.transform, new Vector3(0, DoorHeight * 0.55f, 0), AlongSize(dir, 0.7f, 0.9f, 0.9f), Art.Gold());
+            AddSealed(door, "Sealed door", exit.blockedText);
+            FlagReactor reactor = door.AddComponent<FlagReactor>();
+            reactor.flag = exit.requiresFlag;
+            reactor.effect = FlagEffect.Sink;
+            reactor.sinkDepth = DoorHeight + 0.3f;
+        }
+        else if (exit.block == "chasm")
+        {
+            GameObject barrier = Shapes.Root("Shaft barrier", c, Vector3.zero);
+            BoxCollider collider = barrier.AddComponent<BoxCollider>();
+            collider.center = new Vector3(0, DoorHeight / 2f - 2f, 0);
+            collider.size = AlongSize(dir, gap, DoorWidth, DoorHeight + 4f);
+            AddSealed(barrier, "Deep shaft", exit.blockedText);
+            FlagReactor open = barrier.AddComponent<FlagReactor>();
+            open.flag = exit.requiresFlag;
+            open.effect = FlagEffect.Disappear;
+
+            GameObject bridge = Shapes.Root("Rope bridge", c, Vector3.zero);
+            for (float s = -gap / 2f - 0.3f; s <= gap / 2f + 0.3f; s += 0.5f)
+                Shapes.Part(PrimitiveType.Cube, "Plank", bridge.transform, dir * s + Vector3.down * 0.06f, AlongSize(dir, 0.45f, DoorWidth - 0.6f, 0.1f), Art.Wood(), true);
+            Shapes.Part(PrimitiveType.Cube, "Rope A", bridge.transform, across * (DoorWidth / 2f - 0.3f) + Vector3.up * 0.9f, AlongSize(dir, gap + 0.8f, 0.05f, 0.05f), Art.Rope());
+            Shapes.Part(PrimitiveType.Cube, "Rope B", bridge.transform, -across * (DoorWidth / 2f - 0.3f) + Vector3.up * 0.9f, AlongSize(dir, gap + 0.8f, 0.05f, 0.05f), Art.Rope());
+            FlagReactor appear = bridge.AddComponent<FlagReactor>();
+            appear.flag = exit.requiresFlag;
+            appear.effect = FlagEffect.Appear;
+            appear.SetVisible(false);
+        }
+        else
+        {
+            // An unseen barrier: something in the room (the ibis) keeps the player out.
+            GameObject barrier = Shapes.Root("Guarded arch", c, -dir * (length / 2f - 0.3f));
+            BoxCollider collider = barrier.AddComponent<BoxCollider>();
+            collider.center = new Vector3(0, DoorHeight / 2f, 0);
+            collider.size = AlongSize(dir, 0.5f, DoorWidth, DoorHeight);
+            AddSealed(barrier, "Guarded arch", exit.blockedText);
+            FlagReactor open = barrier.AddComponent<FlagReactor>();
+            open.flag = exit.requiresFlag;
+            open.effect = FlagEffect.Disappear;
+        }
+    }
+
+    static void AddSealed(GameObject target, string label, string message)
+    {
+        Interactable info = target.AddComponent<Interactable>();
+        info.kind = InteractKind.Sealed;
+        info.label = label;
+        info.message = string.IsNullOrEmpty(message) ? "The way is sealed. Examine the mechanism and the objects around you." : message;
+    }
+
+    // ----- Hotspots -----
+
+    static void BuildHotspot(LevelData level, HotspotData hotspot, LevelView view)
+    {
+        RoomData room = LevelLoader.FindRoom(level, hotspot.room);
+        if (room == null) return;
+        Vector3 offset = SlotOffset(room, hotspot.slot);
+        GameObject root = Shapes.Root("Hotspot " + hotspot.id, view.root, Center(room) + offset);
+        if (offset.sqrMagnitude > 0.01f) root.transform.rotation = Quaternion.LookRotation(-new Vector3(offset.x, 0, offset.z));
+        Transform t = root.transform;
+
+        Interactable use = root.AddComponent<Interactable>();
+        use.kind = InteractKind.Hotspot;
+        use.hotspotId = hotspot.id;
+        use.label = hotspot.label;
+        BoxCollider collider = root.AddComponent<BoxCollider>();
+
+        // Flag set by the first puzzle at this hotspot; used for visual changes.
+        string flag = "";
+        foreach (PuzzleData puzzle in level.puzzles)
+            if (puzzle.hotspot == hotspot.id) flag = puzzle.flag;
+
+        switch (hotspot.kind)
+        {
+            case "altar":
+                Shapes.Part(PrimitiveType.Cube, "Block", t, new Vector3(0, 0.5f, 0), new Vector3(2.6f, 1f, 1.2f), Art.Stone());
+                Shapes.Part(PrimitiveType.Cube, "Top", t, new Vector3(0, 1.03f, 0), new Vector3(2.7f, 0.08f, 1.3f), Art.Gold());
+                Shapes.Part(PrimitiveType.Cube, "Front", t, new Vector3(0, 0.55f, 0.61f), new Vector3(2.4f, 0.8f, 0.02f), Art.Frieze(room.art, 1));
+                view.altarSlots = Shapes.Root("Slots", t, new Vector3(0, 1.08f, 0)).transform;
+                collider.center = new Vector3(0, 0.6f, 0);
+                collider.size = new Vector3(2.7f, 1.2f, 1.3f);
+                break;
+
+            case "basin":
+            {
+                GameObject bowl = Shapes.Root("Bowl", t, Vector3.zero);
+                Shapes.Part(PrimitiveType.Cylinder, "Chain", bowl.transform, new Vector3(0, 3.5f, 0), new Vector3(0.06f, 2f, 0.06f), Art.Bronze());
+                Shapes.Part(PrimitiveType.Cylinder, "Basin", bowl.transform, new Vector3(0, 1.4f, 0), new Vector3(1.5f, 0.2f, 1.5f), Art.Stone());
+                GameObject water = Shapes.Part(PrimitiveType.Cylinder, "Water", bowl.transform, new Vector3(0, 1.62f, 0), new Vector3(1.3f, 0.02f, 1.3f), Art.Water());
+                Hide(water, flag);
+                FlagReactor sink = bowl.AddComponent<FlagReactor>();
+                sink.flag = flag;
+                sink.effect = FlagEffect.MoveTo;
+                sink.target = bowl.transform.position + Vector3.down * 0.7f;
+                sink.speed = 0.4f;
+                Shapes.Part(PrimitiveType.Cube, "Counterweight", t, new Vector3(1.4f, 2.2f, -0.4f), new Vector3(0.6f, 0.8f, 0.6f), Art.DarkStone());
+                Shapes.Part(PrimitiveType.Cylinder, "Weight chain", t, new Vector3(1.4f, 4.1f, -0.4f), new Vector3(0.05f, 1.5f, 0.05f), Art.Bronze());
+                collider.center = new Vector3(0, 1f, 0);
+                collider.size = new Vector3(1.6f, 2f, 1.6f);
+                break;
+            }
+
+            case "cistern":
+                Shapes.Part(PrimitiveType.Cylinder, "Rim", t, new Vector3(0, 0.25f, 0), new Vector3(3f, 0.25f, 3f), Art.Stone());
+                Shapes.Part(PrimitiveType.Cylinder, "Water", t, new Vector3(0, 0.5f, 0), new Vector3(2.7f, 0.02f, 2.7f), Art.Water());
+                Shapes.Part(PrimitiveType.Cube, "Plinth", t, new Vector3(0, 0.6f, -1.3f), new Vector3(1f, 1.2f, 0.6f), Art.Stone());
+                GameObject carving = Shapes.Root("Ibis carving", t, new Vector3(0, 1.2f, -1.3f));
+                Shapes.Ibis(carving.transform, 1.4f, Art.Sandstone(Vector2.one));
+                collider.center = new Vector3(0, 0.5f, 0);
+                collider.size = new Vector3(3f, 1f, 3f);
+                break;
+
+            case "ibis":
+            {
+                Shapes.Ibis(t, 1.9f, Art.White());
+                FlagReactor move = root.AddComponent<FlagReactor>();
+                move.flag = flag;
+                move.effect = FlagEffect.MoveTo;
+                move.target = Center(room) + SlotOffset(room, "ne") + new Vector3(-0.5f, 0, -0.5f);
+                move.speed = 1f;
+                GameObject bowl = Shapes.Root("Feeding bowl", view.root, Center(room) + offset + new Vector3(-1.4f, 0, -0.4f));
+                Shapes.Part(PrimitiveType.Cylinder, "Bowl", bowl.transform, new Vector3(0, 0.12f, 0), new Vector3(0.7f, 0.12f, 0.7f), Art.Stone());
+                GameObject grain = Shapes.Part(PrimitiveType.Sphere, "Grain", bowl.transform, new Vector3(0, 0.22f, 0), new Vector3(0.55f, 0.12f, 0.55f), Art.Grain());
+                Hide(grain, flag);
+                collider.center = new Vector3(0, 0.8f, 0);
+                collider.size = new Vector3(0.9f, 1.6f, 1.2f);
+                break;
+            }
+
+            case "ring":
+            {
+                Shapes.Part(PrimitiveType.Cube, "Post", t, new Vector3(0, 0.8f, 0), new Vector3(0.4f, 1.6f, 0.4f), Art.Stone());
+                Shapes.Part(PrimitiveType.Cylinder, "Ring", t, new Vector3(0, 1.4f, 0.25f), new Vector3(0.45f, 0.03f, 0.45f), Art.Bronze(), false, new Vector3(90, 0, 0));
+                GameObject coil = Shapes.Root("Tied rope", t, new Vector3(0, 0, 0.5f));
+                for (int i = 0; i < 4; i++)
+                    Shapes.Part(PrimitiveType.Cylinder, "Coil", coil.transform, new Vector3(0, 0.03f + i * 0.05f, 0), new Vector3(0.5f, 0.025f, 0.5f), Art.Rope());
+                Shapes.Part(PrimitiveType.Cylinder, "Line", coil.transform, new Vector3(0, 0.8f, -0.12f), new Vector3(0.04f, 0.65f, 0.04f), Art.Rope(), false, new Vector3(-20, 0, 0));
+                Hide(coil, flag);
+                collider.center = new Vector3(0, 0.9f, 0);
+                collider.size = new Vector3(0.8f, 1.8f, 0.8f);
+                break;
+            }
+
+            case "tablet":
+                Shapes.Part(PrimitiveType.Cube, "Slab", t, new Vector3(0, 1.1f, 0), new Vector3(2f, 1.8f, 0.3f), Art.DarkStone());
+                Shapes.Part(PrimitiveType.Cube, "Inscription", t, new Vector3(0, 1.1f, 0.16f), new Vector3(1.8f, 0.6f, 0.02f), Art.Frieze(room.art, 1));
+                Shapes.Part(PrimitiveType.Cube, "Cap", t, new Vector3(0, 2.05f, 0), new Vector3(2.2f, 0.12f, 0.4f), Art.Gold());
+                Shapes.Part(PrimitiveType.Cube, "Foot", t, new Vector3(0, 0.1f, 0), new Vector3(2.4f, 0.2f, 0.6f), Art.Stone());
+                collider.center = new Vector3(0, 1.1f, 0);
+                collider.size = new Vector3(2.2f, 2.2f, 0.6f);
+                break;
+
+            case "gate":
+                // Light beyond the gate, hidden until the leaves slide apart.
+                Shapes.Part(PrimitiveType.Cube, "Light beyond", t, new Vector3(0, 2.8f, -1.75f), new Vector3(3.8f, 5.4f, 0.1f), Art.Glow(new Color(1f, 0.85f, 0.55f), 3f));
+                view.gateLeft = GateLeaf("Gate left", t, new Vector3(-1f, 0, -1.5f), room.art);
+                view.gateRight = GateLeaf("Gate right", t, new Vector3(1f, 0, -1.5f), room.art);
+                Shapes.Part(PrimitiveType.Cube, "Gate lintel", t, new Vector3(0, 5.85f, -1.5f), new Vector3(4.8f, 0.5f, 0.6f), Art.Gold());
+                for (int i = 0; i < 3; i++)
+                {
+                    Vector3 spot = new Vector3(-1.6f + i * 1.6f, 0, 1.2f);
+                    Shapes.Part(PrimitiveType.Cylinder, "Hollow " + i, t, spot + new Vector3(0, 0.45f, 0), new Vector3(0.6f, 0.45f, 0.6f), Art.Stone(), true);
+                    GameObject glow = Shapes.Part(PrimitiveType.Sphere, "Hollow light " + i, t, spot + new Vector3(0, 1f, 0), new Vector3(0.3f, 0.3f, 0.3f), Art.Glow(new Color(1f, 0.75f, 0.3f), 4f));
+                    glow.SetActive(false);
+                    view.gateLights.Add(glow);
+                }
+                Shapes.Brazier(t, new Vector3(-2.6f, 0, 0.3f), 12f);
+                Shapes.Brazier(t, new Vector3(2.6f, 0, 0.3f), 12f);
+                collider.center = new Vector3(0, 2.8f, -1.5f);
+                collider.size = new Vector3(4.4f, 5.6f, 0.6f);
+                break;
+        }
+    }
+
+    // One leaf of the buried gate: dark stone with a gold relief band.
+    static Transform GateLeaf(string name, Transform parent, Vector3 position, string art)
+    {
+        GameObject leaf = Shapes.Root(name, parent, position);
+        Shapes.Part(PrimitiveType.Cube, "Slab", leaf.transform, new Vector3(0, 2.8f, 0), new Vector3(2f, 5.6f, 0.4f), Art.DarkStone());
+        Shapes.Part(PrimitiveType.Cube, "Relief", leaf.transform, new Vector3(0, 3.4f, 0.21f), new Vector3(1.8f, 0.6f, 0.02f), Art.Frieze(art, 1));
+        Shapes.Part(PrimitiveType.Cube, "Band", leaf.transform, new Vector3(0, 1.4f, 0.21f), new Vector3(1.8f, 0.1f, 0.02f), Art.Gold());
+        Shapes.Part(PrimitiveType.Cube, "Band", leaf.transform, new Vector3(0, 4.4f, 0.21f), new Vector3(1.8f, 0.1f, 0.02f), Art.Gold());
+        return leaf.transform;
+    }
+
+    // Hides an object until a flag is set.
+    static void Hide(GameObject target, string flag)
+    {
+        FlagReactor reactor = target.AddComponent<FlagReactor>();
+        reactor.flag = flag;
+        reactor.effect = FlagEffect.Appear;
+        reactor.SetVisible(false);
+    }
+
+    // ----- Items, ankhs and Mummies -----
+
+    static bool IsRelic(string item, LevelData level) => System.Array.IndexOf(level.relics, item) >= 0;
+
+    public static GameObject PlaceItem(string item, RoomData room, Transform parent)
+    {
+        GameObject root = Shapes.Root("Item " + item, parent, NextSpot(room));
+        Shapes.Part(PrimitiveType.Cylinder, "Plinth", root.transform, new Vector3(0, 0.25f, 0), new Vector3(0.6f, 0.25f, 0.6f), Art.Stone());
+        GameObject model = Shapes.ItemModel(item, root.transform);
+        model.transform.localPosition = new Vector3(0, 0.5f, 0);
+        model.AddComponent<Hover>();
+
+        Interactable pickup = root.AddComponent<Interactable>();
+        pickup.kind = InteractKind.Item;
+        pickup.itemName = item;
+        pickup.label = Capitalise(item);
+        BoxCollider collider = root.AddComponent<BoxCollider>();
+        collider.center = new Vector3(0, 0.6f, 0);
+        collider.size = new Vector3(0.7f, 1.2f, 0.7f);
+
+        // A faint golden glow helps the player spot relics in the dark.
+        if (GameController.Instance != null && IsRelic(item, GameController.Instance.Level))
+            AddGlow(root.transform, new Color(1f, 0.75f, 0.35f), 3f);
+        return root;
+    }
+
+    static void PlaceAnkh(RoomData room, Transform parent) => PlaceAnkhAt(NextSpot(room), parent);
+
+    public static void PlaceAnkhAt(Vector3 position, Transform parent)
+    {
+        GameObject root = Shapes.Root("Ankh", parent, position);
+        GameObject model = Shapes.Root("Model", root.transform, new Vector3(0, 0.3f, 0));
+        Shapes.Ankh(model.transform, 0.7f);
+        model.AddComponent<Hover>();
+        Interactable pickup = root.AddComponent<Interactable>();
+        pickup.kind = InteractKind.Ankh;
+        pickup.label = "Healing ankh";
+        SphereCollider collider = root.AddComponent<SphereCollider>();
+        collider.center = new Vector3(0, 0.7f, 0);
+        collider.radius = 0.5f;
+        AddGlow(root.transform, new Color(1f, 0.8f, 0.4f), 2.5f);
+    }
+
+    static void PlaceMummy(RoomData room, Transform parent)
+    {
+        Vector3 spot = NextSpot(room);
+        Vector3 toCenter = (Center(room) - spot).normalized;
+        Shapes.Sarcophagus(parent, spot, Quaternion.LookRotation(toCenter).eulerAngles.y);
+        Vector3 side = Vector3.Cross(Vector3.up, toCenter) * 1.3f;
+        Mummy.Spawn(spot + side + toCenter * 0.8f, parent, room.id);
+    }
+
+    static void AddGlow(Transform parent, Color color, float range)
+    {
+        GameObject glow = Shapes.Root("Glow", parent, new Vector3(0, 1f, 0));
+        Light light = glow.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = color;
+        light.range = range;
+        light.intensity = 3f;
+        light.shadows = LightShadows.None;
+    }
+
+    public static string Capitalise(string text) =>
+        string.IsNullOrEmpty(text) ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
+}

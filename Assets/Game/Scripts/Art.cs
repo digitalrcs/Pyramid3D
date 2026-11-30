@@ -1,0 +1,276 @@
+// Art.cs
+// Creates every material the game uses. Textures are painted in code
+// (sandstone blocks, flagstones, starry ceilings, mummy bandages) so the
+// game runs without any downloaded art. The gold relief friezes reuse the
+// room illustrations from the original text game.
+//
+// All materials are copies of Resources/Materials/BaseLit, a URP Lit
+// material created by the editor setup script. Copying a saved material
+// keeps the shader included in Windows builds.
+
+using System.Collections.Generic;
+using UnityEngine;
+
+public static class Art
+{
+    static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
+    static readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
+    static readonly Dictionary<Material, Material> heldCache = new Dictionary<Material, Material>();
+    static Material baseMaterial;
+
+    // ----- Public material helpers -----
+
+    public static Material Sandstone(Vector2 tiling) => Textured("sandstone", SandstoneTexture, tiling, 0.15f);
+    public static Material Floor(Vector2 tiling) => Textured("floor", FloorTexture, tiling, 0.25f);
+    public static Material Sand(Vector2 tiling) => Textured("sand", SandTexture, tiling, 0.05f);
+    public static Material Ceiling(Vector2 tiling) => Textured("ceiling", CeilingTexture, tiling, 0.1f);
+    public static Material Bandage() => Textured("bandage", BandageTexture, Vector2.one, 0.05f);
+
+    public static Material Gold() => Plain("gold", new Color(0.95f, 0.72f, 0.25f), 1f, 0.7f);
+    public static Material Bronze() => Plain("bronze", new Color(0.62f, 0.38f, 0.18f), 1f, 0.55f);
+    public static Material Stone() => Plain("stone", new Color(0.45f, 0.40f, 0.34f), 0f, 0.2f);
+    public static Material DarkStone() => Plain("darkstone", new Color(0.16f, 0.14f, 0.13f), 0f, 0.35f);
+    public static Material Basalt() => Plain("basalt", new Color(0.07f, 0.07f, 0.08f), 0f, 0.6f);
+    public static Material Wood() => Plain("wood", new Color(0.36f, 0.22f, 0.12f), 0f, 0.2f);
+    public static Material Rope() => Plain("rope", new Color(0.58f, 0.45f, 0.26f), 0f, 0.05f);
+    public static Material Ivory() => Plain("ivory", new Color(0.93f, 0.89f, 0.80f), 0f, 0.5f);
+    public static Material White() => Plain("white", new Color(0.92f, 0.92f, 0.90f), 0f, 0.3f);
+    public static Material Black() => Plain("black", new Color(0.03f, 0.03f, 0.03f), 0f, 0.4f);
+    public static Material Grain() => Plain("grain", new Color(0.72f, 0.60f, 0.33f), 0f, 0.05f);
+    public static Material Glass() => Plain("glass", new Color(0.30f, 0.55f, 0.45f), 0f, 0.9f);
+    public static Material Water() => Plain("water", new Color(0.05f, 0.18f, 0.22f), 0.2f, 0.95f);
+    public static Material Lapis() => Plain("lapis", new Color(0.10f, 0.22f, 0.60f), 0f, 0.7f);
+
+    public static Material Glow(Color color, float strength)
+    {
+        string key = "glow" + color + strength;
+        if (cache.TryGetValue(key, out Material found)) return found;
+        Material material = NewMaterial();
+        material.SetColor("_BaseColor", color);
+        material.SetColor("_EmissionColor", color * strength);
+        cache[key] = material;
+        return material;
+    }
+
+    // A wall band showing one of the original gold relief illustrations.
+    // "tiles" is how many copies of the image repeat along the band.
+    public static Material Frieze(string artName, float tiles = 1f)
+    {
+        float rounded = Mathf.Max(1, Mathf.Round(tiles));
+        string key = "frieze" + artName + rounded;
+        if (cache.TryGetValue(key, out Material found)) return found;
+        Texture2D image = Resources.Load<Texture2D>("RoomArt/" + artName);
+        Material material = NewMaterial();
+        if (image != null)
+        {
+            image.filterMode = FilterMode.Point;
+            image.wrapMode = TextureWrapMode.Repeat;
+            material.SetTexture("_BaseMap", image);
+            material.SetTexture("_EmissionMap", image);
+            material.SetTextureScale("_BaseMap", new Vector2(rounded, 1));
+        }
+        material.SetColor("_BaseColor", Color.white);
+        material.SetColor("_EmissionColor", new Color(0.30f, 0.24f, 0.10f));
+        material.SetFloat("_Smoothness", 0.45f);
+        cache[key] = material;
+        return material;
+    }
+
+    // A self-lit copy of a material for objects held right in front of the camera.
+    // Base colour is black so lights add nothing; the colour comes from emission.
+    public static Material Held(Material source)
+    {
+        if (heldCache.TryGetValue(source, out Material found)) return found;
+        Material material = new Material(source);
+        Color glow = source.GetColor("_EmissionColor");
+        material.SetColor("_EmissionColor", glow + source.GetColor("_BaseColor") * 0.35f);
+        material.SetColor("_BaseColor", Color.black);
+        material.SetFloat("_Metallic", 0f);
+        material.SetFloat("_Smoothness", 0.1f);
+        heldCache[source] = material;
+        return material;
+    }
+
+    // ----- Internal helpers -----
+
+    static Material NewMaterial()
+    {
+        if (baseMaterial == null)
+        {
+            baseMaterial = Resources.Load<Material>("Materials/BaseLit");
+            if (baseMaterial == null) baseMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        }
+        Material material = new Material(baseMaterial);
+        material.EnableKeyword("_EMISSION");
+        material.SetColor("_EmissionColor", Color.black);
+        material.SetFloat("_Metallic", 0f);
+        material.SetFloat("_Smoothness", 0.2f);
+        return material;
+    }
+
+    static Material Plain(string key, Color color, float metallic, float smoothness)
+    {
+        if (cache.TryGetValue(key, out Material found)) return found;
+        Material material = NewMaterial();
+        material.SetColor("_BaseColor", color);
+        material.SetFloat("_Metallic", metallic);
+        material.SetFloat("_Smoothness", smoothness);
+        cache[key] = material;
+        return material;
+    }
+
+    static Material Textured(string name, System.Func<Texture2D> painter, Vector2 tiling, float smoothness)
+    {
+        // Round the tiling so walls of similar size share one material.
+        Vector2 rounded = new Vector2(Mathf.Max(1, Mathf.Round(tiling.x)), Mathf.Max(1, Mathf.Round(tiling.y)));
+        string key = name + rounded;
+        if (cache.TryGetValue(key, out Material found)) return found;
+        if (!textures.TryGetValue(name, out Texture2D texture))
+        {
+            texture = painter();
+            textures[name] = texture;
+        }
+        Material material = NewMaterial();
+        material.SetTexture("_BaseMap", texture);
+        material.SetTextureScale("_BaseMap", rounded);
+        material.SetColor("_BaseColor", Color.white);
+        material.SetFloat("_Smoothness", smoothness);
+        cache[key] = material;
+        return material;
+    }
+
+    static Texture2D NewTexture(int size)
+    {
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, true);
+        texture.wrapMode = TextureWrapMode.Repeat;
+        texture.filterMode = FilterMode.Bilinear;
+        texture.anisoLevel = 4;
+        return texture;
+    }
+
+    // Layered Perlin noise between 0 and 1, tiling every "size" pixels.
+    static float Noise(int x, int y, int size, float scale, float seed)
+    {
+        float u = (float)x / size, v = (float)y / size;
+        float a = Mathf.PerlinNoise(seed + u * scale, seed + v * scale);
+        float b = Mathf.PerlinNoise(seed + 50 + u * scale * 4, seed + 50 + v * scale * 4);
+        return a * 0.7f + b * 0.3f;
+    }
+
+    // Sandstone wall: courses of blocks with darker mortar and the odd carved mark.
+    static Texture2D SandstoneTexture()
+    {
+        const int size = 256, rowHeight = 64, blockWidth = 128;
+        Texture2D texture = NewTexture(size);
+        Color baseColor = new Color(0.78f, 0.63f, 0.42f);
+        System.Random random = new System.Random(7);
+        float[] blockShade = new float[16];
+        for (int i = 0; i < blockShade.Length; i++) blockShade[i] = 0.85f + (float)random.NextDouble() * 0.2f;
+
+        for (int y = 0; y < size; y++)
+        {
+            int row = y / rowHeight;
+            int offset = (row % 2) * (blockWidth / 2);
+            for (int x = 0; x < size; x++)
+            {
+                int column = ((x + offset) % size) / blockWidth;
+                int localX = (x + offset) % blockWidth;
+                int localY = y % rowHeight;
+                bool mortar = localX < 3 || localY < 3;
+                float grain = Noise(x, y, size, 8f, 3.1f);
+                float shade = blockShade[(row * 2 + column) % blockShade.Length] * (0.8f + grain * 0.35f);
+                // Shallow carved lines, a hint of hieroglyph rows.
+                bool carved = row % 2 == 0 && localY > 24 && localY < 40 && (localX / 10) % 3 == 1 && (localX % 10) < 6;
+                if (carved) shade *= 0.78f;
+                Color color = mortar ? baseColor * 0.45f : baseColor * shade;
+                color.a = 1f;
+                texture.SetPixel(x, y, color);
+            }
+        }
+        texture.Apply();
+        return texture;
+    }
+
+    // Floor: large worn flagstones.
+    static Texture2D FloorTexture()
+    {
+        const int size = 256, tile = 128;
+        Texture2D texture = NewTexture(size);
+        Color baseColor = new Color(0.55f, 0.46f, 0.34f);
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                bool joint = x % tile < 3 || y % tile < 3;
+                float wear = Noise(x, y, size, 6f, 9.4f);
+                float tileShade = 0.9f + 0.1f * Mathf.Sin((x / tile) * 2.1f + (y / tile) * 1.3f);
+                Color color = joint ? baseColor * 0.4f : baseColor * tileShade * (0.75f + wear * 0.4f);
+                color.a = 1f;
+                texture.SetPixel(x, y, color);
+            }
+        texture.Apply();
+        return texture;
+    }
+
+    // Wind-blown sand for the threshold.
+    static Texture2D SandTexture()
+    {
+        const int size = 256;
+        Texture2D texture = NewTexture(size);
+        Color baseColor = new Color(0.86f, 0.72f, 0.48f);
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float ripple = Mathf.Sin((x + Noise(x, y, size, 3f, 1f) * 60f) * 0.25f) * 0.04f;
+                float grain = Noise(x, y, size, 20f, 4f);
+                Color color = baseColor * (0.85f + grain * 0.2f + ripple);
+                color.a = 1f;
+                texture.SetPixel(x, y, color);
+            }
+        texture.Apply();
+        return texture;
+    }
+
+    // Tomb ceiling: deep blue with painted gold stars, as in real Egyptian burial chambers.
+    static Texture2D CeilingTexture()
+    {
+        const int size = 256, cell = 32;
+        Texture2D texture = NewTexture(size);
+        Color sky = new Color(0.06f, 0.09f, 0.22f);
+        Color star = new Color(0.85f, 0.68f, 0.28f);
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int cx = x % cell - cell / 2, cy = y % cell - cell / 2;
+                if ((y / cell) % 2 == 1) cx = (x + cell / 2) % cell - cell / 2;
+                // A five-armed star shape made from two crossing bars.
+                bool isStar = (Mathf.Abs(cx) < 2 && Mathf.Abs(cy) < 7) || (Mathf.Abs(cy) < 2 && Mathf.Abs(cx) < 7)
+                              || (Mathf.Abs(cx - cy) < 2 && Mathf.Abs(cx) < 5) || (Mathf.Abs(cx + cy) < 2 && Mathf.Abs(cx) < 5);
+                float shade = 0.8f + Noise(x, y, size, 5f, 2f) * 0.4f;
+                Color color = isStar ? star * shade : sky * shade;
+                color.a = 1f;
+                texture.SetPixel(x, y, color);
+            }
+        texture.Apply();
+        return texture;
+    }
+
+    // Mummy wrappings: slanted, overlapping linen strips with grime.
+    static Texture2D BandageTexture()
+    {
+        const int size = 128;
+        Texture2D texture = NewTexture(size);
+        Color linen = new Color(0.74f, 0.68f, 0.55f);
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float band = ((y + x * 0.35f) % 16f) / 16f;
+                float edge = band < 0.12f ? 0.6f : 1f;
+                float dirt = Noise(x, y, size, 7f, 5.5f);
+                Color color = linen * edge * (0.65f + dirt * 0.45f);
+                color.a = 1f;
+                texture.SetPixel(x, y, color);
+            }
+        texture.Apply();
+        return texture;
+    }
+}

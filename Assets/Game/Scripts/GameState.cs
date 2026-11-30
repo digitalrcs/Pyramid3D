@@ -1,0 +1,41 @@
+// GameState.cs
+// Everything that describes the player's progress. Kept as plain data so
+// it can be saved to a file later (Phase 4).
+
+using System;
+using System.Collections.Generic;
+
+[Serializable]
+public class GameState
+{
+    public int level = 1;
+    public string room = "camp";
+    public float health = 100f;
+    public float maxHealth = 100f;
+    public bool lampOn;
+    public List<string> inventory = new List<string>();
+    public List<string> banked = new List<string>();     // Relics laid on the threshold altar.
+    public HashSet<string> flags = new HashSet<string>(); // Solved puzzles and opened passages.
+    public List<string> journal = new List<string>();
+    public HashSet<string> visited = new HashSet<string>();
+    public Dictionary<string, int> hintsGiven = new Dictionary<string, int>();
+    public string[] gods = { "RA", "ISIS", "THOTH", "ANUBIS", "OSIRIS" }; // Shuffled at the start of a new game.
+    public int mummiesDefeated;
+    public int score;
+
+    public const int SatchelSize = 8;  // Same limit as the text game.
+
+    public bool Has(string item) => inventory.Contains(item);
+
+    public bool HasAll(string[] items)
+    {
+        foreach (string item in items) if (!inventory.Contains(item)) return false;
+        return true;
+    }
+
+    public bool FlagsSet(string[] required)
+    {
+        foreach (string flag in required) if (!flags.Contains(flag)) return false;
+        return true;
+    }
+}

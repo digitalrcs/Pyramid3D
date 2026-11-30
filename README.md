@@ -1,0 +1,57 @@
+# Pyramid 3D
+
+A first-person 3D version of the Pyramid text adventure, built with Unity 6 (6000.6, URP) for Windows 11.
+Phase 1 contains Level 1, "The Buried Gate": ten rooms, four puzzles, three relics, the scribe's riddle and six Mummies.
+
+## Play
+
+Run `Builds/Windows/Pyramid3D.exe` after building (see below).
+
+| Action | Keyboard and mouse | Gamepad |
+| --- | --- | --- |
+| Walk / run | W A S D, Shift to run | Left stick (press to run) |
+| Look | Mouse | Right stick |
+| Take or use what you face | E | A |
+| Strike | Left click | Right trigger |
+| Lamp on or off | L | Y |
+| Journal | J or Tab | |
+| Hint for the current room | H | |
+| Menu | Esc | Start |
+
+## Build
+
+From the Unity editor: open the `Game3D` folder in Unity Hub, then choose **Pyramid > Build Windows**.
+
+From the command line:
+
+```powershell
+& "C:\Program Files\Unity\Hub\Editor\6000.6.0f1\Editor\Unity.exe" -batchmode -quit -projectPath "E:\Data\SourceCode\Pyramid3d\Game3D" -executeMethod PyramidSetup.BuildWindows -logFile Logs\build.log
+```
+
+Testing aids (run against the built game):
+
+- `Pyramid3D.exe -playtest -logFile playtest.log` solves Level 1 automatically and writes `PLAYTEST PASS` or `PLAYTEST FAIL` to the log.
+- `Pyramid3D.exe -capture C:\temp\shots -screen-fullscreen 0` saves a screenshot of every room and of a Mummy.
+
+## How the code is organised
+
+The scene holds one object, `Game`, with `GameController`. Everything else is built in code when the game starts, from the level file.
+
+| File | What it does |
+| --- | --- |
+| `Assets/Resources/Levels/level1.json` | The level: rooms, exits, hotspots, puzzles, Mummy and ankh spawns. Text comes from the original game's `World.cs`. |
+| `LevelData.cs` | Plain classes matching the JSON, and `LevelLoader.Load(number)`. |
+| `WorldBuilder.cs` | Turns level data into rooms, corridors, sealed doors, the rope-bridge shaft, hotspots and items. |
+| `Shapes.cs` | Builds models (items, ibis, ankh, pillars, sarcophagus, braziers) from simple shapes. Blender models replace these in Phase 2. |
+| `Art.cs` | Creates materials. Sandstone, floor, starry ceiling and bandage textures are painted in code; the gold friezes reuse the original room art. |
+| `GameController.cs` | The rules: pickups, puzzles, altar, tablet, gate word, damage, healing, hints, level advance. |
+| `PlayerController.cs` | First-person movement, looking, using, striking and the lamp. |
+| `Mummy.cs` | Mummy construction, waking, chasing, attacking, taking hits and dying. |
+| `Hud.cs` | The on-screen display, journal, gate word prompt and menu. |
+| `FlagReactor.cs` | Makes the world respond to a solved puzzle (a door sinks, a bridge appears, the ibis steps aside). |
+| `Editor/PyramidSetup.cs` | Creates the base material and scene, sets URP shadows and player settings, and builds the Windows player. |
+
+## Adding a level
+
+Copy `level1.json` to `level2.json` and change the content. When the player completes a level, the game loads the next file if it exists.
+Hotspot kinds currently supported: `altar`, `basin`, `cistern`, `ibis`, `ring`, `tablet`, `gate`. New puzzle props are added in `WorldBuilder.BuildHotspot`.

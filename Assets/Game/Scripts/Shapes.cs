@@ -1,0 +1,158 @@
+// Shapes.cs
+// Builds models out of Unity's simple shapes (cubes, cylinders, spheres,
+// capsules). These stand in until Blender models replace them in Phase 2.
+// Every function returns the root GameObject of the model it built.
+
+using UnityEngine;
+
+public static class Shapes
+{
+    // Creates one shape as a child of "parent". Colliders are removed unless asked for,
+    // so decorative parts never block the player.
+    public static GameObject Part(PrimitiveType type, string name, Transform parent, Vector3 position, Vector3 scale,
+                                  Material material, bool keepCollider = false, Vector3 rotation = default)
+    {
+        GameObject part = GameObject.CreatePrimitive(type);
+        part.name = name;
+        part.transform.SetParent(parent, false);
+        part.transform.localPosition = position;
+        part.transform.localEulerAngles = rotation;
+        part.transform.localScale = scale;
+        part.GetComponent<Renderer>().sharedMaterial = material;
+        if (!keepCollider) Object.Destroy(part.GetComponent<Collider>());
+        return part;
+    }
+
+    public static GameObject Root(string name, Transform parent, Vector3 position)
+    {
+        GameObject root = new GameObject(name);
+        root.transform.SetParent(parent, false);
+        root.transform.localPosition = position;
+        return root;
+    }
+
+    // ----- Collectable items -----
+
+    public static GameObject ItemModel(string item, Transform parent)
+    {
+        GameObject root = Root("Model " + item, parent, Vector3.zero);
+        Transform t = root.transform;
+        switch (item)
+        {
+            case "lamp":
+                Part(PrimitiveType.Cylinder, "Base", t, new Vector3(0, 0.05f, 0), new Vector3(0.28f, 0.05f, 0.28f), Art.Bronze());
+                Part(PrimitiveType.Cylinder, "Body", t, new Vector3(0, 0.18f, 0), new Vector3(0.16f, 0.1f, 0.16f), Art.Bronze());
+                Part(PrimitiveType.Sphere, "Flame", t, new Vector3(0, 0.34f, 0), new Vector3(0.08f, 0.12f, 0.08f), Art.Glow(new Color(1f, 0.6f, 0.2f), 3f));
+                break;
+            case "bottle":
+                Part(PrimitiveType.Cylinder, "Body", t, new Vector3(0, 0.14f, 0), new Vector3(0.16f, 0.14f, 0.16f), Art.Glass());
+                Part(PrimitiveType.Cylinder, "Neck", t, new Vector3(0, 0.33f, 0), new Vector3(0.06f, 0.06f, 0.06f), Art.Glass());
+                break;
+            case "grain":
+                Part(PrimitiveType.Sphere, "Sack", t, new Vector3(0, 0.18f, 0), new Vector3(0.36f, 0.32f, 0.36f), Art.Grain());
+                Part(PrimitiveType.Cylinder, "Tie", t, new Vector3(0, 0.36f, 0), new Vector3(0.1f, 0.05f, 0.1f), Art.Rope());
+                break;
+            case "rope":
+                for (int i = 0; i < 4; i++)
+                    Part(PrimitiveType.Cylinder, "Coil" + i, t, new Vector3(0, 0.03f + i * 0.05f, 0), new Vector3(0.4f - i * 0.03f, 0.025f, 0.4f - i * 0.03f), Art.Rope());
+                break;
+            case "bronze khopesh":
+                // The curved Egyptian sword: a grip, a straight neck, then a sickle-shaped blade.
+                Part(PrimitiveType.Cube, "Grip", t, new Vector3(0, 0.1f, 0), new Vector3(0.045f, 0.2f, 0.045f), Art.Wood());
+                Part(PrimitiveType.Cube, "Guard", t, new Vector3(0, 0.21f, 0), new Vector3(0.1f, 0.025f, 0.06f), Art.Gold());
+                Part(PrimitiveType.Cube, "Neck", t, new Vector3(0, 0.36f, 0), new Vector3(0.025f, 0.28f, 0.04f), Art.Bronze());
+                Part(PrimitiveType.Cube, "Curve 1", t, new Vector3(0, 0.53f, 0.03f), new Vector3(0.025f, 0.1f, 0.07f), Art.Bronze(), false, new Vector3(25, 0, 0));
+                Part(PrimitiveType.Cube, "Curve 2", t, new Vector3(0, 0.6f, 0.1f), new Vector3(0.025f, 0.11f, 0.08f), Art.Bronze(), false, new Vector3(60, 0, 0));
+                Part(PrimitiveType.Cube, "Curve 3", t, new Vector3(0, 0.62f, 0.19f), new Vector3(0.025f, 0.1f, 0.07f), Art.Bronze(), false, new Vector3(95, 0, 0));
+                Part(PrimitiveType.Cube, "Tip", t, new Vector3(0, 0.58f, 0.27f), new Vector3(0.02f, 0.08f, 0.05f), Art.Bronze(), false, new Vector3(135, 0, 0));
+                break;
+            case "golden scarab":
+                Part(PrimitiveType.Sphere, "Shell", t, new Vector3(0, 0.1f, 0), new Vector3(0.26f, 0.14f, 0.34f), Art.Gold());
+                Part(PrimitiveType.Sphere, "Head", t, new Vector3(0, 0.08f, 0.19f), new Vector3(0.12f, 0.08f, 0.1f), Art.Gold());
+                Part(PrimitiveType.Cube, "Line", t, new Vector3(0, 0.17f, 0), new Vector3(0.01f, 0.02f, 0.3f), Art.Black());
+                break;
+            case "ivory ibis":
+                Ibis(t, 0.35f, Art.Ivory());
+                break;
+            case "sun disk":
+                Part(PrimitiveType.Cylinder, "Disk", t, new Vector3(0, 0.25f, 0), new Vector3(0.4f, 0.02f, 0.4f), Art.Glow(new Color(1f, 0.75f, 0.3f), 1.5f), false, new Vector3(90, 0, 0));
+                Part(PrimitiveType.Cube, "Stand", t, new Vector3(0, 0.03f, 0), new Vector3(0.2f, 0.06f, 0.1f), Art.Gold());
+                break;
+            case "ankh":
+                Ankh(t, 0.5f);
+                break;
+            default:
+                Part(PrimitiveType.Cube, "Box", t, new Vector3(0, 0.12f, 0), new Vector3(0.24f, 0.24f, 0.24f), Art.Gold());
+                break;
+        }
+        return root;
+    }
+
+    // The ankh, the Egyptian sign of life. Picking one up heals the player.
+    public static void Ankh(Transform parent, float size)
+    {
+        Material glow = Art.Glow(new Color(0.95f, 0.75f, 0.3f), 1.2f);
+        Part(PrimitiveType.Cube, "Stem", parent, new Vector3(0, size * 0.35f, 0), new Vector3(size * 0.12f, size * 0.6f, size * 0.08f), glow);
+        Part(PrimitiveType.Cube, "Arms", parent, new Vector3(0, size * 0.68f, 0), new Vector3(size * 0.6f, size * 0.12f, size * 0.08f), glow);
+        Part(PrimitiveType.Sphere, "Loop", parent, new Vector3(0, size * 0.92f, 0), new Vector3(size * 0.32f, size * 0.42f, size * 0.08f), glow);
+    }
+
+    // A long-legged ibis. Used for the living guardian and for the ivory relic.
+    public static void Ibis(Transform parent, float size, Material body)
+    {
+        Material beak = Art.Black();
+        Part(PrimitiveType.Sphere, "Body", parent, new Vector3(0, size * 0.6f, 0), new Vector3(size * 0.35f, size * 0.3f, size * 0.55f), body);
+        Part(PrimitiveType.Cylinder, "Neck", parent, new Vector3(0, size * 0.85f, size * 0.22f), new Vector3(size * 0.07f, size * 0.18f, size * 0.07f), body, false, new Vector3(25, 0, 0));
+        Part(PrimitiveType.Sphere, "Head", parent, new Vector3(0, size * 1.02f, size * 0.32f), new Vector3(size * 0.12f, size * 0.12f, size * 0.14f), beak);
+        Part(PrimitiveType.Cylinder, "Beak", parent, new Vector3(0, size * 0.9f, size * 0.5f), new Vector3(size * 0.025f, size * 0.2f, size * 0.025f), beak, false, new Vector3(120, 0, 0));
+        Part(PrimitiveType.Cylinder, "LegL", parent, new Vector3(-size * 0.08f, size * 0.22f, 0), new Vector3(size * 0.025f, size * 0.22f, size * 0.025f), beak);
+        Part(PrimitiveType.Cylinder, "LegR", parent, new Vector3(size * 0.08f, size * 0.22f, 0), new Vector3(size * 0.025f, size * 0.22f, size * 0.025f), beak);
+    }
+
+    // ----- Room furniture -----
+
+    public static void Pillar(Transform parent, Vector3 position, float height)
+    {
+        GameObject root = Root("Pillar", parent, position);
+        Part(PrimitiveType.Cylinder, "Shaft", root.transform, new Vector3(0, height / 2f, 0), new Vector3(0.9f, height / 2f, 0.9f), Art.Sandstone(new Vector2(2, 2)), true);
+        Part(PrimitiveType.Cylinder, "Base", root.transform, new Vector3(0, 0.15f, 0), new Vector3(1.2f, 0.15f, 1.2f), Art.Stone());
+        Part(PrimitiveType.Cylinder, "Capital", root.transform, new Vector3(0, height - 0.5f, 0), new Vector3(1.25f, 0.25f, 1.25f), Art.Gold());
+        Part(PrimitiveType.Cylinder, "Band", root.transform, new Vector3(0, height * 0.55f, 0), new Vector3(0.95f, 0.1f, 0.95f), Art.Lapis());
+    }
+
+    public static void Jar(Transform parent, Vector3 position, float size)
+    {
+        GameObject root = Root("Jar", parent, position);
+        Part(PrimitiveType.Sphere, "Body", root.transform, new Vector3(0, size * 0.45f, 0), new Vector3(size * 0.6f, size * 0.8f, size * 0.6f), Art.Stone(), true);
+        Part(PrimitiveType.Cylinder, "Neck", root.transform, new Vector3(0, size * 0.9f, 0), new Vector3(size * 0.28f, size * 0.1f, size * 0.28f), Art.Stone());
+    }
+
+    // A painted coffin. Mummies rise beside these.
+    public static void Sarcophagus(Transform parent, Vector3 position, float yaw)
+    {
+        GameObject root = Root("Sarcophagus", parent, position);
+        root.transform.localEulerAngles = new Vector3(0, yaw, 0);
+        Transform t = root.transform;
+        Part(PrimitiveType.Cube, "Box", t, new Vector3(0, 0.45f, 0), new Vector3(0.9f, 0.9f, 2.2f), Art.Basalt(), true);
+        Part(PrimitiveType.Cube, "Lid", t, new Vector3(0.35f, 0.95f, 0.1f), new Vector3(0.95f, 0.12f, 2.25f), Art.Gold(), false, new Vector3(0, 12, 8));
+        Part(PrimitiveType.Sphere, "Face", t, new Vector3(0.35f, 1.05f, 0.95f), new Vector3(0.45f, 0.15f, 0.4f), Art.Gold());
+        Part(PrimitiveType.Cube, "Stripe", t, new Vector3(0, 0.45f, 0), new Vector3(0.92f, 0.1f, 2.22f), Art.Lapis());
+    }
+
+    // A wall torch in a gold bracket with a real flickering light.
+    public static void Brazier(Transform parent, Vector3 position, float range)
+    {
+        GameObject root = Root("Brazier", parent, position);
+        Part(PrimitiveType.Cylinder, "Stand", root.transform, new Vector3(0, 0.5f, 0), new Vector3(0.12f, 0.5f, 0.12f), Art.Bronze(), true);
+        Part(PrimitiveType.Cylinder, "Bowl", root.transform, new Vector3(0, 1.05f, 0), new Vector3(0.55f, 0.1f, 0.55f), Art.Bronze());
+        Part(PrimitiveType.Sphere, "Fire", root.transform, new Vector3(0, 1.2f, 0), new Vector3(0.35f, 0.4f, 0.35f), Art.Glow(new Color(1f, 0.45f, 0.1f), 4f));
+        GameObject lightObject = Root("Light", root.transform, new Vector3(0, 1.6f, 0));
+        Light light = lightObject.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = new Color(1f, 0.6f, 0.3f);
+        light.range = range;
+        light.intensity = 2.2f;
+        light.shadows = LightShadows.None;
+        lightObject.AddComponent<Flicker>();
+    }
+}
