@@ -62,11 +62,18 @@ All models and sounds are generated from scripts, so they can be changed and reb
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python ArtSource\build_models.py
 python ArtSource\build_sounds.py
+python ArtSource\fetch_textures.py
+python ArtSource\fetch_sounds.py
+python ArtSource\make_levels.py
 ```
+
+- `ArtSource/fetch_textures.py` downloads photo-scanned CC0 textures from Poly Haven (walls, floors, sand, linen) with normal and ambient-occlusion maps. Sources: `ArtSource/LICENSES-textures.md`.
+- `ArtSource/fetch_sounds.py` downloads recorded CC0 sounds from Kenney (stone footsteps, hits, bell, latch, sword draw). Sources: `ArtSource/LICENSES-sounds.md`.
+- `ArtSource/make_levels.py` writes `level2.json` to `level6.json` from the text game's `World.cs`, adding prop placement, choice puzzles and Mummy strength.
 
 - `ArtSource/build_models.py` builds the Mummy, khopesh, lamp, ankh, relics, bottle, grain, rope, sarcophagus, papyrus pillar, jar, brazier and ibis, and exports FBX files to `Assets/Resources/Models`. Blender material names (gold, bandage, sandstone and so on) are swapped for the game's materials by `Art.Named()`.
 - The Mummy's arms and legs are separate pieces pivoting at the shoulders and hips; `Mummy.cs` swings them to walk and strike.
-- `ArtSource/build_sounds.py` synthesises footsteps, sword swings and hits, Mummy groans, chimes, stone grinding, healing, the gate and the looping tomb ambience into `Assets/Resources/Sounds`. `Sound.cs` plays them; Mummy sounds are positional.
+- `ArtSource/build_sounds.py` synthesises sword swings, Mummy groans, chimes, stone grinding, healing, the gate and the looping tomb ambience into `Assets/Resources/Sounds`. `Sound.cs` plays them; Mummy sounds are positional.
 - `ArtSource/TextGameReference` keeps the original text game's level data, rules and room art for building Levels 2 to 6.
 
 ## Adding a level
