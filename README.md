@@ -58,8 +58,8 @@ The scene holds one object, `Game`, with `GameController`. Everything else is bu
 All models and sounds are generated from scripts, so they can be changed and rebuilt:
 
 ```powershell
-& "C:\Program Files\Blender Foundation\Blender 5.2lender.exe" -b --factory-startup --python ArtSourceuild_models.py
-python ArtSourceuild_sounds.py
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python ArtSource\build_models.py
+python ArtSource\build_sounds.py
 ```
 
 - `ArtSource/build_models.py` builds the Mummy, khopesh, lamp, ankh, relics, bottle, grain, rope, sarcophagus, papyrus pillar, jar, brazier and ibis, and exports FBX files to `Assets/Resources/Models`. Blender material names (gold, bandage, sandstone and so on) are swapped for the game's materials by `Art.Named()`.
