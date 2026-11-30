@@ -17,7 +17,8 @@ public class PlayerController : MonoBehaviour
     const float MouseSensitivity = 0.1f;   // Degrees per pixel of mouse movement.
     const float StickSensitivity = 140f;   // Degrees per second at full stick.
     const float Gravity = -20f;
-    const float ReachDistance = 3f;        // How far away the player can use things.
+    const float ReachDistance = 3.5f;      // How far away the player can use things.
+    const float AimAssistAngle = 12f;      // Degrees off the centre dot that still count as aiming at something.
     const float SwordDamage = 34f;         // Three blows defeat a Mummy.
     const float FistDamage = 12f;
 
@@ -34,6 +35,8 @@ public class PlayerController : MonoBehaviour
     float verticalSpeed;
     float attackCooldown;
     float swingTimer;
+    Interactable[] nearby = new Interactable[0];
+    float nextScan;
     float stepDistance;    // Metres walked since the last footstep sound.
     int stepVariant;
 
@@ -182,13 +185,38 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    // Looks straight ahead for something usable within reach.
+    // Finds what the centre dot points at. First a straight line from the eye;
+    // if that misses, the usable object closest to the line of sight (within a
+    // small angle and in clear view) is chosen, so aiming need not be exact.
     void FindTarget()
     {
         Target = null;
-        Ray ray = new Ray(view.transform.position, view.transform.forward);
-        if (Physics.Raycast(ray, out RaycastHit hit, ReachDistance, ~0, QueryTriggerInteraction.Ignore))
+        Vector3 eye = view.transform.position;
+        Vector3 look = view.transform.forward;
+        if (Physics.Raycast(eye, look, out RaycastHit hit, ReachDistance, ~0, QueryTriggerInteraction.Ignore))
+        {
             Target = hit.collider.GetComponentInParent<Interactable>();
+            if (Target != null) return;
+        }
+
+        if (Time.time > nextScan) { nearby = FindObjectsByType<Interactable>(); nextScan = Time.time + 0.5f; }
+        float bestAngle = AimAssistAngle;
+        foreach (Interactable candidate in nearby)
+        {
+            if (candidate == null) continue;
+            Collider shape = candidate.GetComponent<Collider>();
+            if (shape == null || !shape.enabled) continue;
+            Vector3 centre = shape.bounds.center;
+            Vector3 toCentre = centre - eye;
+            if (toCentre.magnitude > ReachDistance + 0.5f) continue;
+            float angle = Vector3.Angle(look, toCentre);
+            if (angle >= bestAngle) continue;
+            // Only if nothing solid stands in between.
+            if (Physics.Raycast(eye, toCentre.normalized, out RaycastHit blocker, toCentre.magnitude, ~0, QueryTriggerInteraction.Ignore)
+                && blocker.collider.GetComponentInParent<Interactable>() != candidate) continue;
+            bestAngle = angle;
+            Target = candidate;
+        }
     }
 
     void Attack(GameState state)

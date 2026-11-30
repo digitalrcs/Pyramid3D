@@ -26,6 +26,11 @@ public class CaptureTour : MonoBehaviour
         PlayerController.LookEnabled = false;
         GameController game = GameController.Instance;
         yield return new WaitForSeconds(2f);
+        game.TitleOpen = true;
+        yield return new WaitForSeconds(0.5f);
+        yield return Shot("00-title");
+        game.TitleOpen = false;
+        yield return new WaitForSeconds(0.5f);
         yield return Shot("00-start");
         yield return new WaitForSeconds(0.5f);
 

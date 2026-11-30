@@ -9,8 +9,8 @@ using UnityEngine;
 public class Hud : MonoBehaviour
 {
     static readonly Color Gold = new Color(0.88f, 0.69f, 0.29f);
-    static readonly Color Pale = new Color(0.92f, 0.86f, 0.72f);
-    static readonly Color Panel = new Color(0f, 0f, 0f, 0.6f);
+    static readonly Color Pale = new Color(1f, 0.96f, 0.88f);
+    static readonly Color Panel = new Color(0.02f, 0.015f, 0.01f, 0.85f);
 
     GameController game;
     GUIStyle text, title, small, button, field, center;
@@ -50,6 +50,20 @@ public class Hud : MonoBehaviour
         Fill(new Rect(area.x, area.yMax - 2, area.width, 2), Gold);
     }
 
+    static readonly System.Text.RegularExpressions.Regex Tags = new System.Text.RegularExpressions.Regex("</?color[^>]*>");
+
+    // Draws text with a dark outline so it stays readable over bright or busy scenes.
+    static void Outlined(Rect area, string content, GUIStyle style)
+    {
+        GUIStyle shadow = new GUIStyle(style);
+        shadow.normal.textColor = new Color(0, 0, 0, style.normal.textColor.a * 0.9f);
+        string plain = Tags.Replace(content, "");
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+                if (dx != 0 || dy != 0) GUI.Label(new Rect(area.x + dx * 1.5f, area.y + dy * 1.5f, area.width, area.height), plain, shadow);
+        GUI.Label(area, content, style);
+    }
+
     void OnGUI()
     {
         if (game == null || game.State == null || game.Level == null) return;
@@ -65,11 +79,12 @@ public class Hud : MonoBehaviour
         if (game.DeathTimer > 0f)
         {
             Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, 0.85f));
-            GUI.Label(new Rect(0, Screen.height / 2f - 40 * scale, Screen.width, 80 * scale), "<b>YOU HAVE FALLEN</b>", new GUIStyle(center) { fontSize = Mathf.RoundToInt(40 * scale) });
+            Outlined(new Rect(0, Screen.height / 2f - 40 * scale, Screen.width, 80 * scale), "<b>YOU HAVE FALLEN</b>", new GUIStyle(center) { fontSize = Mathf.RoundToInt(40 * scale) });
         }
+        if (game.TitleOpen) { DrawTitle(); return; }
         if (state.won) { DrawVictory(state); return; }
         if (game.LevelFinished)
-            GUI.Label(new Rect(0, Screen.height * 0.2f, Screen.width, 80 * scale), "<color=#E0B04A><b>LEVEL " + state.level + " COMPLETE</b></color>", new GUIStyle(center) { fontSize = Mathf.RoundToInt(44 * scale) });
+            Outlined(new Rect(0, Screen.height * 0.2f, Screen.width, 80 * scale), "<color=#E0B04A><b>LEVEL " + state.level + " COMPLETE</b></color>", new GUIStyle(center) { fontSize = Mathf.RoundToInt(44 * scale) });
 
         if (game.JournalOpen) DrawJournal(state);
         if (game.WordPromptOpen) DrawWordPrompt();
@@ -83,8 +98,8 @@ public class Hud : MonoBehaviour
         RoomData room = game.CurrentRoom;
         Rect left = new Rect(20 * scale, 20 * scale, 520 * scale, 80 * scale);
         Frame(left);
-        GUI.Label(new Rect(left.x + 12 * scale, left.y + 6 * scale, left.width, 40 * scale), "Level " + state.level + " · " + game.Level.name, title);
-        GUI.Label(new Rect(left.x + 12 * scale, left.y + 46 * scale, left.width, 30 * scale), room != null ? room.name : "Passage", text);
+        Outlined(new Rect(left.x + 12 * scale, left.y + 6 * scale, left.width, 40 * scale), "Level " + state.level + " · " + game.Level.name, title);
+        Outlined(new Rect(left.x + 12 * scale, left.y + 46 * scale, left.width, 30 * scale), room != null ? room.name : "Passage", text);
 
         // Top right: health, relics, score, lamp.
         Rect right = new Rect(Screen.width - 360 * scale, 20 * scale, 340 * scale, 130 * scale);
@@ -93,14 +108,14 @@ public class Hud : MonoBehaviour
         Rect health = new Rect(right.x + 12 * scale, right.y + 14 * scale, bar, 22 * scale);
         Fill(health, new Color(0.25f, 0.05f, 0.05f));
         Fill(new Rect(health.x, health.y, bar * state.health / state.maxHealth, health.height), new Color(0.75f, 0.15f, 0.1f));
-        GUI.Label(health, "Life " + Mathf.CeilToInt(state.health), new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
-        GUI.Label(new Rect(right.x + 12 * scale, right.y + 44 * scale, bar, 28 * scale), "Relics on altar: " + state.banked.Count + " / " + game.Level.relics.Length, text);
-        GUI.Label(new Rect(right.x + 12 * scale, right.y + 70 * scale, bar, 28 * scale), "Score " + state.score + "   Mummies " + state.mummiesDefeated, text);
+        Outlined(health, "Life " + Mathf.CeilToInt(state.health), new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(right.x + 12 * scale, right.y + 44 * scale, bar, 28 * scale), "Relics on altar: " + state.banked.Count + " / " + game.Level.relics.Length, text);
+        Outlined(new Rect(right.x + 12 * scale, right.y + 70 * scale, bar, 28 * scale), "Score " + state.score + "   Mummies " + state.mummiesDefeated, text);
         string lamp = !state.Has("lamp") ? "No lamp" : state.lampOn ? "Lamp lit (L)" : "Lamp dark (L)";
-        GUI.Label(new Rect(right.x + 12 * scale, right.y + 96 * scale, bar, 28 * scale), lamp, small);
+        Outlined(new Rect(right.x + 12 * scale, right.y + 96 * scale, bar, 28 * scale), lamp, small);
 
         // Bottom right: controls reminder.
-        GUI.Label(new Rect(Screen.width - 620 * scale, Screen.height - 40 * scale, 600 * scale, 30 * scale),
+        Outlined(new Rect(Screen.width - 620 * scale, Screen.height - 40 * scale, 600 * scale, 30 * scale),
             "WASD move · E use · Click strike · L lamp · J journal · H hint · Esc menu", new GUIStyle(small) { alignment = TextAnchor.MiddleRight });
     }
 
@@ -118,7 +133,7 @@ public class Hud : MonoBehaviour
                 string item = state.inventory[i];
                 bool relic = System.Array.IndexOf(game.Level.relics, item) >= 0;
                 string label = relic ? "<color=#E0B04A>" + item + "</color>" : item;
-                GUI.Label(area, label, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+                Outlined(area, label, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
             }
         }
     }
@@ -139,8 +154,8 @@ public class Hud : MonoBehaviour
             style.normal.textColor = color;
             float height = style.CalcHeight(new GUIContent(message.text), 620 * scale);
             y -= height + 4 * scale;
-            Fill(new Rect(14 * scale, y - 2 * scale, 640 * scale, height + 4 * scale), new Color(0, 0, 0, 0.45f * alpha));
-            GUI.Label(new Rect(24 * scale, y, 620 * scale, height), message.text, style);
+            Fill(new Rect(14 * scale, y - 2 * scale, 640 * scale, height + 4 * scale), new Color(0, 0, 0, 0.8f * alpha));
+            Outlined(new Rect(24 * scale, y, 620 * scale, height), message.text, style);
         }
     }
 
@@ -152,7 +167,12 @@ public class Hud : MonoBehaviour
         Interactable target = game.Player != null ? game.Player.Target : null;
         if (target == null) return;
         string prompt = "[E]  " + game.PromptFor(target);
-        GUI.Label(new Rect(cx - 400 * scale, cy + 24 * scale, 800 * scale, 40 * scale), "<color=#E0B04A>" + prompt + "</color>", center);
+        Vector2 size = center.CalcSize(new GUIContent(prompt));
+        Fill(new Rect(cx - size.x / 2f - 14 * scale, cy + 26 * scale, size.x + 28 * scale, 36 * scale), new Color(0, 0, 0, 0.8f));
+        // A gold ring around the dot shows something is in reach.
+        Fill(new Rect(cx - 9, cy - 9, 18, 2), Gold); Fill(new Rect(cx - 9, cy + 7, 18, 2), Gold);
+        Fill(new Rect(cx - 9, cy - 9, 2, 18), Gold); Fill(new Rect(cx + 7, cy - 9, 2, 18), Gold);
+        Outlined(new Rect(cx - 400 * scale, cy + 24 * scale, 800 * scale, 40 * scale), "<color=#E0B04A>" + prompt + "</color>", center);
     }
 
     void DrawJournal(GameState state)
@@ -179,7 +199,7 @@ public class Hud : MonoBehaviour
     {
         Rect area = new Rect(Screen.width / 2f - 320 * scale, Screen.height / 2f - 110 * scale, 640 * scale, 220 * scale);
         Frame(area);
-        GUI.Label(new Rect(area.x, area.y + 14 * scale, area.width, 40 * scale), "Speak your answer", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.y + 14 * scale, area.width, 40 * scale), "Speak your answer", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
         GUI.SetNextControlName("answer");
         answer = GUI.TextField(new Rect(area.x + 60 * scale, area.y + 70 * scale, area.width - 120 * scale, 50 * scale), answer, 30, field);
         if (!focusField) { GUI.FocusControl("answer"); focusField = true; }
@@ -200,9 +220,9 @@ public class Hud : MonoBehaviour
         float width = Mathf.Max(560f, count * 170f + 60f) * scale;
         Rect area = new Rect(Screen.width / 2f - width / 2f, Screen.height / 2f - 120 * scale, width, 240 * scale);
         Frame(area);
-        GUI.Label(new Rect(area.x, area.y + 12 * scale, area.width, 40 * scale), game.ChoiceTitle, new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.y + 12 * scale, area.width, 40 * scale), game.ChoiceTitle, new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
         string sequence = game.ChoiceEntries.Count > 0 ? "So far: " + string.Join(", ", game.ChoiceEntries) : "Choose with the mouse or the number keys.";
-        GUI.Label(new Rect(area.x, area.y + 56 * scale, area.width, 30 * scale), sequence, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.y + 56 * scale, area.width, 30 * scale), sequence, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
         float x = area.x + 30 * scale;
         for (int i = 0; i < count; i++)
         {
@@ -218,25 +238,68 @@ public class Hud : MonoBehaviour
         Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, 0.55f));
         Rect area = new Rect(Screen.width / 2f - 380 * scale, Screen.height / 2f - 220 * scale, 760 * scale, 440 * scale);
         Frame(area);
-        GUI.Label(new Rect(area.x, area.y + 30 * scale, area.width, 60 * scale), "THE PYRAMID IS WON", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(46 * scale) });
-        GUI.Label(new Rect(area.x + 40 * scale, area.y + 110 * scale, area.width - 80 * scale, 140 * scale),
+        Outlined(new Rect(area.x, area.y + 30 * scale, area.width, 60 * scale), "THE PYRAMID IS WON", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(46 * scale) });
+        Outlined(new Rect(area.x + 40 * scale, area.y + 110 * scale, area.width - 80 * scale, 140 * scale),
             "The five names become one. Stone gives way to morning.\n\nScore " + state.score + "    Mummies defeated " + state.mummiesDefeated,
             new GUIStyle(text) { alignment = TextAnchor.UpperCenter });
         if (GUI.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 300 * scale, 300 * scale, 54 * scale), "New expedition", button)) game.NewGame();
         if (GUI.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 362 * scale, 300 * scale, 54 * scale), "Quit", button)) game.QuitGame();
     }
 
+    Texture2D logo;
+
+    // Title screen: the DigitalRCS logo, the game name, and Begin / Update / Quit.
+    void DrawTitle()
+    {
+        Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.01f, 0.01f, 0.015f, 0.94f));
+        if (logo == null) logo = Resources.Load<Texture2D>("Branding/DigitalRCS-logo");
+        float w = Mathf.Min(Screen.width * 0.42f, 760 * scale);
+        if (logo != null)
+        {
+            float h = w * logo.height / logo.width;
+            GUI.DrawTexture(new Rect(Screen.width / 2f - w / 2f, Screen.height * 0.06f, w, h), logo, ScaleMode.ScaleToFit);
+        }
+        float y = Screen.height * 0.5f;
+        Outlined(new Rect(0, y, Screen.width, 80 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(72 * scale) });
+        Outlined(new Rect(0, y + 80 * scale, Screen.width, 36 * scale), "Six chambers beneath the sands. Recover the relics. Beware the Mummies.", new GUIStyle(text) { alignment = TextAnchor.MiddleCenter });
+        float bx = Screen.width / 2f - 160 * scale;
+        float by = y + 140 * scale;
+        if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Begin the expedition", button)) game.TitleOpen = false;
+        by += 66 * scale;
+        if (DrawUpdateButton(new Rect(bx, by, 320 * scale, 56 * scale))) by += 66 * scale;
+        if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Quit", button)) game.QuitGame();
+        Outlined(new Rect(0, Screen.height - 50 * scale, Screen.width, 30 * scale),
+            "Version " + Application.version + "  ·  © DigitalRCS  ·  digitalrcs.com", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        if (!string.IsNullOrEmpty(Updater.Status))
+            Outlined(new Rect(0, Screen.height - 90 * scale, Screen.width, 30 * scale), Updater.Status, new GUIStyle(text) { alignment = TextAnchor.MiddleCenter });
+    }
+
+    // Offers a newer version when one is available. Returns true when the button was shown.
+    bool DrawUpdateButton(Rect area)
+    {
+        if (Updater.AvailableVersion == null) return false;
+        string label = Updater.Busy ? "Updating..." : "Update to version " + Updater.AvailableVersion;
+        if (GUI.Button(area, label, button)) Updater.Begin(game);
+        return true;
+    }
+
     void DrawMenu()
     {
-        Rect area = new Rect(Screen.width / 2f - 260 * scale, Screen.height / 2f - 230 * scale, 520 * scale, 460 * scale);
+        Rect area = new Rect(Screen.width / 2f - 260 * scale, Screen.height / 2f - 270 * scale, 520 * scale, 560 * scale);
         Frame(area);
         Fill(area, new Color(0, 0, 0, 0.4f));
-        GUI.Label(new Rect(area.x, area.y + 20 * scale, area.width, 50 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(44 * scale) });
-        GUI.Label(new Rect(area.x + 30 * scale, area.y + 80 * scale, area.width - 60 * scale, 170 * scale),
+        Outlined(new Rect(area.x, area.y + 20 * scale, area.width, 50 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(44 * scale) });
+        Outlined(new Rect(area.x + 30 * scale, area.y + 80 * scale, area.width - 60 * scale, 170 * scale),
             "W A S D: walk (Shift to run)\nMouse: look\nE: take or use what you face\nLeft click: strike\nL: lamp   J: journal   H: hint", new GUIStyle(text) { alignment = TextAnchor.UpperCenter });
         float bx = area.x + area.width / 2f - 140 * scale;
         if (GUI.Button(new Rect(bx, area.y + 270 * scale, 280 * scale, 50 * scale), "Resume", button)) game.MenuOpen = false;
         if (GUI.Button(new Rect(bx, area.y + 330 * scale, 280 * scale, 50 * scale), "New expedition", button)) { game.MenuOpen = false; game.NewGame(); }
         if (GUI.Button(new Rect(bx, area.y + 390 * scale, 280 * scale, 50 * scale), "Quit", button)) game.QuitGame();
+        Outlined(new Rect(area.x + 40 * scale, area.y + 455 * scale, 160 * scale, 30 * scale), "Music", text);
+        float volume = GUI.HorizontalSlider(new Rect(area.x + 160 * scale, area.y + 465 * scale, area.width - 200 * scale, 20 * scale), Music.Volume, 0f, 1f);
+        if (!Mathf.Approximately(volume, Music.Volume)) Music.SetVolume(volume);
+        Outlined(new Rect(area.x, area.y + 500 * scale, area.width, 30 * scale), "Pyramid 3D " + Application.version + "  ·  DigitalRCS  ·  digitalrcs.com", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        if (DrawUpdateButton(new Rect(area.x + area.width + 20 * scale, area.y + 270 * scale, 300 * scale, 50 * scale)) && !string.IsNullOrEmpty(Updater.Status))
+            Outlined(new Rect(area.x + area.width + 20 * scale, area.y + 330 * scale, 300 * scale, 60 * scale), Updater.Status, small);
     }
 }

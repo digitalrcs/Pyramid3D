@@ -56,7 +56,7 @@ public static class Sound
         ambience = listener.gameObject.AddComponent<AudioSource>();
         ambience.clip = clip;
         ambience.loop = true;
-        ambience.volume = 0.5f;
+        ambience.volume = 0.3f;   // Kept low under the music.
         ambience.spatialBlend = 0f;
         ambience.Play();
     }

@@ -20,6 +20,7 @@ public class GameController : MonoBehaviour
     // On-screen state read by the Hud.
     public readonly List<Message> Messages = new List<Message>();
     public bool MenuOpen, JournalOpen, WordPromptOpen, LevelFinished;
+    public bool TitleOpen = true;   // The title screen shown when the game starts.
 
     // A choice puzzle in progress (a dial, the bell marks, a name, or a niche's god).
     public bool ChoiceOpen;
@@ -32,7 +33,7 @@ public class GameController : MonoBehaviour
     public static readonly string[] GodNames = { "RA", "ISIS", "THOTH", "ANUBIS", "OSIRIS" };
     public float HurtFlash;           // Red screen tint after taking a blow (seconds left).
     public float DeathTimer;          // Counts down while the player is fallen.
-    public bool Paused => MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
+    public bool Paused => TitleOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
 
     public struct Message { public string text; public float time; public bool important; }
 
@@ -45,6 +46,11 @@ public class GameController : MonoBehaviour
     {
         Instance = this;
         gameObject.AddComponent<Hud>();
+        gameObject.AddComponent<Music>();
+        gameObject.AddComponent<Updater>();
+        // Automated runs skip the title screen.
+        foreach (string arg in System.Environment.GetCommandLineArgs())
+            if (arg == "-playtest" || arg == "-capture") TitleOpen = false;
         CaptureTour.StartIfRequested(gameObject);
         PlayTest.StartIfRequested(gameObject);
     }
@@ -137,6 +143,7 @@ public class GameController : MonoBehaviour
         Keyboard keys = Keyboard.current;
         Gamepad pad = Gamepad.current;
         bool escape = (keys != null && keys.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame);
+        if (TitleOpen) return;
         if (escape)
         {
             if (WordPromptOpen) WordPromptOpen = false;
@@ -158,7 +165,7 @@ public class GameController : MonoBehaviour
 
     void UpdateCursor()
     {
-        bool free = MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
+        bool free = TitleOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
         Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = free;
     }

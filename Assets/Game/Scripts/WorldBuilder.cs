@@ -27,10 +27,12 @@ public static class WorldBuilder
     const float DoorHeight = 3.6f;       // Also the corridor height.
 
     static readonly Dictionary<string, int> spotsUsed = new Dictionary<string, int>();
+    static readonly Dictionary<string, List<Vector3>> taken = new Dictionary<string, List<Vector3>>(); // Occupied floor spots per room.
 
     public static LevelView Build(LevelData level)
     {
         spotsUsed.Clear();
+        taken.Clear();
         LevelView view = new LevelView();
         view.root = new GameObject("Level " + level.number).transform;
 
@@ -51,6 +53,15 @@ public static class WorldBuilder
             if (room == null) continue;
             if (spawn.kind == "ankh") PlaceAnkh(room, view.root);
             if (spawn.kind == "mummy") PlaceMummy(room, view.root, level.mummyStrength);
+        }
+
+        // Furnishings go in last, so they keep clear of everything placed above.
+        for (int i = 0; i < level.rooms.Length; i++)
+        {
+            RoomData room = level.rooms[i];
+            List<Vector3> occupied = Taken(room.id);
+            if (i == 0) occupied.Add(Center(room) + new Vector3(0, 0, -room.depth / 2f + 2.5f)); // The player's starting spot.
+            Decor.Furnish(level, room, i, view.root, occupied);
         }
 
         RoomData start = level.rooms[0];
@@ -109,7 +120,15 @@ public static class WorldBuilder
         spotsUsed[room.id] = index + 1;
         float angle = (45f + index * 97f) * Mathf.Deg2Rad;
         float radius = 0.27f * Mathf.Min(room.width, room.depth);
-        return Center(room) + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * radius;
+        Vector3 spot = Center(room) + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * radius;
+        Taken(room.id).Add(spot);
+        return spot;
+    }
+
+    static List<Vector3> Taken(string roomId)
+    {
+        if (!taken.TryGetValue(roomId, out List<Vector3> list)) { list = new List<Vector3>(); taken[roomId] = list; }
+        return list;
     }
 
     // Size of a box that runs "length" along the given axis.
@@ -357,6 +376,7 @@ public static class WorldBuilder
             offset = new Vector3((number - 3) * 2.4f, 0, room.depth / 2f - 0.9f);
         }
         GameObject root = Shapes.Root("Hotspot " + hotspot.id, view.root, Center(room) + offset);
+        Taken(room.id).Add(Center(room) + offset);
         if (hotspot.kind == "niche") offset = new Vector3(0, 0, 1);  // Face south, into the room.
         if (offset.sqrMagnitude > 0.01f) root.transform.rotation = Quaternion.LookRotation(-new Vector3(offset.x, 0, offset.z));
         Transform t = root.transform;

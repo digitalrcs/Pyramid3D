@@ -92,6 +92,7 @@ public class Mummy : MonoBehaviour
     }
 
     public bool IsDead => state == State.Dead;
+    public bool IsHunting => state == State.Chasing;
 
     void Update()
     {
@@ -128,7 +129,7 @@ public class Mummy : MonoBehaviour
         if (groanTimer <= 0f)
         {
             groanTimer = Random.Range(4f, 8f);
-            Sound.PlayAt(Random.value < 0.5f ? "mummy_groan1" : "mummy_groan2", transform.position + Vector3.up * 1.7f, 0.8f, 0.1f);
+            Sound.PlayAt("mummy_groan" + Random.Range(1, 4), transform.position + Vector3.up * 1.7f, 0.9f, 0.08f);
         }
 
         // Strike when close enough.

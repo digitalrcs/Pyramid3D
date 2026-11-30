@@ -115,6 +115,10 @@ public static class PyramidSetup
 
     static void ConfigurePlayer()
     {
+        // The version comes from the VERSION file at the project root (also used by the installer).
+        if (File.Exists("VERSION")) PlayerSettings.bundleVersion = File.ReadAllText("VERSION").Trim();
+        Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Branding/icon-256.png");
+        if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
         PlayerSettings.companyName = "DigitalRCS";
         PlayerSettings.productName = "Pyramid 3D";
         PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;

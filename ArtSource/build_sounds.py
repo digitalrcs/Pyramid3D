@@ -200,12 +200,8 @@ def ambience():
 
 
 if __name__ == "__main__":
-    # Footsteps, hits, the bell and clicks are recorded sounds from fetch_sounds.py.
+    # Footsteps, hits, the bell and clicks come from fetch_sounds.py; Mummy voices from fetch_music.py.
     sword_swing()
-    groan("mummy_groan1", 1.6, 72, 0.7)
-    groan("mummy_groan2", 2.2, 60, 0.7)
-    groan("mummy_wake", 1.4, 95, 0.9)
-    groan("mummy_death", 2.0, 48, 0.8)
     chime("pickup", [880, 1320], 0.07, 0.6, 0.45)
     chime("relic", [659, 880, 1109, 1319], 0.1, 1.2, 0.6)
     chime("puzzle", [440, 554, 659], 0.12, 1.4, 0.55)

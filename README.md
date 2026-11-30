@@ -3,6 +3,12 @@
 A first-person 3D version of the Pyramid text adventure, built with Unity 6 (6000.6, URP) for Windows 11.
 All six levels of the original campaign are playable: the Buried Gate, the Drowned Archive, the Observatory, the Halls of Echoes, the Hall of Judgment and the Chamber of the Gods. Each has ten rooms, three relics, three or four puzzles, a riddle and Mummies that grow stronger as you climb. The final chamber asks you to place five gods in the order the five tablets describe.
 
+## Install
+
+Download `Pyramid3D-Setup-<version>.exe` from [Releases](https://github.com/digitalrcs/Pyramid3D/releases) and run it. It installs to its own folder, adds Start menu (and optional desktop) shortcuts and an uninstaller. When a newer release is published, the title screen and menu offer to update.
+
+To build the installer: `.\Installeruild-installer.ps1` (add `-Release` to publish a GitHub release for the version in `VERSION`).
+
 ## Play
 
 Run `Builds/Windows/Pyramid3D.exe` after building (see below).
