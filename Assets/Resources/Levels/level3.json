@@ -1,0 +1,404 @@
+{
+  "number": 3,
+  "name": "The Observatory",
+  "objective": "Restore the ancient sky and follow the path of reflected light.",
+  "word": "shadow",
+  "riddle": "Born of light, I follow your feet, yet vanish when light leaves. What am I?",
+  "relics": [
+    "silver crescent",
+    "star sapphire",
+    "obsidian eye"
+  ],
+  "mummyStrength": 1.3,
+  "rooms": [
+    {
+      "id": "camp",
+      "name": "Observatory landing",
+      "description": "A cold draft carries the scent of stone. Deposit this level's relics on the landing's velvet cloth.",
+      "art": "room21",
+      "gridX": 0,
+      "gridZ": 0,
+      "width": 14,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "hub",
+      "name": "Hall of dusk",
+      "description": "Mechanical stars hang overhead. Mirrors west, a star engine east, and a light well north once made a single instrument.",
+      "art": "room22",
+      "gridX": 0,
+      "gridZ": 1,
+      "width": 16,
+      "depth": 14,
+      "height": 9,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "west",
+      "name": "Mirror workshop",
+      "description": "A tarnished mirror faces a shuttered lunar shrine.",
+      "art": "room23",
+      "gridX": -1,
+      "gridZ": 1,
+      "width": 12,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "star chart"
+      ]
+    },
+    {
+      "id": "west-shrine",
+      "name": "Lunar shrine",
+      "description": "The restored mirror casts a pale crescent over an offering pedestal.",
+      "art": "room24",
+      "gridX": -1,
+      "gridZ": 2,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "silver crescent"
+      ]
+    },
+    {
+      "id": "east",
+      "name": "Star engine",
+      "description": "The engine has a socket for a small cog. Its engraved instruction says: 'Read the chart. Set the constellation, not its brightest star.'",
+      "art": "room25",
+      "gridX": 1,
+      "gridZ": 1,
+      "width": 12,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "polishing cloth"
+      ]
+    },
+    {
+      "id": "east-shrine",
+      "name": "Sapphire dome",
+      "description": "Stars of blue glass surround a small offering socket.",
+      "art": "room26",
+      "gridX": 1,
+      "gridZ": 2,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "star sapphire"
+      ]
+    },
+    {
+      "id": "gallery",
+      "name": "Light well",
+      "description": "A beam strikes the floor. The mirror's dial reads NORTH, EAST, SOUTH, WEST. A carving shows the rising sun illuminating an eye.",
+      "art": "room27",
+      "gridX": 0,
+      "gridZ": 3,
+      "width": 14,
+      "depth": 12,
+      "height": 8,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "study",
+      "name": "Astronomer's study",
+      "description": "An ancient telescope points into the dark. The stair asks: 'Born of light, I follow your feet, yet vanish when light leaves. What am I?' READ TABLET preserves a divine relation.",
+      "art": "room28",
+      "gridX": -1,
+      "gridZ": 3,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "brass cog"
+      ]
+    },
+    {
+      "id": "north-shrine",
+      "name": "Eye chamber",
+      "description": "Light from the east-facing mirror reveals an eye-shaped offering niche within the wall.",
+      "art": "room29",
+      "gridX": 1,
+      "gridZ": 3,
+      "width": 10,
+      "depth": 10,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "obsidian eye"
+      ]
+    },
+    {
+      "id": "gate",
+      "name": "Stair of eclipses",
+      "description": "An eclipse is cut into the stair door. Return three relics and name the astronomer's companion.",
+      "art": "room30",
+      "gridX": 0,
+      "gridZ": 4,
+      "width": 14,
+      "depth": 12,
+      "height": 9,
+      "lit": false,
+      "items": []
+    }
+  ],
+  "exits": [
+    {
+      "from": "camp",
+      "direction": "north",
+      "to": "hub"
+    },
+    {
+      "from": "hub",
+      "direction": "west",
+      "to": "west"
+    },
+    {
+      "from": "hub",
+      "direction": "east",
+      "to": "east"
+    },
+    {
+      "from": "hub",
+      "direction": "north",
+      "to": "gallery"
+    },
+    {
+      "from": "gallery",
+      "direction": "west",
+      "to": "study"
+    },
+    {
+      "from": "gallery",
+      "direction": "north",
+      "to": "gate"
+    },
+    {
+      "from": "west",
+      "direction": "north",
+      "to": "west-shrine",
+      "requiresFlag": "west-open",
+      "block": "door",
+      "blockedText": "The lunar shrine is shuttered. Its mirror is tarnished.",
+      "bridge": "plank"
+    },
+    {
+      "from": "east",
+      "direction": "north",
+      "to": "east-shrine",
+      "requiresFlag": "east-open",
+      "block": "door",
+      "blockedText": "The sapphire dome is closed. The star engine is still.",
+      "bridge": "plank"
+    },
+    {
+      "from": "gallery",
+      "direction": "east",
+      "to": "north-shrine",
+      "requiresFlag": "north-open",
+      "block": "door",
+      "blockedText": "The eastern chamber is dark. The beam does not reach it.",
+      "bridge": "plank"
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "altar",
+      "room": "camp",
+      "kind": "altar",
+      "slot": "w",
+      "label": "Relic altar"
+    },
+    {
+      "id": "mirror",
+      "room": "west",
+      "kind": "mirror",
+      "slot": "w",
+      "label": "Tarnished mirror"
+    },
+    {
+      "id": "engine",
+      "room": "east",
+      "kind": "engine",
+      "slot": "e",
+      "label": "Star engine"
+    },
+    {
+      "id": "dial",
+      "room": "gallery",
+      "kind": "dial",
+      "slot": "ne",
+      "label": "Mirror dial"
+    },
+    {
+      "id": "tablet",
+      "room": "study",
+      "kind": "tablet",
+      "slot": "w",
+      "label": "Inscribed tablet"
+    },
+    {
+      "id": "gate",
+      "room": "gate",
+      "kind": "gate",
+      "slot": "n",
+      "label": "Stair of eclipses"
+    }
+  ],
+  "puzzles": [
+    {
+      "hotspot": "mirror",
+      "action": "Polish the mirror",
+      "needs": [
+        "polishing cloth"
+      ],
+      "requires": [],
+      "flag": "west-open",
+      "response": "Moonlight returns to the mirror. The lunar shutter opens.",
+      "hints": [
+        "The mirror cannot reflect through tarnish.",
+        "There is a polishing cloth at the star engine.",
+        "Carry POLISHING CLOTH and POLISH MIRROR here."
+      ],
+      "command": "polish mirror"
+    },
+    {
+      "hotspot": "engine",
+      "action": "Fit the brass cog",
+      "needs": [
+        "brass cog"
+      ],
+      "requires": [],
+      "flag": "cog-fit",
+      "response": "The engine begins to turn, awaiting a constellation.",
+      "hints": [
+        "Inspect the missing gear socket.",
+        "Find the cog in the study.",
+        "Carry BRASS COG here and FIT COG."
+      ],
+      "command": "fit cog"
+    },
+    {
+      "hotspot": "engine",
+      "action": "Set a constellation",
+      "needs": [
+        "star chart"
+      ],
+      "requires": [
+        "cog-fit"
+      ],
+      "flag": "east-open",
+      "response": "Orion rises. The sapphire dome rotates open.",
+      "hints": [
+        "Read the star chart.",
+        "Repair the engine before setting Orion.",
+        "FIT COG, carry STAR CHART, then SET ORION."
+      ],
+      "command": "set orion",
+      "options": [
+        "Sirius",
+        "Betelgeuse",
+        "Orion",
+        "Rigel"
+      ],
+      "answer": [
+        "Orion"
+      ]
+    },
+    {
+      "hotspot": "dial",
+      "action": "Turn the mirror dial",
+      "needs": [],
+      "requires": [],
+      "flag": "north-open",
+      "response": "The beam strikes the eye. The eastern chamber opens.",
+      "hints": [
+        "The carving depicts sunrise.",
+        "Sunrise indicates east.",
+        "TURN EAST here."
+      ],
+      "command": "turn east",
+      "options": [
+        "North",
+        "East",
+        "South",
+        "West"
+      ],
+      "answer": [
+        "East"
+      ]
+    }
+  ],
+  "spawns": [
+    {
+      "kind": "mummy",
+      "room": "west"
+    },
+    {
+      "kind": "mummy",
+      "room": "west-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "east"
+    },
+    {
+      "kind": "mummy",
+      "room": "east-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "gallery"
+    },
+    {
+      "kind": "mummy",
+      "room": "study"
+    },
+    {
+      "kind": "mummy",
+      "room": "north-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "gate"
+    },
+    {
+      "kind": "ankh",
+      "room": "hub"
+    },
+    {
+      "kind": "ankh",
+      "room": "west"
+    },
+    {
+      "kind": "ankh",
+      "room": "study"
+    },
+    {
+      "kind": "ankh",
+      "room": "gate"
+    },
+    {
+      "kind": "ankh",
+      "room": "north-shrine"
+    }
+  ],
+  "readables": [
+    {
+      "item": "star chart",
+      "text": "The chart marks ORION as the constellation that opens the dome."
+    }
+  ]
+}

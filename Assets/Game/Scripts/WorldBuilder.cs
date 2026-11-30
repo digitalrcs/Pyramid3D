@@ -50,7 +50,7 @@ public static class WorldBuilder
             RoomData room = LevelLoader.FindRoom(level, spawn.room);
             if (room == null) continue;
             if (spawn.kind == "ankh") PlaceAnkh(room, view.root);
-            if (spawn.kind == "mummy") PlaceMummy(room, view.root);
+            if (spawn.kind == "mummy") PlaceMummy(room, view.root, level.mummyStrength);
         }
 
         RoomData start = level.rooms[0];
@@ -309,9 +309,12 @@ public static class WorldBuilder
             open.flag = exit.requiresFlag;
             open.effect = FlagEffect.Disappear;
 
-            GameObject bridge = Shapes.Root("Rope bridge", c, Vector3.zero);
+            GameObject bridge = Shapes.Root("Bridge", c, Vector3.zero);
+            bool light = exit.bridge == "light";
+            Material deck = light ? Art.Glow(new Color(0.55f, 0.85f, 1f), 2.5f) : Art.Wood();
             for (float s = -gap / 2f - 0.3f; s <= gap / 2f + 0.3f; s += 0.5f)
-                Shapes.Part(PrimitiveType.Cube, "Plank", bridge.transform, dir * s + Vector3.down * 0.06f, AlongSize(dir, 0.45f, DoorWidth - 0.6f, 0.1f), Art.Wood(), true);
+                Shapes.Part(PrimitiveType.Cube, "Plank", bridge.transform, dir * s + Vector3.down * 0.06f, AlongSize(dir, 0.45f, DoorWidth - 0.6f, 0.1f), deck, true);
+            if (light) AddGlow(bridge.transform, new Color(0.55f, 0.85f, 1f), 6f);
             Shapes.Part(PrimitiveType.Cube, "Rope A", bridge.transform, across * (DoorWidth / 2f - 0.3f) + Vector3.up * 0.9f, AlongSize(dir, gap + 0.8f, 0.05f, 0.05f), Art.Rope());
             Shapes.Part(PrimitiveType.Cube, "Rope B", bridge.transform, -across * (DoorWidth / 2f - 0.3f) + Vector3.up * 0.9f, AlongSize(dir, gap + 0.8f, 0.05f, 0.05f), Art.Rope());
             FlagReactor appear = bridge.AddComponent<FlagReactor>();
@@ -348,7 +351,13 @@ public static class WorldBuilder
         RoomData room = LevelLoader.FindRoom(level, hotspot.room);
         if (room == null) return;
         Vector3 offset = SlotOffset(room, hotspot.slot);
+        if (hotspot.kind == "niche")
+        {
+            int number = int.Parse(hotspot.id.Substring(5));   // "niche3" -> 3
+            offset = new Vector3((number - 3) * 2.4f, 0, room.depth / 2f - 0.9f);
+        }
         GameObject root = Shapes.Root("Hotspot " + hotspot.id, view.root, Center(room) + offset);
+        if (hotspot.kind == "niche") offset = new Vector3(0, 0, 1);  // Face south, into the room.
         if (offset.sqrMagnitude > 0.01f) root.transform.rotation = Quaternion.LookRotation(-new Vector3(offset.x, 0, offset.z));
         Transform t = root.transform;
 
@@ -359,9 +368,15 @@ public static class WorldBuilder
         BoxCollider collider = root.AddComponent<BoxCollider>();
 
         // Flag set by the first puzzle at this hotspot; used for visual changes.
-        string flag = "";
+        string flag = "", firstFlag = "";
         foreach (PuzzleData puzzle in level.puzzles)
-            if (puzzle.hotspot == hotspot.id) flag = puzzle.flag;
+            if (puzzle.hotspot == hotspot.id)
+            {
+                if (firstFlag == "") firstFlag = puzzle.flag;
+                flag = puzzle.flag;
+            }
+
+        if (Props.Build(hotspot, room, t, collider, firstFlag, flag, level)) return;
 
         switch (hotspot.kind)
         {
@@ -478,7 +493,7 @@ public static class WorldBuilder
     }
 
     // Hides an object until a flag is set.
-    static void Hide(GameObject target, string flag)
+    public static void Hide(GameObject target, string flag)
     {
         FlagReactor reactor = target.AddComponent<FlagReactor>();
         reactor.flag = flag;
@@ -529,16 +544,16 @@ public static class WorldBuilder
         AddGlow(root.transform, new Color(1f, 0.8f, 0.4f), 2.5f);
     }
 
-    static void PlaceMummy(RoomData room, Transform parent)
+    static void PlaceMummy(RoomData room, Transform parent, float strength)
     {
         Vector3 spot = NextSpot(room);
         Vector3 toCenter = (Center(room) - spot).normalized;
         Shapes.Sarcophagus(parent, spot, Quaternion.LookRotation(toCenter).eulerAngles.y);
         Vector3 side = Vector3.Cross(Vector3.up, toCenter) * 1.3f;
-        Mummy.Spawn(spot + side + toCenter * 0.8f, parent, room.id);
+        Mummy.Spawn(spot + side + toCenter * 0.8f, parent, room.id, strength);
     }
 
-    static void AddGlow(Transform parent, Color color, float range)
+    public static void AddGlow(Transform parent, Color color, float range)
     {
         GameObject glow = Shapes.Root("Glow", parent, new Vector3(0, 1f, 0));
         Light light = glow.AddComponent<Light>();

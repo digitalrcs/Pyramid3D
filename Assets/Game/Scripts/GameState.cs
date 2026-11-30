@@ -20,6 +20,8 @@ public class GameState
     public HashSet<string> visited = new HashSet<string>();
     public Dictionary<string, int> hintsGiven = new Dictionary<string, int>();
     public string[] gods = { "RA", "ISIS", "THOTH", "ANUBIS", "OSIRIS" }; // Shuffled at the start of a new game.
+    public Dictionary<int, string> niches = new Dictionary<int, string>(); // Final chamber: niche number -> god.
+    public bool won;
     public int mummiesDefeated;
     public int score;
 

@@ -20,11 +20,13 @@ public static class Art
 
     // ----- Public material helpers -----
 
-    public static Material Sandstone(Vector2 tiling) => Textured("sandstone", SandstoneTexture, tiling, 0.15f);
-    public static Material Floor(Vector2 tiling) => Textured("floor", FloorTexture, tiling, 0.25f);
-    public static Material Sand(Vector2 tiling) => Textured("sand", SandTexture, tiling, 0.05f);
+    // Photo-scanned textures (Assets/Resources/Textures, from Poly Haven) are used when present;
+    // otherwise the textures painted in code below are used.
+    public static Material Sandstone(Vector2 tiling) => Textured("sandstone", SandstoneTexture, tiling, 0.15f, "wall");
+    public static Material Floor(Vector2 tiling) => Textured("floor", FloorTexture, tiling, 0.25f, "floor");
+    public static Material Sand(Vector2 tiling) => Textured("sand", SandTexture, tiling, 0.05f, "sand");
     public static Material Ceiling(Vector2 tiling) => Textured("ceiling", CeilingTexture, tiling, 0.1f);
-    public static Material Bandage() => Textured("bandage", BandageTexture, Vector2.one, 0.05f);
+    public static Material Bandage() => Textured("bandage", BandageTexture, new Vector2(2, 2), 0.05f, "linen");
 
     public static Material Gold() => Plain("gold", new Color(0.95f, 0.72f, 0.25f), 1f, 0.7f);
     public static Material Bronze() => Plain("bronze", new Color(0.62f, 0.38f, 0.18f), 1f, 0.55f);
@@ -70,6 +72,22 @@ public static class Art
             case "flame_glow": return Glow(new Color(1f, 0.6f, 0.2f), 3f);
             case "ember_glow": return Glow(new Color(1f, 0.4f, 0.1f), 4f);
             case "sun_glow": return Glow(new Color(1f, 0.75f, 0.3f), 1.5f);
+            case "iron": return Plain("iron", new Color(0.18f, 0.17f, 0.16f), 0.8f, 0.35f);
+            case "silver": return Plain("silver", new Color(0.85f, 0.86f, 0.9f), 1f, 0.75f);
+            case "sapphire": return Plain("sapphire", new Color(0.08f, 0.2f, 0.85f), 0.2f, 0.95f);
+            case "obsidian": return Plain("obsidian", new Color(0.04f, 0.03f, 0.05f), 0.1f, 0.95f);
+            case "jade": return Plain("jade", new Color(0.15f, 0.55f, 0.32f), 0f, 0.85f);
+            case "amber": return Plain("amber", new Color(0.9f, 0.5f, 0.1f), 0f, 0.9f);
+            case "pearl": return Plain("pearl", new Color(0.95f, 0.93f, 0.9f), 0.3f, 0.9f);
+            case "crystal": return Glow(new Color(0.7f, 0.9f, 1f), 0.4f);
+            case "papyrus": return Plain("papyrus", new Color(0.86f, 0.76f, 0.52f), 0f, 0.1f);
+            case "copper": return Plain("copper", new Color(0.8f, 0.42f, 0.25f), 1f, 0.6f);
+            case "brass": return Plain("brass", new Color(0.82f, 0.65f, 0.3f), 1f, 0.6f);
+            case "bronze_bright": return Plain("bronze_bright", new Color(0.9f, 0.7f, 0.4f), 1f, 0.85f);
+            case "velvet": return Plain("velvet", new Color(0.35f, 0.05f, 0.08f), 0f, 0.1f);
+            case "reed": return Plain("reed", new Color(0.55f, 0.6f, 0.3f), 0f, 0.3f);
+            case "linen_cloth": return Plain("linen_cloth", new Color(0.85f, 0.8f, 0.68f), 0f, 0.05f);
+            case "teal_glow": return Glow(new Color(0.3f, 0.9f, 1f), 4f);
             default: return Stone();
         }
     }
@@ -113,13 +131,13 @@ public static class Art
     // Base colour is black so lights add nothing; the colour comes from emission.
     public static Material Held(Material source)
     {
+        // Unlit, so the lamp (only a hand's width away) cannot glare off them.
         if (heldCache.TryGetValue(source, out Material found)) return found;
-        Material material = new Material(source);
-        Color glow = source.GetColor("_EmissionColor");
-        material.SetColor("_EmissionColor", glow + source.GetColor("_BaseColor") * 0.35f);
-        material.SetColor("_BaseColor", Color.black);
-        material.SetFloat("_Metallic", 0f);
-        material.SetFloat("_Smoothness", 0.1f);
+        Material unlit = Resources.Load<Material>("Materials/BaseUnlit");
+        Material material = unlit != null ? new Material(unlit) : new Material(source);
+        Color colour = source.GetColor("_BaseColor") * 0.6f + source.GetColor("_EmissionColor") * 0.5f;
+        colour.a = 1f;
+        material.SetColor("_BaseColor", colour);
         heldCache[source] = material;
         return material;
     }
@@ -152,19 +170,32 @@ public static class Art
         return material;
     }
 
-    static Material Textured(string name, System.Func<Texture2D> painter, Vector2 tiling, float smoothness)
+    static Material Textured(string name, System.Func<Texture2D> painter, Vector2 tiling, float smoothness, string scan = null)
     {
         // Round the tiling so walls of similar size share one material.
         Vector2 rounded = new Vector2(Mathf.Max(1, Mathf.Round(tiling.x)), Mathf.Max(1, Mathf.Round(tiling.y)));
         string key = name + rounded;
         if (cache.TryGetValue(key, out Material found)) return found;
-        if (!textures.TryGetValue(name, out Texture2D texture))
-        {
-            texture = painter();
-            textures[name] = texture;
-        }
         Material material = NewMaterial();
-        material.SetTexture("_BaseMap", texture);
+        Texture2D colour = scan != null ? Resources.Load<Texture2D>("Textures/" + scan + "_diff") : null;
+        if (colour != null)
+        {
+            // Colour, surface bumps (normal map) and crevice shading (ambient occlusion).
+            material.SetTexture("_BaseMap", colour);
+            Texture2D normal = Resources.Load<Texture2D>("Textures/" + scan + "_nor");
+            if (normal != null) { material.SetTexture("_BumpMap", normal); material.SetFloat("_BumpScale", 1.2f); material.EnableKeyword("_NORMALMAP"); }
+            Texture2D occlusion = Resources.Load<Texture2D>("Textures/" + scan + "_ao");
+            if (occlusion != null) { material.SetTexture("_OcclusionMap", occlusion); material.SetFloat("_OcclusionStrength", 1f); material.EnableKeyword("_OCCLUSIONMAP"); }
+        }
+        else
+        {
+            if (!textures.TryGetValue(name, out Texture2D texture))
+            {
+                texture = painter();
+                textures[name] = texture;
+            }
+            material.SetTexture("_BaseMap", texture);
+        }
         material.SetTextureScale("_BaseMap", rounded);
         material.SetColor("_BaseColor", Color.white);
         material.SetFloat("_Smoothness", smoothness);

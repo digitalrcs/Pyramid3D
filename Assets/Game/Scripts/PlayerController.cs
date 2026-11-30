@@ -72,8 +72,8 @@ public class PlayerController : MonoBehaviour
         lampObject.AddComponent<Flicker>();
 
         player.lampModel = Shapes.ItemModel("lamp", cameraObject.transform);
-        player.lampModel.transform.localPosition = new Vector3(-0.42f, -0.5f, 0.75f);
-        player.lampModel.transform.localScale = Vector3.one * 0.9f;
+        player.lampModel.transform.localPosition = new Vector3(-0.42f, -0.42f, 0.8f);
+        player.lampModel.transform.localScale = Vector3.one * 0.55f;
         player.swordPivot = Shapes.Root("Sword pivot", cameraObject.transform, new Vector3(0.42f, -0.52f, 0.7f)).transform;
         player.swordModel = Shapes.ItemModel("bronze khopesh", player.swordPivot);
         player.swordModel.transform.localEulerAngles = new Vector3(-15, -20, 0);

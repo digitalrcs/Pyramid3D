@@ -32,6 +32,7 @@ public class ExitData
     public string requiresFlag;  // Empty when always open; otherwise the puzzle flag that opens it.
     public string block;         // How a sealed passage looks: "door" or "chasm".
     public string blockedText;   // Message shown when the player tries the sealed passage.
+    public string bridge = "plank"; // For a chasm: "plank" (wooden bridge) or "light" (a bridge of light).
 }
 
 [Serializable]
@@ -54,6 +55,11 @@ public class PuzzleData
     public string flag;          // Flag set when solved.
     public string response;      // Message shown when solved.
     public string[] hints = new string[0];     // Three hints, from gentle to direct.
+    public string[] options = new string[0];   // For a choice puzzle: the choices offered (dial settings, bell marks, names).
+    public string[] answer = new string[0];    // For a choice puzzle: the correct choice, or the correct sequence.
+    public string command;                     // The original text-game command, for reference.
+
+    public bool IsChoice => options != null && options.Length > 0;
 }
 
 [Serializable]
@@ -61,6 +67,13 @@ public class SpawnData
 {
     public string kind;          // "mummy" or "ankh".
     public string room;
+}
+
+[Serializable]
+public class ReadableData
+{
+    public string item;          // Picking up this item copies its text into the journal.
+    public string text;
 }
 
 [Serializable]
@@ -77,6 +90,8 @@ public class LevelData
     public HotspotData[] hotspots = new HotspotData[0];
     public PuzzleData[] puzzles = new PuzzleData[0];
     public SpawnData[] spawns = new SpawnData[0];
+    public ReadableData[] readables = new ReadableData[0];
+    public float mummyStrength = 1f; // Multiplies Mummy health, damage and speed on harder levels.
 }
 
 public static class LevelLoader

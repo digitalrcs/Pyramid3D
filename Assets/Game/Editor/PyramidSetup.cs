@@ -60,12 +60,28 @@ public static class PyramidSetup
 
     static void CreateBaseMaterial()
     {
-        if (AssetDatabase.LoadAssetAtPath<Material>(MaterialPath) != null) return;
-        Directory.CreateDirectory("Assets/Resources/Materials");
-        Material material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        // The saved material carries every shader feature the game switches on at run
+        // time (emission, normal maps, occlusion) so those shader versions are built.
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
+        bool isNew = material == null;
+        if (isNew)
+        {
+            Directory.CreateDirectory("Assets/Resources/Materials");
+            material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        }
         material.EnableKeyword("_EMISSION");
+        material.EnableKeyword("_NORMALMAP");
+        material.EnableKeyword("_OCCLUSIONMAP");
+        material.SetTexture("_BumpMap", Texture2D.normalTexture);
+        material.SetTexture("_OcclusionMap", Texture2D.whiteTexture);
         material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-        AssetDatabase.CreateAsset(material, MaterialPath);
+        if (isNew) AssetDatabase.CreateAsset(material, MaterialPath);
+        else EditorUtility.SetDirty(material);
+
+        // An unlit material for the lamp and sword held in front of the camera.
+        const string unlitPath = "Assets/Resources/Materials/BaseUnlit.mat";
+        if (AssetDatabase.LoadAssetAtPath<Material>(unlitPath) == null)
+            AssetDatabase.CreateAsset(new Material(Shader.Find("Universal Render Pipeline/Unlit")), unlitPath);
     }
 
     static void CreateScene()
@@ -130,8 +146,18 @@ public class RoomArtImporter : AssetPostprocessor
 {
     void OnPreprocessTexture()
     {
-        if (!assetPath.Contains("Resources/RoomArt")) return;
         TextureImporter importer = (TextureImporter)assetImporter;
+        if (assetPath.Contains("Resources/Textures"))
+        {
+            // Scanned textures: mark normal maps, keep good quality at a sensible size.
+            if (assetPath.EndsWith("_nor.jpg")) importer.textureType = TextureImporterType.NormalMap;
+            if (assetPath.EndsWith("_ao.jpg")) importer.sRGBTexture = false;
+            importer.maxTextureSize = 2048;
+            importer.anisoLevel = 8;
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            return;
+        }
+        if (!assetPath.Contains("Resources/RoomArt")) return;
         importer.filterMode = FilterMode.Point;
         importer.textureCompression = TextureImporterCompression.Uncompressed;
         importer.wrapMode = TextureWrapMode.Repeat;

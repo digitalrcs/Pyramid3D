@@ -29,8 +29,8 @@ public class CaptureTour : MonoBehaviour
         yield return Shot("00-start");
         yield return new WaitForSeconds(0.5f);
 
-        game.State.inventory.Add("lamp");
-        game.State.inventory.Add("bronze khopesh");
+        if (!game.State.Has("lamp")) game.State.inventory.Add("lamp");
+        if (!game.State.Has("bronze khopesh")) game.State.inventory.Add("bronze khopesh");
         game.State.lampOn = true;
         int index = 1;
         foreach (RoomData room in game.Level.rooms)
@@ -38,7 +38,7 @@ public class CaptureTour : MonoBehaviour
             Vector3 spot = WorldBuilder.Center(room) + new Vector3(0, 0.2f, -room.depth / 2f + 1.2f);
             game.Player.TeleportTo(spot);
             yield return new WaitForSeconds(1.2f);
-            yield return Shot(index.ToString("00") + "-" + room.id);
+            yield return Shot("L" + game.State.level + "-" + index.ToString("00") + "-" + room.id);
             index++;
         }
         // A close look at a Mummy.

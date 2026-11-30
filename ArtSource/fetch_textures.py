@@ -1,0 +1,63 @@
+# fetch_textures.py
+# Downloads photo-scanned CC0 textures from Poly Haven (https://polyhaven.com,
+# public domain, no attribution required) into Assets/Resources/Textures,
+# and writes the list of sources to ArtSource/LICENSES.md.
+#
+#   python ArtSource/fetch_textures.py
+#
+# For each texture we keep the colour map, the OpenGL normal map (the
+# convention Unity uses) and the ambient occlusion map.
+
+import io
+import json
+import os
+import urllib.request
+
+from PIL import Image, ImageOps
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "Assets", "Resources", "Textures")
+HEADERS = {"User-Agent": "Pyramid3D-texture-fetch/1.0"}
+
+# Game name -> Poly Haven asset id.
+TEXTURES = {
+    "wall": "sandstone_blocks_08",          # Cut sandstone blocks for chamber walls.
+    "floor": "large_sandstone_blocks_01",   # Worn flagstones for floors and corridors.
+    "sand": "sand_01",                      # Wind-blown sand at the desert threshold.
+    "linen": "rough_linen",                 # Mummy wrappings (re-tinted below).
+}
+
+
+def get(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=60) as response:
+        return response.read()
+
+
+def fetch(name, asset):
+    files = json.loads(get("https://api.polyhaven.com/files/" + asset))
+    info = json.loads(get("https://api.polyhaven.com/info/" + asset))
+    saved = []
+    for key, suffix in (("Diffuse", "diff"), ("nor_gl", "nor"), ("AO", "ao")):
+        if key not in files:
+            continue
+        url = files[key]["2k"]["jpg"]["url"]
+        image = Image.open(io.BytesIO(get(url)))
+        if name == "linen" and suffix == "diff":
+            # The scan is blue cloth; make it aged, yellowed linen.
+            grey = ImageOps.grayscale(image)
+            image = ImageOps.colorize(grey, black=(70, 58, 40), white=(226, 212, 178))
+        path = os.path.join(OUT, "%s_%s.jpg" % (name, suffix))
+        image.convert("RGB").save(path, quality=92)
+        saved.append(os.path.basename(path))
+    authors = ", ".join(info.get("authors", {}).keys())
+    print("Saved", name, "from", asset, saved)
+    return "| %s | [%s](https://polyhaven.com/a/%s) | %s | CC0 |" % (name, info.get("name", asset), asset, authors)
+
+
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    rows = [fetch(name, asset) for name, asset in TEXTURES.items()]
+    with open(os.path.join(ROOT, "ArtSource", "LICENSES-textures.md"), "w", encoding="utf-8") as file:
+        file.write("# Texture sources\n\nAll textures are CC0 (public domain) from Poly Haven.\n\n")
+        file.write("| Game texture | Source | Authors | Licence |\n| --- | --- | --- | --- |\n")
+        file.write("\n".join(rows) + "\n")

@@ -11,6 +11,7 @@ public class Mummy : MonoBehaviour
 
     public string roomId;
     public float health = 90f;
+    public float strength = 1f;     // Harder levels have stronger, faster Mummies.
 
     const float WakeDistance = 9f;      // Notices the player inside this range (with line of sight).
     const float GiveUpDistance = 24f;   // Stops chasing beyond this range.
@@ -31,7 +32,7 @@ public class Mummy : MonoBehaviour
     Vector3 knockback;
 
     // Builds a Mummy from simple shapes and places it in the level.
-    public static Mummy Spawn(Vector3 position, Transform parent, string roomId)
+    public static Mummy Spawn(Vector3 position, Transform parent, string roomId, float strength = 1f)
     {
         GameObject root = Shapes.Root("Mummy", parent, position);
         CharacterController controller = root.AddComponent<CharacterController>();
@@ -57,6 +58,8 @@ public class Mummy : MonoBehaviour
 
         Mummy mummy = root.AddComponent<Mummy>();
         mummy.roomId = roomId;
+        mummy.strength = strength;
+        mummy.health = 90f * strength;
         mummy.body = controller;
         mummy.model = model;
         mummy.legLeft = legLeft;
@@ -115,7 +118,7 @@ public class Mummy : MonoBehaviour
         // Walk until within reach.
         Vector3 move = knockback;
         bool walking = distance > AttackRange * 0.75f;
-        if (walking) move += toPlayer.normalized * WalkSpeed;
+        if (walking) move += toPlayer.normalized * WalkSpeed * (1f + (strength - 1f) * 0.5f);
         body.SimpleMove(move);
         knockback = Vector3.MoveTowards(knockback, Vector3.zero, 12f * Time.deltaTime);
         Animate(walking);
@@ -134,7 +137,7 @@ public class Mummy : MonoBehaviour
         {
             attackTimer = AttackDelay;
             lungeTimer = 0.35f;
-            game.DamagePlayer(AttackDamage);
+            game.DamagePlayer(AttackDamage * strength);
         }
     }
 

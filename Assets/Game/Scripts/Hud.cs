@@ -67,11 +67,13 @@ public class Hud : MonoBehaviour
             Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, 0.85f));
             GUI.Label(new Rect(0, Screen.height / 2f - 40 * scale, Screen.width, 80 * scale), "<b>YOU HAVE FALLEN</b>", new GUIStyle(center) { fontSize = Mathf.RoundToInt(40 * scale) });
         }
+        if (state.won) { DrawVictory(state); return; }
         if (game.LevelFinished)
             GUI.Label(new Rect(0, Screen.height * 0.2f, Screen.width, 80 * scale), "<color=#E0B04A><b>LEVEL " + state.level + " COMPLETE</b></color>", new GUIStyle(center) { fontSize = Mathf.RoundToInt(44 * scale) });
 
         if (game.JournalOpen) DrawJournal(state);
         if (game.WordPromptOpen) DrawWordPrompt();
+        if (game.ChoiceOpen) DrawChoice();
         if (game.MenuOpen) DrawMenu();
     }
 
@@ -177,7 +179,7 @@ public class Hud : MonoBehaviour
     {
         Rect area = new Rect(Screen.width / 2f - 320 * scale, Screen.height / 2f - 110 * scale, 640 * scale, 220 * scale);
         Frame(area);
-        GUI.Label(new Rect(area.x, area.y + 14 * scale, area.width, 40 * scale), "Speak the word to the buried gate", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
+        GUI.Label(new Rect(area.x, area.y + 14 * scale, area.width, 40 * scale), "Speak your answer", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
         GUI.SetNextControlName("answer");
         answer = GUI.TextField(new Rect(area.x + 60 * scale, area.y + 70 * scale, area.width - 120 * scale, 50 * scale), answer, 30, field);
         if (!focusField) { GUI.FocusControl("answer"); focusField = true; }
@@ -189,6 +191,39 @@ public class Hud : MonoBehaviour
             answer = "";
             focusField = false;
         }
+    }
+
+    // A row of buttons for a choice puzzle (also keys 1 to 5).
+    void DrawChoice()
+    {
+        int count = game.ChoiceOptions.Length;
+        float width = Mathf.Max(560f, count * 170f + 60f) * scale;
+        Rect area = new Rect(Screen.width / 2f - width / 2f, Screen.height / 2f - 120 * scale, width, 240 * scale);
+        Frame(area);
+        GUI.Label(new Rect(area.x, area.y + 12 * scale, area.width, 40 * scale), game.ChoiceTitle, new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
+        string sequence = game.ChoiceEntries.Count > 0 ? "So far: " + string.Join(", ", game.ChoiceEntries) : "Choose with the mouse or the number keys.";
+        GUI.Label(new Rect(area.x, area.y + 56 * scale, area.width, 30 * scale), sequence, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        float x = area.x + 30 * scale;
+        for (int i = 0; i < count; i++)
+        {
+            if (GUI.Button(new Rect(x + i * 170 * scale, area.y + 100 * scale, 160 * scale, 56 * scale), (i + 1) + "  " + game.ChoiceOptions[i], button))
+                game.Choose(i);
+        }
+        if (GUI.Button(new Rect(area.x + area.width / 2f - 80 * scale, area.y + 175 * scale, 160 * scale, 44 * scale), "Step back", button))
+            game.CloseChoice();
+    }
+
+    void DrawVictory(GameState state)
+    {
+        Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, 0.55f));
+        Rect area = new Rect(Screen.width / 2f - 380 * scale, Screen.height / 2f - 220 * scale, 760 * scale, 440 * scale);
+        Frame(area);
+        GUI.Label(new Rect(area.x, area.y + 30 * scale, area.width, 60 * scale), "THE PYRAMID IS WON", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(46 * scale) });
+        GUI.Label(new Rect(area.x + 40 * scale, area.y + 110 * scale, area.width - 80 * scale, 140 * scale),
+            "The five names become one. Stone gives way to morning.\n\nScore " + state.score + "    Mummies defeated " + state.mummiesDefeated,
+            new GUIStyle(text) { alignment = TextAnchor.UpperCenter });
+        if (GUI.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 300 * scale, 300 * scale, 54 * scale), "New expedition", button)) game.NewGame();
+        if (GUI.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 362 * scale, 300 * scale, 54 * scale), "Quit", button)) game.QuitGame();
     }
 
     void DrawMenu()

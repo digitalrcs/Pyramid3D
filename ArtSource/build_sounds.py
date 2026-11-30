@@ -200,11 +200,8 @@ def ambience():
 
 
 if __name__ == "__main__":
-    for v in range(3):
-        footstep(v)
+    # Footsteps, hits, the bell and clicks are recorded sounds from fetch_sounds.py.
     sword_swing()
-    sword_hit()
-    punch_hit()
     groan("mummy_groan1", 1.6, 72, 0.7)
     groan("mummy_groan2", 2.2, 60, 0.7)
     groan("mummy_wake", 1.4, 95, 0.9)

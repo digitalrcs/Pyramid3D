@@ -1,0 +1,400 @@
+{
+  "number": 5,
+  "name": "The Hall of Judgment",
+  "objective": "Balance truth, reveal the hidden name, and break the serpent's vigil.",
+  "word": "truth",
+  "riddle": "A lie may hide me, yet cannot change me. I remain when witnesses disagree.",
+  "relics": [
+    "jade heart",
+    "royal seal",
+    "serpent crown"
+  ],
+  "mummyStrength": 1.6,
+  "rooms": [
+    {
+      "id": "camp",
+      "name": "Judgment landing",
+      "description": "You have climbed beyond the reach of daylight. A basalt bench is reserved for recovered relics.",
+      "art": "room41",
+      "gridX": 0,
+      "gridZ": 0,
+      "width": 14,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "hub",
+      "name": "Hall of witnesses",
+      "description": "Stone witnesses watch every passage. Scales wait west, a veiled doorway east, and the serpent gallery lies north.",
+      "art": "room42",
+      "gridX": 0,
+      "gridZ": 1,
+      "width": 16,
+      "depth": 14,
+      "height": 9,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "west",
+      "name": "Heart scales",
+      "description": "The scale is heavy with a stone heart. Its empty pan is carved with a feather.",
+      "art": "room43",
+      "gridX": -1,
+      "gridZ": 1,
+      "width": 12,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "bronze mirror"
+      ]
+    },
+    {
+      "id": "west-shrine",
+      "name": "Jade sanctuary",
+      "description": "The balanced scales have opened a sanctuary with a heart-shaped offering niche.",
+      "art": "room44",
+      "gridX": -1,
+      "gridZ": 2,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "jade heart"
+      ]
+    },
+    {
+      "id": "east",
+      "name": "Veiled doorway",
+      "description": "A name is written backward above the veil: NEMA. Read the name with the proper instrument, then speak it.",
+      "art": "room45",
+      "gridX": 1,
+      "gridZ": 1,
+      "width": 12,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "feather"
+      ]
+    },
+    {
+      "id": "east-shrine",
+      "name": "Royal crypt",
+      "description": "The crypt bears no king's name. Its offering plinth belongs to whoever reaches this place.",
+      "art": "room46",
+      "gridX": 1,
+      "gridZ": 2,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "royal seal"
+      ]
+    },
+    {
+      "id": "gallery",
+      "name": "Serpent passage",
+      "description": "A stone serpent blocks the east. Its eyes shine in your lamplight. The wall says: 'Let the watcher behold itself.'",
+      "art": "room47",
+      "gridX": 0,
+      "gridZ": 3,
+      "width": 14,
+      "depth": 12,
+      "height": 8,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "study",
+      "name": "Judge's study",
+      "description": "A riddle asks: 'A lie may hide me, yet cannot change me. I remain when witnesses disagree.' READ TABLET for the last divine relation.",
+      "art": "room48",
+      "gridX": -1,
+      "gridZ": 3,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "north-shrine",
+      "name": "Crown shrine",
+      "description": "The serpent has turned inward. A crown-shaped offering plinth stands beyond its coils.",
+      "art": "room49",
+      "gridX": 1,
+      "gridZ": 3,
+      "width": 10,
+      "depth": 10,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "serpent crown"
+      ]
+    },
+    {
+      "id": "gate",
+      "name": "Final ascent",
+      "description": "Five divine tablets must accompany you into the final chamber. Recover three relics, speak the judge's answer, and ASCEND.",
+      "art": "room50",
+      "gridX": 0,
+      "gridZ": 4,
+      "width": 14,
+      "depth": 12,
+      "height": 9,
+      "lit": false,
+      "items": []
+    }
+  ],
+  "exits": [
+    {
+      "from": "camp",
+      "direction": "north",
+      "to": "hub"
+    },
+    {
+      "from": "hub",
+      "direction": "west",
+      "to": "west"
+    },
+    {
+      "from": "hub",
+      "direction": "east",
+      "to": "east"
+    },
+    {
+      "from": "hub",
+      "direction": "north",
+      "to": "gallery"
+    },
+    {
+      "from": "gallery",
+      "direction": "west",
+      "to": "study"
+    },
+    {
+      "from": "gallery",
+      "direction": "north",
+      "to": "gate"
+    },
+    {
+      "from": "west",
+      "direction": "north",
+      "to": "west-shrine",
+      "requiresFlag": "west-open",
+      "block": "door",
+      "blockedText": "The jade sanctuary is sealed. The scales must balance first.",
+      "bridge": "plank"
+    },
+    {
+      "from": "east",
+      "direction": "north",
+      "to": "east-shrine",
+      "requiresFlag": "east-open",
+      "block": "door",
+      "blockedText": "A stone veil hangs over the crypt. Above it is written NEMA.",
+      "bridge": "plank"
+    },
+    {
+      "from": "gallery",
+      "direction": "east",
+      "to": "north-shrine",
+      "requiresFlag": "north-open",
+      "block": "guard",
+      "blockedText": "A stone serpent blocks the way east. Let the watcher behold itself.",
+      "bridge": "plank"
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "altar",
+      "room": "camp",
+      "kind": "altar",
+      "slot": "w",
+      "label": "Relic altar"
+    },
+    {
+      "id": "scales",
+      "room": "west",
+      "kind": "scales",
+      "slot": "w",
+      "label": "Scales of the heart"
+    },
+    {
+      "id": "veil",
+      "room": "east",
+      "kind": "veil",
+      "slot": "e",
+      "label": "Veiled doorway"
+    },
+    {
+      "id": "serpent",
+      "room": "gallery",
+      "kind": "serpent",
+      "slot": "e",
+      "label": "Stone serpent"
+    },
+    {
+      "id": "tablet",
+      "room": "study",
+      "kind": "tablet",
+      "slot": "w",
+      "label": "Inscribed tablet"
+    },
+    {
+      "id": "gate",
+      "room": "gate",
+      "kind": "gate",
+      "slot": "n",
+      "label": "Final ascent"
+    }
+  ],
+  "puzzles": [
+    {
+      "hotspot": "scales",
+      "action": "Place the feather",
+      "needs": [
+        "feather"
+      ],
+      "requires": [],
+      "flag": "west-open",
+      "response": "The scales balance. The jade sanctuary opens.",
+      "hints": [
+        "The carving shows what balances a heart.",
+        "Find the feather by the veiled doorway.",
+        "Carry FEATHER here and PLACE FEATHER."
+      ],
+      "command": "place feather"
+    },
+    {
+      "hotspot": "veil",
+      "action": "Hold up the bronze mirror",
+      "needs": [
+        "bronze mirror"
+      ],
+      "requires": [],
+      "flag": "name-seen",
+      "response": "In the mirror you read AMEN. Speak it here.",
+      "hints": [
+        "The name is backward.",
+        "A mirror rests beside the heart scales.",
+        "Carry BRONZE MIRROR here and REFLECT NAME."
+      ],
+      "command": "reflect name"
+    },
+    {
+      "hotspot": "veil",
+      "action": "Speak a name",
+      "needs": [],
+      "requires": [
+        "name-seen"
+      ],
+      "flag": "east-open",
+      "response": "The veil rises at its ancient name.",
+      "hints": [
+        "Reflect the name before speaking.",
+        "The reflected letters form AMEN.",
+        "REFLECT NAME with the mirror, then SAY AMEN."
+      ],
+      "command": "say amen",
+      "options": [
+        "NEMA",
+        "AMEN",
+        "MANE",
+        "MEAN"
+      ],
+      "answer": [
+        "AMEN"
+      ]
+    },
+    {
+      "hotspot": "serpent",
+      "action": "Show the serpent its reflection",
+      "needs": [
+        "bronze mirror"
+      ],
+      "requires": [],
+      "flag": "north-open",
+      "response": "The serpent studies its own gaze. You slip past to the east.",
+      "hints": [
+        "The watcher must behold itself.",
+        "Bring the mirror from the scales.",
+        "Carry BRONZE MIRROR here and SHOW MIRROR."
+      ],
+      "command": "show mirror"
+    }
+  ],
+  "spawns": [
+    {
+      "kind": "mummy",
+      "room": "west"
+    },
+    {
+      "kind": "mummy",
+      "room": "west-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "east"
+    },
+    {
+      "kind": "mummy",
+      "room": "east-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "gallery"
+    },
+    {
+      "kind": "mummy",
+      "room": "gallery"
+    },
+    {
+      "kind": "mummy",
+      "room": "study"
+    },
+    {
+      "kind": "mummy",
+      "room": "north-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "gate"
+    },
+    {
+      "kind": "mummy",
+      "room": "hub"
+    },
+    {
+      "kind": "ankh",
+      "room": "hub"
+    },
+    {
+      "kind": "ankh",
+      "room": "west"
+    },
+    {
+      "kind": "ankh",
+      "room": "east"
+    },
+    {
+      "kind": "ankh",
+      "room": "study"
+    },
+    {
+      "kind": "ankh",
+      "room": "gate"
+    },
+    {
+      "kind": "ankh",
+      "room": "north-shrine"
+    }
+  ],
+  "readables": []
+}

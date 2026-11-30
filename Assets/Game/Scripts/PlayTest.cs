@@ -1,7 +1,11 @@
 // PlayTest.cs
-// Testing aid. With "-playtest" on the command line, it solves Level 1 by
-// calling the same Interact function the player uses, writes every game
-// message to the log, reports PASS or FAIL, and quits.
+// Testing aid. With "-playtest" on the command line, it plays through all
+// six levels using the same Interact and Choose functions the player uses:
+// it takes every item, solves each puzzle in order (picking the right
+// answers for choice puzzles), lays the relics on the altar, reads the
+// tablet, speaks the word and ascends. In the final chamber it sets the
+// five gods in order and invokes them. Every game message goes to the
+// log, followed by PLAYTEST PASS or PLAYTEST FAIL.
 
 using System.Collections;
 using UnityEngine;
@@ -20,38 +24,67 @@ public class PlayTest : MonoBehaviour
     {
         game = GameController.Instance;
         yield return new WaitForSeconds(1f);
-        string[] steps =
+
+        for (int level = 1; level <= 6; level++)
         {
-            "item:lamp", "item:bottle", "item:bronze khopesh",
-            "item:grain", "hotspot:ibis",               // Feed the ibis (grain is in the star basin).
-            "hotspot:cistern", "hotspot:basin",          // Fill the bottle, pour it into the basin.
-            "item:rope", "hotspot:ring",                 // Tie the rope across the shaft.
-            "item:golden scarab", "item:ivory ibis", "item:sun disk",
-            "hotspot:altar", "hotspot:tablet", "hotspot:gate"
-        };
-        foreach (string step in steps)
-        {
-            string[] parts = step.Split(':');
-            Interactable target = Find(parts[0], parts[1]);
-            if (target == null) { Debug.Log("PLAYTEST FAIL: missing " + step); Quit(); yield break; }
-            game.Interact(target);
-            yield return new WaitForSeconds(0.6f);  // Let doors and bridges move.
+            while (game.State.level != level) yield return new WaitForSeconds(0.5f);
+            yield return new WaitForSeconds(0.5f);
+            Debug.Log("PLAYTEST level " + level + ": " + game.Level.name);
+            string failure = null;
+            yield return PlayLevel(message => failure = message);
+            if (failure != null) { Debug.Log("PLAYTEST FAIL: level " + level + ": " + failure); Application.Quit(); yield break; }
         }
-        if (game.WordPromptOpen) game.SubmitWord("Dawn");
-        yield return new WaitForSeconds(0.5f);
-        Debug.Log(game.LevelFinished ? "PLAYTEST PASS: level complete, score " + game.State.score : "PLAYTEST FAIL: gate did not open");
-        Quit();
+        Debug.Log(game.State.won ? "PLAYTEST PASS: all six levels, score " + game.State.score : "PLAYTEST FAIL: the gods were not invoked");
+        Application.Quit();
     }
 
-    static Interactable Find(string kind, string name)
+    IEnumerator PlayLevel(System.Action<string> fail)
+    {
+        LevelData level = game.Level;
+
+        // Take every item lying in the level.
+        foreach (Interactable item in FindObjectsByType<Interactable>())
+            if (item.kind == InteractKind.Item) game.Interact(item);
+        yield return null;
+
+        // Solve each puzzle in order.
+        foreach (PuzzleData puzzle in level.puzzles)
+        {
+            Interactable hotspot = FindHotspot(puzzle.hotspot);
+            if (hotspot == null) { fail("no hotspot " + puzzle.hotspot); yield break; }
+            game.Interact(hotspot);
+            if (puzzle.IsChoice)
+            {
+                if (!game.ChoiceOpen) { fail("choice did not open for " + puzzle.action); yield break; }
+                foreach (string answer in puzzle.answer) game.Choose(System.Array.IndexOf(puzzle.options, answer));
+            }
+            if (!game.State.flags.Contains(puzzle.flag)) { fail("puzzle not solved: " + puzzle.action); yield break; }
+            yield return new WaitForSeconds(0.3f);
+        }
+
+        game.Interact(FindHotspot("altar"));
+        game.Interact(FindHotspot("tablet"));
+        game.Interact(FindHotspot("gate"));      // Opens the word prompt.
+        game.SubmitWord(level.word);
+
+        if (level.number == 6)
+        {
+            for (int niche = 1; niche <= 5; niche++)
+            {
+                game.Interact(FindHotspot("niche" + niche));
+                game.Choose(System.Array.IndexOf(GameController.GodNames, game.State.gods[niche - 1]));
+            }
+            game.Interact(FindHotspot("gate"));  // The throne.
+            if (!game.State.won) fail("invoking the gods failed");
+            yield break;
+        }
+        if (!game.LevelFinished) fail("the gate did not open");
+    }
+
+    static Interactable FindHotspot(string id)
     {
         foreach (Interactable candidate in FindObjectsByType<Interactable>())
-        {
-            if (kind == "item" && candidate.kind == InteractKind.Item && candidate.itemName == name) return candidate;
-            if (kind == "hotspot" && candidate.kind == InteractKind.Hotspot && candidate.hotspotId == name) return candidate;
-        }
+            if (candidate.kind == InteractKind.Hotspot && candidate.hotspotId == id) return candidate;
         return null;
     }
-
-    static void Quit() => Application.Quit();
 }

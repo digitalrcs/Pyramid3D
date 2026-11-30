@@ -1,0 +1,421 @@
+{
+  "number": 6,
+  "name": "Chamber of the Gods",
+  "objective": "Recover the final offerings and place the five gods in their only possible order.",
+  "word": "eternity",
+  "riddle": "I have neither beginning nor end; time is only my shadow.",
+  "relics": [
+    "feather of maat",
+    "ankh of ages",
+    "solar heart"
+  ],
+  "mummyStrength": 1.8,
+  "rooms": [
+    {
+      "id": "camp",
+      "name": "Gods' threshold",
+      "description": "Six levels have led you here. Three final offerings must rest at this threshold before the gods will hear you.",
+      "art": "room51",
+      "gridX": 0,
+      "gridZ": 0,
+      "width": 14,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "hub",
+      "name": "Hall of five names",
+      "description": "Five names circle an empty throne. The archive holds the rules; the shrines hold the offerings. Every answer you need lies in this pyramid.",
+      "art": "room52",
+      "gridX": 0,
+      "gridZ": 1,
+      "width": 16,
+      "depth": 14,
+      "height": 9,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "west",
+      "name": "Scales of eternity",
+      "description": "The scale's empty pan bears a stone outline. Its instruction reads: 'Balance stone with stone; judgment comes later.'",
+      "art": "room53",
+      "gridX": -1,
+      "gridZ": 1,
+      "width": 12,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "copper rod"
+      ]
+    },
+    {
+      "id": "west-shrine",
+      "name": "Feather shrine",
+      "description": "A crystal globe hangs over an offering stand. The globe opens at your touch.",
+      "art": "room54",
+      "gridX": -1,
+      "gridZ": 2,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "feather of maat"
+      ]
+    },
+    {
+      "id": "east",
+      "name": "Ankh mechanism",
+      "description": "The ankh mechanism is missing a straight conductor.",
+      "art": "room55",
+      "gridX": 1,
+      "gridZ": 1,
+      "width": 12,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "stone cube"
+      ]
+    },
+    {
+      "id": "east-shrine",
+      "name": "Chamber of ages",
+      "description": "Time feels still. An ankh-shaped offering recess hangs above a timeless altar.",
+      "art": "room56",
+      "gridX": 1,
+      "gridZ": 2,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "ankh of ages"
+      ]
+    },
+    {
+      "id": "gallery",
+      "name": "Solar passage",
+      "description": "A solar iris points west into darkness. An engraving commands: 'Return the eye to the place of sunrise.'",
+      "art": "room57",
+      "gridX": 0,
+      "gridZ": 3,
+      "width": 14,
+      "depth": 12,
+      "height": 8,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "study",
+      "name": "Divine archive",
+      "description": "Five gods belong in five niches, numbered 1 to 5 from left to right. The five tablets describe a single possible order. SET <GOD> <NUMBER> at the throne, then INVOKE. The final riddle is: 'I have neither beginning nor end; time is only my shadow.'",
+      "art": "room58",
+      "gridX": -1,
+      "gridZ": 3,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "north-shrine",
+      "name": "Heart of the sun",
+      "description": "The sun's offering pedestal is warm even here beneath the mountain.",
+      "art": "room59",
+      "gridX": 1,
+      "gridZ": 3,
+      "width": 10,
+      "depth": 10,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "solar heart"
+      ]
+    },
+    {
+      "id": "gate",
+      "name": "Throne of the gods",
+      "description": "Five niches overlook a silent throne. Read your journal and assemble the gods. The final offerings must be deposited, and the last riddle spoken, before INVOKE can succeed.",
+      "art": "room60",
+      "gridX": 0,
+      "gridZ": 4,
+      "width": 14,
+      "depth": 12,
+      "height": 9,
+      "lit": false,
+      "items": []
+    }
+  ],
+  "exits": [
+    {
+      "from": "camp",
+      "direction": "north",
+      "to": "hub"
+    },
+    {
+      "from": "hub",
+      "direction": "west",
+      "to": "west"
+    },
+    {
+      "from": "hub",
+      "direction": "east",
+      "to": "east"
+    },
+    {
+      "from": "hub",
+      "direction": "north",
+      "to": "gallery"
+    },
+    {
+      "from": "gallery",
+      "direction": "west",
+      "to": "study"
+    },
+    {
+      "from": "gallery",
+      "direction": "north",
+      "to": "gate"
+    },
+    {
+      "from": "west",
+      "direction": "north",
+      "to": "west-shrine",
+      "requiresFlag": "west-open",
+      "block": "door",
+      "blockedText": "The feather shrine is sealed. The scales want stone.",
+      "bridge": "plank"
+    },
+    {
+      "from": "east",
+      "direction": "north",
+      "to": "east-shrine",
+      "requiresFlag": "east-open",
+      "block": "door",
+      "blockedText": "The chamber of ages is sealed. The ankh mechanism lacks a conductor.",
+      "bridge": "plank"
+    },
+    {
+      "from": "gallery",
+      "direction": "east",
+      "to": "north-shrine",
+      "requiresFlag": "north-open",
+      "block": "door",
+      "blockedText": "The solar passage is dark. The iris faces the wrong way.",
+      "bridge": "plank"
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "altar",
+      "room": "camp",
+      "kind": "altar",
+      "slot": "w",
+      "label": "Relic altar"
+    },
+    {
+      "id": "scales",
+      "room": "west",
+      "kind": "scales",
+      "slot": "w",
+      "label": "Scales of eternity"
+    },
+    {
+      "id": "ankh",
+      "room": "east",
+      "kind": "ankhmech",
+      "slot": "e",
+      "label": "Ankh mechanism"
+    },
+    {
+      "id": "iris",
+      "room": "gallery",
+      "kind": "dial",
+      "slot": "ne",
+      "label": "Solar iris"
+    },
+    {
+      "id": "tablet",
+      "room": "study",
+      "kind": "archive",
+      "slot": "w",
+      "label": "Divine archive"
+    },
+    {
+      "id": "gate",
+      "room": "gate",
+      "kind": "throne",
+      "slot": "c",
+      "label": "Throne of the gods"
+    },
+    {
+      "id": "niche1",
+      "room": "gate",
+      "kind": "niche",
+      "slot": "n",
+      "label": "Niche 1"
+    },
+    {
+      "id": "niche2",
+      "room": "gate",
+      "kind": "niche",
+      "slot": "n",
+      "label": "Niche 2"
+    },
+    {
+      "id": "niche3",
+      "room": "gate",
+      "kind": "niche",
+      "slot": "n",
+      "label": "Niche 3"
+    },
+    {
+      "id": "niche4",
+      "room": "gate",
+      "kind": "niche",
+      "slot": "n",
+      "label": "Niche 4"
+    },
+    {
+      "id": "niche5",
+      "room": "gate",
+      "kind": "niche",
+      "slot": "n",
+      "label": "Niche 5"
+    }
+  ],
+  "puzzles": [
+    {
+      "hotspot": "scales",
+      "action": "Place the stone cube",
+      "needs": [
+        "stone cube"
+      ],
+      "requires": [],
+      "flag": "west-open",
+      "response": "The scales settle and the feather shrine opens.",
+      "hints": [
+        "The scale calls for stone, not a feather.",
+        "Find the stone cube at the ankh mechanism.",
+        "Carry STONE CUBE here and PLACE CUBE."
+      ],
+      "command": "place cube"
+    },
+    {
+      "hotspot": "ankh",
+      "action": "Fit the copper rod",
+      "needs": [
+        "copper rod"
+      ],
+      "requires": [],
+      "flag": "east-open",
+      "response": "The copper rod completes the circuit. The chamber of ages opens.",
+      "hints": [
+        "The gap calls for a conductor.",
+        "A copper rod lies by the scales.",
+        "Carry COPPER ROD here and FIT ROD."
+      ],
+      "command": "fit rod"
+    },
+    {
+      "hotspot": "iris",
+      "action": "Turn the solar iris",
+      "needs": [],
+      "requires": [],
+      "flag": "north-open",
+      "response": "The iris turns toward sunrise. The solar passage opens east.",
+      "hints": [
+        "The eye must face sunrise.",
+        "Sunrise is east.",
+        "TURN EAST here."
+      ],
+      "command": "turn east",
+      "options": [
+        "North",
+        "East",
+        "South",
+        "West"
+      ],
+      "answer": [
+        "East"
+      ]
+    }
+  ],
+  "spawns": [
+    {
+      "kind": "mummy",
+      "room": "west"
+    },
+    {
+      "kind": "mummy",
+      "room": "west-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "east"
+    },
+    {
+      "kind": "mummy",
+      "room": "east-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "gallery"
+    },
+    {
+      "kind": "mummy",
+      "room": "gallery"
+    },
+    {
+      "kind": "mummy",
+      "room": "study"
+    },
+    {
+      "kind": "mummy",
+      "room": "north-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "gate"
+    },
+    {
+      "kind": "mummy",
+      "room": "gate"
+    },
+    {
+      "kind": "mummy",
+      "room": "hub"
+    },
+    {
+      "kind": "ankh",
+      "room": "hub"
+    },
+    {
+      "kind": "ankh",
+      "room": "west"
+    },
+    {
+      "kind": "ankh",
+      "room": "east"
+    },
+    {
+      "kind": "ankh",
+      "room": "study"
+    },
+    {
+      "kind": "ankh",
+      "room": "gate"
+    },
+    {
+      "kind": "ankh",
+      "room": "gallery"
+    }
+  ],
+  "readables": []
+}

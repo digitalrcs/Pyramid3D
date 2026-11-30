@@ -48,6 +48,8 @@ public static class Shapes
             case "ivory ibis": model = "ibis_relic"; scale = 1.1f; break;
             case "sun disk": model = "sun_disk"; scale = 1.1f; break;
             case "ankh": model = "ankh"; scale = 1.1f; break;
+            case "cedar plank": model = "cedar_plank"; scale = 0.8f; break;
+            default: model = item.Replace(' ', '_'); scale = 1.4f; break; // Levels 2 to 6 items.
         }
         return model != null;
     }

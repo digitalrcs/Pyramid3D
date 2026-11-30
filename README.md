@@ -1,7 +1,7 @@
 # Pyramid 3D
 
 A first-person 3D version of the Pyramid text adventure, built with Unity 6 (6000.6, URP) for Windows 11.
-Phase 1 contains Level 1, "The Buried Gate": ten rooms, four puzzles, three relics, the scribe's riddle and six Mummies.
+All six levels of the original campaign are playable: the Buried Gate, the Drowned Archive, the Observatory, the Halls of Echoes, the Hall of Judgment and the Chamber of the Gods. Each has ten rooms, three relics, three or four puzzles, a riddle and Mummies that grow stronger as you climb. The final chamber asks you to place five gods in the order the five tablets describe.
 
 ## Play
 
@@ -30,7 +30,8 @@ From the command line:
 
 Testing aids (run against the built game):
 
-- `Pyramid3D.exe -playtest -logFile playtest.log` solves Level 1 automatically and writes `PLAYTEST PASS` or `PLAYTEST FAIL` to the log.
+- `Pyramid3D.exe -playtest -logFile playtest.log` plays all six levels automatically and writes `PLAYTEST PASS` or `PLAYTEST FAIL` to the log.
+- `Pyramid3D.exe -level 4` starts at a chosen level with the lamp and sword.
 - `Pyramid3D.exe -capture C:\temp\shots -screen-fullscreen 0` saves a screenshot of every room and of a Mummy.
 
 ## How the code is organised
@@ -49,6 +50,7 @@ The scene holds one object, `Game`, with `GameController`. Everything else is bu
 | `GameController.cs` | The rules: pickups, puzzles, altar, tablet, gate word, damage, healing, hints, level advance. |
 | `PlayerController.cs` | First-person movement, looking, using, striking and the lamp. |
 | `Mummy.cs` | Mummy construction, waking, chasing, attacking, taking hits and dying. |
+| `Props.cs` | Builds the Level 2 to 6 puzzle props and the god niches. |
 | `Hud.cs` | The on-screen display, journal, gate word prompt and menu. |
 | `FlagReactor.cs` | Makes the world respond to a solved puzzle (a door sinks, a bridge appears, the ibis steps aside). |
 | `Editor/PyramidSetup.cs` | Creates the base material and scene, sets URP shadows and player settings, and builds the Windows player. |
@@ -70,4 +72,5 @@ python ArtSource\build_sounds.py
 ## Adding a level
 
 Copy `level1.json` to `level2.json` and change the content. When the player completes a level, the game loads the next file if it exists.
-Hotspot kinds currently supported: `altar`, `basin`, `cistern`, `ibis`, `ring`, `tablet`, `gate`. New puzzle props are added in `WorldBuilder.BuildHotspot`.
+Hotspot kinds: `altar`, `basin`, `cistern`, `ibis`, `ring`, `tablet`, `gate` (in `WorldBuilder.cs`) and `wheel`, `scales`, `ledge`, `mirror`, `engine`, `dial`, `bell`, `reed`, `plate`, `veil`, `serpent`, `ankhmech`, `archive`, `throne`, `niche` (in `Props.cs`).
+A puzzle with `options` and `answer` opens a choice panel (a dial setting, the bell marks in order, or a spoken name).

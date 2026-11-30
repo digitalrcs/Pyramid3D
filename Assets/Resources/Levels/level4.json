@@ -1,0 +1,379 @@
+{
+  "number": 4,
+  "name": "The Halls of Echoes",
+  "objective": "Listen, mark your way, and open the silent king's passages.",
+  "word": "silence",
+  "riddle": "Say my name and you break me.",
+  "relics": [
+    "amber mask",
+    "golden reed",
+    "echo pearl"
+  ],
+  "mummyStrength": 1.45,
+  "rooms": [
+    {
+      "id": "camp",
+      "name": "Echo landing",
+      "description": "Your footfalls return twice from the dark. This landing remains a safe place for recovered relics.",
+      "art": "room31",
+      "gridX": 0,
+      "gridZ": 0,
+      "width": 14,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "hub",
+      "name": "Whispering hall",
+      "description": "Three passages breathe at different pitches. West a bell waits; east a reed door hums. North, an echo crosses a black ravine.",
+      "art": "room32",
+      "gridX": 0,
+      "gridZ": 1,
+      "width": 16,
+      "depth": 14,
+      "height": 9,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "west",
+      "name": "Bell chamber",
+      "description": "A bell carries three marks: SUN, RIVER, MOON. Beneath them: 'Strike day, then water, then night.'",
+      "art": "room33",
+      "gridX": -1,
+      "gridZ": 1,
+      "width": 12,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "reed flute"
+      ]
+    },
+    {
+      "id": "west-shrine",
+      "name": "Mask vault",
+      "description": "The final vibration has opened a mask-shaped offering niche.",
+      "art": "room34",
+      "gridX": -1,
+      "gridZ": 2,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "amber mask"
+      ]
+    },
+    {
+      "id": "east",
+      "name": "Reed door",
+      "description": "A reed-shaped recess fronts a sealed tomb. A velvet tray rests beside the recess. The inscription says: 'Only a reed may answer a reed.'",
+      "art": "room35",
+      "gridX": 1,
+      "gridZ": 1,
+      "width": 12,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "tuning fork"
+      ]
+    },
+    {
+      "id": "east-shrine",
+      "name": "Musician's tomb",
+      "description": "A carved musician holds out his hands for an offering.",
+      "art": "room36",
+      "gridX": 1,
+      "gridZ": 2,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "golden reed"
+      ]
+    },
+    {
+      "id": "gallery",
+      "name": "Echo crossing",
+      "description": "An invisible bridge hums faintly. A stone plate bears the outline of a tuning fork. A warning says to make the bridge sing before crossing.",
+      "art": "room37",
+      "gridX": 0,
+      "gridZ": 3,
+      "width": 14,
+      "depth": 12,
+      "height": 8,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "study",
+      "name": "Silent study",
+      "description": "A riddle is carved into the desk: 'Say my name and you break me.' READ TABLET adds another divine relation.",
+      "art": "room38",
+      "gridX": -1,
+      "gridZ": 3,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "wooden mallet"
+      ]
+    },
+    {
+      "id": "north-shrine",
+      "name": "Pearl niche",
+      "description": "The resonating bridge leads to a rounded offering niche. Its walls remember every sound.",
+      "art": "room39",
+      "gridX": 1,
+      "gridZ": 3,
+      "width": 10,
+      "depth": 10,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "echo pearl"
+      ]
+    },
+    {
+      "id": "gate",
+      "name": "Hushed stair",
+      "description": "Even your lamp seems quiet here. Return the three relics and speak the paradox that opens the stair.",
+      "art": "room40",
+      "gridX": 0,
+      "gridZ": 4,
+      "width": 14,
+      "depth": 12,
+      "height": 9,
+      "lit": false,
+      "items": []
+    }
+  ],
+  "exits": [
+    {
+      "from": "camp",
+      "direction": "north",
+      "to": "hub"
+    },
+    {
+      "from": "hub",
+      "direction": "west",
+      "to": "west"
+    },
+    {
+      "from": "hub",
+      "direction": "east",
+      "to": "east"
+    },
+    {
+      "from": "hub",
+      "direction": "north",
+      "to": "gallery"
+    },
+    {
+      "from": "gallery",
+      "direction": "west",
+      "to": "study"
+    },
+    {
+      "from": "gallery",
+      "direction": "north",
+      "to": "gate"
+    },
+    {
+      "from": "west",
+      "direction": "north",
+      "to": "west-shrine",
+      "requiresFlag": "west-open",
+      "block": "door",
+      "blockedText": "The mask vault is sealed. The bell above must sound in the right order.",
+      "bridge": "light"
+    },
+    {
+      "from": "east",
+      "direction": "north",
+      "to": "east-shrine",
+      "requiresFlag": "east-open",
+      "block": "door",
+      "blockedText": "The musician's tomb is sealed. Only a reed may answer a reed.",
+      "bridge": "light"
+    },
+    {
+      "from": "gallery",
+      "direction": "east",
+      "to": "north-shrine",
+      "requiresFlag": "north-open",
+      "block": "chasm",
+      "blockedText": "Nothing but a faint hum spans the ravine. Make the bridge sing before crossing.",
+      "bridge": "light"
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "altar",
+      "room": "camp",
+      "kind": "altar",
+      "slot": "w",
+      "label": "Relic altar"
+    },
+    {
+      "id": "bell",
+      "room": "west",
+      "kind": "bell",
+      "slot": "w",
+      "label": "Bronze bell"
+    },
+    {
+      "id": "reed",
+      "room": "east",
+      "kind": "reed",
+      "slot": "e",
+      "label": "Reed recess"
+    },
+    {
+      "id": "plate",
+      "room": "gallery",
+      "kind": "plate",
+      "slot": "ne",
+      "label": "Tuning plate"
+    },
+    {
+      "id": "tablet",
+      "room": "study",
+      "kind": "tablet",
+      "slot": "w",
+      "label": "Inscribed tablet"
+    },
+    {
+      "id": "gate",
+      "room": "gate",
+      "kind": "gate",
+      "slot": "n",
+      "label": "Hushed stair"
+    }
+  ],
+  "puzzles": [
+    {
+      "hotspot": "bell",
+      "action": "Strike a mark on the bell",
+      "needs": [
+        "wooden mallet"
+      ],
+      "requires": [],
+      "flag": "west-open",
+      "response": "Three notes resolve into one. The mask vault opens.",
+      "hints": [
+        "Read the order beneath the bell.",
+        "You need the wooden mallet from the study.",
+        "Carry WOODEN MALLET and STRIKE SUN RIVER MOON."
+      ],
+      "command": "strike sun river moon",
+      "options": [
+        "Sun",
+        "River",
+        "Moon"
+      ],
+      "answer": [
+        "Sun",
+        "River",
+        "Moon"
+      ]
+    },
+    {
+      "hotspot": "reed",
+      "action": "Play the reed flute",
+      "needs": [
+        "reed flute"
+      ],
+      "requires": [],
+      "flag": "east-open",
+      "response": "The reed door answers your tune and opens.",
+      "hints": [
+        "A reed must answer the door.",
+        "A flute rests in the bell chamber.",
+        "Carry REED FLUTE here and PLAY FLUTE."
+      ],
+      "command": "play flute"
+    },
+    {
+      "hotspot": "plate",
+      "action": "Sound the tuning fork",
+      "needs": [
+        "tuning fork"
+      ],
+      "requires": [],
+      "flag": "north-open",
+      "response": "The bridge becomes visible in vibrating dust. Cross east.",
+      "hints": [
+        "The plate depicts a tuning fork.",
+        "Find the fork at the reed door.",
+        "Carry TUNING FORK here and SOUND FORK."
+      ],
+      "command": "sound fork"
+    }
+  ],
+  "spawns": [
+    {
+      "kind": "mummy",
+      "room": "west"
+    },
+    {
+      "kind": "mummy",
+      "room": "west-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "east"
+    },
+    {
+      "kind": "mummy",
+      "room": "east-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "gallery"
+    },
+    {
+      "kind": "mummy",
+      "room": "gallery"
+    },
+    {
+      "kind": "mummy",
+      "room": "study"
+    },
+    {
+      "kind": "mummy",
+      "room": "north-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "gate"
+    },
+    {
+      "kind": "ankh",
+      "room": "hub"
+    },
+    {
+      "kind": "ankh",
+      "room": "east"
+    },
+    {
+      "kind": "ankh",
+      "room": "study"
+    },
+    {
+      "kind": "ankh",
+      "room": "gallery"
+    },
+    {
+      "kind": "ankh",
+      "room": "gate"
+    }
+  ],
+  "readables": []
+}

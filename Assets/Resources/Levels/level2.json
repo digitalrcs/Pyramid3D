@@ -1,0 +1,378 @@
+{
+  "number": 2,
+  "name": "The Drowned Archive",
+  "objective": "Recover the archive by mastering water and counterweights.",
+  "word": "memory",
+  "riddle": "I keep what time takes. I live in minds and marks. Name me.",
+  "relics": [
+    "lapis tablet",
+    "bronze heron",
+    "crystal vessel"
+  ],
+  "mummyStrength": 1.15,
+  "rooms": [
+    {
+      "id": "camp",
+      "name": "Archive landing",
+      "description": "The air is cool and wet. Your landing has a dry shelf for recovered relics.",
+      "art": "room11",
+      "gridX": 0,
+      "gridZ": 0,
+      "width": 14,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "hub",
+      "name": "Hall of currents",
+      "description": "A map of old waterways covers the floor. The works lie west, scales east, and a canal bridge north.",
+      "art": "room12",
+      "gridX": 0,
+      "gridZ": 1,
+      "width": 16,
+      "depth": 14,
+      "height": 9,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "west",
+      "name": "Sluice works",
+      "description": "A sluice wheel has rusted in place. Oil would free it.",
+      "art": "room13",
+      "gridX": -1,
+      "gridZ": 1,
+      "width": 12,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "iron weight"
+      ]
+    },
+    {
+      "id": "west-shrine",
+      "name": "Flooded stacks",
+      "description": "The water has drained from the stacks. A high shelf sits above the mud line.",
+      "art": "room14",
+      "gridX": -1,
+      "gridZ": 2,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "lapis tablet"
+      ]
+    },
+    {
+      "id": "east",
+      "name": "Weighing room",
+      "description": "A gate hangs from unbalanced scales. One pan bears a mark shaped like an iron weight. A stone bench stands beside the scales.",
+      "art": "room15",
+      "gridX": 1,
+      "gridZ": 1,
+      "width": 12,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "oil flask"
+      ]
+    },
+    {
+      "id": "east-shrine",
+      "name": "Heron's vault",
+      "description": "Balancing stones surround an offering plinth carved with reeds.",
+      "art": "room16",
+      "gridX": 1,
+      "gridZ": 2,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "bronze heron"
+      ]
+    },
+    {
+      "id": "gallery",
+      "name": "Canal bridge",
+      "description": "The bridge is missing its central plank. Two sound ledges remain, close enough to support a board.",
+      "art": "room17",
+      "gridX": 0,
+      "gridZ": 3,
+      "width": 14,
+      "depth": 12,
+      "height": 8,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "study",
+      "name": "Keeper's study",
+      "description": "An archivist's desk stands against the wall. The stair riddle reads: 'I keep what time takes. I live in minds and marks. Name me.' READ TABLET for a divine relation.",
+      "art": "room18",
+      "gridX": -1,
+      "gridZ": 3,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "cedar plank"
+      ]
+    },
+    {
+      "id": "north-shrine",
+      "name": "Crystal grotto",
+      "description": "The water here is still. Ripples reflect your lamplight across the grotto walls.",
+      "art": "room19",
+      "gridX": 1,
+      "gridZ": 3,
+      "width": 10,
+      "depth": 10,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "crystal vessel"
+      ]
+    },
+    {
+      "id": "gate",
+      "name": "Archive stair",
+      "description": "The archive stair awaits its three relics and the keeper's spoken answer.",
+      "art": "room20",
+      "gridX": 0,
+      "gridZ": 4,
+      "width": 14,
+      "depth": 12,
+      "height": 9,
+      "lit": false,
+      "items": []
+    }
+  ],
+  "exits": [
+    {
+      "from": "camp",
+      "direction": "north",
+      "to": "hub"
+    },
+    {
+      "from": "hub",
+      "direction": "west",
+      "to": "west"
+    },
+    {
+      "from": "hub",
+      "direction": "east",
+      "to": "east"
+    },
+    {
+      "from": "hub",
+      "direction": "north",
+      "to": "gallery"
+    },
+    {
+      "from": "gallery",
+      "direction": "west",
+      "to": "study"
+    },
+    {
+      "from": "gallery",
+      "direction": "north",
+      "to": "gate"
+    },
+    {
+      "from": "west",
+      "direction": "north",
+      "to": "west-shrine",
+      "requiresFlag": "west-open",
+      "block": "door",
+      "blockedText": "The flooded stacks are sealed. The sluice works control the water.",
+      "bridge": "plank"
+    },
+    {
+      "from": "east",
+      "direction": "north",
+      "to": "east-shrine",
+      "requiresFlag": "east-open",
+      "block": "door",
+      "blockedText": "A gate hangs from the unbalanced scales.",
+      "bridge": "plank"
+    },
+    {
+      "from": "gallery",
+      "direction": "east",
+      "to": "north-shrine",
+      "requiresFlag": "north-open",
+      "block": "chasm",
+      "blockedText": "The bridge is missing its central plank.",
+      "bridge": "plank"
+    }
+  ],
+  "hotspots": [
+    {
+      "id": "altar",
+      "room": "camp",
+      "kind": "altar",
+      "slot": "w",
+      "label": "Relic altar"
+    },
+    {
+      "id": "wheel",
+      "room": "west",
+      "kind": "wheel",
+      "slot": "w",
+      "label": "Sluice wheel"
+    },
+    {
+      "id": "scales",
+      "room": "east",
+      "kind": "scales",
+      "slot": "e",
+      "label": "Unbalanced scales"
+    },
+    {
+      "id": "ledge",
+      "room": "gallery",
+      "kind": "ledge",
+      "slot": "ne",
+      "label": "Broken bridge"
+    },
+    {
+      "id": "tablet",
+      "room": "study",
+      "kind": "tablet",
+      "slot": "w",
+      "label": "Inscribed tablet"
+    },
+    {
+      "id": "gate",
+      "room": "gate",
+      "kind": "gate",
+      "slot": "n",
+      "label": "Archive stair"
+    }
+  ],
+  "puzzles": [
+    {
+      "hotspot": "wheel",
+      "action": "Oil the wheel",
+      "needs": [
+        "oil flask"
+      ],
+      "requires": [],
+      "flag": "oiled",
+      "response": "Oil works into the rust. The wheel will turn.",
+      "hints": [
+        "Rust binds the wheel.",
+        "The weighing room holds oil.",
+        "Carry OIL FLASK here and OIL WHEEL."
+      ],
+      "command": "oil wheel"
+    },
+    {
+      "hotspot": "wheel",
+      "action": "Turn the wheel",
+      "needs": [],
+      "requires": [
+        "oiled"
+      ],
+      "flag": "west-open",
+      "response": "The sluice drains the northern stacks.",
+      "hints": [
+        "Free the rust before forcing the wheel.",
+        "OIL WHEEL with the flask first.",
+        "TURN WHEEL after oiling it."
+      ],
+      "command": "turn wheel"
+    },
+    {
+      "hotspot": "scales",
+      "action": "Place the iron weight",
+      "needs": [
+        "iron weight"
+      ],
+      "requires": [],
+      "flag": "east-open",
+      "response": "The pans settle level. The heron's vault opens.",
+      "hints": [
+        "The empty scale bears the outline of a weight.",
+        "The sluice works hold an iron weight.",
+        "Carry IRON WEIGHT here and PLACE WEIGHT."
+      ],
+      "command": "place weight"
+    },
+    {
+      "hotspot": "ledge",
+      "action": "Lay the cedar plank",
+      "needs": [
+        "cedar plank"
+      ],
+      "requires": [],
+      "flag": "north-open",
+      "response": "The cedar bridges the ledges. The grotto is accessible east.",
+      "hints": [
+        "The gap is narrow enough for a board.",
+        "Search the keeper's study.",
+        "Carry CEDAR PLANK here and LAY PLANK."
+      ],
+      "command": "lay plank"
+    }
+  ],
+  "spawns": [
+    {
+      "kind": "mummy",
+      "room": "west"
+    },
+    {
+      "kind": "mummy",
+      "room": "west-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "east-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "gallery"
+    },
+    {
+      "kind": "mummy",
+      "room": "study"
+    },
+    {
+      "kind": "mummy",
+      "room": "north-shrine"
+    },
+    {
+      "kind": "mummy",
+      "room": "gate"
+    },
+    {
+      "kind": "ankh",
+      "room": "hub"
+    },
+    {
+      "kind": "ankh",
+      "room": "east"
+    },
+    {
+      "kind": "ankh",
+      "room": "study"
+    },
+    {
+      "kind": "ankh",
+      "room": "gate"
+    }
+  ],
+  "readables": [
+    {
+      "item": "lapis tablet",
+      "text": "The archivist's record reads: 'Water may carry away ink, but what is remembered survives. Preserve the words, restore the crossings, and return the offerings to the landing.'"
+    }
+  ]
+}

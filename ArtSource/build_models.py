@@ -28,7 +28,12 @@ COLOURS = {
     "black": (0.03, 0.03, 0.03), "grain": (0.72, 0.60, 0.33), "clay": (0.62, 0.36, 0.22),
     "lapis": (0.10, 0.22, 0.60), "bandage": (0.74, 0.68, 0.55), "bandage_dark": (0.55, 0.50, 0.40),
     "eye_glow": (0.4, 1.0, 0.5), "flame_glow": (1.0, 0.6, 0.2), "ember_glow": (1.0, 0.4, 0.1),
-    "sun_glow": (1.0, 0.75, 0.3),
+    "sun_glow": (1.0, 0.75, 0.3), "iron": (0.18, 0.17, 0.16), "silver": (0.85, 0.86, 0.9),
+    "sapphire": (0.08, 0.2, 0.85), "obsidian": (0.04, 0.03, 0.05), "jade": (0.15, 0.55, 0.32),
+    "amber": (0.9, 0.5, 0.1), "pearl": (0.95, 0.93, 0.9), "crystal": (0.7, 0.9, 1.0),
+    "papyrus": (0.86, 0.76, 0.52), "copper": (0.8, 0.42, 0.25), "brass": (0.82, 0.65, 0.3),
+    "velvet": (0.35, 0.05, 0.08), "reed": (0.55, 0.6, 0.3), "teal_glow": (0.3, 0.9, 1.0),
+    "linen_cloth": (0.85, 0.8, 0.68), "bronze_bright": (0.9, 0.7, 0.4),
 }
 
 
@@ -470,11 +475,207 @@ def build_brazier():
     export("brazier", [join("Brazier", parts)])
 
 
+# ----- Level 2 to 6 items and relics -----
+# Each item is modelled at real-world size, resting on Z = 0.
+
+def build_items():
+    items = {}
+
+    def item(name, parts):
+        items[name] = parts
+
+    item("iron_weight", [lathe("Body", "iron", [(0, 0), (0.1, 0), (0.08, 0.12), (0, 0.12)], 6),
+                         torus("Ring", "iron", (0, 0, 0.15), 0.035, 0.008, rotation=(90, 0, 0))])
+    item("oil_flask", [lathe("Flask", "clay", [(0, 0), (0.04, 0), (0.07, 0.06), (0.065, 0.13), (0.025, 0.18), (0.02, 0.22), (0, 0.22)], 24),
+                       cylinder("Stopper", "wood", (0, 0, 0.21), (0, 0, 0.25), 0.022)])
+    item("cedar_plank", [box("Plank", "wood", (0, 0, 0.03), (0.25, 1.1, 0.05), 0.01)])
+    item("star_chart", [cylinder("Scroll", "papyrus", (-0.18, 0, 0.04), (0.18, 0, 0.04), 0.04),
+                        cylinder("RodA", "wood", (-0.21, 0, 0.04), (-0.17, 0, 0.04), 0.045),
+                        cylinder("RodB", "wood", (0.17, 0, 0.04), (0.21, 0, 0.04), 0.045),
+                        torus("Tie", "lapis", (0, 0, 0.04), 0.042, 0.006, rotation=(0, 90, 0))])
+    item("polishing_cloth", [box("Fold1", "linen_cloth", (0, 0, 0.015), (0.26, 0.2, 0.03), 0.01),
+                             box("Fold2", "linen_cloth", (0.01, 0.01, 0.045), (0.24, 0.18, 0.03), 0.01)])
+    cog = [cylinder("Disk", "brass", (0, 0, 0), (0, 0, 0.04), 0.11, segments=32),
+           cylinder("Hub", "brass", (0, 0, 0), (0, 0, 0.06), 0.03)]
+    for i in range(12):
+        a = i * math.pi / 6
+        tooth = box("Tooth%d" % i, "brass", (0.125 * math.cos(a), 0.125 * math.sin(a), 0.02), (0.035, 0.03, 0.04))
+        tooth.rotation_euler = (0, 0, a)
+        cog.append(tooth)
+    item("brass_cog", cog)
+    flute = [cylinder("Pipe", "reed", (0, -0.25, 0.03), (0, 0.25, 0.03), 0.018)]
+    flute += [sphere("Hole%d" % i, "black", (0, -0.1 + i * 0.06, 0.047), (0.007, 0.007, 0.003)) for i in range(5)]
+    item("reed_flute", flute)
+    item("tuning_fork", [cylinder("Handle", "silver", (0, 0, 0), (0, 0, 0.12), 0.01),
+                         box("Bridge", "silver", (0, 0, 0.13), (0.06, 0.012, 0.02)),
+                         box("ProngA", "silver", (-0.025, 0, 0.24), (0.012, 0.012, 0.2)),
+                         box("ProngB", "silver", (0.025, 0, 0.24), (0.012, 0.012, 0.2))])
+    item("wooden_mallet", [cylinder("Handle", "wood", (0, 0, 0), (0, 0, 0.32), 0.015),
+                           cylinder("Head", "wood", (-0.08, 0, 0.36), (0.08, 0, 0.36), 0.045)])
+    item("bronze_mirror", [cylinder("Disk", "bronze_bright", (0, -0.01, 0.3), (0, 0.01, 0.3), 0.11, segments=32),
+                           torus("Rim", "gold", (0, 0, 0.3), 0.11, 0.01, rotation=(90, 0, 0)),
+                           cylinder("Handle", "wood", (0, 0, 0.0), (0, 0, 0.19), 0.018),
+                           sphere("Knot", "gold", (0, 0, 0.19), (0.03, 0.03, 0.03))])
+    vane = tube("Vane", "white", [(0, 0, 0.02), (0, 0.02, 0.18), (0, 0.06, 0.34), (0, 0.12, 0.44)], 0.045, [0.3, 1.0, 0.9, 0.3])
+    vane.scale = (0.25, 1, 1)
+    item("feather", [vane, cylinder("Quill", "ivory", (0, 0, 0), (0, 0.01, 0.12), 0.004)])
+    item("copper_rod", [cylinder("Rod", "copper", (-0.35, 0, 0.025), (0.35, 0, 0.025), 0.022),
+                        sphere("CapA", "copper", (-0.35, 0, 0.025), (0.03, 0.03, 0.03)),
+                        sphere("CapB", "copper", (0.35, 0, 0.025), (0.03, 0.03, 0.03))])
+    item("stone_cube", [box("Cube", "stone", (0, 0, 0.12), (0.24, 0.24, 0.24), 0.015),
+                        box("Mark", "gold", (0, -0.121, 0.12), (0.12, 0.005, 0.12))])
+
+    # Relics
+    item("lapis_tablet", [box("Slab", "lapis", (0, 0, 0.17), (0.24, 0.04, 0.34), 0.01),
+                          box("Rim", "gold", (0, 0.004, 0.17), (0.27, 0.035, 0.37)),
+                          box("Text", "gold", (0, -0.022, 0.2), (0.16, 0.004, 0.18))])
+    heron = ibis_parts("H", "bronze", "bronze", 0.4)
+    heron.append(box("Base", "gold", (0, -0.03, -0.012), (0.12, 0.26, 0.024), 0.004))
+    item("bronze_heron", heron)
+    item("crystal_vessel", [lathe("Vessel", "crystal", [(0, 0), (0.05, 0), (0.1, 0.08), (0.11, 0.16), (0.06, 0.24), (0.04, 0.3), (0.06, 0.33), (0, 0.32)], 32),
+                            torus("Band", "gold", (0, 0, 0.16), 0.11, 0.008)])
+    arc = [math.radians(d) for d in range(-110, 111, 20)]
+    crescent = [tube("Moon", "silver", [(math.cos(a) * 0.15, 0, 0.2 + math.sin(a) * 0.15) for a in arc], 0.035,
+                     [0.2, 0.5, 0.8, 0.95, 1, 1, 1, 0.95, 0.8, 0.5, 0.2, 0.1][:len(arc)]),
+                box("Base", "lapis", (0, 0, 0.015), (0.2, 0.1, 0.03), 0.005)]
+    item("silver_crescent", crescent)
+    item("star_sapphire", [lathe("Gem", "sapphire", [(0, 0.05), (0.08, 0.13), (0.06, 0.16), (0, 0.17)], 8),
+                           lathe("Bottom", "sapphire", [(0, 0.05), (0.08, 0.13), (0, 0.13)], 8),
+                           lathe("Setting", "gold", [(0, 0), (0.07, 0), (0.05, 0.06), (0, 0.06)], 16)])
+    item("obsidian_eye", [sphere("Eye", "ivory", (0, 0, 0.2), (0.14, 0.03, 0.07)),
+                          sphere("Pupil", "obsidian", (0, -0.025, 0.2), (0.055, 0.02, 0.055)),
+                          tube("Brow", "obsidian", [(-0.15, -0.02, 0.27), (0, -0.02, 0.3), (0.16, -0.02, 0.27)], 0.012),
+                          tube("Tear", "obsidian", [(0.02, -0.02, 0.13), (0.0, -0.02, 0.07), (-0.05, -0.02, 0.06)], 0.012),
+                          box("Stand", "obsidian", (0, 0, 0.03), (0.2, 0.08, 0.06), 0.005)])
+    item("amber_mask", [sphere("Face", "amber", (0, 0, 0.2), (0.12, 0.06, 0.16)),
+                        sphere("EyeL", "black", (-0.045, -0.055, 0.23), (0.025, 0.01, 0.012)),
+                        sphere("EyeR", "black", (0.045, -0.055, 0.23), (0.025, 0.01, 0.012)),
+                        box("Beard", "lapis", (0, -0.03, 0.05), (0.03, 0.03, 0.08)),
+                        box("Stand", "basalt", (0, 0.03, 0.02), (0.14, 0.1, 0.04))])
+    reed = [cylinder("Stalk", "gold", (0, 0, 0), (0, 0, 0.45), 0.012, 0.008)]
+    reed += [torus("Node%d" % i, "gold", (0, 0, 0.1 + i * 0.11), 0.014, 0.004) for i in range(3)]
+    reed.append(tube("Leaf", "gold", [(0, 0, 0.2), (0.05, 0, 0.3), (0.09, 0, 0.36)], 0.012, [1, 0.7, 0.2]))
+    reed.append(box("Base", "lapis", (0, 0, 0.015), (0.1, 0.1, 0.03), 0.005))
+    item("golden_reed", reed)
+    item("echo_pearl", [sphere("Pearl", "pearl", (0, 0, 0.14), (0.08, 0.08, 0.08), 32, 16),
+                        lathe("Cup", "gold", [(0, 0), (0.06, 0), (0.03, 0.04), (0.06, 0.08), (0, 0.075)], 20)])
+    item("jade_heart", [sphere("LobeL", "jade", (-0.04, 0, 0.2), (0.06, 0.05, 0.06)),
+                        sphere("LobeR", "jade", (0.04, 0, 0.2), (0.06, 0.05, 0.06)),
+                        lathe("Point", "jade", [(0, 0.06), (0.08, 0.17), (0, 0.18)], 16),
+                        box("Base", "gold", (0, 0, 0.02), (0.14, 0.1, 0.04), 0.005)])
+    seal = [cylinder("Seal", "lapis", (0, 0, 0.03), (0, 0, 0.2), 0.04)]
+    seal += [torus("Ring%d" % i, "gold", (0, 0, 0.05 + i * 0.07), 0.041, 0.005) for i in range(3)]
+    seal.append(box("Base", "basalt", (0, 0, 0.015), (0.14, 0.14, 0.03), 0.005))
+    item("royal_seal", seal)
+    item("serpent_crown", [torus("Band", "gold", (0, 0, 0.05), 0.11, 0.02),
+                           tube("Cobra", "gold", [(0, -0.11, 0.04), (0, -0.13, 0.1), (0, -0.12, 0.17), (0, -0.14, 0.21)], 0.016, [1, 1, 0.9, 0.7]),
+                           sphere("Hood", "gold", (0, -0.135, 0.19), (0.04, 0.012, 0.05)),
+                           sphere("Gem", "jade", (0, 0.11, 0.06), (0.02, 0.015, 0.02))])
+    maat_vane = tube("Vane", "gold", [(0, 0, 0.05), (0, 0.02, 0.2), (0, 0.06, 0.36), (0, 0.12, 0.46)], 0.05, [0.3, 1.0, 0.9, 0.3])
+    maat_vane.scale = (0.25, 1, 1)
+    item("feather_of_maat", [maat_vane, box("Base", "lapis", (0, 0, 0.02), (0.12, 0.12, 0.04), 0.005)])
+    item("ankh_of_ages", [box("Stem", "sun_glow", (0, 0, 0.2), (0.07, 0.05, 0.4), 0.01),
+                          box("Arms", "sun_glow", (0, 0, 0.42), (0.34, 0.05, 0.065), 0.01),
+                          torus("Loop", "sun_glow", (0, 0, 0.55), 0.085, 0.026, rotation=(90, 0, 0), scale=(1, 1.35, 1))])
+    cage = [sphere("Core", "sun_glow", (0, 0, 0.2), (0.09, 0.09, 0.09), 24, 12)]
+    cage += [torus("Hoop%d" % i, "gold", (0, 0, 0.2), 0.12, 0.007, rotation=(90, 0, i * 60)) for i in range(3)]
+    cage.append(lathe("Stand", "gold", [(0, 0), (0.07, 0), (0.03, 0.05), (0.02, 0.08), (0, 0.08)], 20))
+    item("solar_heart", cage)
+
+    for name, parts in items.items():
+        export(name, [join(name, parts)])
+
+
+# ----- Puzzle props -----
+
+def build_props():
+    # Sluice wheel: a bronze wheel with spokes and paddles, standing upright.
+    wheel = [torus("Rim", "bronze", (0, 0, 0), 1.0, 0.07, rotation=(90, 0, 0), segments=48),
+             cylinder("Hub", "bronze", (0, -0.1, 0), (0, 0.1, 0), 0.15)]
+    for i in range(6):
+        a = i * math.pi / 3
+        wheel.append(cylinder("Spoke%d" % i, "bronze", (0, 0, 0), (math.cos(a) * 0.95, 0, math.sin(a) * 0.95), 0.04))
+        paddle = box("Paddle%d" % i, "wood", (math.cos(a + 0.5) * 1.05, 0, math.sin(a + 0.5) * 1.05), (0.12, 0.3, 0.25))
+        paddle.rotation_euler = (0, -(a + 0.5), 0)
+        wheel.append(paddle)
+    export("wheel", [join("Wheel", wheel)])
+
+    # Bronze bell, opening downward, with its three marks on the front.
+    bell = [lathe("Bell", "bronze", [(0, 0.9), (0.18, 0.88), (0.28, 0.7), (0.34, 0.4), (0.42, 0.1), (0.45, 0.0),
+                                     (0.4, 0.02), (0.3, 0.12), (0, 0.12)], 40),
+            torus("Lip", "gold", (0, 0, 0.03), 0.44, 0.02),
+            sphere("MarkSun", "sun_glow", (-0.18, -0.34, 0.42), (0.05, 0.015, 0.05)),
+            sphere("MarkRiver", "lapis", (0, -0.37, 0.42), (0.07, 0.015, 0.03)),
+            sphere("MarkMoon", "silver", (0.18, -0.34, 0.42), (0.04, 0.015, 0.05))]
+    export("bell", [join("Bell", bell)])
+
+    # Orrery for the star engine: brass rings around a glowing sun.
+    orrery = [sphere("Sun", "sun_glow", (0, 0, 1.4), (0.18, 0.18, 0.18)),
+              torus("Ring1", "brass", (0, 0, 1.4), 0.45, 0.015, rotation=(15, 0, 0), segments=48),
+              torus("Ring2", "brass", (0, 0, 1.4), 0.7, 0.015, rotation=(-10, 20, 0), segments=48),
+              torus("Ring3", "brass", (0, 0, 1.4), 0.95, 0.015, rotation=(5, -15, 0), segments=48),
+              sphere("Planet1", "lapis", (0.45, 0, 1.45), (0.06, 0.06, 0.06)),
+              sphere("Planet2", "silver", (-0.68, 0.2, 1.3), (0.08, 0.08, 0.08)),
+              sphere("Planet3", "copper", (0.3, 0.9, 1.5), (0.07, 0.07, 0.07)),
+              lathe("Stand", "bronze", [(0, 0), (0.5, 0), (0.45, 0.15), (0.12, 0.25), (0.08, 1.2), (0, 1.2)], 32)]
+    export("orrery", [join("Orrery", orrery)])
+
+    # Stone serpent: a coiled body with a raised, hooded head looking toward -Y.
+    points = []
+    for i in range(40):
+        t = i / 39
+        a = t * 3.2 * math.pi
+        r = 0.9 - 0.45 * t
+        points.append((r * math.cos(a), r * math.sin(a) * 0.9, 0.18 + t * 0.4))
+    neck = [points[-1], (0, -0.3, 1.1), (0, -0.5, 1.6), (0, -0.62, 1.9)]
+    serpent = [tube("Coil", "stone", points, 0.2, [1.0] * 30 + [0.9 - 0.04 * i for i in range(10)]),
+               tube("Neck", "stone", neck, 0.16, [0.6, 0.8, 0.8, 0.7]),
+               sphere("Hood", "stone", (0, -0.62, 1.92), (0.32, 0.08, 0.36)),
+               sphere("Head", "stone", (0, -0.72, 1.98), (0.13, 0.18, 0.1)),
+               sphere("EyeL", "teal_glow", (-0.08, -0.86, 2.02), (0.03, 0.02, 0.02)),
+               sphere("EyeR", "teal_glow", (0.08, -0.86, 2.02), (0.03, 0.02, 0.02))]
+    export("serpent", [join("Serpent", serpent)])
+
+    # Throne of the gods on a basalt dais.
+    throne = [box("Dais", "basalt", (0, 0, 0.15), (2.4, 2.0, 0.3), 0.03),
+              box("Step", "gold", (0, -0.95, 0.31), (2.2, 0.12, 0.04)),
+              box("Seat", "gold", (0, 0.1, 0.8), (1.1, 0.9, 0.15), 0.02),
+              box("Base", "lapis", (0, 0.1, 0.55), (1.0, 0.85, 0.5), 0.02),
+              box("Back", "gold", (0, 0.55, 1.6), (1.1, 0.12, 1.6), 0.02),
+              box("BackPanel", "lapis", (0, 0.48, 1.6), (0.8, 0.03, 1.2)),
+              sphere("Sun", "sun_glow", (0, 0.47, 2.25), (0.2, 0.03, 0.2)),
+              box("ArmL", "gold", (-0.6, 0.1, 1.05), (0.12, 0.85, 0.35), 0.02),
+              box("ArmR", "gold", (0.6, 0.1, 1.05), (0.12, 0.85, 0.35), 0.02)]
+    export("throne", [join("Throne", throne)])
+
+    # A standing god statue for the niches (the game adds a name plate).
+    statue = [box("Plinth", "basalt", (0, 0, 0.1), (0.6, 0.6, 0.2), 0.02),
+              lathe("Robe", "gold", [(0, 0.2), (0.22, 0.2), (0.18, 0.8), (0.2, 1.2), (0.16, 1.35), (0, 1.38)], 24),
+              sphere("Head", "gold", (0, 0, 1.5), (0.11, 0.12, 0.13)),
+              box("Headdress", "lapis", (0, 0.02, 1.52), (0.3, 0.2, 0.12), 0.02),
+              box("Crown", "gold", (0, 0, 1.72), (0.08, 0.08, 0.22), 0.01),
+              cylinder("Staff", "gold", (0.26, -0.05, 0.2), (0.26, -0.05, 1.6), 0.02),
+              torus("StaffTop", "gold", (0.26, -0.05, 1.65), 0.05, 0.012, rotation=(90, 0, 0))]
+    export("statue", [join("Statue", statue)])
+
+    # Balance scales. The beam is its own object ("Beam") so the game can tilt it.
+    post = [cylinder("PostBar", "bronze", (0, 0, 0), (0, 0, 1.8), 0.05),
+            lathe("Foot", "basalt", [(0, 0), (0.4, 0), (0.35, 0.15), (0, 0.15)], 24),
+            sphere("Top", "gold", (0, 0, 1.85), (0.07, 0.07, 0.07))]
+    beam = [box("BeamBar", "gold", (0, 0, 1.8), (1.6, 0.05, 0.05))]
+    for i, x in enumerate((-0.75, 0.75)):
+        beam.append(cylinder("Chain%d" % i, "bronze", (x, 0, 1.8), (x, 0, 1.25), 0.008))
+        beam.append(lathe("Pan%d" % i, "bronze", [(0, 1.2), (0.22, 1.22), (0.25, 1.27), (0, 1.25)], 24, (x, 0, 0)))
+    post_object = join("Post", post)
+    beam_object = join("Beam", beam, (0, 0, 1.8))
+    export("scales", [post_object, beam_object])
+
+
 # ----- Run -----
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 for build in (build_orientation_marker, build_mummy, build_khopesh, build_lamp, build_ankh, build_scarab,
               build_ibis_relic, build_living_ibis, build_sun_disk, build_bottle, build_grain, build_rope,
-              build_sarcophagus, build_pillar, build_jar, build_brazier):
+              build_sarcophagus, build_pillar, build_jar, build_brazier, build_items, build_props):
     build()
 print("All models exported to", OUT)

@@ -20,9 +20,19 @@ public class GameController : MonoBehaviour
     // On-screen state read by the Hud.
     public readonly List<Message> Messages = new List<Message>();
     public bool MenuOpen, JournalOpen, WordPromptOpen, LevelFinished;
+
+    // A choice puzzle in progress (a dial, the bell marks, a name, or a niche's god).
+    public bool ChoiceOpen;
+    public string ChoiceTitle = "";
+    public string[] ChoiceOptions = new string[0];
+    public readonly List<string> ChoiceEntries = new List<string>();
+    PuzzleData choicePuzzle;
+    int choiceNiche;      // 1 to 5 when choosing a god for a niche, otherwise 0.
+
+    public static readonly string[] GodNames = { "RA", "ISIS", "THOTH", "ANUBIS", "OSIRIS" };
     public float HurtFlash;           // Red screen tint after taking a blow (seconds left).
     public float DeathTimer;          // Counts down while the player is fallen.
-    public bool Paused => MenuOpen || JournalOpen || WordPromptOpen || DeathTimer > 0f;
+    public bool Paused => MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
 
     public struct Message { public string text; public float time; public bool important; }
 
@@ -50,7 +60,13 @@ public class GameController : MonoBehaviour
             int j = Random.Range(0, i + 1);
             (State.gods[i], State.gods[j]) = (State.gods[j], State.gods[i]);
         }
-        LoadLevel(1);
+        // Testing aid: "-level 4" on the command line starts at that level with lamp and sword.
+        int start = 1;
+        string[] args = System.Environment.GetCommandLineArgs();
+        for (int i = 0; i < args.Length - 1; i++)
+            if (args[i] == "-level" && int.TryParse(args[i + 1], out int chosen) && LevelLoader.Load(chosen) != null) start = chosen;
+        if (start > 1) { State.inventory.Add("lamp"); State.inventory.Add("bronze khopesh"); State.lampOn = true; }
+        LoadLevel(start);
     }
 
     void LoadLevel(int number)
@@ -124,8 +140,16 @@ public class GameController : MonoBehaviour
         if (escape)
         {
             if (WordPromptOpen) WordPromptOpen = false;
+            else if (ChoiceOpen) CloseChoice();
             else if (JournalOpen) JournalOpen = false;
             else MenuOpen = !MenuOpen;
+        }
+        if (ChoiceOpen && keys != null)
+        {
+            // Number keys pick a choice.
+            for (int i = 0; i < ChoiceOptions.Length && i < 9; i++)
+                if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) Choose(i);
+            return;
         }
         if (WordPromptOpen || MenuOpen || keys == null) return;
         if (keys.jKey.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame) JournalOpen = !JournalOpen;
@@ -134,7 +158,7 @@ public class GameController : MonoBehaviour
 
     void UpdateCursor()
     {
-        bool free = MenuOpen || JournalOpen || WordPromptOpen;
+        bool free = MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
         Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = free;
     }
@@ -187,6 +211,12 @@ public class GameController : MonoBehaviour
             case "altar": return "Lay relics on the altar";
             case "tablet": return "Read the scribe's tablet";
             case "gate": return State.flags.Contains("word") ? "Ascend through the gate" : "Speak to the gate";
+            case "archive": return "Read the divine archive";
+            case "throne": return State.flags.Contains("word") ? "Invoke the gods" : "Speak the final answer";
+            case "niche":
+                int number = NicheNumber(hotspot.id);
+                State.niches.TryGetValue(number, out string god);
+                return "Choose the god for niche " + number + (string.IsNullOrEmpty(god) ? "" : " (now " + god + ")");
         }
         PuzzleData next = NextPuzzle(hotspot.id);
         return next != null ? next.action + " (" + hotspot.label + ")" : "Examine " + hotspot.label.ToLowerInvariant();
@@ -216,7 +246,13 @@ public class GameController : MonoBehaviour
         Say("Taken: " + item + ".");
         Sound.Play(IsRelic(item) ? "relic" : "pickup", 0.8f, 0f);
         if (item == "lamp") Say("A steady brass lamp. Press L to light it.");
-        if (item == "bronze khopesh") Say("A curved bronze sword. Click to strike.");
+        if (item == "bronze khopesh") { Say("A curved bronze sword. Click to strike."); Sound.Play("sword_draw", 0.8f, 0f); }
+        foreach (ReadableData readable in Level.readables)
+            if (readable.item == item)
+            {
+                Say(readable.text, true);
+                if (!State.journal.Contains(readable.text)) State.journal.Add(readable.text);
+            }
         if (IsRelic(item)) { Say("A relic of this level. Lay it on the threshold altar.", true); State.score += 10; }
     }
 
@@ -261,6 +297,9 @@ public class GameController : MonoBehaviour
         if (hotspot.kind == "altar") { DepositRelics(); return; }
         if (hotspot.kind == "tablet") { ReadTablet(); return; }
         if (hotspot.kind == "gate") { UseGate(); return; }
+        if (hotspot.kind == "archive") { ReadArchive(); return; }
+        if (hotspot.kind == "throne") { UseThrone(); return; }
+        if (hotspot.kind == "niche") { OpenNicheChoice(NicheNumber(hotspot.id)); return; }
 
         PuzzleData puzzle = NextPuzzle(id);
         if (puzzle == null) { Say("The " + hotspot.label.ToLowerInvariant() + " is already settled."); return; }
@@ -269,7 +308,12 @@ public class GameController : MonoBehaviour
         foreach (string item in puzzle.needs) if (!State.Has(item)) missing.Add(item);
         if (missing.Count > 0) { Say("You need to carry: " + string.Join(", ", missing) + ". Press H for a hint."); return; }
         if (!State.FlagsSet(puzzle.requires)) { Say("Something must be prepared first. Press H for a hint."); return; }
+        if (puzzle.IsChoice) { OpenChoice(puzzle); return; }
+        SolvePuzzle(puzzle);
+    }
 
+    void SolvePuzzle(PuzzleData puzzle)
+    {
         State.flags.Add(puzzle.flag);
         State.score += 25;
         Say(puzzle.response, true);
@@ -335,9 +379,10 @@ public class GameController : MonoBehaviour
             State.flags.Add("word");
             State.score += 25;
             Say("The ancient word is accepted.", true);
-            TryAscend();
+            if (FindHotspotKind("throne") != "") Say("Now set the five gods in their niches and invoke them at the throne.");
+            else TryAscend();
         }
-        else Say("The gate stays silent. The scribe's riddle holds the answer.");
+        else Say("Silence answers you. The riddle in the study holds the answer.");
     }
 
     void TryAscend()
@@ -382,6 +427,11 @@ public class GameController : MonoBehaviour
         }
         for (int i = 0; i < View.gateLights.Count; i++)
             View.gateLights[i].SetActive(i < State.banked.Count);
+        foreach (NicheView niche in FindObjectsByType<NicheView>())
+        {
+            State.niches.TryGetValue(niche.number, out string god);
+            niche.Show(god);
+        }
     }
 
     // True when a flag opens a passage (so the door-grinding sound fits).
@@ -392,6 +442,108 @@ public class GameController : MonoBehaviour
     }
 
     bool IsRelic(string item) => System.Array.IndexOf(Level.relics, item) >= 0;
+
+    // ----- Choice puzzles -----
+
+    void OpenChoice(PuzzleData puzzle)
+    {
+        choicePuzzle = puzzle;
+        choiceNiche = 0;
+        ChoiceTitle = puzzle.action;
+        ChoiceOptions = puzzle.options;
+        ChoiceEntries.Clear();
+        ChoiceOpen = true;
+    }
+
+    void OpenNicheChoice(int niche)
+    {
+        choicePuzzle = null;
+        choiceNiche = niche;
+        ChoiceTitle = "Which god stands in niche " + niche + "?";
+        ChoiceOptions = GodNames;
+        ChoiceEntries.Clear();
+        ChoiceOpen = true;
+    }
+
+    public void CloseChoice()
+    {
+        ChoiceOpen = false;
+        choicePuzzle = null;
+        choiceNiche = 0;
+    }
+
+    // Called when the player picks option number "index" (from the Hud or a number key).
+    public void Choose(int index)
+    {
+        if (!ChoiceOpen || index < 0 || index >= ChoiceOptions.Length) return;
+        string picked = ChoiceOptions[index];
+
+        if (choiceNiche > 0)
+        {
+            // Each god may stand in only one niche.
+            foreach (int other in new List<int>(State.niches.Keys))
+                if (State.niches[other] == picked) State.niches.Remove(other);
+            State.niches[choiceNiche] = picked;
+            Say(picked + " now stands in niche " + choiceNiche + ".");
+            Sound.Play("pickup", 0.6f, 0f);
+            CloseChoice();
+            RefreshWorld();
+            return;
+        }
+
+        PuzzleData puzzle = choicePuzzle;
+        ChoiceEntries.Add(picked);
+        Sound.Play(puzzle.options.Length == 3 ? "bell_strike" : "dial_click", 0.8f, 0.02f);
+        int step = ChoiceEntries.Count - 1;
+        if (step >= puzzle.answer.Length || ChoiceEntries[step] != puzzle.answer[step])
+        {
+            Say(picked + "... nothing happens. The mechanism settles back.");
+            ChoiceEntries.Clear();
+            return;
+        }
+        if (ChoiceEntries.Count == puzzle.answer.Length)
+        {
+            CloseChoice();
+            SolvePuzzle(puzzle);
+        }
+        else Say(picked + ". The note hangs in the air...");
+    }
+
+    static int NicheNumber(string id) => int.Parse(id.Substring(5));
+
+    // ----- The final chamber -----
+
+    void ReadArchive()
+    {
+        Say("Five gods belong in five niches, numbered 1 to 5 from left to right. The five tablets describe a single possible order.", true);
+        Say("The final riddle: '" + Level.riddle + "' Speak its answer at the throne, set the five gods, then invoke them.");
+        int tablets = 0;
+        foreach (string entry in State.journal) if (entry.StartsWith("TABLET")) tablets++;
+        Say("Your journal holds " + tablets + " of 5 tablets. Press J to read them.");
+    }
+
+    void UseThrone()
+    {
+        if (State.won) return;
+        if (!State.flags.Contains("word")) { WordPromptOpen = true; return; }
+        int missingRelics = 0;
+        foreach (string relic in Level.relics) if (!State.banked.Contains(relic)) missingRelics++;
+        if (missingRelics > 0) { Say("The gods will not hear you until " + missingRelics + " more offering" + (missingRelics == 1 ? " rests" : "s rest") + " at the threshold."); return; }
+        for (int niche = 1; niche <= 5; niche++)
+            if (!State.niches.ContainsKey(niche)) { Say("Niche " + niche + " is empty. Every niche needs its god."); return; }
+        for (int niche = 1; niche <= 5; niche++)
+            if (State.niches[niche] != State.gods[niche - 1])
+            {
+                Say("The gods remain silent. At least one tablet contradicts this order. You may rearrange the niches.");
+                Sound.Play("door_grind", 0.5f, 0f);
+                return;
+            }
+        State.won = true;
+        LevelFinished = true;
+        State.score += 250;
+        Sound.Play("gate_open", 1f, 0f);
+        Say("THE FIVE NAMES BECOME ONE. Stone gives way to morning. You have returned every offering, restored the divine order, and won the pyramid.", true);
+    }
 
     // ----- Hints -----
 
@@ -409,7 +561,8 @@ public class GameController : MonoBehaviour
             return;
         }
         if (State.room == Level.rooms[0].id) Say("Hint: Lay every relic on this altar. Then read the tablet in the study and speak its answer at the gate.");
-        else if (FindHotspotKind("gate") == State.room) Say("Hint: Bring all relics to the altar, read the scribe's tablet, then speak the hour when night yields to first light.");
+        else if (FindHotspotKind("gate") == State.room) Say("Hint: Bring all relics to the altar, read the tablet in the study, then speak the answer to its riddle here.");
+        else if (FindHotspotKind("throne") == State.room) Say("Hint: Read every tablet in your journal (J). Tablet I names the god who belongs in niche 3. Speak the final answer, set all five niches, then invoke.");
         else Say("Hint: Explore every branch. Carry tools between rooms; each mechanism needs something found elsewhere.");
     }
 
@@ -426,7 +579,8 @@ public class GameController : MonoBehaviour
         if (DeathTimer > 0f || LevelFinished) return;
         State.health -= amount;
         HurtFlash = 0.4f;
-        Sound.Play("player_hurt", 0.7f, 0.1f);
+        Sound.Play("mummy_strike", 0.9f, 0.1f);
+        Sound.Play("player_hurt", 0.6f, 0.1f);
         if (State.health <= 0f)
         {
             State.health = 0f;
