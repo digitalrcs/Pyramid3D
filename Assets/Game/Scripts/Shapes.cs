@@ -56,7 +56,10 @@ public static class Shapes
             case "fire flasks": model = "weapon_flask"; scale = 1.5f; break;
             case "shield": model = "weapon_shield"; scale = 0.8f; break;
             case "healing potion": model = "pickup_potion"; scale = 1.5f; break;
-            default: model = item.Replace(' ', '_'); scale = 1.4f; break; // Levels 2 to 6 items.
+            case "golden idol": model = "golden_idol"; scale = 1.3f; break;
+            default:
+                if (item.StartsWith("gold coin ")) { model = "coin_" + item.Substring(10); scale = 1.8f; break; }
+                model = item.Replace(' ', '_'); scale = 1.4f; break; // Levels 2 to 6 items.
         }
         return model != null;
     }

@@ -1,0 +1,176 @@
+// Secrets.cs
+// Hidden chambers. Each level has two secret coin chambers, and Levels 1 to 5
+// also have a golden idol chamber. They lie behind false walls in rooms on the
+// pyramid's outer edge: the only clue is a faint crack in the stone. Pushing
+// the wall (E) or striking it with a weapon slides it into the floor.
+// Hidden chambers never appear on the map.
+//
+// Which walls hide chambers changes with each expedition (the layout seed).
+
+using System.Collections.Generic;
+using UnityEngine;
+
+public class SecretPlan
+{
+    public string room;        // Room whose wall hides the chamber.
+    public string side;        // Wall: north, south, east or west.
+    public float offset;       // Metres along the wall from its centre.
+    public bool idol;          // A golden idol chamber instead of a coin chamber.
+}
+
+public static class Secrets
+{
+    public const int CoinRoomsPerLevel = 2;
+    public const int CoinsPerRoom = 5;
+    public const int IdolLevels = 5;                       // Levels 1 to 5 each have an idol.
+    public const int TotalCoins = 6 * CoinRoomsPerLevel * CoinsPerRoom;   // 60 coins in all.
+    public const float OpeningWidth = 2f, OpeningHeight = 2.6f, Depth = 5f;
+
+    public static readonly List<Bounds> Chambers = new List<Bounds>();   // Kept off the map.
+
+    // Picks the walls for this level's hidden chambers: outer walls with no doorway.
+    public static List<SecretPlan> Plan(LevelData level, int seed)
+    {
+        Chambers.Clear();
+        HashSet<string> doors = new HashSet<string>();
+        foreach (ExitData exit in level.exits)
+        {
+            doors.Add(exit.from + ":" + exit.direction);
+            doors.Add(exit.to + ":" + Opposite(exit.direction));
+        }
+        bool niches = false;
+        foreach (HotspotData hotspot in level.hotspots) if (hotspot.kind == "niche") niches = true;
+
+        List<SecretPlan> candidates = new List<SecretPlan>();
+        foreach (RoomData room in level.rooms)
+        {
+            string side = room.gridX < 0 ? "west" : room.gridX > 0 ? "east" : room.gridZ == 0 ? "south" : room.id == "gate" && !niches ? "north" : null;
+            if (side == null || doors.Contains(room.id + ":" + side)) continue;
+            candidates.Add(new SecretPlan { room = room.id, side = side });
+        }
+        System.Random random = new System.Random(seed + level.number * 131);
+        for (int i = candidates.Count - 1; i > 0; i--) { int j = random.Next(i + 1); (candidates[i], candidates[j]) = (candidates[j], candidates[i]); }
+
+        List<SecretPlan> plan = new List<SecretPlan>();
+        int wanted = CoinRoomsPerLevel + (level.number <= IdolLevels ? 1 : 0);
+        for (int i = 0; i < candidates.Count && plan.Count < wanted; i++)
+        {
+            SecretPlan secret = candidates[i];
+            RoomData room = LevelLoader.FindRoom(level, secret.room);
+            float wallLength = secret.side == "north" || secret.side == "south" ? room.width : room.depth;
+            secret.offset = (random.Next(2) == 0 ? -1 : 1) * wallLength * 0.27f;
+            secret.idol = plan.Count == CoinRoomsPerLevel;
+            plan.Add(secret);
+        }
+        return plan;
+    }
+
+    public static SecretPlan Find(List<SecretPlan> plan, string room, string side)
+    {
+        foreach (SecretPlan secret in plan) if (secret.room == room && secret.side == side) return secret;
+        return null;
+    }
+
+    static string Opposite(string d) => d == "north" ? "south" : d == "south" ? "north" : d == "east" ? "west" : "east";
+
+    static Vector3 Out(string side) => side == "north" ? Vector3.forward : side == "south" ? Vector3.back : side == "east" ? Vector3.right : Vector3.left;
+
+    // Where the false wall stands (inner face of the room wall), for keeping furniture clear.
+    public static Vector3 EntranceSpot(RoomData room, SecretPlan secret)
+    {
+        Vector3 outward = Out(secret.side);
+        Vector3 along = new Vector3(Mathf.Abs(outward.z), 0, Mathf.Abs(outward.x));
+        float inner = secret.side == "north" || secret.side == "south" ? room.depth / 2f : room.width / 2f;
+        return WorldBuilder.Center(room) + outward * (inner - 1f) + along * secret.offset;
+    }
+
+    // Builds the false wall in the room wall's gap, and the chamber behind it.
+    public static void BuildChamber(RoomData room, SecretPlan secret, Transform parent, float wallThickness)
+    {
+        Vector3 outward = Out(secret.side);
+        Vector3 along = new Vector3(Mathf.Abs(outward.z), 0, Mathf.Abs(outward.x));
+        float inner = secret.side == "north" || secret.side == "south" ? room.depth / 2f : room.width / 2f;
+        Vector3 wallMiddle = WorldBuilder.Center(room) + outward * (inner + wallThickness / 2f) + along * secret.offset;
+        Transform root = Shapes.Root("Hidden chamber", parent, wallMiddle).transform;
+        root.rotation = Quaternion.LookRotation(outward);    // Local +Z points into the chamber.
+
+        // The false wall: the same carved stone, with a hairline crack as the only hint.
+        GameObject slab = Shapes.Root("False wall", root, Vector3.zero);
+        slab.transform.localRotation = Quaternion.identity;
+        Shapes.Part(PrimitiveType.Cube, "Stone", slab.transform, new Vector3(0, OpeningHeight / 2f, 0), new Vector3(OpeningWidth, OpeningHeight, wallThickness), Art.Carving("glyphs_wall", new Vector2(1, 1)), true);
+        Material crack = Art.Black();
+        Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(-OpeningWidth / 2f + 0.02f, OpeningHeight / 2f, -wallThickness / 2f - 0.005f), new Vector3(0.012f, OpeningHeight, 0.01f), crack);
+        Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(OpeningWidth / 2f - 0.02f, OpeningHeight / 2f, -wallThickness / 2f - 0.005f), new Vector3(0.012f, OpeningHeight, 0.01f), crack);
+        Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(0, OpeningHeight - 0.02f, -wallThickness / 2f - 0.005f), new Vector3(OpeningWidth, 0.012f, 0.01f), crack);
+        slab.AddComponent<HiddenWall>().idol = secret.idol;
+
+        // The chamber: floor, ceiling and painted walls.
+        float width = 4f, height = 3.2f;
+        Vector3 c = new Vector3(0, 0, wallThickness / 2f + Depth / 2f);
+        Material paint = Art.Carving("glyphs_painted", new Vector2(1, 1));
+        Shapes.Part(PrimitiveType.Cube, "Floor", root, c + new Vector3(0, -0.25f, 0), new Vector3(width + 2, 0.5f, Depth + 0.2f), Art.Floor(new Vector2(1, 1)), true);
+        Shapes.Part(PrimitiveType.Cube, "Ceiling", root, c + new Vector3(0, height + 0.25f, 0), new Vector3(width + 2, 0.5f, Depth + 0.2f), Art.Ceiling(new Vector2(1, 1)), true);
+        Shapes.Part(PrimitiveType.Cube, "Back", root, c + new Vector3(0, height / 2f, Depth / 2f + 0.5f), new Vector3(width + 2, height, 1f), paint, true);
+        Shapes.Part(PrimitiveType.Cube, "Left", root, c + new Vector3(-width / 2f - 0.5f, height / 2f, 0), new Vector3(1f, height, Depth), paint, true);
+        Shapes.Part(PrimitiveType.Cube, "Right", root, c + new Vector3(width / 2f + 0.5f, height / 2f, 0), new Vector3(1f, height, Depth), paint, true);
+
+        // A warm glow on the treasure.
+        GameObject glow = Shapes.Root("Treasure glow", root, c + new Vector3(0, 2.4f, 0.8f));
+        Atmosphere.PointLight(glow, new Color(1f, 0.75f, 0.35f), 7f, 4f, false);
+
+        Vector3 world(Vector3 local) => root.TransformPoint(local);
+        if (secret.idol)
+        {
+            GameObject pedestal = Shapes.Part(PrimitiveType.Cube, "Pedestal", root, c + new Vector3(0, 0.45f, 1f), new Vector3(0.8f, 0.9f, 0.8f), Art.Basalt(), true);
+            GameObject idol = WorldBuilder.PlaceItemAt("golden idol", world(c + new Vector3(0, 0.9f, 1f)), parent);
+            idol.transform.rotation = Quaternion.LookRotation(-outward);
+        }
+        else
+        {
+            for (int i = 0; i < CoinsPerRoom; i++)
+            {
+                float a = (i - 2) * 0.75f;
+                WorldBuilder.PlaceItemAt("gold coin " + (i + 1), world(c + new Vector3(a, 0, 0.6f + Mathf.Abs(i - 2) * 0.35f)), parent);
+            }
+        }
+        Shapes.Jar(root, c + new Vector3(-1.5f, 0, 2f), 0.9f);
+        Shapes.Jar(root, c + new Vector3(1.5f, 0, 2f), 0.8f);
+
+        Bounds bounds = new Bounds(world(c + Vector3.up * 1.5f), Vector3.zero);
+        bounds.Encapsulate(world(c + new Vector3(-width / 2f, 0, -Depth / 2f)));
+        bounds.Encapsulate(world(c + new Vector3(width / 2f, height, Depth / 2f)));
+        Chambers.Add(bounds);
+    }
+
+    public static bool InsideAChamber(Vector3 point)
+    {
+        foreach (Bounds chamber in Chambers) if (chamber.Contains(point)) return true;
+        return false;
+    }
+}
+
+// A false wall. It opens when pushed or struck, and stays open.
+public class HiddenWall : MonoBehaviour
+{
+    public bool idol;
+    bool opening;
+    float sunk;
+
+    public void Open()
+    {
+        if (opening) return;
+        opening = true;
+        Sound.PlayAt("door_grind", transform.position + Vector3.up, 1f, 0.05f);
+        GameController.Instance.Say(idol ? "The wall grinds away... a gleam of gold in the dark. A hidden shrine!" : "The wall grinds away. A hidden chamber!", true);
+        GameController.Instance.Shake(0.15f);
+    }
+
+    void Update()
+    {
+        if (!opening || sunk >= Secrets.OpeningHeight + 0.1f) return;
+        float step = Time.deltaTime * 1.2f;
+        sunk += step;
+        transform.position += Vector3.down * step;
+        if (sunk >= Secrets.OpeningHeight + 0.1f) gameObject.SetActive(false);
+    }
+}

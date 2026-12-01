@@ -145,8 +145,9 @@ public class Hud : MonoBehaviour
             Outlined(new Rect(slot.x + 10 * scale, slot.y, slot.width, slot.height), label, new GUIStyle(small) { alignment = TextAnchor.MiddleLeft });
         }
         float below = y + state.weapons.Count * 36 * scale + 6 * scale;
-        string extras = "Potions " + state.potions + " (R)" + (state.hasShield ? "   Shield" : "");
-        Outlined(new Rect(x, below, 220 * scale, 28 * scale), extras, small);
+        string extras = "Potions " + state.potions + " (R)" + (state.hasShield ? "   Shield" : "")
+            + (state.coins + state.idols > 0 ? "\nHidden gold " + state.coins + "/" + Secrets.TotalCoins + (state.idols > 0 ? "  Idols " + state.idols : "") : "");
+        Outlined(new Rect(x, below, 220 * scale, 52 * scale), extras, small);
         if (game.Player != null && game.Player.BowDraw > 0f)
         {
             float cx = Screen.width / 2f, cy = Screen.height / 2f;
@@ -246,10 +247,14 @@ public class Hud : MonoBehaviour
         float midX = (minX + maxX) / 2f, midZ = (minZ + maxZ) / 2f;
         Vector2 ToMap(Vector3 world) => new Vector2(inner.center.x + (world.x - midX) * unit, inner.center.y - (world.z - midZ) * unit);
 
+        // The golden idol's vision shows every room of this level, once.
+        bool vision = state.peekLevel == state.level && !state.peekUsed;
+        if (vision) Outlined(new Rect(area.x, area.y + 34 * scale, area.width, 26 * scale), "The idol's vision reveals every chamber. It fades when you close the map.", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+
         // Visited rooms.
         foreach (RoomData room in game.Level.rooms)
         {
-            if (!state.visited.Contains(room.id)) continue;
+            if (!state.visited.Contains(room.id) && !vision) continue;
             Vector2 c = ToMap(WorldBuilder.Center(room));
             Rect box = new Rect(c.x - room.width * unit / 2f, c.y - room.depth * unit / 2f, room.width * unit, room.depth * unit);
             Fill(box, room.id == state.room ? new Color(0.45f, 0.32f, 0.1f, 0.9f) : new Color(0.3f, 0.22f, 0.12f, 0.85f));
@@ -346,7 +351,9 @@ public class Hud : MonoBehaviour
         Frame(area);
         Outlined(new Rect(area.x, area.y + 30 * scale, area.width, 60 * scale), "THE PYRAMID IS WON", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(46 * scale) });
         Outlined(new Rect(area.x + 40 * scale, area.y + 110 * scale, area.width - 80 * scale, 140 * scale),
-            "The five names become one. Stone gives way to morning.\n\nScore " + state.score + "    Mummies defeated " + state.mummiesDefeated,
+            "The five names become one. Stone gives way to morning.\n\nScore " + state.score + "    Mummies defeated " + state.mummiesDefeated
+            + "\nHidden gold: " + state.coins + " of " + Secrets.TotalCoins + " coins, " + state.idols + " of " + Secrets.IdolLevels + " idols"
+            + (state.coins >= Secrets.TotalCoins && state.idols >= Secrets.IdolLevels ? "   KEEPER OF HIDDEN GOLD +2000" : ""),
             new GUIStyle(text) { alignment = TextAnchor.UpperCenter });
         if (GUI.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 300 * scale, 300 * scale, 54 * scale), "New expedition", button)) game.NewGame();
         if (GUI.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 362 * scale, 300 * scale, 54 * scale), "Quit", button)) game.QuitGame();

@@ -258,6 +258,7 @@ public class PlayerController : MonoBehaviour
         Move(state);
         FindTarget();
         if (UsePressed() && Target != null) { game.Interact(Target); Act("use"); }
+        else if (UsePressed()) PushWall();
         SwitchWeapons(state);
         Block(state);
         Attack(state);
@@ -408,6 +409,16 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    // Pushing on a false wall (no prompt is shown for these: they are secret).
+    void PushWall()
+    {
+        if (CastFromView(ViewReach, out RaycastHit hit) && (hit.point - transform.position).magnitude < ReachDistance)
+        {
+            HiddenWall wall = hit.collider.GetComponentInParent<HiddenWall>();
+            if (wall != null) { wall.Open(); Act("use"); }
+        }
+    }
+
     // ----- Fighting -----
 
     void SwitchWeapons(GameState state)
@@ -517,6 +528,8 @@ public class PlayerController : MonoBehaviour
         System.Collections.Generic.HashSet<Mummy> struck = new System.Collections.Generic.HashSet<Mummy>();
         foreach (Collider other in Physics.OverlapSphere(strikePoint, weapon.radius, ~0, QueryTriggerInteraction.Ignore))
         {
+            HiddenWall wall = other.GetComponentInParent<HiddenWall>();
+            if (wall != null && weapon.id != "fists") { wall.Open(); continue; }
             Mummy enemy = other.GetComponentInParent<Mummy>();
             if (enemy == null || enemy.IsDead || !struck.Add(enemy)) continue;
             enemy.TakeHit(damage, transform.position, heavy || weapon.id == "axe");

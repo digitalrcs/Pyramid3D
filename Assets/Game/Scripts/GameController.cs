@@ -188,7 +188,11 @@ public class GameController : MonoBehaviour
         }
         if (WordPromptOpen || MenuOpen || keys == null) return;
         if (keys.jKey.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame) JournalOpen = !JournalOpen;
-        if (keys.mKey.wasPressedThisFrame) MapOpen = !MapOpen;
+        if (keys.mKey.wasPressedThisFrame)
+        {
+            if (MapOpen && State.peekLevel == State.level) State.peekUsed = true;   // The idol's vision fades.
+            MapOpen = !MapOpen;
+        }
         if (keys.hKey.wasPressedThisFrame && !JournalOpen) GiveHint();
     }
 
@@ -580,6 +584,11 @@ public class GameController : MonoBehaviour
         State.won = true;
         LevelFinished = true;
         State.score += 250;
+        if (State.coins >= Secrets.TotalCoins && State.idols >= Secrets.IdolLevels)
+        {
+            State.score += 2000;
+            Say("Every hidden coin and idol is yours: the Keeper of Hidden Gold bonus, 2000 points!", true);
+        }
         Sound.Play("gate_open", 1f, 0f);
         Say("THE FIVE NAMES BECOME ONE. Stone gives way to morning. You have returned every offering, restored the divine order, and won the pyramid.", true);
     }
@@ -696,6 +705,7 @@ public class GameController : MonoBehaviour
     {
         if (Player == null || Paused) return;
         Vector3 here = Player.transform.position;
+        if (Secrets.InsideAChamber(here)) return;
         if (Trail.Count == 0 || (Trail[Trail.Count - 1] - here).sqrMagnitude > 1.2f)
         {
             Trail.Add(here);
@@ -734,6 +744,26 @@ public class GameController : MonoBehaviour
             if (weapon == "bow") State.arrows += 10;
             Say(isNew ? "You take up the " + Weapons.Get(weapon).display.ToLowerInvariant() + ". Press " + (State.weapons.IndexOf(weapon) + 1) + " to wield it." : "Another " + item + ".", true);
             if (weapon == "khopesh") Sound.Play("sword_draw", 0.8f, 0f);
+            return;
+        }
+        if (item.StartsWith("gold coin"))
+        {
+            State.coins++;
+            State.score += 25;
+            State.health = Mathf.Min(State.maxHealth, State.health + 12f);
+            Sound.Play("relic", 0.7f, 0.05f);
+            Say("A gold coin struck with a hieroglyph. Hidden gold: " + State.coins + " of " + Secrets.TotalCoins + ". You feel stronger.", true);
+            return;
+        }
+        if (item == "golden idol")
+        {
+            State.idols++;
+            State.score += 150;
+            State.health = Mathf.Min(State.maxHealth, State.health + 40f);
+            State.peekLevel = State.level + 1;
+            State.peekUsed = false;
+            Sound.Play("gate_open", 0.6f, 0f);
+            Say("The golden idol of Horus! Its eyes show you the way: on the next level, the map (M) will reveal every chamber, once.", true);
             return;
         }
         switch (item)

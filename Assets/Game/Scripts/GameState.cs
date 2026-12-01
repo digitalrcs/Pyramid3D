@@ -29,7 +29,10 @@ public class GameState
 
     public Dictionary<int, string> niches = new Dictionary<int, string>(); // Final chamber: niche number -> god.
     public bool won;
-    public int layoutSeed;      // Decides where tools are hidden; new for each expedition.
+    public int layoutSeed;
+    public int coins, idols;      // Hidden treasure found.
+    public int peekLevel;         // Level whose full map the golden idol reveals once (0 = none).
+    public bool peekUsed;      // Decides where tools are hidden; new for each expedition.
     public int mummiesDefeated;
     public int score;
 

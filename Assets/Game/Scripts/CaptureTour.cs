@@ -63,6 +63,21 @@ public class CaptureTour : MonoBehaviour
         yield return Shot("82-third-person");
         game.Player.ToggleView();
 
+        // A hidden chamber, opened.
+        HiddenWall secret = FindAnyObjectByType<HiddenWall>();
+        if (secret != null)
+        {
+            Vector3 into = secret.transform.forward;                 // Points into the chamber.
+            Vector3 stand = secret.transform.position - into * 3.2f;
+            game.Player.TeleportTo(new Vector3(stand.x, 0.2f, stand.z));
+            game.Player.transform.rotation = Quaternion.LookRotation(new Vector3(into.x, 0, into.z));
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("83-false-wall");
+            secret.Open();
+            yield return new WaitForSeconds(3f);
+            yield return Shot("84-hidden-chamber");
+        }
+
         // A close look at a Mummy.
         Mummy mummy = FindAnyObjectByType<Mummy>();
         if (mummy != null)

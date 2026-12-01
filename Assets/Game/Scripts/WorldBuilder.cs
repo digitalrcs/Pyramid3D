@@ -30,6 +30,7 @@ public static class WorldBuilder
     static readonly Dictionary<string, List<Vector3>> taken = new Dictionary<string, List<Vector3>>(); // Occupied floor spots per room.
     static readonly List<Vector3> alcoves = new List<Vector3>();   // Dead-end nooks in the winding passages.
     static int layoutSeed;
+    static List<SecretPlan> secrets = new List<SecretPlan>();
 
     // "seed" changes from one expedition to the next, so tools turn up in new places.
     public static LevelView Build(LevelData level, int seed = 0)
@@ -38,6 +39,7 @@ public static class WorldBuilder
         taken.Clear();
         alcoves.Clear();
         layoutSeed = seed + level.number * 7919;
+        secrets = Secrets.Plan(level, layoutSeed);
         LevelView view = new LevelView();
         view.root = new GameObject("Level " + level.number).transform;
 
@@ -45,6 +47,12 @@ public static class WorldBuilder
             BuildRoom(level, room, view.root);
         foreach (ExitData exit in level.exits)
             BuildCorridor(level, exit, view.root);
+        foreach (SecretPlan secret in secrets)
+        {
+            RoomData room = LevelLoader.FindRoom(level, secret.room);
+            Secrets.BuildChamber(room, secret, view.root, WallThickness);
+            Taken(room.id).Add(Secrets.EntranceSpot(room, secret));
+        }
         foreach (HotspotData hotspot in level.hotspots)
             BuildHotspot(level, hotspot, view);
 
@@ -184,7 +192,7 @@ public static class WorldBuilder
             if (exit.to == room.id) openings.Add(Opposite(exit.direction));
         }
         foreach (string side in new[] { "north", "south", "east", "west" })
-            BuildWall(room, r, side, openings.Contains(side));
+            BuildWall(room, r, side, openings.Contains(side), Secrets.Find(secrets, room.id, side));
 
         // Pillars in the larger halls, jars in empty corners.
         if (w >= 14f)
@@ -220,7 +228,7 @@ public static class WorldBuilder
     }
 
     // One wall, split around a central doorway when needed, with the gold frieze on its inner face.
-    static void BuildWall(RoomData room, Transform r, string side, bool hasDoor)
+    static void BuildWall(RoomData room, Transform r, string side, bool hasDoor, SecretPlan secret = null)
     {
         float w = room.width, d = room.depth, h = room.height;
         Vector3 outward = Direction(side);
@@ -231,7 +239,18 @@ public static class WorldBuilder
         float inner = runsAlongX ? d / 2f : w / 2f;
         Vector3 center = outward * (inner + WallThickness / 2f) + Vector3.up * (h / 2f);
 
-        if (!hasDoor)
+        if (!hasDoor && secret != null)
+        {
+            // A gap for a hidden chamber's false wall: stone left, right and above it.
+            float gap = Secrets.OpeningWidth, top = Secrets.OpeningHeight;
+            float start = -length / 2f, gapStart = secret.offset - gap / 2f, gapEnd = secret.offset + gap / 2f, end = length / 2f;
+            Material stone = Art.Carving("glyphs_wall", new Vector2(length / 9f, h / 4.5f));
+            Box("Wall " + side + " A", r, center + along * ((start + gapStart) / 2f), AlongSize(along, gapStart - start, WallThickness, h), stone);
+            Box("Wall " + side + " B", r, center + along * ((gapEnd + end) / 2f), AlongSize(along, end - gapEnd, WallThickness, h), stone);
+            Vector3 above = outward * (inner + WallThickness / 2f) + Vector3.up * ((top + h) / 2f) + along * secret.offset;
+            Box("Wall " + side + " over", r, above, AlongSize(along, gap, WallThickness, h - top), stone);
+        }
+        else if (!hasDoor)
         {
             Box("Wall " + side, r, center, AlongSize(along, length, WallThickness, h), Art.Carving("glyphs_wall", new Vector2(length / 4.5f, h / 4.5f)));
         }

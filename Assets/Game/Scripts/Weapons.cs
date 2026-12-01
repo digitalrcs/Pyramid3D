@@ -57,5 +57,6 @@ public static class Weapons
 
     // Items that are counted rather than carried in the satchel.
     public static bool IsSupply(string item) =>
-        item == "arrows" || item == "fire flasks" || item == "healing potion" || item == "shield" || FromItem(item) != null;
+        item == "arrows" || item == "fire flasks" || item == "healing potion" || item == "shield" || FromItem(item) != null
+        || item.StartsWith("gold coin") || item == "golden idol";
 }
