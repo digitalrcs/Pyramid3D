@@ -369,6 +369,10 @@
     {
       "kind": "boss",
       "room": "gate"
+    },
+    {
+      "kind": "skeletons",
+      "room": "east"
     }
   ],
   "traps": [

@@ -24,11 +24,15 @@ Run `Builds/Windows/Pyramid3D.exe` after building (see below).
 | Change weapon | 1-6 or mouse wheel | LB / RB |
 | Drink a healing potion | R | X |
 | Lamp on or off | L | Y |
+| Switch first / third person | V | Right stick press |
+| Map | M | |
 | Journal / hint / menu | J / H / Esc | Start |
 
 Weapons: fists, khopesh, spear (long reach), war axe (slow, staggers), bow (hold to draw) and fire flasks (thrown). A shield makes blocking much stronger. Running, attacking, blocking and dodging use stamina.
 
-Enemies: Mummies, scarab swarms, armoured tomb guardians, and Anubis, who guards every level's gate. Traps: spike plates, fire jets, dart corridors, a rolling boulder and collapsing floors. The game saves at the start of each level; choose Continue on the title screen.
+The explorer is Oklahoma Smith, an original 1930s desert archaeologist, seen in third person. Passages wind and branch into alcoves; puzzle tools are hidden in different places each expedition. Health slowly recovers when you avoid harm.
+
+Enemies: Mummies, skeleton warriors (never in the same room as Mummies), scarab swarms, armoured tomb guardians, and Anubis, who guards every level's gate. Traps: spike plates, fire jets, dart corridors, a rolling boulder and collapsing floors. The game saves at the start of each level; choose Continue on the title screen.
 
 Graphics: Unity's High Definition Render Pipeline on DirectX 12 (volumetric fog and light shafts, physically based lights, ambient occlusion). Built for RTX-class graphics cards.
 
@@ -83,6 +87,9 @@ python ArtSource\make_levels.py
 
 - `ArtSource/fetch_textures.py` downloads photo-scanned CC0 textures from Poly Haven (walls, floors, sand, linen) with normal and ambient-occlusion maps. Sources: `ArtSource/LICENSES-textures.md`.
 - `ArtSource/fetch_sounds.py` downloads recorded CC0 sounds from Kenney (stone footsteps, hits, bell, latch, sword draw). Sources: `ArtSource/LICENSES-sounds.md`.
+- `ArtSource/build_characters.py` builds Oklahoma Smith, the Mummy, Anubis and the skeleton warrior; `ArtSource/build_labels.py` builds carved lettering.
+- `ArtSource/make_glyphs.py` renders carved and painted hieroglyph textures from the Noto Sans Egyptian Hieroglyphs font (SIL Open Font License; see `ArtSource/LICENSES-glyphs.md`). `ArtSource/make_masks.py` builds HDRP mask maps.
+- `ArtSource/fetch_music.py` downloads CC0 music and creature voices (`ArtSource/LICENSES-music.md`).
 - `ArtSource/make_levels.py` writes `level2.json` to `level6.json` from the text game's `World.cs`, adding prop placement, choice puzzles and Mummy strength.
 
 - `ArtSource/build_models.py` builds the Mummy, khopesh, lamp, ankh, relics, bottle, grain, rope, sarcophagus, papyrus pillar, jar, brazier and ibis, and exports FBX files to `Assets/Resources/Models`. Blender material names (gold, bandage, sandstone and so on) are swapped for the game's materials by `Art.Named()`.

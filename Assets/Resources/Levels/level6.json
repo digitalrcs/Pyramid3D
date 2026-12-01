@@ -360,10 +360,6 @@
     },
     {
       "kind": "mummy",
-      "room": "west-shrine"
-    },
-    {
-      "kind": "mummy",
       "room": "east"
     },
     {
@@ -380,10 +376,6 @@
     },
     {
       "kind": "mummy",
-      "room": "study"
-    },
-    {
-      "kind": "mummy",
       "room": "north-shrine"
     },
     {
@@ -393,10 +385,6 @@
     {
       "kind": "mummy",
       "room": "gate"
-    },
-    {
-      "kind": "mummy",
-      "room": "hub"
     },
     {
       "kind": "ankh",
@@ -437,6 +425,18 @@
     {
       "kind": "guardian",
       "room": "north-shrine"
+    },
+    {
+      "kind": "skeletons",
+      "room": "hub"
+    },
+    {
+      "kind": "skeletons",
+      "room": "west-shrine"
+    },
+    {
+      "kind": "skeletons",
+      "room": "study"
     },
     {
       "kind": "scarabs",

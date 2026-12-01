@@ -46,7 +46,7 @@ public class PlayerController : MonoBehaviour
     GameObject lampLightObject;
     float walkCycle;
     Vector3 lastPosition;
-    static readonly Vector3 HandGrip = new Vector3(0f, -0.66f, 0.04f);   // Right hand, relative to the shoulder.
+    static readonly Vector3 HandGrip = new Vector3(-0.007f, -0.684f, 0.069f);   // Right hand, relative to the shoulder.
 
     public Camera view;
     public Interactable Target { get; private set; }   // What the player is looking at.
@@ -173,7 +173,7 @@ public class PlayerController : MonoBehaviour
         SetCharacterVisible(ThirdPerson);
         // The lamp moves to the explorer's side so he is lit in third person.
         lampLightObject.transform.SetParent(ThirdPerson ? transform : view.transform, false);
-        lampLightObject.transform.localPosition = ThirdPerson ? new Vector3(-0.45f, 1.5f, 0.5f) : new Vector3(-0.3f, 0.1f, -0.3f);
+        lampLightObject.transform.localPosition = ThirdPerson ? new Vector3(0.5f, 2.1f, -0.7f) : new Vector3(-0.3f, 0.1f, -0.3f);
         GameController.Instance.Say(ThirdPerson ? "Third person: you see Oklahoma Smith. Press V for first person." : "First person. Press V for third person.");
     }
 

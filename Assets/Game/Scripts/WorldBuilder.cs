@@ -58,6 +58,9 @@ public static class WorldBuilder
             if (spawn.kind == "mummy") PlaceMummy(room, view.root, level.mummyStrength);
             if (spawn.kind == "guardian") Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Guardian);
             if (spawn.kind == "boss") Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Boss);
+            if (spawn.kind == "skeletons" && !MummiesIn(level, room.id))
+                for (int i = 0; i < 2; i++)
+                    Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Skeleton);
             if (spawn.kind == "scarabs")
             {
                 Vector3 nest = NextSpot(room);
@@ -383,6 +386,14 @@ public static class WorldBuilder
             open.flag = exit.requiresFlag;
             open.effect = FlagEffect.Disappear;
         }
+    }
+
+    // Skeletons and Mummies never share a room.
+    static bool MummiesIn(LevelData level, string roomId)
+    {
+        foreach (SpawnData spawn in level.spawns)
+            if (spawn.room == roomId && (spawn.kind == "mummy" || spawn.kind == "guardian" || spawn.kind == "boss")) return true;
+        return false;
     }
 
     static bool HasAnyCorridorTrap(LevelData level, ExitData exit)

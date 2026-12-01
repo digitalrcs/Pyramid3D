@@ -345,10 +345,6 @@
     },
     {
       "kind": "mummy",
-      "room": "study"
-    },
-    {
-      "kind": "mummy",
       "room": "north-shrine"
     },
     {
@@ -378,6 +374,14 @@
     {
       "kind": "guardian",
       "room": "east-shrine"
+    },
+    {
+      "kind": "skeletons",
+      "room": "east"
+    },
+    {
+      "kind": "skeletons",
+      "room": "study"
     },
     {
       "kind": "scarabs",

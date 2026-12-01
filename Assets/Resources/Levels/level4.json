@@ -326,10 +326,6 @@
   "spawns": [
     {
       "kind": "mummy",
-      "room": "west"
-    },
-    {
-      "kind": "mummy",
       "room": "west-shrine"
     },
     {
@@ -391,6 +387,14 @@
     {
       "kind": "guardian",
       "room": "gate"
+    },
+    {
+      "kind": "skeletons",
+      "room": "hub"
+    },
+    {
+      "kind": "skeletons",
+      "room": "west"
     },
     {
       "kind": "scarabs",

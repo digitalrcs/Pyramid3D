@@ -267,14 +267,16 @@ public class ModelImporterSettings : AssetPostprocessor
 // Keeps the gold pixel-art reliefs crisp.
 public class RoomArtImporter : AssetPostprocessor
 {
+    public override uint GetVersion() => 2;   // Bump when these settings change, so Unity re-imports.
+
     void OnPreprocessTexture()
     {
         TextureImporter importer = (TextureImporter)assetImporter;
         if (assetPath.Contains("Resources/Textures"))
         {
             // Scanned textures: mark normal maps, keep good quality at a sensible size.
-            if (assetPath.EndsWith("_nor.jpg")) importer.textureType = TextureImporterType.NormalMap;
-            if (assetPath.EndsWith("_ao.jpg") || assetPath.EndsWith("_mask.png")) importer.sRGBTexture = false;
+            if (assetPath.Contains("_nor.")) importer.textureType = TextureImporterType.NormalMap;
+            if (assetPath.Contains("_ao.") || assetPath.Contains("_mask.")) importer.sRGBTexture = false;
             importer.maxTextureSize = 2048;
             importer.anisoLevel = 8;
             importer.textureCompression = TextureImporterCompression.CompressedHQ;

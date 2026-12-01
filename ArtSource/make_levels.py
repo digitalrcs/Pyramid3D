@@ -110,6 +110,10 @@ COMBAT = {
 }
 
 
+# Rooms held by skeleton warriors instead of Mummies (the two never share a room).
+SKELETONS = {2: ["east", "study"], 3: ["west", "study"], 4: ["hub", "west"], 5: ["east", "study"], 6: ["hub", "west-shrine", "study"]}
+
+
 def load_world():
     text = open(WORLD, encoding="utf-8").read()
     start = text.index("return [") + len("return ")
@@ -169,8 +173,10 @@ def build(level):
     combat = COMBAT[number]
     for room in rooms:
         room["items"] = room["items"] + combat["items"].get(room["id"], [])
-    spawns = [{"kind": "mummy", "room": r} for r in extra["mummies"]] + [{"kind": "ankh", "room": r} for r in extra["ankhs"]]
-    spawns += [{"kind": "guardian", "room": r} for r in combat["guardians"]]
+    bone_rooms = SKELETONS[number]
+    spawns = [{"kind": "mummy", "room": r} for r in extra["mummies"] if r not in bone_rooms] + [{"kind": "ankh", "room": r} for r in extra["ankhs"]]
+    spawns += [{"kind": "guardian", "room": r} for r in combat["guardians"] if r not in bone_rooms]
+    spawns += [{"kind": "skeletons", "room": r} for r in bone_rooms]
     spawns += [{"kind": "scarabs", "room": r} for r in combat["scarabs"]]
     spawns.append({"kind": "boss", "room": "gate"})
     traps = []

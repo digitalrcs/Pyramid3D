@@ -24,11 +24,14 @@ TRACKS = {
     "mummy_groan3": ("Sounds", "undead-3.ogg", "undead-moans", "AntumDeluge", "Undead Moans"),
     "mummy_wake": ("Sounds", "hungry-ghoul.ogg", "hungry-ghoul", "Darsycho", "Hungry ghoul"),
     "mummy_death": ("Sounds", "undead-4.ogg", "undead-moans", "AntumDeluge", "Undead Moans"),
+    "skeleton_rattle": ("Sounds", "bones-2.ogg", "bones-2", "AntumDeluge", "Bones 2"),
+    "skeleton_wake": ("Sounds", "skeleton1sfx_0.wav", "skeletonsfxshortpack", "Colodical", "SkeletonSFXShortPack"),
+    "skeleton_die": ("Sounds", "skeleton2sfx_0.wav", "skeletonsfxshortpack", "Colodical", "SkeletonSFXShortPack"),
 }
 
 
 # Long recordings cut down to their first few seconds.
-TRIM = {"mummy_wake": 3.0}
+TRIM = {"mummy_wake": 3.0, "skeleton_rattle": 2.0, "skeleton_wake": 2.5, "skeleton_die": 2.0}
 
 
 def fetch(url):

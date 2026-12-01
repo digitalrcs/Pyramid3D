@@ -89,6 +89,17 @@ public static class Art
             case "reed": return Plain("reed", new Color(0.55f, 0.6f, 0.3f), 0f, 0.3f);
             case "linen_cloth": return Plain("linen_cloth", new Color(0.85f, 0.8f, 0.68f), 0f, 0.05f);
             case "teal_glow": return Glow(new Color(0.3f, 0.9f, 1f), 4f);
+            case "bone": return Plain("bone", new Color(0.80f, 0.74f, 0.60f), 0f, 0.35f);
+            case "skin": return Plain("skin", new Color(0.72f, 0.52f, 0.38f), 0f, 0.35f);
+            case "mummy_skin": return Plain("mummy_skin", new Color(0.23f, 0.16f, 0.10f), 0f, 0.2f);
+            case "hair": return Plain("hair", new Color(0.09f, 0.06f, 0.04f), 0f, 0.3f);
+            case "khaki": return Plain("khaki", new Color(0.71f, 0.64f, 0.47f), 0f, 0.1f);
+            case "olive": return Plain("olive", new Color(0.33f, 0.36f, 0.20f), 0f, 0.1f);
+            case "tan_cloth": return Plain("tan_cloth", new Color(0.66f, 0.53f, 0.36f), 0f, 0.1f);
+            case "leather": return Plain("leather", new Color(0.40f, 0.24f, 0.13f), 0f, 0.4f);
+            case "red_cloth": return Plain("red_cloth", new Color(0.62f, 0.10f, 0.08f), 0f, 0.1f);
+            case "canvas": return Plain("canvas", new Color(0.56f, 0.50f, 0.36f), 0f, 0.05f);
+            case "felt": return Plain("felt", new Color(0.78f, 0.68f, 0.50f), 0f, 0.05f);
             default: return Stone();
         }
     }

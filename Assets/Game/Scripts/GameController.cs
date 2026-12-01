@@ -666,6 +666,11 @@ public class GameController : MonoBehaviour
             case EnemyKind.Scarab:
                 State.score += 3;
                 break;
+            case EnemyKind.Skeleton:
+                State.score += 12;
+                Say("The skeleton clatters apart.", true);
+                if (Random.value < 0.25f) WorldBuilder.PlaceItemAt("arrows", mummy.transform.position, View.root);
+                break;
             default:
                 State.score += 15;
                 Say("The Mummy collapses into dust and linen.", true);

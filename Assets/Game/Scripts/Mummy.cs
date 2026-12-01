@@ -3,6 +3,8 @@
 //   Mummy     - the wrapped dead: slow, steady, strikes with both arms.
 //   Guardian  - an armoured Mummy with a blade: tough, hits hard, slow wind-up.
 //   Scarab    - small beetles that come in swarms: fast, weak, nip at you.
+//   Skeleton  - bone warriors with sword and shield: quick and aggressive.
+//               They are never placed in a room with Mummies.
 //   Boss      - the Anubis-headed guardian of each level's gate: a slam that
 //               hits everything around it, and calls scarabs when wounded.
 //
@@ -11,7 +13,7 @@
 
 using UnityEngine;
 
-public enum EnemyKind { Mummy, Guardian, Scarab, Boss }
+public enum EnemyKind { Mummy, Guardian, Scarab, Boss, Skeleton }
 
 public class Mummy : MonoBehaviour
 {
@@ -28,6 +30,7 @@ public class Mummy : MonoBehaviour
         switch (kind)
         {
             case EnemyKind.Guardian: return new Stats { health = 220, damage = 22, speed = 1.6f, wake = 11, range = 2.2f, windUp = 0.75f, rest = 1.6f, height = 2.1f, radius = 0.45f, scale = 1f, model = "enemy_guardian" };
+            case EnemyKind.Skeleton: return new Stats { health = 70, damage = 14, speed = 2.7f, wake = 11, range = 1.9f, windUp = 0.45f, rest = 1.1f, height = 1.8f, radius = 0.35f, scale = 1f, model = "enemy_skeleton" };
             case EnemyKind.Scarab: return new Stats { health = 22, damage = 5, speed = 4.6f, wake = 9, range = 1.0f, windUp = 0.25f, rest = 0.8f, height = 0.4f, radius = 0.22f, scale = 1.2f, model = "enemy_scarab" };
             case EnemyKind.Boss: return new Stats { health = 650, damage = 30, speed = 2.3f, wake = 15, range = 2.8f, windUp = 0.85f, rest = 1.5f, height = 2.6f, radius = 0.6f, scale = 1f, model = "enemy_anubis" };
             default: return new Stats { health = 90, damage = 12, speed = 1.7f, wake = 9, range = 1.8f, windUp = 0.55f, rest = 1.3f, height = 1.9f, radius = 0.35f, scale = 1f, model = "mummy" };
@@ -53,7 +56,7 @@ public class Mummy : MonoBehaviour
     public bool IsDead => state == State.Dead;
     public bool IsHunting => state != State.Dormant && state != State.Dead;
     public bool IsBoss => kind == EnemyKind.Boss;
-    public string DisplayName => kind == EnemyKind.Boss ? "Anubis, Guardian of the Stair" : kind == EnemyKind.Guardian ? "Tomb guardian" : kind == EnemyKind.Scarab ? "Scarab" : "Mummy";
+    public string DisplayName => kind == EnemyKind.Boss ? "Anubis, Guardian of the Stair" : kind == EnemyKind.Guardian ? "Tomb guardian" : kind == EnemyKind.Scarab ? "Scarab" : kind == EnemyKind.Skeleton ? "Skeleton warrior" : "Mummy";
 
     // Builds an enemy and places it in the level.
     public static Mummy Spawn(Vector3 position, Transform parent, string roomId, float strength = 1f, EnemyKind kind = EnemyKind.Mummy)
@@ -235,6 +238,7 @@ public class Mummy : MonoBehaviour
             case EnemyKind.Scarab: Sound.PlayAt("scarab_skitter", mouth, 0.6f, 0.2f); groanTimer = Random.Range(1.5f, 3f); break;
             case EnemyKind.Guardian: Sound.PlayAt("guardian_roar", mouth, 0.7f, 0.1f); break;
             case EnemyKind.Boss: Sound.PlayAt("boss_roar", mouth, 0.8f, 0.1f); groanTimer = Random.Range(7f, 11f); break;
+            case EnemyKind.Skeleton: Sound.PlayAt("skeleton_rattle", mouth, 0.8f, 0.15f); groanTimer = Random.Range(2.5f, 5f); break;
             default: Sound.PlayAt("mummy_groan" + Random.Range(1, 4), mouth, 0.9f, 0.08f); break;
         }
     }
@@ -245,7 +249,7 @@ public class Mummy : MonoBehaviour
         state = State.Chasing;
         if (kind == EnemyKind.Mummy) model.localEulerAngles = Vector3.zero;
         Vector3 mouth = transform.position + Vector3.up * stats.height * 0.9f;
-        Sound.PlayAt(kind == EnemyKind.Boss ? "boss_roar" : kind == EnemyKind.Scarab ? "scarab_skitter" : kind == EnemyKind.Guardian ? "guardian_roar" : "mummy_wake", mouth, 1f, 0.1f);
+        Sound.PlayAt(kind == EnemyKind.Boss ? "boss_roar" : kind == EnemyKind.Scarab ? "scarab_skitter" : kind == EnemyKind.Guardian ? "guardian_roar" : kind == EnemyKind.Skeleton ? "skeleton_wake" : "mummy_wake", mouth, 1f, 0.1f);
         GameController.Instance.OnMummyWakes(this);
     }
 
@@ -302,7 +306,7 @@ public class Mummy : MonoBehaviour
         state = State.Dead;
         body.enabled = false;
         Vector3 mouth = transform.position + Vector3.up * stats.height * 0.6f;
-        Sound.PlayAt(kind == EnemyKind.Scarab ? "scarab_die" : kind == EnemyKind.Boss ? "boss_roar" : "mummy_death", mouth, 1f, 0.05f);
+        Sound.PlayAt(kind == EnemyKind.Scarab ? "scarab_die" : kind == EnemyKind.Boss ? "boss_roar" : kind == EnemyKind.Skeleton ? "skeleton_die" : "mummy_death", mouth, 1f, 0.05f);
         GameController.Instance.OnMummyDefeated(this);
     }
 
