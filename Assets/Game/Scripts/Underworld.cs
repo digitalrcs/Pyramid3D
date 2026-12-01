@@ -21,6 +21,7 @@ public static class Underworld
     static readonly List<Bounds> water = new List<Bounds>();
 
     static readonly List<Bounds> areas = new List<Bounds>();
+    public static IReadOnlyList<Bounds> Areas => areas;     // For the developer console's full map.
 
     public static void Clear() { water.Clear(); areas.Clear(); }
 

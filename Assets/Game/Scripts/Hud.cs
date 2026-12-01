@@ -4,6 +4,7 @@
 // journal, the gate word prompt and the pause menu.
 // Colours follow the original game's gold-on-black look.
 
+using System.Collections.Generic;
 using UnityEngine;
 
 public class Hud : MonoBehaviour
@@ -155,9 +156,9 @@ public class Hud : MonoBehaviour
             Outlined(new Rect(slot.x + 10 * scale, slot.y, slot.width, slot.height), label, new GUIStyle(small) { alignment = TextAnchor.MiddleLeft });
         }
         float below = y + state.weapons.Count * 36 * scale + 6 * scale;
-        string extras = "Potions " + state.potions + " (R)" + (state.hasShield ? "   Shield" : "") + (state.armorCharges > 0 ? "   Armour " + state.armorCharges : "")
+        string extras = "Potions " + state.potions + " (R)" + (state.hasShield ? "   Shield" : "") + (state.armorCharges > 0 ? "\nMagic armour: " + state.armorCharges + " blow" + (state.armorCharges == 1 ? "" : "s") : "")
             + (state.coins + state.idols > 0 ? "\nHidden gold " + state.coins + "/" + Secrets.TotalCoins + (state.idols > 0 ? "  Idols " + state.idols : "") : "");
-        Outlined(new Rect(x, below, 220 * scale, 52 * scale), extras, small);
+        Outlined(new Rect(x, below, 220 * scale, 80 * scale), extras, small);
         if (game.Player != null && game.Player.BowDraw > 0f)
         {
             float cx = Screen.width / 2f, cy = Screen.height / 2f;
@@ -251,6 +252,12 @@ public class Hud : MonoBehaviour
             minX = Mathf.Min(minX, c.x - room.width); maxX = Mathf.Max(maxX, c.x + room.width);
             minZ = Mathf.Min(minZ, c.z - room.depth); maxZ = Mathf.Max(maxZ, c.z + room.depth);
         }
+        if (DevConsole.FullMap)
+            foreach (Bounds place in Underworld.Areas)
+            {
+                minX = Mathf.Min(minX, place.min.x - 4f); maxX = Mathf.Max(maxX, place.max.x + 4f);
+                minZ = Mathf.Min(minZ, place.min.z - 4f); maxZ = Mathf.Max(maxZ, place.max.z + 4f);
+            }
         float span = Mathf.Max(maxX - minX, maxZ - minZ);
         Rect inner = new Rect(area.x + 30 * scale, area.y + 50 * scale, area.width - 60 * scale, area.height - 80 * scale);
         float unit = Mathf.Min(inner.width, inner.height) / span;
@@ -259,12 +266,12 @@ public class Hud : MonoBehaviour
 
         // The golden idol's vision shows every room of this level, once.
         bool vision = state.peekLevel == state.level && !state.peekUsed;
-        if (vision) Outlined(new Rect(area.x, area.y + 34 * scale, area.width, 26 * scale), "The idol's vision reveals every chamber. It fades when you close the map.", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        if (vision && !DevConsole.FullMap) Outlined(new Rect(area.x, area.y + 34 * scale, area.width, 26 * scale), "The idol's vision reveals every chamber. It fades when you close the map.", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
 
         // Visited rooms.
         foreach (RoomData room in game.Level.rooms)
         {
-            if (!state.visited.Contains(room.id) && !vision) continue;
+            if (!state.visited.Contains(room.id) && !vision && !DevConsole.FullMap) continue;
             Vector2 c = ToMap(WorldBuilder.Center(room));
             Rect box = new Rect(c.x - room.width * unit / 2f, c.y - room.depth * unit / 2f, room.width * unit, room.depth * unit);
             Fill(box, room.id == state.room ? new Color(0.45f, 0.32f, 0.1f, 0.9f) : new Color(0.3f, 0.22f, 0.12f, 0.85f));
@@ -272,6 +279,8 @@ public class Hud : MonoBehaviour
             Fill(new Rect(box.x, box.y, 2, box.height), Gold); Fill(new Rect(box.xMax - 2, box.y, 2, box.height), Gold);
             Outlined(box, room.name, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, wordWrap = true });
         }
+
+        if (DevConsole.FullMap) DrawSecrets(ToMap, unit);
 
         // The path walked (corridors appear as you explore them).
         Color trail = new Color(0.9f, 0.75f, 0.4f, 0.8f);
@@ -294,6 +303,33 @@ public class Hud : MonoBehaviour
             Outlined(new Rect(p.x + 10, p.y - 12, 120 * scale, 24), "You", small);
         }
         Outlined(new Rect(area.x, area.yMax - 30 * scale, area.width, 26 * scale), "N ↑", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+    }
+
+    // Developer full map: secret chambers, dungeons and grottos, treasure, items and enemies.
+    void DrawSecrets(System.Func<Vector3, Vector2> toMap, float unit)
+    {
+        Color secret = new Color(0.55f, 0.3f, 0.75f, 0.75f);
+        List<Bounds> places = new List<Bounds>(Secrets.Chambers);
+        places.AddRange(Underworld.Areas);
+        foreach (Bounds place in places)
+        {
+            Vector2 c = toMap(place.center);
+            Fill(new Rect(c.x - place.size.x * unit / 2f, c.y - place.size.z * unit / 2f, place.size.x * unit, place.size.z * unit), secret);
+        }
+        foreach (Interactable thing in FindObjectsByType<Interactable>())
+        {
+            if (thing.kind != InteractKind.Item && thing.kind != InteractKind.Ankh) continue;
+            string item = thing.itemName ?? "";
+            bool treasure = item.StartsWith("gold coin") || item == "golden idol" || item == "magic armor" || item == "crystal of thoth";
+            Vector2 p = toMap(thing.transform.position);
+            Fill(new Rect(p.x - 4, p.y - 4, 8, 8), treasure ? new Color(1f, 0.82f, 0.2f) : new Color(0.4f, 0.8f, 1f));
+        }
+        foreach (Mummy enemy in FindObjectsByType<Mummy>())
+        {
+            if (enemy.health <= 0f) continue;
+            Vector2 p = toMap(enemy.transform.position);
+            Fill(new Rect(p.x - 4, p.y - 4, 8, 8), new Color(0.95f, 0.2f, 0.15f));
+        }
     }
 
     void DrawJournal(GameState state)

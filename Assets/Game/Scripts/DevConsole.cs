@@ -1,0 +1,315 @@
+// DevConsole.cs
+// A hidden developer console for testing the game and for guided walk-throughs.
+//
+// Unlocking it (normal players never see it):
+//   - start the game with "-dev" on the command line, or
+//   - open the pause menu (Esc) and type the word  khufu
+// Then press ~ (the key left of 1) to open or close the console.
+//
+// Type "help" in the console for the list of commands.
+//
+// Commands can also run at start-up, separated by semicolons, for testing or
+// for a prepared walk-through, for example:
+//   Pyramid3D.exe -dev -run "level 3; god; reveal; wait 2; shot C:\temp\level3.png"
+
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+public class DevConsole : MonoBehaviour
+{
+    public static bool Unlocked;     // The console can be opened.
+    public static bool God;          // The explorer takes no damage.
+    public static bool Fly;          // Fly through walls (noclip).
+    public static bool FullMap;      // The map shows everything, including secrets, treasure and enemies.
+
+    const string SecretWord = "khufu";
+
+    GameController game;
+    string input = "";
+    string typed = "";                                   // Letters typed in the pause menu (for the secret word).
+    readonly List<string> lines = new List<string>();
+    readonly List<string> history = new List<string>();
+    int historyIndex;
+    bool focusInput;
+
+    void Awake()
+    {
+        game = GetComponent<GameController>();
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-dev") >= 0) Unlocked = true;
+        Print("Pyramid 3D developer console. Type help for the commands. ~ or Esc closes it.");
+        string[] args = System.Environment.GetCommandLineArgs();
+        for (int i = 0; i < args.Length - 1; i++)
+            if (args[i] == "-run") { Unlocked = true; StartCoroutine(RunScript(args[i + 1])); }
+    }
+
+    // Runs start-up commands once the first level is ready. "wait N" pauses N seconds.
+    System.Collections.IEnumerator RunScript(string script)
+    {
+        yield return new WaitForSeconds(2f);
+        game.TitleOpen = false;
+        foreach (string part in script.Split(';'))
+        {
+            string command = part.Trim();
+            if (command.Length == 0) continue;
+            if (command.StartsWith("wait"))
+            {
+                float.TryParse(command.Substring(4).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float seconds);
+                yield return new WaitForSeconds(seconds > 0f ? seconds : 1f);
+                continue;
+            }
+            Print("> " + command);
+            Run(command);
+            yield return null;
+        }
+    }
+
+    void OnEnable() { if (Keyboard.current != null) Keyboard.current.onTextInput += OnText; }
+    void OnDisable() { if (Keyboard.current != null) Keyboard.current.onTextInput -= OnText; }
+
+    // Watches for the secret word while the pause menu is open.
+    void OnText(char letter)
+    {
+        if (Unlocked || game == null || !game.MenuOpen) { typed = ""; return; }
+        typed = (typed + char.ToLowerInvariant(letter));
+        if (typed.Length > 12) typed = typed.Substring(typed.Length - 12);
+        if (typed.EndsWith(SecretWord))
+        {
+            Unlocked = true;
+            Sound.Play("relic", 0.8f, 0f);
+            game.Say("Developer console unlocked. Press ~ to open it.", true);
+        }
+    }
+
+    void Update()
+    {
+        if (!Unlocked || game.ConsoleOpen || game.TitleOpen || IntroFilm.Playing) return;
+        if (Keyboard.current != null && Keyboard.current.backquoteKey.wasPressedThisFrame)
+        {
+            game.ConsoleOpen = true;
+            game.MenuOpen = false;
+            focusInput = true;
+        }
+    }
+
+    // ----- Drawing -----
+
+    void OnGUI()
+    {
+        if (!game.ConsoleOpen) return;
+        GUI.depth = -100;
+        float scale = Screen.height / 1080f;
+        int fontSize = Mathf.RoundToInt(20 * scale);
+        GUIStyle text = new GUIStyle(GUI.skin.label) { fontSize = fontSize, wordWrap = true, richText = true };
+        text.normal.textColor = new Color(0.95f, 0.88f, 0.7f);
+        GUIStyle field = new GUIStyle(GUI.skin.textField) { fontSize = fontSize };
+
+        Rect area = new Rect(0, 0, Screen.width, Screen.height * 0.45f);
+        GUI.color = new Color(0, 0, 0, 0.85f);
+        GUI.DrawTexture(area, Texture2D.whiteTexture);
+        GUI.color = new Color(0.88f, 0.69f, 0.29f);
+        GUI.DrawTexture(new Rect(0, area.yMax - 2, Screen.width, 2), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+
+        // Keys first, before the text field can use them.
+        Event e = Event.current;
+        if (e.type == EventType.KeyDown)
+        {
+            if (e.keyCode == KeyCode.BackQuote || e.keyCode == KeyCode.Escape) { Close(); e.Use(); return; }
+            if (e.character == '`' || e.character == '~') { e.Use(); }
+            else if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)
+            {
+                string command = input.Trim();
+                input = "";
+                if (command.Length > 0) { history.Add(command); historyIndex = history.Count; Print("> " + command); Run(command); }
+                e.Use();
+            }
+            else if (e.keyCode == KeyCode.UpArrow && history.Count > 0) { historyIndex = Mathf.Max(0, historyIndex - 1); input = history[historyIndex]; e.Use(); }
+            else if (e.keyCode == KeyCode.DownArrow && history.Count > 0) { historyIndex = Mathf.Min(history.Count, historyIndex + 1); input = historyIndex < history.Count ? history[historyIndex] : ""; e.Use(); }
+        }
+
+        // The latest lines, newest at the bottom.
+        float lineHeight = fontSize * 1.35f;
+        Rect inputRect = new Rect(16 * scale, area.yMax - lineHeight - 14 * scale, Screen.width - 32 * scale, lineHeight + 4 * scale);
+        float y = inputRect.y - 8 * scale;
+        for (int i = lines.Count - 1; i >= 0 && y > lineHeight; i--)
+        {
+            float height = text.CalcHeight(new GUIContent(lines[i]), Screen.width - 32 * scale);
+            y -= height;
+            GUI.Label(new Rect(16 * scale, y, Screen.width - 32 * scale, height), lines[i], text);
+        }
+        string status = "God " + (God ? "ON" : "off") + "   Fly " + (Fly ? "ON" : "off") + "   Full map " + (FullMap ? "ON" : "off");
+        GUI.Label(new Rect(Screen.width - 520 * scale, 6 * scale, 510 * scale, lineHeight), "<color=#E0B04A>" + status + "</color>", new GUIStyle(text) { alignment = TextAnchor.UpperRight });
+
+        GUI.SetNextControlName("console input");
+        input = GUI.TextField(inputRect, input, field);
+        if (focusInput || GUI.GetNameOfFocusedControl() != "console input") { GUI.FocusControl("console input"); focusInput = false; }
+    }
+
+    void Close()
+    {
+        game.ConsoleOpen = false;
+        input = "";
+    }
+
+    void Print(string line)
+    {
+        lines.Add(line);
+        if (lines.Count > 200) lines.RemoveAt(0);
+        Debug.Log("[Console] " + line);
+    }
+
+    // ----- Commands -----
+
+    void Run(string line)
+    {
+        string[] words = line.Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
+        string command = words[0].ToLowerInvariant();
+        string rest = line.Substring(words[0].Length).Trim();
+        switch (command)
+        {
+            case "help": case "?": Help(); break;
+            case "level": case "goto": GoToLevel(rest); break;
+            case "next": GoToLevel((game.State.level + 1).ToString()); break;
+            case "god": God = !God; Print("God mode " + (God ? "ON: nothing can hurt you." : "off.")); break;
+            case "fly": case "noclip": Fly = !Fly; Print("Fly mode " + (Fly ? "ON: W A S D fly where you look, Space up, C down, Shift fast. Walls do not stop you." : "off.")); break;
+            case "map": FullMap = !FullMap; game.MapOpen = FullMap; Print("Full map " + (FullMap ? "ON (M opens and closes the map)." : "off.")); break;
+            case "reveal": Reveal(); break;
+            case "treasure": Collect(item => item.StartsWith("gold coin") || item == "golden idol" || item == "magic armor" || item == "crystal of thoth", "treasure"); break;
+            case "relics": Collect(item => System.Array.IndexOf(game.Level.relics, item) >= 0, "relics"); break;
+            case "collect": Collect(item => true, "items"); break;
+            case "give": Give(rest.ToLowerInvariant()); break;
+            case "heal": Heal(); break;
+            case "kill": KillAll(); break;
+            case "answer": case "word": Print("The gate answer for " + game.Level.name + " is " + game.Level.word.ToUpperInvariant() + "."); break;
+            case "rooms": ListRooms(); break;
+            case "tp": case "room": Teleport(rest); break;
+            case "pos": Print("Position " + game.Player.transform.position.ToString("F1") + ", room " + game.State.room + "."); break;
+            case "look": Look(rest); break;
+            case "console": game.ConsoleOpen = true; break;
+            case "shot": ScreenCapture.CaptureScreenshot(rest.Length > 0 ? rest : "pyramid-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png"); Print("Screenshot saved."); break;
+            case "quit": Application.Quit(); break;
+            case "clear": lines.Clear(); break;
+            case "close": case "exit": Close(); break;
+            default: Print("Unknown command: " + command + ". Type help for the list."); break;
+        }
+    }
+
+    void Help()
+    {
+        Print("<b>Moving around</b>");
+        Print("  level N      jump to level N (1 to 6)            next     go to the next level");
+        Print("  rooms        list this level's rooms              tp ROOM  go to a room (id or part of its name)");
+        Print("  fly          fly through walls (noclip)           pos      show where you are");
+        Print("<b>Staying alive</b>");
+        Print("  god          nothing can hurt you                 heal     full health, stamina and breath");
+        Print("  kill         defeat every enemy on this level");
+        Print("<b>Finding things</b>");
+        Print("  map          full map: every room, secret place, treasure (gold), item (blue) and enemy (red)");
+        Print("  reveal       open every hidden wall and turn on the full map");
+        Print("  treasure     collect this level's coins, idol, armour and crystal");
+        Print("  relics       collect this level's relics           collect  collect every item on this level");
+        Print("  give all     every weapon, arrows, flasks, potions, shield and armour");
+        Print("  give ITEM    for example: give bow, give magic armor, give healing potion");
+        Print("  answer       show this level's gate answer");
+        Print("<b>Console</b>   clear, close (or ~ / Esc), shot FILE (screenshot), look N (turn to face N degrees, 0 = north).");
+        Print("  Up and Down recall earlier commands. Start-up: Pyramid3D.exe -dev -run \"level 2; god; map\"");
+    }
+
+    void GoToLevel(string number)
+    {
+        if (!int.TryParse(number, out int level) || LevelLoader.Load(level) == null) { Print("Which level? Use a number from 1 to 6."); return; }
+        game.JumpToLevel(level);
+        Print("Now on level " + level + ": " + game.Level.name + ".");
+    }
+
+    void Reveal()
+    {
+        int opened = 0;
+        foreach (HiddenWall wall in FindObjectsByType<HiddenWall>()) { wall.Open(); opened++; }
+        FullMap = true;
+        game.MapOpen = true;
+        Print("Opened " + opened + " hidden wall" + (opened == 1 ? "" : "s") + ". Full map ON: treasure is gold, items blue, enemies red.");
+    }
+
+    void Collect(System.Predicate<string> wanted, string what)
+    {
+        int taken = 0;
+        foreach (Interactable thing in FindObjectsByType<Interactable>())
+        {
+            if (thing == null || thing.kind != InteractKind.Item || !wanted(thing.itemName)) continue;
+            game.Interact(thing);
+            taken++;
+        }
+        Print(taken == 0 ? "No " + what + " left on this level." : "Collected " + taken + " " + what + ".");
+    }
+
+    void Give(string item)
+    {
+        if (item == "" ) { Print("Give what? Try: give all"); return; }
+        if (item == "all" || item == "weapons")
+        {
+            foreach (WeaponInfo weapon in Weapons.All) if (weapon.id != "fists") game.GiveWeapon(weapon.id);
+            game.State.arrows += 30;
+            game.State.flasks += 10;
+            game.State.potions += 5;
+            game.State.hasShield = true;
+            if (item == "all") game.State.armorCharges += 3;
+            Print("Given every weapon, 30 arrows, 10 fire flasks, 5 potions and a shield" + (item == "all" ? ", and 3 blows of armour." : "."));
+            return;
+        }
+        if (item == "armor" || item == "armour") item = "magic armor";
+        if (item == "potion") item = "healing potion";
+        if (item == "khopesh" || item == "sword") item = "bronze khopesh";
+        if (item == "axe") item = "war axe";
+        if (item == "flasks") item = "fire flasks";
+        Print(game.TakeItem(item) ? "Given: " + item + "." : "Could not give " + item + " (the satchel may be full).");
+    }
+
+    void Heal()
+    {
+        game.State.health = game.State.maxHealth;
+        game.State.stamina = game.State.maxStamina;
+        game.State.breath = 15f;
+        Print("Health, stamina and breath restored.");
+    }
+
+    void KillAll()
+    {
+        int count = 0;
+        foreach (Mummy enemy in FindObjectsByType<Mummy>())
+        {
+            if (enemy.health <= 0f) continue;
+            enemy.TakeHit(100000f, enemy.transform.position + enemy.transform.forward, true);
+            count++;
+        }
+        Print("Defeated " + count + " enem" + (count == 1 ? "y." : "ies."));
+    }
+
+    void Look(string degrees)
+    {
+        float.TryParse(degrees, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float yaw);
+        game.Player.transform.rotation = Quaternion.Euler(0, yaw, 0);
+    }
+
+    void ListRooms()
+    {
+        foreach (RoomData room in game.Level.rooms)
+            Print("  " + room.id + "  -  " + room.name + (game.State.visited.Contains(room.id) ? "" : "  (not visited)"));
+    }
+
+    void Teleport(string name)
+    {
+        string wanted = name.ToLowerInvariant();
+        RoomData found = null;
+        foreach (RoomData room in game.Level.rooms)
+            if (room.id.ToLowerInvariant() == wanted) found = room;
+        if (found == null && wanted.Length > 0)
+            foreach (RoomData room in game.Level.rooms)
+                if (room.name.ToLowerInvariant().Contains(wanted) || room.id.ToLowerInvariant().Contains(wanted)) { found = room; break; }
+        if (found == null) { Print("No room called '" + name + "'. Type rooms for the list."); return; }
+        game.Player.TeleportTo(WorldBuilder.Center(found) + new Vector3(0, 0.2f, 0));
+        game.EnterRoom(found.id);
+        Print("Moved to " + found.name + ".");
+    }
+}

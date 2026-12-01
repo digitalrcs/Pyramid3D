@@ -21,6 +21,7 @@ public class GameController : MonoBehaviour
     public readonly List<Message> Messages = new List<Message>();
     public bool MenuOpen, JournalOpen, WordPromptOpen, LevelFinished;
     public bool TitleOpen = true;   // The title screen shown when the game starts.
+    public bool ConsoleOpen;        // The developer console (DevConsole.cs) is open.
     public bool MapOpen;            // The map (M) is drawn over the game; play continues.
     public readonly List<Vector3> Trail = new List<Vector3>();   // Where the player has walked on this level.
 
@@ -36,7 +37,7 @@ public class GameController : MonoBehaviour
     public float HurtFlash;           // Red screen tint after taking a blow (seconds left).
     public float ArmourFlash;         // Blue shimmer when the magic armour absorbs a blow.
     public float DeathTimer;          // Counts down while the player is fallen.
-    public bool Paused => IntroFilm.Playing || TitleOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
+    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
 
     public struct Message { public string text; public float time; public bool important; }
 
@@ -54,6 +55,7 @@ public class GameController : MonoBehaviour
         gameObject.AddComponent<Hud>();
         gameObject.AddComponent<Music>();
         gameObject.AddComponent<Updater>();
+        gameObject.AddComponent<DevConsole>();
         // Automated runs skip the title screen.
         foreach (string arg in System.Environment.GetCommandLineArgs())
             if (arg == "-playtest" || arg == "-capture") TitleOpen = false;
@@ -129,6 +131,19 @@ public class GameController : MonoBehaviour
         EnterRoom(Level.rooms[0].id);
     }
 
+    // Developer console: jump straight to a level, with the lamp and a sword.
+    public void JumpToLevel(int number)
+    {
+        DeathTimer = 0f;
+        advanceTimer = -1f;
+        State.won = false;
+        State.inventory.RemoveAll(item => item != "lamp");
+        if (!State.Has("lamp")) State.inventory.Add("lamp");
+        State.lampOn = true;
+        if (!State.weapons.Contains("khopesh")) GiveWeapon("khopesh");
+        LoadLevel(number);
+    }
+
     // Darkness, a touch of dust in the air, and no sky.
     static void SetAtmosphere()
     {
@@ -173,7 +188,7 @@ public class GameController : MonoBehaviour
         Keyboard keys = Keyboard.current;
         Gamepad pad = Gamepad.current;
         bool escape = (keys != null && keys.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame);
-        if (TitleOpen) return;
+        if (TitleOpen || ConsoleOpen) return;
         if (escape)
         {
             if (WordPromptOpen) WordPromptOpen = false;
@@ -200,7 +215,7 @@ public class GameController : MonoBehaviour
 
     void UpdateCursor()
     {
-        bool free = TitleOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
+        bool free = TitleOpen || ConsoleOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
         Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = free;
     }
@@ -277,15 +292,19 @@ public class GameController : MonoBehaviour
 
     void PickUp(Interactable target)
     {
-        string item = target.itemName;
-        if (Weapons.IsSupply(item)) { TakeSupply(item); Destroy(target.gameObject); return; }
+        if (TakeItem(target.itemName)) Destroy(target.gameObject);
+    }
+
+    // Takes an item (from the world, or given by the developer console). False if the satchel is full.
+    public bool TakeItem(string item)
+    {
+        if (Weapons.IsSupply(item)) { TakeSupply(item); return true; }
         if (State.inventory.Count >= GameState.SatchelSize)
         {
             Say("Your satchel holds eight objects. Lay your relics on the altar first.");
-            return;
+            return false;
         }
         State.inventory.Add(item);
-        Destroy(target.gameObject);
         Say("Taken: " + item + ".");
         Sound.Play(IsRelic(item) ? "relic" : "pickup", 0.8f, 0f);
         if (item == "lamp") Say("A steady brass lamp. Press L to light it.");
@@ -297,6 +316,7 @@ public class GameController : MonoBehaviour
                 if (!State.journal.Contains(readable.text)) State.journal.Add(readable.text);
             }
         if (IsRelic(item)) { Say("A relic of this level. Lay it on the threshold altar.", true); State.score += 10; }
+        return true;
     }
 
     void UseAnkh(Interactable target)
@@ -626,7 +646,7 @@ public class GameController : MonoBehaviour
 
     public void DamagePlayer(float amount)
     {
-        if (DeathTimer > 0f || LevelFinished) return;
+        if (DeathTimer > 0f || LevelFinished || DevConsole.God) return;
         State.health -= amount;
         lastHurt = Time.time;
         HurtFlash = 0.4f;
@@ -831,7 +851,7 @@ public class GameController : MonoBehaviour
     static bool IsAutomatedRun()
     {
         foreach (string arg in System.Environment.GetCommandLineArgs())
-            if (arg == "-playtest" || arg == "-capture" || arg == "-captureintro") return true;
+            if (arg == "-playtest" || arg == "-capture" || arg == "-captureintro" || arg == "-run") return true;
         return false;
     }
 

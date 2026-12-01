@@ -43,6 +43,29 @@ Enemies: Mummies, skeleton warriors (never in the same room as Mummies), scarab 
 
 Graphics: Unity's High Definition Render Pipeline on DirectX 12 (volumetric fog and light shafts, physically based lights, ambient occlusion). Built for RTX-class graphics cards.
 
+## Developer console
+
+A hidden console for testing and for guided walk-throughs. Normal players never see it.
+
+- Unlock it by starting the game with `-dev` (for example `Pyramid3D.exe -dev`), or by opening the pause menu (Esc) and typing the word `khufu`.
+- Press `~` (the key left of 1) to open or close it. Type `help` for the list. Up and Down recall earlier commands.
+
+| Command | What it does |
+| --- | --- |
+| `level N`, `next` | Jump to level N (1 to 6), or the next level, with the lamp and a sword |
+| `rooms`, `tp ROOM` | List this level's rooms; go to one (by id or part of its name) |
+| `fly` | Fly through walls: W A S D where you look, Space up, C down, Shift fast |
+| `god` | Nothing can hurt you |
+| `heal`, `kill` | Restore health, stamina and breath; defeat every enemy on the level |
+| `map` | Full map: every room, hidden chamber, dungeon and grotto, treasure (gold), items (blue) and enemies (red) |
+| `reveal` | Open every hidden wall and turn on the full map |
+| `treasure`, `relics`, `collect` | Collect this level's treasure, its relics, or every item |
+| `give all`, `give ITEM` | Every weapon and supply, or one item (for example `give bow`) |
+| `answer` | Show the level's gate answer |
+| `look N`, `pos`, `shot FILE` | Face N degrees (0 is north), show your position, save a screenshot |
+
+Commands can also run at start-up, separated by semicolons, with `wait N` to pause: `Pyramid3D.exe -dev -run "level 4; god; reveal; wait 2; shot C:\temp\level4.png"`. Runs started this way do not overwrite the saved game.
+
 ## Build
 
 From the Unity editor: open the `Game3D` folder in Unity Hub, then choose **Pyramid > Build Windows**.
@@ -75,6 +98,7 @@ The scene holds one object, `Game`, with `GameController`. Everything else is bu
 | `Art.cs` | Creates materials. Sandstone, floor, starry ceiling and bandage textures are painted in code; the gold friezes reuse the original room art. |
 | `GameController.cs` | The rules: pickups, puzzles, altar, tablet, gate word, damage, healing, hints, level advance. |
 | `PlayerController.cs` | First-person movement, looking, using, striking and the lamp. |
+| `DevConsole.cs` | The hidden developer console and its commands. |
 | `Underworld.cs` | Builds the dungeons (stairs, vault, armour, skeletons) and flooded grottos (pool, underwater tunnel, crystal), and knows where the water is. |
 | `Mummy.cs` | Mummy construction, waking, chasing, attacking, taking hits and dying. |
 | `Props.cs` | Builds the Level 2 to 6 puzzle props and the god niches. |

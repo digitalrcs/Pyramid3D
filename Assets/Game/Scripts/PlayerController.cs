@@ -265,7 +265,7 @@ public class PlayerController : MonoBehaviour
         if (PotionPressed()) game.DrinkPotion();
         if (LampPressed()) game.ToggleLamp();
         RememberSafeSpot(game);
-        if (transform.position.y < -4f && !Underworld.Below(transform.position + Vector3.up)) game.PlayerFell();
+        if (!DevConsole.Fly && transform.position.y < -4f && !Underworld.Below(transform.position + Vector3.up)) game.PlayerFell();
     }
 
     // ----- Input -----
@@ -357,8 +357,29 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    // Developer console fly mode: through walls, where you look.
+    bool FlyAround()
+    {
+        if (!DevConsole.Fly)
+        {
+            if (!body.enabled) body.enabled = true;
+            return false;
+        }
+        body.enabled = false;
+        Swimming = HeadUnderwater = false;
+        Vector2 input = MoveInput();
+        float speed = RunHeld() ? 20f : 7f;
+        Vector3 move = (view.transform.forward * input.y + transform.right * input.x) * speed;
+        if (Keys != null && Keys.spaceKey.isPressed) move.y += speed * 0.7f;
+        if (Keys != null && (Keys.cKey.isPressed || Keys.leftCtrlKey.isPressed)) move.y -= speed * 0.7f;
+        transform.position += move * Time.deltaTime;
+        verticalSpeed = 0f;
+        return true;
+    }
+
     void Move(GameState state)
     {
+        if (FlyAround()) return;
         if (Swim(state)) return;
         Vector2 input = MoveInput();
         bool running = RunHeld() && state.stamina > 1f && !Blocking;
@@ -391,7 +412,7 @@ public class PlayerController : MonoBehaviour
     {
         dodgeTimer -= Time.deltaTime;
         invulnerable -= Time.deltaTime;
-        if (Swimming || !DodgePressed() || dodgeTimer > -0.35f) return;
+        if (DevConsole.Fly || Swimming || !DodgePressed() || dodgeTimer > -0.35f) return;
         if (state.stamina < DodgeCost * 0.5f) { Sound.Play("stamina_empty", 0.6f); return; }
         UseStamina(state, DodgeCost);
         Vector2 input = MoveInput();
@@ -615,6 +636,7 @@ public class PlayerController : MonoBehaviour
     {
         GameController game = GameController.Instance;
         GameState state = game.State;
+        if (DevConsole.God) return HitResult.Dodged;
         if (invulnerable > 0f) return HitResult.Dodged;
         if (attacker != null && state.armorCharges > 0)
         {
