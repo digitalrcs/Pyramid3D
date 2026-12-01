@@ -136,8 +136,37 @@ public class PlayerController : MonoBehaviour
         return player;
     }
 
+    CharacterAnimation acting;     // Oklahoma's keyframed animations (anim_oklahoma.fbx).
+
     void BuildCharacter()
     {
+        // Prefer the rigged, animated explorer.
+        GameObject rigged = Models.Spawn("anim_oklahoma", transform, Vector3.zero);
+        acting = CharacterAnimation.Attach(rigged);
+        if (acting != null)
+        {
+            character = rigged.transform;
+            // The rig's weapon hand is on the model's left; mirroring puts it in his right hand.
+            character.localScale = new Vector3(-1f, 1f, 1f);
+            Transform right = acting.Bone("hand.R"), left = acting.Bone("hand.L");
+            foreach (WeaponInfo weapon in Weapons.All)
+            {
+                if (string.IsNullOrEmpty(weapon.model) || right == null) continue;
+                Transform hand = weapon.id == "bow" && left != null ? left : right;
+                GameObject held = weapon.id == "khopesh" ? Shapes.ItemModel("bronze khopesh", hand) : Models.Spawn(weapon.model, hand, Vector3.zero);
+                if (held == null) continue;
+                held.transform.localPosition = new Vector3(-0.04f, 0.126f, 0.01f);   // The grip point in the fist.
+                held.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);       // Weapons point along the fist (bone Z).
+                if (weapon.id == "spear") held.transform.localPosition += Vector3.forward * -0.5f;
+                held.SetActive(false);
+                handWeapons[weapon.id] = held;
+            }
+            acting.Loop("idle");
+            SetCharacterVisible(false);
+            return;
+        }
+        if (rigged != null) Destroy(rigged);
+
         GameObject model = Models.Spawn("player_oklahoma", transform, Vector3.zero);
         if (model == null) return;
         character = model.transform;
@@ -228,7 +257,7 @@ public class PlayerController : MonoBehaviour
         Dodge(state);
         Move(state);
         FindTarget();
-        if (UsePressed() && Target != null) game.Interact(Target);
+        if (UsePressed() && Target != null) { game.Interact(Target); Act("use"); }
         SwitchWeapons(state);
         Block(state);
         Attack(state);
@@ -319,6 +348,7 @@ public class PlayerController : MonoBehaviour
         dodgeTimer = DodgeTime;
         invulnerable = DodgeTime + 0.08f;
         Sound.Play("dodge", 0.7f, 0.1f);
+        Act("dodge");
     }
 
     void UseStamina(GameState state, float amount)
@@ -403,7 +433,8 @@ public class PlayerController : MonoBehaviour
     void Block(GameState state)
     {
         bool wantBlock = BlockHeld() && state.weapon != "bow" && dodgeTimer <= 0f;
-        if (wantBlock && !Blocking) blockStart = Time.time;
+        if (wantBlock && !Blocking) { blockStart = Time.time; Act("block", true); }
+        if (!wantBlock && Blocking && acting != null) acting.Release("block");
         Blocking = wantBlock;
     }
 
@@ -419,12 +450,13 @@ public class PlayerController : MonoBehaviour
         {
             if (AttackHeld() && state.arrows > 0 && attackCooldown <= 0f)
             {
-                if (BowDraw == 0f) Sound.Play("bow_draw", 0.6f, 0.05f);
+                if (BowDraw == 0f) { Sound.Play("bow_draw", 0.6f, 0.05f); Act("bow_draw", true); }
                 BowDraw = Mathf.Min(1f, BowDraw + Time.deltaTime / 0.8f);
             }
             else if (BowDraw > 0f)
             {
                 ShootArrow(state, BowDraw);
+                Act("bow_release");
                 BowDraw = 0f;
                 attackCooldown = weapon.cooldown;
             }
@@ -455,6 +487,7 @@ public class PlayerController : MonoBehaviour
             AimFrom(out Vector3 throwFrom, out Vector3 throwDirection);
             Projectile.Launch(Projectile.Kind.Flask, throwFrom, throwDirection * 14f + Vector3.up * 3f, weapon.damage, true);
             Sound.Play("flask_throw", 0.7f, 0.1f);
+            Act("throw");
             attackCooldown = weapon.cooldown;
             swingTimer = swingLength = 0.3f;
             if (state.flasks == 0) { state.weapons.Remove("flask"); state.weapon = state.weapons[state.weapons.Count - 1]; }
@@ -463,6 +496,7 @@ public class PlayerController : MonoBehaviour
 
         // Swing now, strike a moment later (longer for a heavy blow).
         heavySwing = heavy;
+        Act(heavy ? "attack_heavy" : weapon.id == "spear" ? "thrust" : "attack_light", false, heavy ? 1f : 1.1f);
         swingLength = heavy ? 0.55f : 0.32f;
         swingTimer = swingLength;
         strikePending = true;
@@ -540,6 +574,7 @@ public class PlayerController : MonoBehaviour
         }
         Shake(0.3f);
         game.DamagePlayer(damage);
+        if (state.health > 0f) Act("hit");
         return HitResult.Hit;
     }
 
@@ -593,9 +628,34 @@ public class PlayerController : MonoBehaviour
     }
 
     // Walking, striking, blocking and drawing poses for Oklahoma Smith.
+    // One-off moves on the animated explorer (ignored with the older posed model).
+    void Act(string clip, bool hold = false, float speed = 1f)
+    {
+        if (acting != null) acting.Play(clip, 0.08f, speed, hold);
+    }
+
+    // Called by the game when the explorer falls, and when he gets up again.
+    public void PlayDeath(bool dead)
+    {
+        if (acting == null) return;
+        if (dead) Act("death", true); else acting.Release("death");
+        foreach (var pair in handWeapons) if (dead) pair.Value.SetActive(false);
+    }
+
     void AnimateCharacter()
     {
         if (character == null) return;
+        if (acting != null)
+        {
+            Vector3 step = transform.position - lastPosition;
+            lastPosition = transform.position;
+            step.y = 0;
+            float pace = Time.deltaTime > 0f ? step.magnitude / Time.deltaTime : 0f;
+            if (pace > 5.5f) acting.Loop("run", 0.2f, Mathf.Clamp(pace / RunSpeed, 0.8f, 1.3f));
+            else if (pace > 0.4f) acting.Loop("walk", 0.2f, Mathf.Clamp(pace / WalkSpeed, 0.6f, 1.4f));
+            else acting.Loop("idle", 0.3f);
+            return;
+        }
         Vector3 moved = transform.position - lastPosition;
         lastPosition = transform.position;
         moved.y = 0;

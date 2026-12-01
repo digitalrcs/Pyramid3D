@@ -625,6 +625,7 @@ public class GameController : MonoBehaviour
         {
             State.health = 0f;
             DeathTimer = 3f;
+            Player.PlayDeath(true);
             Sound.Play("death", 0.9f, 0f);
             Say("The Mummy's grip closes. Darkness takes you...", true);
         }
@@ -635,6 +636,7 @@ public class GameController : MonoBehaviour
         State.health = State.maxHealth;
         State.stamina = State.maxStamina;
         State.room = "";
+        Player.PlayDeath(false);
         Player.TeleportTo(View.playerStart);
         Say("You wake at the threshold, sand in your mouth. Your satchel is still with you.", true);
         EnterRoom(Level.rooms[0].id);

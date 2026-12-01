@@ -30,7 +30,7 @@ Run `Builds/Windows/Pyramid3D.exe` after building (see below).
 
 Weapons: fists, khopesh, spear (long reach), war axe (slow, staggers), bow (hold to draw) and fire flasks (thrown). A shield makes blocking much stronger. Running, attacking, blocking and dodging use stamina.
 
-The explorer is Oklahoma Smith, an original 1930s desert archaeologist, seen in third person. Passages wind and branch into alcoves; puzzle tools are hidden in different places each expedition. Health slowly recovers when you avoid harm.
+A short, skippable intro film opens each new expedition. The explorer is Oklahoma Smith, an original 1930s desert archaeologist, seen in third person. Passages wind and branch into alcoves; puzzle tools are hidden in different places each expedition. Health slowly recovers when you avoid harm.
 
 Enemies: Mummies, skeleton warriors (never in the same room as Mummies), scarab swarms, armoured tomb guardians, and Anubis, who guards every level's gate. Traps: spike plates, fire jets, dart corridors, a rolling boulder and collapsing floors. The game saves at the start of each level; choose Continue on the title screen.
 
@@ -87,6 +87,7 @@ python ArtSource\make_levels.py
 
 - `ArtSource/fetch_textures.py` downloads photo-scanned CC0 textures from Poly Haven (walls, floors, sand, linen) with normal and ambient-occlusion maps. Sources: `ArtSource/LICENSES-textures.md`.
 - `ArtSource/fetch_sounds.py` downloads recorded CC0 sounds from Kenney (stone footsteps, hits, bell, latch, sword draw). Sources: `ArtSource/LICENSES-sounds.md`.
+- `ArtSource/rig_player.py` and `ArtSource/rig_enemies.py` rig and keyframe-animate Oklahoma Smith, the skeleton, the Mummy, Anubis and the tomb guardian (`anim_*.fbx`, played by `CharacterAnimation.cs`). `ArtSource/build_intro.py` builds the intro's dunes, pyramid exterior, camp and treasure; `ArtSource/fetch_intro_music.py` fetches its CC0 score.
 - `ArtSource/build_characters.py` builds Oklahoma Smith, the Mummy, Anubis and the skeleton warrior; `ArtSource/build_labels.py` builds carved lettering.
 - `ArtSource/make_glyphs.py` renders carved and painted hieroglyph textures from the Noto Sans Egyptian Hieroglyphs font (SIL Open Font License; see `ArtSource/LICENSES-glyphs.md`). `ArtSource/make_masks.py` builds HDRP mask maps.
 - `ArtSource/fetch_music.py` downloads CC0 music and creature voices (`ArtSource/LICENSES-music.md`).

@@ -197,25 +197,48 @@ HEAT_MIN_VERTS = 60
 
 
 def heat_parts(parts, rig):
-    """Automatic (heat) weights. Each part's larger loose pieces (skin, sleeves, vest, boots...) are solved
-    one at a time as their own object, with only that part's bones deforming, so overlapping shells and the
-    other limbs cannot upset the solver. Small pieces (buttons, eyelets, laces) are left for skin() to copy
-    from the nearest solved vertex. Weights land in vertex groups named after the bones."""
-    total, solved = 0, 0
+    """Automatic (heat) weights, per part with only that part's bones deforming. Loose pieces are taken
+    largest first: a piece that lies on an already weighted piece (sleeve on arm, vest and belt on torso)
+    copies the weights under it, so clothing moves exactly with the skin; any other big piece (the skin,
+    a boot shaft) is solved by heat weighting as its own object, so overlapping shells cannot upset the
+    solver. Pieces tagged rigid, and tiny ones (buttons, eyelets), are left for skin()."""
+    from mathutils.kdtree import KDTree
+    stats = {"heat": 0, "copied": 0, "left": 0}
     for pname, obj in parts.items():
         for b in rig.data.bones:
             b.use_deform = b.name in PART_BONES[pname]
         me = obj.data
         mw = obj.matrix_world
+        world = [mw @ v.co for v in me.vertices]
+        tag_idx = {g.index for g in obj.vertex_groups if g.name.startswith("TAG:")}
         groups = {n: obj.vertex_groups.get(n) or obj.vertex_groups.new(name=n) for n in PART_BONES[pname]}
-        for isl in islands(me):
-            total += len(isl)
-            if len(isl) < HEAT_MIN_VERTS or len(PART_BONES[pname]) == 1:
+        weights = {}                                  # vertex index -> {bone: w}
+        for isl in sorted(islands(me), key=len, reverse=True):
+            tagged = any(g.group in tag_idx for g in me.vertices[isl[0]].groups)
+            if tagged or len(isl) < HEAT_MIN_VERTS or len(PART_BONES[pname]) == 1:
+                stats["left"] += len(isl)
                 continue
+            if weights:
+                tree = KDTree(len(weights))
+                for i in weights:
+                    tree.insert(world[i], i)
+                tree.balance()
+                near = [tree.find_n(world[i], 3) for i in isl]
+                if sum(1 for n in near if n and n[0][2] < 0.03) > 0.6 * len(isl):
+                    for i, n in zip(isl, near):
+                        acc = {}
+                        for co, j, d in n:
+                            k = 1.0 / max(d, 1e-4)
+                            for bn, x in weights[j].items():
+                                acc[bn] = acc.get(bn, 0.0) + x * k
+                        tot = sum(acc.values())
+                        weights[i] = {bn: x / tot for bn, x in acc.items()}
+                    stats["copied"] += len(isl)
+                    continue
             remap = {old: new for new, old in enumerate(isl)}
             faces = [[remap[v] for v in p.vertices] for p in me.polygons if p.vertices[0] in remap]
             tmp_me = bpy.data.meshes.new("heat_tmp")
-            tmp_me.from_pydata([mw @ me.vertices[i].co for i in isl], [], faces)
+            tmp_me.from_pydata([world[i] for i in isl], [], faces)
             tmp = bpy.data.objects.new("heat_tmp", tmp_me)
             bpy.context.scene.collection.objects.link(tmp)
             build_models.select_only([rig])
@@ -224,17 +247,21 @@ def heat_parts(parts, rig):
             bpy.ops.object.parent_set(type="ARMATURE_AUTO")
             gname = {g.index: g.name for g in tmp.vertex_groups}
             for v in tmp_me.vertices:
-                for g in v.groups:
-                    n = gname[g.group]
-                    if n in groups and g.weight > 1e-4:
-                        groups[n].add([isl[v.index]], g.weight, "REPLACE")
-                if any(g.weight > 1e-4 for g in v.groups):
-                    solved += 1
+                w = {gname[g.group]: g.weight for g in v.groups if gname[g.group] in groups and g.weight > 1e-4}
+                if w:
+                    weights[isl[v.index]] = w
+                    stats["heat"] += 1
+                else:
+                    stats["left"] += 1
             bpy.data.objects.remove(tmp, do_unlink=True)
             bpy.data.meshes.remove(tmp_me)
+        for i, w in weights.items():
+            for bn, x in w.items():
+                groups[bn].add([i], x, "REPLACE")
     for b in rig.data.bones:
         b.use_deform = b.name != "root"
-    print("Heat weights solved for %d of %d vertices" % (solved, total))
+    print("Weights before clean-up: %(heat)d vertices by heat weighting, %(copied)d copied onto clothing, "
+          "%(left)d left for rigid tags / nearest piece" % stats)
 
 
 def skin(mesh, rig, J):
@@ -258,6 +285,30 @@ def skin(mesh, rig, J):
         if part.startswith("Leg") and bone == "hips":
             return co.z > hip_z - 0.04
         return True
+
+    def shoulder_blend(part, co, w):
+        """Shares the shoulder between chest and upper arm so a raised arm does not pull its top out of
+        the torso: the top of the arm leans on the chest, the torso round the joint follows the arm a bit."""
+        tot = sum(w.values()) or 1.0
+        w = {k: x / tot for k, x in w.items()}
+        if part in ("ArmL", "ArmR"):
+            s = part[-1]
+            sh = segs["upperarm." + s][0]
+            u = (segs["upperarm." + s][1] - sh).normalized()
+            t = (co - sh).dot(u)
+            c = 0.55 * min(1.0, max(0.0, 1.0 - t / 0.09))
+            if c > 0:
+                w = {k: x * (1 - c) for k, x in w.items()}
+                w["chest"] = w.get("chest", 0.0) + c
+        elif part == "Torso":
+            for s in "LR":
+                sh = segs["upperarm." + s][0]
+                d = (co - sh).length
+                if d < 0.13 and abs(co.x) > 0.1 and co.z > sh.z - 0.13:
+                    a = 0.45 * (1 - d / 0.13)
+                    w = {k: x * (1 - a) for k, x in w.items()}
+                    w["upperarm." + s] = w.get("upperarm." + s, 0.0) + a
+        return w
 
     from mathutils.kdtree import KDTree
     segs = {b.name: (b.head_local.copy(), b.tail_local.copy()) for b in rig.data.bones if b.use_deform}
@@ -310,6 +361,7 @@ def skin(mesh, rig, J):
                 dmin = min(d.values())
                 w = {b: (dmin / x) ** 8 for b, x in d.items()}
                 fallback += 1
+        w = shoulder_blend(part, co, w)
         top = sorted(w.items(), key=lambda kv: -kv[1])[:4]
         tot = sum(x for _, x in top)
         final.append({b: x / tot for b, x in top})
@@ -520,7 +572,7 @@ def mirror(pose):
         nk = k.replace(".L", ".TMP").replace(".R", ".L").replace(".TMP", ".R")
         if k.endswith("_scale"):
             out[nk] = v
-        elif k.endswith("_loc"):
+        elif k.endswith("_loc") or k.endswith("_at"):
             out[nk] = (-v[0], v[1], v[2])
         else:
             out[nk] = (v[0], -v[1], -v[2])
@@ -670,7 +722,7 @@ def oklahoma_actions(ch):
     # walk: 1 s, two steps. Feet run on a treadmill under the IK; stride 0.6 m.
     def walk_half(lead):  # poses for the first half-cycle with leg 'R' leading (mirror for 'L')
         k = {}
-        k[0] = {"ikR": (-0.29, 0.012, -14), "ikL": (0.29, 0.06, 38), "hips_loc": (0, 0, -0.058), "hips": (0, 0, -5),
+        k[0] = {"ikR": (-0.29, 0.035, -14), "ikL": (0.29, 0.095, 38), "hips_loc": (0, 0, -0.058), "hips": (0, 0, -5),
                 "spine": (4, 0, 4), "chest": (0, 0, 4), "neck": (-2, 0, -2), "head": (-1, 0, -1),
                 "upperarm.R": (20, -6, 0), "forearm.R": (-10, 0, 4), "upperarm.L": (-22, 6, 0), "forearm.L": (-28, 0, -4)}
         k[4] = {"ikR": (-0.17, 0.0, 0), "ikL": (0.22, 0.13, 40), "hips_loc": (0.008, 0, -0.066), "hips": (0, -1, -3),
@@ -704,7 +756,7 @@ def oklahoma_actions(ch):
               "spine": (9, 1, 4), "chest": (3, 0, 4), "neck": (-6, 0, -1), "head": (-8, 0, -1),
               "upperarm.R": (28, -10, 0), "forearm.R": (-75, 0, 8), "hand.R": (10, 0, 0),
               "upperarm.L": (-35, 10, 0), "forearm.L": (-95, 0, -8), "hand.L": (10, 0, 0)}
-    r[5] = {"ikR": (0.07, 0.02, 18), "ikL": (-0.12, 0.33, 10), "hips_loc": (0, 0, -0.065), "hips": (5, -2, 0),
+    r[5] = {"ikR": (0.07, 0.035, 18), "ikL": (-0.12, 0.33, 10), "hips_loc": (0, 0, -0.065), "hips": (5, -2, 0),
             "spine": (9, 1, 0), "chest": (3, 0, 0), "neck": (-6, 0, 0), "head": (-8, 0, 0),
             "upperarm.R": (5, -10, 0), "forearm.R": (-85, 0, 8), "hand.R": (5, 0, 0),
             "upperarm.L": (-8, 10, 0), "forearm.L": (-85, 0, -8), "hand.L": (5, 0, 0)}
@@ -827,23 +879,23 @@ def oklahoma_actions(ch):
                    "hips_loc": (0, 0.0, -0.3), "ikL": (0, 0, 0), "ikR": (0, 0, 0)})
     drop = P(B, {"hips": (5, 0, 0), "spine": (20, 0, 0), "chest": (11, 0, 0), "neck": (12, 0, 0), "head": (10, 0, 0),
                  "upperarm.L": (6, 8, 0), "upperarm.R": (6, -8, 0), "forearm.L": (-12, 0, 0), "forearm.R": (-12, 0, 0),
-                 "hips_loc": (0, -0.02, -0.42), "ikL": (0.18, 0.06, 80), "ikR": (0.16, 0.06, 80)})
+                 "hips_loc": (0, -0.02, -0.42), "ikL": (0.18, 0.09, 60), "ikR": (0.16, 0.09, 60)})
     kneel = P(drop, {"spine": (22, 0, 0), "chest": (12, 0, 0), "neck": (15, 0, 0),
-                     "hips_loc": (0, -0.03, -0.5), "ikL": (0.33, -0.02, 160), "ikR": (0.31, -0.02, 160)})
+                     "hips_loc": (0, -0.03, -0.45), "ikL": (0.33, 0.03, 160), "ikR": (0.31, 0.03, 160)})
     topple = P(B, {"hips": (45, 0, 0), "spine": (15, 0, 0), "chest": (5, 0, 0), "neck": (5, 0, 0), "head": (0, 0, 20),
                    "upperarm.L": (-30, 20, 0), "upperarm.R": (-35, -25, 0), "forearm.L": (-20, 0, 0), "forearm.R": (-20, 0, 0),
-                   "hips_loc": (0, -0.15, -0.6), "ikL": (0.33, -0.02, 160), "ikR": (0.31, -0.02, 160)})
+                   "hips_loc": (0, -0.15, -0.52), "ikL": (0.33, 0.03, 160), "ikR": (0.31, 0.03, 160)})
     down = P(B, {"hips": (88, 0, 0), "spine": (2, 0, 0), "chest": (0, 0, 0), "neck": (-8, 0, 0), "head": (-10, 0, 70),
                  "upperarm.L": (0, 20, 0), "forearm.L": (-5, 0, 0),
                  "upperarm.R": (0, -115, 0), "forearm.R": (0, -40, 0),
                  "thigh.L": (2, 14, 0), "shin.L": (8, 0, 0), "foot.L": (70, 0, 0),
                  "thigh.R": (-2, -6, 0), "shin.R": (4, 0, 0), "foot.R": (70, 0, 0),
-                 "hips_loc": (0, -0.1, -0.885), "ikL": None, "ikR": None})
+                 "hips_loc": (0, -0.1, -0.86), "ikL": None, "ikR": None})
     land = P(down, {"hips": (76, 0, 0), "hips_loc": (0, -0.1, -0.8), "spine": (8, 0, 0), "head": (5, 0, 40),
-                    "upperarm.R": (-20, -80, 0), "upperarm.L": (-20, 30, 0),
+                    "upperarm.R": (0, -90, 0), "upperarm.L": (0, 70, 0),
                     "thigh.L": (-5, 10, 0), "shin.L": (95, 0, 0), "foot.L": (60, 0, 0),
                     "thigh.R": (-8, -6, 0), "shin.R": (100, 0, 0), "foot.R": (60, 0, 0)})
-    bounce = P(down, {"hips": (84, 0, 0), "hips_loc": (0, -0.1, -0.86), "spine": (0, 0, 0), "head": (-14, 0, 70),
+    bounce = P(down, {"hips": (84, 0, 0), "hips_loc": (0, -0.1, -0.835), "spine": (0, 0, 0), "head": (-14, 0, 70),
                       "shin.L": (25, 0, 0), "shin.R": (20, 0, 0)})
     make_action(ch, "death", [(0, B), (4, struck), (10, buckle), (13, drop), (16, kneel), (23, topple), (26, land), (29, down), (32, bounce), (36, down), (45, down)])
 
@@ -980,15 +1032,16 @@ def skeleton_actions(ch):
                          "hips_loc": (0, 0.05, -0.08)})
     sag = P(B, free, {"hips": (8, 0, 0), "spine": (25, 0, 6), "chest": (18, 0, 0), "head": (-5, 10, 0),
                       "upperarm.L": (5, 10, 0), "upperarm.R": (5, -8, 0), "forearm.L": (-15, 0, 0), "forearm.R": (-25, 0, 0),
-                      "hips_loc": (0, 0.0, -0.4), "ikL": (0.0, 0.0, 0), "ikR": (0.0, 0.0, 0)})
+                      "hips_loc": (0, 0.0, -0.4), "ikL": (0.0, 0.0, 0), "ikR": (0.0, 0.0, 0),
+                      "armR": {"hand": (0.32, -0.32, 0.78), "pole": (1, 0.4, -0.3)}, "hand.R": {"blade": (0.2, -0.9, 0.15)}})
     squat = P(sag, {"hips": (0, 0, 0), "spine": (35, 0, 8), "chest": (24, 0, 0), "neck": (15, 0, 0), "head": (0, 15, 0),
-                    "hips_loc": (0, 0.06, -0.62), "ikL": (-0.06, 0.0, 0), "ikR": (-0.08, 0.0, 0)})
+                    "hips_loc": (0, 0.06, -0.62), "ikL": (-0.06, 0.0, 0), "ikR": (-0.08, 0.0, 0),
+                    "armR": {"hand": (0.33, -0.4, 0.55), "pole": (1, 0.4, -0.2)}, "hand.R": {"blade": (0.3, -0.9, 0.12)}})
     slump = P(B, free, {"hips": (-10, 0, 0), "spine": (45, 0, 10), "chest": (30, 0, 0), "neck": (20, 0, 0), "head": (10, 20, 0),
                         "upperarm.L": (5, 25, 0), "forearm.L": (-20, 0, 0),
                         "armR": {"hand": (0.3, -0.42, 0.4), "pole": (1, 0.5, 0)}, "hand.R": {"blade": (0.4, -0.75, 0.1)},
-                        "thigh.L": (-110, 25, 0), "shin.L": (90, 0, 0), "foot.L": (10, 0, 0),
-                        "thigh.R": (-100, -25, 0), "shin.R": (82, 0, 0), "foot.R": (10, 0, 0),
-                        "hips_loc": (0, 0.08, -0.8), "ikL": None, "ikR": None})
+                        "thigh.L": (0, 25, 0), "thigh.R": (0, -25, 0),
+                        "hips_loc": (0, 0.08, -0.8), "ikL": (-0.33, 0.0, 0), "ikR": (-0.3, 0.0, 0)})
     # Final heap: the pelvis on the floor, legs splayed, the ribcage folded onto them; the skull and both
     # arms come off their joints and lie on the floor beside it (shield face up).
     heap = P(B, free, {"hips": (-15, 0, 4), "spine": (60, 0, 15), "chest": (40, 10, 0), "neck": (30, 0, 0),
