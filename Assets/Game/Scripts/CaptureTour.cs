@@ -46,6 +46,23 @@ public class CaptureTour : MonoBehaviour
             yield return Shot("L" + game.State.level + "-" + index.ToString("00") + "-" + room.id);
             index++;
         }
+        // A winding passage, the map, and the explorer in third person.
+        RoomData hubRoom = LevelLoader.FindRoom(game.Level, "hub");
+        Vector3 west = WorldBuilder.Center(hubRoom) + new Vector3(-hubRoom.width / 2f - 2.5f, 0.2f, 0);
+        game.Player.TeleportTo(west);
+        game.Player.transform.rotation = Quaternion.Euler(0, -90, 0);
+        yield return new WaitForSeconds(1f);
+        yield return Shot("80-passage");
+        game.MapOpen = true;
+        yield return new WaitForSeconds(0.3f);
+        yield return Shot("81-map");
+        game.MapOpen = false;
+        game.Player.ToggleView();
+        game.Player.TeleportTo(WorldBuilder.Center(hubRoom) + new Vector3(0, 0.2f, -3f));
+        yield return new WaitForSeconds(1f);
+        yield return Shot("82-third-person");
+        game.Player.ToggleView();
+
         // A close look at a Mummy.
         Mummy mummy = FindAnyObjectByType<Mummy>();
         if (mummy != null)

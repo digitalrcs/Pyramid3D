@@ -21,6 +21,8 @@ public class GameController : MonoBehaviour
     public readonly List<Message> Messages = new List<Message>();
     public bool MenuOpen, JournalOpen, WordPromptOpen, LevelFinished;
     public bool TitleOpen = true;   // The title screen shown when the game starts.
+    public bool MapOpen;            // The map (M) is drawn over the game; play continues.
+    public readonly List<Vector3> Trail = new List<Vector3>();   // Where the player has walked on this level.
 
     // A choice puzzle in progress (a dial, the bell marks, a name, or a niche's god).
     public bool ChoiceOpen;
@@ -63,6 +65,7 @@ public class GameController : MonoBehaviour
     public void NewGame()
     {
         State = new GameState();
+        State.layoutSeed = Random.Range(1, 1000000);
         // Shuffle the five gods, as each new expedition in the text game does.
         for (int i = State.gods.Length - 1; i > 0; i--)
         {
@@ -98,11 +101,12 @@ public class GameController : MonoBehaviour
         State.visited.Clear();
         State.stamina = State.maxStamina;
         State.niches.Clear();
+        Trail.Clear();
         LevelFinished = false;
         gateOpenTimer = -1f;
 
         SetAtmosphere();
-        View = WorldBuilder.Build(Level);
+        View = WorldBuilder.Build(Level, State.layoutSeed);
         if (Player == null) Player = PlayerController.Spawn(View.playerStart);
         else Player.TeleportTo(View.playerStart);
 
@@ -128,6 +132,8 @@ public class GameController : MonoBehaviour
         UpdateCursor();
         Time.timeScale = Time.unscaledTime < hitStopUntil ? 0.05f : 1f;
         HurtFlash = Mathf.Max(0f, HurtFlash - Time.deltaTime);
+        RecoverSlowly();
+        RecordTrail();
 
         if (DeathTimer > 0f)
         {
@@ -173,6 +179,7 @@ public class GameController : MonoBehaviour
         }
         if (WordPromptOpen || MenuOpen || keys == null) return;
         if (keys.jKey.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame) JournalOpen = !JournalOpen;
+        if (keys.mKey.wasPressedThisFrame) MapOpen = !MapOpen;
         if (keys.hKey.wasPressedThisFrame && !JournalOpen) GiveHint();
     }
 
@@ -601,6 +608,7 @@ public class GameController : MonoBehaviour
     {
         if (DeathTimer > 0f || LevelFinished) return;
         State.health -= amount;
+        lastHurt = Time.time;
         HurtFlash = 0.4f;
         Sound.Play("mummy_strike", 0.9f, 0.1f);
         Sound.Play("player_hurt", 0.6f, 0.1f);
@@ -667,6 +675,30 @@ public class GameController : MonoBehaviour
         }
     }
 
+    // Drops a breadcrumb every metre or so, for the map.
+    void RecordTrail()
+    {
+        if (Player == null || Paused) return;
+        Vector3 here = Player.transform.position;
+        if (Trail.Count == 0 || (Trail[Trail.Count - 1] - here).sqrMagnitude > 1.2f)
+        {
+            Trail.Add(here);
+            if (Trail.Count > 4000) Trail.RemoveAt(0);
+        }
+    }
+
+    // Health creeps back on its own after a quiet spell: half a point a second,
+    // starting 8 seconds after the last blow (a potion gives 60 at once).
+    float lastHurt;
+    const float NaturalHealing = 0.5f;
+
+    void RecoverSlowly()
+    {
+        if (Paused || DeathTimer > 0f || State == null || State.health >= State.maxHealth) return;
+        if (Time.time - lastHurt < 8f) return;
+        State.health = Mathf.Min(State.maxHealth, State.health + NaturalHealing * Time.deltaTime);
+    }
+
     // ----- Weapons, supplies and combat feedback -----
 
     public void GiveWeapon(string id)
@@ -725,7 +757,7 @@ public class GameController : MonoBehaviour
     public Mummy HuntingBoss()
     {
         foreach (Mummy enemy in FindObjectsByType<Mummy>())
-            if (enemy.IsBoss && enemy.IsHunting) return enemy;
+            if (enemy.IsBoss && enemy.IsHunting && Player != null && Vector3.Distance(enemy.transform.position, Player.transform.position) < 30f) return enemy;
         return null;
     }
 

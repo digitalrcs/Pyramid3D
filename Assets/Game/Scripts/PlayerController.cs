@@ -8,6 +8,7 @@
 //   Right click (hold): block.  Blocking just before a blow lands is a parry,
 //   which stuns the attacker.  Space: dodge (a quick dash; blows miss you).
 //   1-6 or mouse wheel: change weapon.  R: drink a healing potion.
+//   V: switch between first person and third person (see Oklahoma Smith).
 // Gamepad: left stick move, right stick look, A use, RT attack (hold for heavy),
 //   LT block, B dodge, Y lamp, LB/RB change weapon, X potion, Start menu.
 //
@@ -36,6 +37,16 @@ public class PlayerController : MonoBehaviour
     const float StaminaRegen = 32f;        // Per second, after a short pause.
 
     public static bool LookEnabled = true; // Turned off by the screenshot tour.
+    public bool ThirdPerson { get; private set; }
+
+    // Oklahoma Smith, the explorer seen in third person (a Blender model with
+    // separately posed limbs, made by ArtSource/build_characters.py).
+    Transform character, torso, head, armLeft, armRight, legLeft, legRight;
+    readonly System.Collections.Generic.Dictionary<string, GameObject> handWeapons = new System.Collections.Generic.Dictionary<string, GameObject>();
+    GameObject lampLightObject;
+    float walkCycle;
+    Vector3 lastPosition;
+    static readonly Vector3 HandGrip = new Vector3(0f, -0.66f, 0.04f);   // Right hand, relative to the shoulder.
 
     public Camera view;
     public Interactable Target { get; private set; }   // What the player is looking at.
@@ -87,6 +98,7 @@ public class PlayerController : MonoBehaviour
 
         // The lamp: a warm light held slightly to the left, casting soft shadows.
         GameObject lampObject = Shapes.Root("Lamp light", cameraObject.transform, new Vector3(-0.3f, 0.1f, -0.3f));
+        player.lampLightObject = lampObject;
         player.lamp = Atmosphere.PointLight(lampObject, new Color(1f, 0.72f, 0.42f), 20f, Atmosphere.LampStrength, true);
         lampObject.AddComponent<Flicker>();
 
@@ -120,7 +132,74 @@ public class PlayerController : MonoBehaviour
             for (int i = 0; i < materials.Length; i++) materials[i] = Art.Held(materials[i]);
             part.sharedMaterials = materials;
         }
+        player.BuildCharacter();
         return player;
+    }
+
+    void BuildCharacter()
+    {
+        GameObject model = Models.Spawn("player_oklahoma", transform, Vector3.zero);
+        if (model == null) return;
+        character = model.transform;
+        torso = character.Find("Torso"); head = character.Find("Head");
+        armLeft = character.Find("ArmL"); armRight = character.Find("ArmR");
+        legLeft = character.Find("LegL"); legRight = character.Find("LegR");
+        if (armRight != null)
+            foreach (WeaponInfo weapon in Weapons.All)
+            {
+                if (string.IsNullOrEmpty(weapon.model)) continue;
+                GameObject held = weapon.id == "khopesh" ? Shapes.ItemModel("bronze khopesh", armRight) : Models.Spawn(weapon.model, armRight, Vector3.zero);
+                if (held == null) continue;
+                held.transform.localPosition = HandGrip;
+                held.transform.localEulerAngles = weapon.id == "spear" ? new Vector3(80, 0, 0) : weapon.id == "bow" ? new Vector3(0, 90, 0) : new Vector3(60, 0, 0);
+                if (weapon.id == "spear") held.transform.localScale = Vector3.one * 0.8f;
+                held.SetActive(false);
+                handWeapons[weapon.id] = held;
+            }
+        SetCharacterVisible(false);
+    }
+
+    // In first person only the explorer's shadow shows; in third person he is fully drawn.
+    void SetCharacterVisible(bool visible)
+    {
+        if (character == null) return;
+        foreach (Renderer part in character.GetComponentsInChildren<Renderer>(true))
+            part.shadowCastingMode = visible ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+    }
+
+    public void ToggleView()
+    {
+        ThirdPerson = !ThirdPerson;
+        SetCharacterVisible(ThirdPerson);
+        // The lamp moves to the explorer's side so he is lit in third person.
+        lampLightObject.transform.SetParent(ThirdPerson ? transform : view.transform, false);
+        lampLightObject.transform.localPosition = ThirdPerson ? new Vector3(-0.45f, 1.5f, 0.5f) : new Vector3(-0.3f, 0.1f, -0.3f);
+        GameController.Instance.Say(ThirdPerson ? "Third person: you see Oklahoma Smith. Press V for first person." : "First person. Press V for third person.");
+    }
+
+    // A ray from the camera through the centre dot that ignores the explorer himself.
+    bool CastFromView(float distance, out RaycastHit result)
+    {
+        result = default;
+        RaycastHit[] hits = Physics.RaycastAll(view.transform.position, view.transform.forward, distance, ~0, QueryTriggerInteraction.Ignore);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        foreach (RaycastHit hit in hits)
+        {
+            if (hit.collider.GetComponentInParent<PlayerController>() == this) continue;
+            result = hit;
+            return true;
+        }
+        return false;
+    }
+
+    float ViewReach => ReachDistance + (ThirdPerson ? 3f : 0f);
+
+    // Where projectiles start, and the direction toward whatever the centre dot is on.
+    void AimFrom(out Vector3 origin, out Vector3 direction)
+    {
+        origin = ThirdPerson ? transform.position + Vector3.up * 1.5f + transform.forward * 0.7f : view.transform.position + view.transform.forward * 0.5f;
+        Vector3 target = CastFromView(80f, out RaycastHit hit) ? hit.point : view.transform.position + view.transform.forward * 80f;
+        direction = (target - origin).normalized;
     }
 
     public void TeleportTo(Vector3 position)
@@ -144,6 +223,7 @@ public class PlayerController : MonoBehaviour
         GameState state = game.State;
 
         if (LookEnabled) Look();
+        if (ViewPressed()) ToggleView();
         UpdateStamina(state);
         Dodge(state);
         Move(state);
@@ -184,6 +264,7 @@ public class PlayerController : MonoBehaviour
     static bool BlockHeld() => (Pointer != null && Pointer.rightButton.isPressed) || (Pad != null && Pad.leftTrigger.isPressed);
     static bool DodgePressed() => (Keys != null && Keys.spaceKey.wasPressedThisFrame) || (Pad != null && Pad.buttonEast.wasPressedThisFrame);
     static bool LampPressed() => (Keys != null && Keys.lKey.wasPressedThisFrame) || (Pad != null && Pad.buttonNorth.wasPressedThisFrame);
+    static bool ViewPressed() => (Keys != null && Keys.vKey.wasPressedThisFrame) || (Pad != null && Pad.rightStickButton.wasPressedThisFrame);
     static bool PotionPressed() => (Keys != null && Keys.rKey.wasPressedThisFrame) || (Pad != null && Pad.buttonWest.wasPressedThisFrame);
 
     // ----- Movement -----
@@ -273,7 +354,7 @@ public class PlayerController : MonoBehaviour
         Target = null;
         Vector3 eye = view.transform.position;
         Vector3 look = view.transform.forward;
-        if (Physics.Raycast(eye, look, out RaycastHit hit, ReachDistance, ~0, QueryTriggerInteraction.Ignore))
+        if (CastFromView(ViewReach, out RaycastHit hit) && (hit.point - transform.position).magnitude < ReachDistance + 1f)
         {
             Target = hit.collider.GetComponentInParent<Interactable>();
             if (Target != null) return;
@@ -287,7 +368,7 @@ public class PlayerController : MonoBehaviour
             Collider shape = candidate.GetComponent<Collider>();
             if (shape == null || !shape.enabled) continue;
             Vector3 toCentre = shape.bounds.center - eye;
-            if (toCentre.magnitude > ReachDistance + 0.5f) continue;
+            if (toCentre.magnitude > ViewReach + 0.5f || (shape.bounds.center - transform.position).magnitude > ReachDistance + 1f) continue;
             float angle = Vector3.Angle(look, toCentre);
             if (angle >= bestAngle) continue;
             if (Physics.Raycast(eye, toCentre.normalized, out RaycastHit blocker, toCentre.magnitude, ~0, QueryTriggerInteraction.Ignore)
@@ -371,8 +452,8 @@ public class PlayerController : MonoBehaviour
         {
             if (state.flasks <= 0) { GameController.Instance.Say("No fire flasks left."); return; }
             state.flasks--;
-            Vector3 throwFrom = view.transform.position + view.transform.forward * 0.6f;
-            Projectile.Launch(Projectile.Kind.Flask, throwFrom, view.transform.forward * 14f + Vector3.up * 3f, weapon.damage, true);
+            AimFrom(out Vector3 throwFrom, out Vector3 throwDirection);
+            Projectile.Launch(Projectile.Kind.Flask, throwFrom, throwDirection * 14f + Vector3.up * 3f, weapon.damage, true);
             Sound.Play("flask_throw", 0.7f, 0.1f);
             attackCooldown = weapon.cooldown;
             swingTimer = swingLength = 0.3f;
@@ -394,7 +475,9 @@ public class PlayerController : MonoBehaviour
     // Everything inside the weapon's strike area in front of the player is hit.
     void Strike(GameState state, WeaponInfo weapon, bool heavy)
     {
-        Vector3 strikePoint = view.transform.position + view.transform.forward * weapon.reach + Vector3.down * 0.3f;
+        Vector3 strikePoint = ThirdPerson
+            ? transform.position + Vector3.up * 1.3f + transform.forward * (weapon.reach + 0.2f)
+            : view.transform.position + view.transform.forward * weapon.reach + Vector3.down * 0.3f;
         float damage = weapon.damage * (heavy ? weapon.heavyFactor : 1f);
         bool hitSomething = false;
         System.Collections.Generic.HashSet<Mummy> struck = new System.Collections.Generic.HashSet<Mummy>();
@@ -418,9 +501,9 @@ public class PlayerController : MonoBehaviour
     {
         if (state.arrows <= 0) return;
         state.arrows--;
-        Vector3 from = view.transform.position + view.transform.forward * 0.5f;
+        AimFrom(out Vector3 from, out Vector3 direction);
         float power = Mathf.Lerp(0.35f, 1f, draw);
-        Projectile.Launch(Projectile.Kind.Arrow, from, view.transform.forward * 38f * power, Weapons.Get("bow").damage * power, true);
+        Projectile.Launch(Projectile.Kind.Arrow, from, direction * 38f * power, Weapons.Get("bow").damage * power, true);
         Sound.Play("bow_release", 0.8f, 0.05f);
     }
 
@@ -465,10 +548,12 @@ public class PlayerController : MonoBehaviour
     void UpdateHands(GameState state)
     {
         bool hasLamp = state.Has("lamp");
-        lampModel.SetActive(hasLamp && !Blocking);
+        lampModel.SetActive(hasLamp && !Blocking && !ThirdPerson);
         lamp.enabled = hasLamp && state.lampOn;
-        foreach (var pair in weaponModels) pair.Value.SetActive(pair.Key == state.weapon);
-        if (shieldModel != null) shieldModel.SetActive(state.hasShield && Blocking);
+        foreach (var pair in weaponModels) pair.Value.SetActive(pair.Key == state.weapon && !ThirdPerson);
+        foreach (var pair in handWeapons) pair.Value.SetActive(pair.Key == state.weapon && ThirdPerson);
+        if (shieldModel != null) shieldModel.SetActive(state.hasShield && Blocking && !ThirdPerson);
+        AnimateCharacter();
 
         swingTimer -= Time.deltaTime;
         float t = swingTimer > 0f ? 1f - swingTimer / swingLength : 0f;
@@ -490,7 +575,46 @@ public class PlayerController : MonoBehaviour
         shake = Mathf.MoveTowards(shake, 0f, Time.unscaledDeltaTime * 1.2f);
         Vector3 jitter = shake > 0f ? Random.insideUnitSphere * shake * 0.08f : Vector3.zero;
         float dodgeTilt = dodgeTimer > 0f ? 6f : 0f;
-        view.transform.localPosition = new Vector3(0, 1.65f, 0) + jitter;
+        Vector3 local = new Vector3(0, 1.65f, 0);
+        if (ThirdPerson)
+        {
+            // Over the right shoulder, pulled in if a wall is in the way.
+            Vector3 pivot = new Vector3(0, 1.6f, 0);
+            Vector3 offset = Quaternion.Euler(pitch, 0, 0) * new Vector3(0.6f, 0.25f, -3f);
+            Vector3 worldPivot = transform.TransformPoint(pivot);
+            Vector3 worldWanted = transform.TransformPoint(pivot + offset);
+            float distance = offset.magnitude;
+            if (Physics.SphereCast(worldPivot, 0.2f, (worldWanted - worldPivot).normalized, out RaycastHit wall, distance, ~0, QueryTriggerInteraction.Ignore))
+                distance = Mathf.Max(0.4f, wall.distance - 0.1f);
+            local = pivot + offset.normalized * distance;
+        }
+        view.transform.localPosition = local + jitter;
         view.transform.localEulerAngles = new Vector3(pitch, 0, dodgeTilt);
+    }
+
+    // Walking, striking, blocking and drawing poses for Oklahoma Smith.
+    void AnimateCharacter()
+    {
+        if (character == null) return;
+        Vector3 moved = transform.position - lastPosition;
+        lastPosition = transform.position;
+        moved.y = 0;
+        float speed = Time.deltaTime > 0f ? moved.magnitude / Time.deltaTime : 0f;
+        float stride = Mathf.Clamp01(speed / RunSpeed);
+        walkCycle += Time.deltaTime * (3f + speed * 1.2f) * (stride > 0.05f ? 1f : 0f);
+        float swing = Mathf.Sin(walkCycle) * 38f * stride;
+        if (legLeft != null) legLeft.localEulerAngles = new Vector3(swing, 0, 0);
+        if (legRight != null) legRight.localEulerAngles = new Vector3(-swing, 0, 0);
+
+        float attack = swingTimer > 0f ? Mathf.Sin((1f - swingTimer / swingLength) * Mathf.PI) : 0f;
+        float rightArm = -swing * 0.6f;
+        float leftArm = swing * 0.6f;
+        if (Blocking) { rightArm = -75f; leftArm = -70f; }
+        if (BowDraw > 0f) { rightArm = -85f; leftArm = -90f; }
+        if (attack > 0f) rightArm = heavySwing ? -150f + attack * 130f : -110f + attack * 100f;
+        if (armRight != null) armRight.localEulerAngles = new Vector3(rightArm, 0, Blocking ? -20f : 0f);
+        if (armLeft != null) armLeft.localEulerAngles = new Vector3(leftArm, 0, Blocking ? 20f : 0f);
+        if (torso != null) torso.localEulerAngles = new Vector3(dodgeTimer > 0f ? 18f : stride * 5f, attack * 15f, 0);
+        if (head != null) head.localEulerAngles = new Vector3(Mathf.Clamp(pitch * 0.5f, -30f, 30f), 0, 0);
     }
 }

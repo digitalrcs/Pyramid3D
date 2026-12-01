@@ -29,6 +29,7 @@ public class GameState
 
     public Dictionary<int, string> niches = new Dictionary<int, string>(); // Final chamber: niche number -> god.
     public bool won;
+    public int layoutSeed;      // Decides where tools are hidden; new for each expedition.
     public int mummiesDefeated;
     public int score;
 

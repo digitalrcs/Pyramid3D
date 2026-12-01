@@ -21,6 +21,7 @@ public static class SaveGame
         public string weapon;
         public int arrows, flasks, potions, score, mummiesDefeated;
         public bool hasShield;
+        public int layoutSeed;
     }
 
     static string FilePath => Path.Combine(Application.persistentDataPath, "save.json");
@@ -37,6 +38,7 @@ public static class SaveGame
             gods = state.gods, weapon = state.weapon,
             arrows = state.arrows, flasks = state.flasks, potions = state.potions,
             score = state.score, mummiesDefeated = state.mummiesDefeated, hasShield = state.hasShield,
+            layoutSeed = state.layoutSeed,
         };
         try { File.WriteAllText(FilePath, JsonUtility.ToJson(data, true)); }
         catch (System.Exception problem) { Debug.LogWarning("Could not save: " + problem.Message); }
@@ -57,6 +59,7 @@ public static class SaveGame
                 weapon = data.weapon ?? "fists",
                 arrows = data.arrows, flasks = data.flasks, potions = data.potions,
                 score = data.score, mummiesDefeated = data.mummiesDefeated, hasShield = data.hasShield,
+                layoutSeed = data.layoutSeed,
             };
             if (data.gods != null && data.gods.Length == 5) state.gods = data.gods;
             return state;

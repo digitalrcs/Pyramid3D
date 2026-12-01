@@ -111,7 +111,7 @@ public class Mummy : MonoBehaviour
             Animate(false, 0f);
             return;
         }
-        if (distance > 26f && !IsBoss) { state = State.Dormant; return; }
+        if (distance > (IsBoss ? 30f : 26f)) { state = State.Dormant; return; }
 
         hurtTimer -= Time.deltaTime;
         knockback = Vector3.MoveTowards(knockback, Vector3.zero, 14f * Time.deltaTime);

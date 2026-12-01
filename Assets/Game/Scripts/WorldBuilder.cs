@@ -21,18 +21,23 @@ public class LevelView
 
 public static class WorldBuilder
 {
-    public const float CellSize = 20f;   // Distance between room centres.
+    public const float CellSize = 26f;   // Distance between room centres (room for winding passages).
     const float WallThickness = 1f;
     const float DoorWidth = 3f;
     const float DoorHeight = 3.6f;       // Also the corridor height.
 
     static readonly Dictionary<string, int> spotsUsed = new Dictionary<string, int>();
     static readonly Dictionary<string, List<Vector3>> taken = new Dictionary<string, List<Vector3>>(); // Occupied floor spots per room.
+    static readonly List<Vector3> alcoves = new List<Vector3>();   // Dead-end nooks in the winding passages.
+    static int layoutSeed;
 
-    public static LevelView Build(LevelData level)
+    // "seed" changes from one expedition to the next, so tools turn up in new places.
+    public static LevelView Build(LevelData level, int seed = 0)
     {
         spotsUsed.Clear();
         taken.Clear();
+        alcoves.Clear();
+        layoutSeed = seed + level.number * 7919;
         LevelView view = new LevelView();
         view.root = new GameObject("Level " + level.number).transform;
 
@@ -43,9 +48,7 @@ public static class WorldBuilder
         foreach (HotspotData hotspot in level.hotspots)
             BuildHotspot(level, hotspot, view);
 
-        foreach (RoomData room in level.rooms)
-            foreach (string item in room.items)
-                PlaceItem(item, room, view.root);
+        PlaceItems(level, view.root);
 
         foreach (SpawnData spawn in level.spawns)
         {
@@ -184,6 +187,16 @@ public static class WorldBuilder
         if (w >= 14f)
             foreach (Vector3 corner in new[] { new Vector3(1, 0, 1), new Vector3(-1, 0, 1), new Vector3(1, 0, -1), new Vector3(-1, 0, -1) })
                 Shapes.Pillar(r, new Vector3(corner.x * w * 0.3f, 0, corner.z * d * 0.3f), h);
+        // Large halls are split into aisles by carved screen walls, with gaps to walk through.
+        if (w >= 14f)
+            foreach (float sideX in new[] { -1f, 1f })
+                foreach (float sideZ in new[] { -1f, 1f })
+                {
+                    float length = d * 0.3f - 1.4f;
+                    Vector3 middle = new Vector3(sideX * w * 0.3f, 1.4f, sideZ * (1.4f + length / 2f));
+                    Box("Screen wall", r, middle, new Vector3(0.6f, 2.8f, length), Art.Carving("glyphs_column", new Vector2(1, 1)));
+                    Shapes.Part(PrimitiveType.Cube, "Screen cap", r, middle + Vector3.up * 1.45f, new Vector3(0.75f, 0.1f, length + 0.1f), Art.Gold());
+                }
         HashSet<string> usedSlots = new HashSet<string>();
         foreach (HotspotData hotspot in level.hotspots) if (hotspot.room == room.id) usedSlots.Add(hotspot.slot);
         foreach (string corner in new[] { "ne", "nw", "se", "sw" })
@@ -217,12 +230,12 @@ public static class WorldBuilder
 
         if (!hasDoor)
         {
-            Box("Wall " + side, r, center, AlongSize(along, length, WallThickness, h), Art.Sandstone(new Vector2(length / 3f, h / 3f)));
+            Box("Wall " + side, r, center, AlongSize(along, length, WallThickness, h), Art.Carving("glyphs_wall", new Vector2(length / 4.5f, h / 4.5f)));
         }
         else
         {
             float piece = (length - DoorWidth) / 2f;
-            Material stone = Art.Sandstone(new Vector2(piece / 3f, h / 3f));
+            Material stone = Art.Carving("glyphs_wall", new Vector2(piece / 4.5f, h / 4.5f));
             Box("Wall " + side + " A", r, center - along * (DoorWidth / 2f + piece / 2f), AlongSize(along, piece, WallThickness, h), stone);
             Box("Wall " + side + " B", r, center + along * (DoorWidth / 2f + piece / 2f), AlongSize(along, piece, WallThickness, h), stone);
             float lintel = h - DoorHeight;
@@ -285,6 +298,14 @@ public static class WorldBuilder
         bool collapsing = HasCorridorTrap(level, "floor", exit);
         bool chasm = exit.block == "chasm" || collapsing;
         float gap = 4f;
+
+        // Open passages without traps wind about and have a side alcove.
+        if (string.IsNullOrEmpty(exit.requiresFlag) && !HasAnyCorridorTrap(level, exit))
+        {
+            Object.Destroy(corridor);
+            alcoves.Add(Passages.BuildWinding(start, end, parent, "Passage " + exit.from + " to " + exit.to, layoutSeed + exit.from.Length * 31 + exit.to.Length));
+            return;
+        }
 
         // Floor (split around the shaft if there is one).
         Material floor = Art.Floor(new Vector2(1, length / 4f));
@@ -362,6 +383,61 @@ public static class WorldBuilder
             open.flag = exit.requiresFlag;
             open.effect = FlagEffect.Disappear;
         }
+    }
+
+    static bool HasAnyCorridorTrap(LevelData level, ExitData exit)
+    {
+        foreach (TrapData trap in level.traps)
+            if ((trap.from == exit.from && trap.to == exit.to) || (trap.from == exit.to && trap.to == exit.from)) return true;
+        return false;
+    }
+
+    // Puzzle tools are scattered through the open rooms and passage alcoves, in a
+    // different arrangement each expedition and never in the room where they are used.
+    // Sealed shrines are left out, so every tool can be reached before it is needed.
+    static void PlaceItems(LevelData level, Transform parent)
+    {
+        HashSet<string> tools = new HashSet<string>();
+        Dictionary<string, string> usedIn = new Dictionary<string, string>();
+        foreach (PuzzleData puzzle in level.puzzles)
+            foreach (string need in puzzle.needs)
+            {
+                tools.Add(need);
+                foreach (HotspotData hotspot in level.hotspots) if (hotspot.id == puzzle.hotspot) usedIn[need] = hotspot.room;
+            }
+        HashSet<string> sealedRooms = new HashSet<string>();
+        foreach (ExitData exit in level.exits) if (!string.IsNullOrEmpty(exit.requiresFlag)) sealedRooms.Add(exit.to);
+
+        // Places a tool may go: open rooms (as room names) and alcoves (as positions).
+        List<object> places = new List<object>();
+        foreach (RoomData room in level.rooms) if (!sealedRooms.Contains(room.id)) places.Add(room);
+        foreach (Vector3 alcove in alcoves) { places.Add(alcove); places.Add(alcove); } // Alcoves are favoured.
+        System.Random random = new System.Random(layoutSeed);
+
+        foreach (RoomData room in level.rooms)
+            foreach (string item in room.items)
+            {
+                if (!tools.Contains(item) || item == "lamp") { PlaceItem(item, room, parent); continue; }
+                usedIn.TryGetValue(item, out string useRoom);
+                object place = null;
+                for (int tries = 0; tries < 20 && place == null; tries++)
+                {
+                    object candidate = places[random.Next(places.Count)];
+                    if (candidate is RoomData r && (r.id == useRoom || r.id == room.id && tries < 10)) continue;
+                    place = candidate;
+                }
+                if (place == null) place = room;
+                if (place is RoomData target) PlaceItem(item, target, parent);
+                else
+                {
+                    Vector3 spot = (Vector3)place;
+                    PlaceItemAt(item, spot, parent);
+                    places.RemoveAll(p => p is Vector3 v && v == spot);   // One item per alcove.
+                }
+            }
+        // Leftover alcoves get a healing ankh.
+        foreach (object place in places)
+            if (place is Vector3 spot && random.NextDouble() < 0.5) { PlaceAnkhAt(spot, parent); places.RemoveAll(p => p is Vector3 v && v == spot); break; }
     }
 
     static bool HasCorridorTrap(LevelData level, string kind, ExitData exit)

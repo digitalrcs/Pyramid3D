@@ -86,6 +86,7 @@ public class Hud : MonoBehaviour
         if (game.LevelFinished)
             Outlined(new Rect(0, Screen.height * 0.2f, Screen.width, 80 * scale), "<color=#E0B04A><b>LEVEL " + state.level + " COMPLETE</b></color>", new GUIStyle(center) { fontSize = Mathf.RoundToInt(44 * scale) });
 
+        if (game.MapOpen) DrawMap(state);
         if (game.JournalOpen) DrawJournal(state);
         if (game.WordPromptOpen) DrawWordPrompt();
         if (game.ChoiceOpen) DrawChoice();
@@ -220,6 +221,64 @@ public class Hud : MonoBehaviour
         Fill(new Rect(cx - 9, cy - 9, 18, 2), Gold); Fill(new Rect(cx - 9, cy + 7, 18, 2), Gold);
         Fill(new Rect(cx - 9, cy - 9, 2, 18), Gold); Fill(new Rect(cx + 7, cy - 9, 2, 18), Gold);
         Outlined(new Rect(cx - 400 * scale, cy + 24 * scale, 800 * scale, 40 * scale), "<color=#E0B04A>" + prompt + "</color>", center);
+    }
+
+    // The map (M): rooms you have entered, the path you have walked, and where you are now.
+    void DrawMap(GameState state)
+    {
+        float size = Mathf.Min(Screen.width, Screen.height) * 0.78f;
+        Rect area = new Rect(Screen.width / 2f - size / 2f, Screen.height / 2f - size / 2f, size, size);
+        Frame(area);
+        Fill(area, new Color(0.05f, 0.035f, 0.02f, 0.6f));
+        Outlined(new Rect(area.x, area.y + 6 * scale, area.width, 34 * scale), "Map of " + game.Level.name + "   (M to close)", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(22 * scale) });
+
+        // The level's extent in the world, padded a little.
+        float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+        foreach (RoomData room in game.Level.rooms)
+        {
+            Vector3 c = WorldBuilder.Center(room);
+            minX = Mathf.Min(minX, c.x - room.width); maxX = Mathf.Max(maxX, c.x + room.width);
+            minZ = Mathf.Min(minZ, c.z - room.depth); maxZ = Mathf.Max(maxZ, c.z + room.depth);
+        }
+        float span = Mathf.Max(maxX - minX, maxZ - minZ);
+        Rect inner = new Rect(area.x + 30 * scale, area.y + 50 * scale, area.width - 60 * scale, area.height - 80 * scale);
+        float unit = Mathf.Min(inner.width, inner.height) / span;
+        float midX = (minX + maxX) / 2f, midZ = (minZ + maxZ) / 2f;
+        Vector2 ToMap(Vector3 world) => new Vector2(inner.center.x + (world.x - midX) * unit, inner.center.y - (world.z - midZ) * unit);
+
+        // Visited rooms.
+        foreach (RoomData room in game.Level.rooms)
+        {
+            if (!state.visited.Contains(room.id)) continue;
+            Vector2 c = ToMap(WorldBuilder.Center(room));
+            Rect box = new Rect(c.x - room.width * unit / 2f, c.y - room.depth * unit / 2f, room.width * unit, room.depth * unit);
+            Fill(box, room.id == state.room ? new Color(0.45f, 0.32f, 0.1f, 0.9f) : new Color(0.3f, 0.22f, 0.12f, 0.85f));
+            Fill(new Rect(box.x, box.y, box.width, 2), Gold); Fill(new Rect(box.x, box.yMax - 2, box.width, 2), Gold);
+            Fill(new Rect(box.x, box.y, 2, box.height), Gold); Fill(new Rect(box.xMax - 2, box.y, 2, box.height), Gold);
+            Outlined(box, room.name, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, wordWrap = true });
+        }
+
+        // The path walked (corridors appear as you explore them).
+        Color trail = new Color(0.9f, 0.75f, 0.4f, 0.8f);
+        foreach (Vector3 point in game.Trail)
+        {
+            Vector2 p = ToMap(point);
+            Fill(new Rect(p.x - 1.5f, p.y - 1.5f, 3, 3), trail);
+        }
+
+        // You are here: a bright marker with a pointer showing which way you face.
+        if (game.Player != null)
+        {
+            Vector2 p = ToMap(game.Player.transform.position);
+            float yaw = game.Player.transform.eulerAngles.y;
+            Matrix4x4 saved = GUI.matrix;
+            GUIUtility.RotateAroundPivot(yaw, p);
+            Fill(new Rect(p.x - 2, p.y - 14 * scale, 4, 14 * scale), new Color(1f, 0.3f, 0.2f));
+            GUI.matrix = saved;
+            Fill(new Rect(p.x - 6, p.y - 6, 12, 12), new Color(1f, 0.3f, 0.2f));
+            Outlined(new Rect(p.x + 10, p.y - 12, 120 * scale, 24), "You", small);
+        }
+        Outlined(new Rect(area.x, area.yMax - 30 * scale, area.width, 26 * scale), "N ↑", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
     }
 
     void DrawJournal(GameState state)

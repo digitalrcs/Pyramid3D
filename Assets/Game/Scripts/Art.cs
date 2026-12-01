@@ -108,6 +108,13 @@ public static class Art
         return material;
     }
 
+    // A carved hieroglyph surface (textures from ArtSource/make_glyphs.py). Falls back to plain sandstone.
+    public static Material Carving(string scan, Vector2 tiling)
+    {
+        if (Resources.Load<Texture2D>("Textures/" + scan + "_diff") == null) return Sandstone(tiling);
+        return Textured(scan, SandstoneTexture, tiling, 0.2f, scan);
+    }
+
     // A wall band showing one of the original gold relief illustrations.
     // "tiles" is how many copies of the image repeat along the band.
     public static Material Frieze(string artName, float tiles = 1f)
