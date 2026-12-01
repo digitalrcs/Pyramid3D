@@ -66,7 +66,7 @@ public class Hud : MonoBehaviour
 
     void OnGUI()
     {
-        if (game == null || game.State == null || game.Level == null) return;
+        if (game == null || game.State == null || game.Level == null || IntroFilm.Playing) return;
         MakeStyles();
         GameState state = game.State;
 
@@ -123,8 +123,8 @@ public class Hud : MonoBehaviour
         DrawBoss();
 
         // Bottom right: controls reminder.
-        Outlined(new Rect(Screen.width - 900 * scale, Screen.height - 40 * scale, 880 * scale, 30 * scale),
-            "Click attack (hold: heavy) · Right click block · Space dodge · 1-6 weapons · R potion · E use · L lamp · J journal · Esc menu",
+        Outlined(new Rect(Screen.width - 1240 * scale, Screen.height - 34 * scale, 1220 * scale, 30 * scale),
+            "Click attack (hold: heavy) · Right click block · Space dodge · 1-6 weapons · R potion · E use · V view · M map · L lamp · J journal · Esc menu",
             new GUIStyle(small) { alignment = TextAnchor.MiddleRight });
     }
 
@@ -375,7 +375,12 @@ public class Hud : MonoBehaviour
             if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Continue the expedition", button)) { game.TitleOpen = false; game.ContinueGame(); }
             by += 66 * scale;
         }
-        if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), SaveGame.Exists ? "New expedition" : "Begin the expedition", button)) { game.TitleOpen = false; game.NewGame(); }
+        if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), SaveGame.Exists ? "New expedition" : "Begin the expedition", button))
+        {
+            game.TitleOpen = false;
+            game.NewGame();
+            IntroFilm.Play(game.gameObject, null);    // The opening film; any key skips it.
+        }
         by += 66 * scale;
         if (DrawUpdateButton(new Rect(bx, by, 320 * scale, 56 * scale))) by += 66 * scale;
         if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Quit", button)) game.QuitGame();
@@ -401,7 +406,7 @@ public class Hud : MonoBehaviour
         Fill(area, new Color(0, 0, 0, 0.4f));
         Outlined(new Rect(area.x, area.y + 20 * scale, area.width, 50 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(44 * scale) });
         Outlined(new Rect(area.x + 30 * scale, area.y + 80 * scale, area.width - 60 * scale, 170 * scale),
-            "W A S D: walk (Shift to run)\nMouse: look\nE: take or use what you face\nLeft click: strike\nL: lamp   J: journal   H: hint", new GUIStyle(text) { alignment = TextAnchor.UpperCenter });
+            "W A S D: walk (Shift to run)   Mouse: look\nE: take or use   Click: strike (hold: heavy)\nRight click: block   Space: dodge   R: potion\nV: first / third person   M: map\nL: lamp   J: journal   H: hint", new GUIStyle(small) { alignment = TextAnchor.UpperCenter });
         float bx = area.x + area.width / 2f - 140 * scale;
         if (GUI.Button(new Rect(bx, area.y + 270 * scale, 280 * scale, 50 * scale), "Resume", button)) game.MenuOpen = false;
         if (GUI.Button(new Rect(bx, area.y + 330 * scale, 280 * scale, 50 * scale), "New expedition", button)) { game.MenuOpen = false; game.NewGame(); }

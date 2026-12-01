@@ -159,12 +159,12 @@ public class PlayerController : MonoBehaviour
         SetCharacterVisible(false);
     }
 
-    // In first person only the explorer's shadow shows; in third person he is fully drawn.
+    // The explorer is drawn only in third person.
     void SetCharacterVisible(bool visible)
     {
         if (character == null) return;
         foreach (Renderer part in character.GetComponentsInChildren<Renderer>(true))
-            part.shadowCastingMode = visible ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            part.enabled = visible;   // Hidden entirely in first person (no shadow in the way).
     }
 
     public void ToggleView()

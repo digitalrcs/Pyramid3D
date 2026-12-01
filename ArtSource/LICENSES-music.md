@@ -15,3 +15,4 @@ All from OpenGameArt.org, released under CC0 (public domain).
 | skeleton_rattle | [Bones 2](https://opengameart.org/content/bones-2) | AntumDeluge | CC0 |
 | skeleton_wake | [SkeletonSFXShortPack](https://opengameart.org/content/skeletonsfxshortpack) | Colodical | CC0 |
 | skeleton_die | [SkeletonSFXShortPack](https://opengameart.org/content/skeletonsfxshortpack) | Colodical | CC0 |
+| music_intro | [Desert Mystic (dynastic Egyptian theme), version 3](https://opengameart.org/content/desertmystic-dynastic-egyptian-theme-cc0) | PolygonDan | CC0 |

@@ -70,9 +70,14 @@ public class Mummy : MonoBehaviour
         controller.stepOffset = Mathf.Min(0.3f, stats.height * 0.4f);
 
         Transform model, legLeft = null, legRight = null, armLeft = null, armRight = null;
-        GameObject blender = Models.Spawn(stats.model, root.transform, Vector3.zero, stats.scale);
+        // Prefer the rigged, animated model (anim_*.fbx); fall back to the posed parts.
+        GameObject blender = Models.Spawn(RiggedModel(kind), root.transform, Vector3.zero, stats.scale);
+        CharacterAnimation acting = CharacterAnimation.Attach(blender);
+        if (blender != null && acting == null) { Object.Destroy(blender); blender = null; }
+        if (blender == null) blender = Models.Spawn(stats.model, root.transform, Vector3.zero, stats.scale);
         if (blender == null && kind != EnemyKind.Scarab) blender = Models.Spawn("mummy", root.transform, Vector3.zero, stats.height / 1.9f);
-        if (blender != null)
+        if (acting != null) model = blender.transform;
+        else if (blender != null)
         {
             model = blender.transform;
             legLeft = model.Find("LegL");
@@ -94,8 +99,32 @@ public class Mummy : MonoBehaviour
         enemy.legRight = legRight;
         enemy.armLeft = armLeft;
         enemy.armRight = armRight;
-        if (kind == EnemyKind.Mummy) model.localEulerAngles = new Vector3(8, 0, 0); // Resting, slightly slumped.
+        enemy.acting = acting;
+        if (acting != null) acting.Loop("idle");
+        else if (kind == EnemyKind.Mummy) model.localEulerAngles = new Vector3(8, 0, 0); // Resting, slightly slumped.
         return enemy;
+    }
+
+    static string RiggedModel(EnemyKind kind)
+    {
+        switch (kind)
+        {
+            case EnemyKind.Guardian: return "anim_guardian";
+            case EnemyKind.Boss: return "anim_anubis";
+            case EnemyKind.Skeleton: return "anim_skeleton";
+            case EnemyKind.Mummy: return "anim_mummy";
+            default: return "";
+        }
+    }
+
+    CharacterAnimation acting;     // Keyframed animation, when the rigged model is available.
+
+    // Plays a one-off move on the rigged model.
+    void Act(string move, bool hold = false)
+    {
+        if (acting == null) return;
+        string clip = move == "attack" ? acting.First("attack", "attack_light") : move;
+        if (clip != null) acting.Play(clip, 0.12f, 1f, hold);
     }
 
     void Update()
@@ -161,6 +190,7 @@ public class Mummy : MonoBehaviour
                 slamming = true;
                 state = State.WindUp;
                 windUpTimer = 1.1f;
+                Act(acting != null && acting.Has("slam") ? "slam" : "attack");
                 Sound.PlayAt("boss_roar", transform.position + Vector3.up * 2f, 1f, 0.05f);
                 return;
             }
@@ -170,6 +200,7 @@ public class Mummy : MonoBehaviour
             slamming = false;
             state = State.WindUp;
             windUpTimer = stats.windUp;
+            Act("attack");
             if (kind == EnemyKind.Guardian) Sound.PlayAt("guardian_roar", transform.position + Vector3.up * 1.8f, 0.7f, 0.1f);
         }
     }
@@ -209,6 +240,7 @@ public class Mummy : MonoBehaviour
         if (state == State.Dead) return;
         state = State.Stunned;
         stunTimer = seconds;
+        Act(acting != null && acting.Has("stun") ? "stun" : "hit");
         Vector3 away = transform.position - GameController.Instance.Player.transform.position;
         away.y = 0;
         knockback = away.normalized * 3f;
@@ -217,6 +249,7 @@ public class Mummy : MonoBehaviour
     void CallSwarm()
     {
         calledSwarm = true;
+        Act("roar");
         Sound.PlayAt("boss_roar", transform.position + Vector3.up * 2f, 1f, 0.1f);
         GameController.Instance.Say("Anubis calls the scarabs of the deep!", true);
         for (int i = 0; i < 4; i++)
@@ -247,7 +280,8 @@ public class Mummy : MonoBehaviour
     {
         if (state != State.Dormant) return;
         state = State.Chasing;
-        if (kind == EnemyKind.Mummy) model.localEulerAngles = Vector3.zero;
+        if (acting != null) Act(acting.Has("rise") ? "rise" : "idle");
+        else if (kind == EnemyKind.Mummy) model.localEulerAngles = Vector3.zero;
         Vector3 mouth = transform.position + Vector3.up * stats.height * 0.9f;
         Sound.PlayAt(kind == EnemyKind.Boss ? "boss_roar" : kind == EnemyKind.Scarab ? "scarab_skitter" : kind == EnemyKind.Guardian ? "guardian_roar" : kind == EnemyKind.Skeleton ? "skeleton_wake" : "mummy_wake", mouth, 1f, 0.1f);
         GameController.Instance.OnMummyWakes(this);
@@ -265,6 +299,19 @@ public class Mummy : MonoBehaviour
     // Legs swing while walking; arms rise during a wind-up (raise 0..1) and drop on the strike.
     void Animate(bool walking, float raise)
     {
+        if (acting != null)
+        {
+            if (state == State.Dormant || !walking) acting.Loop("idle");
+            else
+            {
+                // Speed the walk cycle up to match how fast this enemy actually moves
+                // (the clips are authored for a slow pace), within sensible limits.
+                float clipPace = kind == EnemyKind.Boss ? 0.74f : kind == EnemyKind.Guardian ? 0.62f : kind == EnemyKind.Mummy ? 0.38f : 1.2f;
+                float pace = stats.speed * (1f + (strength - 1f) * 0.4f);
+                acting.Loop("walk", 0.25f, Mathf.Clamp(pace / clipPace, 0.8f, 2.2f));
+            }
+            return;
+        }
         if (kind == EnemyKind.Scarab)
         {
             walkCycle += Time.deltaTime * (walking ? 30f : 2f);
@@ -291,6 +338,7 @@ public class Mummy : MonoBehaviour
         if (state == State.Dead) return;
         health -= damage;
         hurtTimer = 0.2f;
+        if (state != State.WindUp && health > 0f) Act("hit");
         Vector3 away = transform.position - attackerPosition;
         away.y = 0;
         float push = kind == EnemyKind.Boss ? 1.5f : kind == EnemyKind.Guardian ? 3f : 6f;
@@ -305,6 +353,7 @@ public class Mummy : MonoBehaviour
     {
         state = State.Dead;
         body.enabled = false;
+        Act("death", true);
         Vector3 mouth = transform.position + Vector3.up * stats.height * 0.6f;
         Sound.PlayAt(kind == EnemyKind.Scarab ? "scarab_die" : kind == EnemyKind.Boss ? "boss_roar" : kind == EnemyKind.Skeleton ? "skeleton_die" : "mummy_death", mouth, 1f, 0.05f);
         GameController.Instance.OnMummyDefeated(this);
@@ -314,6 +363,13 @@ public class Mummy : MonoBehaviour
     void UpdateDeath()
     {
         deathTimer += Time.deltaTime;
+        if (acting != null)
+        {
+            // The death animation does the falling; afterwards the body sinks away.
+            if (deathTimer > 3f) model.localPosition += Vector3.down * 0.4f * Time.deltaTime;
+            if (deathTimer > 6f) Destroy(gameObject);
+            return;
+        }
         float fall = Mathf.Clamp01(deathTimer / 0.7f);
         model.localEulerAngles = kind == EnemyKind.Scarab ? new Vector3(0, 0, 180f * fall) : new Vector3(-85f * fall * fall, 0, 0);
         if (deathTimer > 2f) model.localPosition += Vector3.down * 0.4f * Time.deltaTime;

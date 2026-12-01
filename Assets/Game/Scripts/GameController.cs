@@ -35,7 +35,7 @@ public class GameController : MonoBehaviour
     public static readonly string[] GodNames = { "RA", "ISIS", "THOTH", "ANUBIS", "OSIRIS" };
     public float HurtFlash;           // Red screen tint after taking a blow (seconds left).
     public float DeathTimer;          // Counts down while the player is fallen.
-    public bool Paused => TitleOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
+    public bool Paused => IntroFilm.Playing || TitleOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
 
     public struct Message { public string text; public float time; public bool important; }
 
@@ -60,7 +60,16 @@ public class GameController : MonoBehaviour
         PlayTest.StartIfRequested(gameObject);
     }
 
-    void Start() => NewGame();
+    void Start()
+    {
+        NewGame();
+        // Testing aid: "-captureintro <folder>" plays the opening film straight away.
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-captureintro") >= 0)
+        {
+            TitleOpen = false;
+            IntroFilm.Play(gameObject, null);
+        }
+    }
 
     public void NewGame()
     {
@@ -769,7 +778,7 @@ public class GameController : MonoBehaviour
     static bool IsAutomatedRun()
     {
         foreach (string arg in System.Environment.GetCommandLineArgs())
-            if (arg == "-playtest" || arg == "-capture") return true;
+            if (arg == "-playtest" || arg == "-capture" || arg == "-captureintro") return true;
         return false;
     }
 

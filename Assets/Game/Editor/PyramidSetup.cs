@@ -251,15 +251,25 @@ public static class PyramidSetup
 // Blender models: no cameras, lights or animation; keep material names for Art.Named().
 public class ModelImporterSettings : AssetPostprocessor
 {
+    public override uint GetVersion() => 3;
+
     void OnPreprocessModel()
     {
         if (!assetPath.Contains("Resources/Models")) return;
         ModelImporter importer = (ModelImporter)assetImporter;
         importer.importCameras = false;
         importer.importLights = false;
-        importer.importAnimation = false;
-        importer.animationType = ModelImporterAnimationType.None;
+        // Rigged characters (anim_*.fbx) keep their keyframed clips for the legacy Animation component.
+        bool animated = System.IO.Path.GetFileName(assetPath).StartsWith("anim_");
+        importer.importAnimation = animated;
+        importer.animationType = animated ? ModelImporterAnimationType.Legacy : ModelImporterAnimationType.None;
+        if (animated)
+        {
+            importer.resampleCurves = true;
+            importer.animationCompression = ModelImporterAnimationCompression.KeyframeReduction;
+        }
         importer.addCollider = false;
+        importer.isReadable = System.IO.Path.GetFileName(assetPath).StartsWith("intro_dunes");   // The intro walks on the dunes.
         importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
     }
 }
