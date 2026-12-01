@@ -39,6 +39,7 @@ public static class WorldBuilder
         taken.Clear();
         alcoves.Clear();
         layoutSeed = seed + level.number * 7919;
+        Layout.Plan(level, layoutSeed);
         secrets = Secrets.Plan(level, layoutSeed);
         Underworld.Clear();
         LevelView view = new LevelView();
@@ -54,31 +55,50 @@ public static class WorldBuilder
             if (secret.kind == "dungeon") Underworld.BuildDungeon(level, room, secret, view.root, WallThickness);
             else if (secret.kind == "water") Underworld.BuildGrotto(level, room, secret, view.root, WallThickness);
             else Secrets.BuildChamber(room, secret, view.root, WallThickness);
-            Taken(room.id).Add(Secrets.EntranceSpot(room, secret));
+            if (!secret.inCorridor) Taken(room.id).Add(secret.origin - secret.outward * 1.5f);
         }
         foreach (HotspotData hotspot in level.hotspots)
             BuildHotspot(level, hotspot, view);
 
         PlaceItems(level, view.root);
 
+        // Enemies: on easier settings some spawns are left out (never the gate's guardian).
+        int spawnIndex = 0;
+        HashSet<string> newKinds = new HashSet<string>();
         foreach (SpawnData spawn in level.spawns)
         {
             RoomData room = LevelLoader.FindRoom(level, spawn.room);
             if (room == null) continue;
-            if (spawn.kind == "ankh") PlaceAnkh(room, view.root);
+            if (spawn.kind == "ankh") { PlaceAnkh(room, view.root); continue; }
+            // The boss, and the first of each new kind of enemy, always appear.
+            bool firstOfKind = (spawn.kind == "cobras" || spawn.kind == "bats" || spawn.kind == "scorpion" || spawn.kind == "wraith" || spawn.kind == "priest") && newKinds.Add(spawn.kind);
+            if (spawn.kind != "boss" && !firstOfKind && !Difficulty.Keep(spawnIndex++, layoutSeed)) continue;
+            float power = level.mummyStrength;
+            if (spawn.kind == "cobras")
+                for (int i = 0; i < 2; i++) Mummy.Spawn(NextSpot(room), view.root, room.id, power, EnemyKind.Cobra);
+            if (spawn.kind == "bats")
+                for (int i = 0; i < (Difficulty.MaxAttackers > 1 ? 3 : 2); i++) Mummy.Spawn(NextSpot(room), view.root, room.id, power, EnemyKind.Bat);
+            if (spawn.kind == "scorpion") Mummy.Spawn(NextSpot(room), view.root, room.id, power, EnemyKind.Scorpion);
+            if (spawn.kind == "wraith") Mummy.Spawn(NextSpot(room), view.root, room.id, power, EnemyKind.Wraith);
+            if (spawn.kind == "priest") Mummy.Spawn(NextSpot(room), view.root, room.id, power, EnemyKind.Priest);
             if (spawn.kind == "mummy") PlaceMummy(room, view.root, level.mummyStrength);
             if (spawn.kind == "guardian") Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Guardian);
             if (spawn.kind == "boss") Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Boss);
             if (spawn.kind == "skeletons" && !MummiesIn(level, room.id))
-                for (int i = 0; i < 2; i++)
+                for (int i = 0; i < (Difficulty.MaxAttackers > 1 ? 2 : 1); i++)
                     Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Skeleton);
             if (spawn.kind == "scarabs")
             {
                 Vector3 nest = NextSpot(room);
-                for (int i = 0; i < 4; i++)
-                    Mummy.Spawn(nest + Quaternion.Euler(0, i * 90f, 0) * Vector3.forward * 0.7f, view.root, room.id, level.mummyStrength, EnemyKind.Scarab);
+                int swarm = Difficulty.MaxAttackers + 1;
+                for (int i = 0; i < swarm; i++)
+                    Mummy.Spawn(nest + Quaternion.Euler(0, i * 360f / swarm, 0) * Vector3.forward * 0.7f, view.root, room.id, level.mummyStrength, EnemyKind.Scarab);
             }
         }
+
+        // Shrines of Ra: a checkpoint in the central hall and the gallery.
+        foreach (RoomData room in level.rooms)
+            if (room.id == "hub" || room.id == "gallery") Shrine.Build(NextSpot(room), view.root);
 
         foreach (TrapData trap in level.traps)
         {
@@ -102,7 +122,7 @@ public static class WorldBuilder
 
     // ----- Positions -----
 
-    public static Vector3 Center(RoomData room) => new Vector3(room.gridX * CellSize, 0, room.gridZ * CellSize);
+    public static Vector3 Center(RoomData room) => new Vector3(room.gridX * CellSize + room.offsetX, room.floor, room.gridZ * CellSize + room.offsetZ);
 
     static Vector3 Direction(string direction)
     {
@@ -187,15 +207,9 @@ public static class WorldBuilder
         if (room.lit) BuildOpenCeiling(room, r);
         else Box("Ceiling", r, new Vector3(0, h + 0.25f, 0), new Vector3(w + 2, 0.5f, d + 2), Art.Ceiling(new Vector2(w / 4f, d / 4f)));
 
-        // Which walls have a doorway.
-        HashSet<string> openings = new HashSet<string>();
-        foreach (ExitData exit in level.exits)
-        {
-            if (exit.from == room.id) openings.Add(exit.direction);
-            if (exit.to == room.id) openings.Add(Opposite(exit.direction));
-        }
+        // Walls, with their doorways (several per wall where passages lead different ways).
         foreach (string side in new[] { "north", "south", "east", "west" })
-            BuildWall(room, r, side, openings.Contains(side), Secrets.Find(secrets, room.id, side));
+            BuildWall(room, r, side, Layout.DoorsOn(room.id, side), Secrets.Find(secrets, room.id, side));
 
         // Pillars in the larger halls, jars in empty corners.
         if (w >= 14f)
@@ -230,8 +244,8 @@ public static class WorldBuilder
         zone.AddComponent<RoomZone>().roomId = room.id;
     }
 
-    // One wall, split around a central doorway when needed, with the gold frieze on its inner face.
-    static void BuildWall(RoomData room, Transform r, string side, bool hasDoor, SecretPlan secret = null)
+    // One wall, split around its doorways and any hidden opening, with the gold frieze on its inner face.
+    static void BuildWall(RoomData room, Transform r, string side, List<Door> doors, SecretPlan secret = null)
     {
         float w = room.width, d = room.depth, h = room.height;
         Vector3 outward = Direction(side);
@@ -242,34 +256,32 @@ public static class WorldBuilder
         float inner = runsAlongX ? d / 2f : w / 2f;
         Vector3 center = outward * (inner + WallThickness / 2f) + Vector3.up * (h / 2f);
 
-        if (!hasDoor && secret != null)
+        // Openings along the wall, left to right: (offset, width, height, doorway?).
+        List<(float offset, float width, float height, bool door)> openings = new List<(float, float, float, bool)>();
+        foreach (Door door in doors) openings.Add((door.offset, DoorWidth, DoorHeight, true));
+        if (secret != null && !secret.inCorridor) openings.Add((secret.offset, secret.Width, secret.Height, false));
+        openings.Sort((p, q) => p.offset.CompareTo(q.offset));
+
+        float cursor = -length / 2f;
+        void Piece(float from, float to, float bottom, float top, Material material)
         {
-            // A gap for a hidden chamber's false wall: stone left, right and above it.
-            float gap = secret.Width, top = secret.Height;
-            float start = -length / 2f, gapStart = secret.offset - gap / 2f, gapEnd = secret.offset + gap / 2f, end = length / 2f;
-            Material stone = Art.Carving("glyphs_wall", new Vector2(length / 9f, h / 4.5f));
-            Box("Wall " + side + " A", r, center + along * ((start + gapStart) / 2f), AlongSize(along, gapStart - start, WallThickness, h), stone);
-            Box("Wall " + side + " B", r, center + along * ((gapEnd + end) / 2f), AlongSize(along, end - gapEnd, WallThickness, h), stone);
-            Vector3 above = outward * (inner + WallThickness / 2f) + Vector3.up * ((top + h) / 2f) + along * secret.offset;
-            Box("Wall " + side + " over", r, above, AlongSize(along, gap, WallThickness, h - top), stone);
+            if (to - from < 0.02f || top - bottom < 0.02f) return;
+            Vector3 middle = outward * (inner + WallThickness / 2f) + Vector3.up * ((bottom + top) / 2f) + along * ((from + to) / 2f);
+            Box("Wall " + side, r, middle, AlongSize(along, to - from, WallThickness, top - bottom), material);
         }
-        else if (!hasDoor)
+        foreach (var opening in openings)
         {
-            Box("Wall " + side, r, center, AlongSize(along, length, WallThickness, h), Art.Carving("glyphs_wall", new Vector2(length / 4.5f, h / 4.5f)));
+            float left = opening.offset - opening.width / 2f, right = opening.offset + opening.width / 2f;
+            Piece(cursor, left, 0f, h, Art.Carving("glyphs_wall", new Vector2((left - cursor) / 4.5f, h / 4.5f)));
+            Piece(left, right, opening.height, h, Art.Carving("glyphs_wall", new Vector2(opening.width / 4.5f, (h - opening.height) / 4.5f)));
+            if (opening.door)
+            {
+                Vector3 trim = outward * (inner - 0.05f) + Vector3.up * (DoorHeight + 0.15f) + along * opening.offset;
+                Shapes.Part(PrimitiveType.Cube, "Door trim", r, trim, AlongSize(along, DoorWidth + 0.6f, 0.15f, 0.3f), Art.Gold());
+            }
+            cursor = right;
         }
-        else
-        {
-            float piece = (length - DoorWidth) / 2f;
-            Material stone = Art.Carving("glyphs_wall", new Vector2(piece / 4.5f, h / 4.5f));
-            Box("Wall " + side + " A", r, center - along * (DoorWidth / 2f + piece / 2f), AlongSize(along, piece, WallThickness, h), stone);
-            Box("Wall " + side + " B", r, center + along * (DoorWidth / 2f + piece / 2f), AlongSize(along, piece, WallThickness, h), stone);
-            float lintel = h - DoorHeight;
-            Vector3 lintelCenter = outward * (inner + WallThickness / 2f) + Vector3.up * (DoorHeight + lintel / 2f);
-            Box("Lintel " + side, r, lintelCenter, AlongSize(along, DoorWidth, WallThickness, lintel), Art.Sandstone(new Vector2(1, lintel / 3f)));
-            // Gold trim over the doorway.
-            Vector3 trim = outward * (inner - 0.05f) + Vector3.up * (DoorHeight + 0.15f);
-            Shapes.Part(PrimitiveType.Cube, "Door trim", r, trim, AlongSize(along, DoorWidth + 0.6f, 0.15f, 0.3f), Art.Gold());
-        }
+        Piece(cursor, length / 2f, 0f, h, Art.Carving("glyphs_wall", new Vector2((length / 2f - cursor) / 4.5f, h / 4.5f)));
 
         // Frieze band using this room's gold relief illustration (3:1 image).
         float bandHeight = 1.2f;
@@ -304,16 +316,21 @@ public static class WorldBuilder
 
     static void BuildCorridor(LevelData level, ExitData exit, Transform parent)
     {
-        RoomData a = LevelLoader.FindRoom(level, exit.from);
-        RoomData b = LevelLoader.FindRoom(level, exit.to);
-        if (a == null || b == null) return;
+        Route route = Layout.RouteFor(exit);
+        if (route == null || route.a == null || route.b == null) return;
 
-        Vector3 dir = Direction(exit.direction);
-        bool runsAlongX = Mathf.Abs(dir.x) > 0.5f;
-        float halfA = (runsAlongX ? a.width : a.depth) / 2f + WallThickness;
-        float halfB = (runsAlongX ? b.width : b.depth) / 2f + WallThickness;
-        Vector3 start = Center(a) + dir * halfA;
-        Vector3 end = Center(b) - dir * halfB;
+        // The routed part (all of an ordinary passage, or what follows a straight stretch).
+        if (!route.straightOnly)
+        {
+            Passages.Build(route, parent);
+            if (route.alcove != Vector3.zero) alcoves.Add(route.alcove);
+        }
+        if (!route.straight) return;
+
+        // The straight stretch: sealed door, shaft or trap.
+        Vector3 dir = route.a.outward;
+        Vector3 start = route.straightStart;
+        Vector3 end = route.straightEnd;
         float length = Vector3.Dot(end - start, dir);
         Vector3 mid = (start + end) / 2f;
         Vector3 across = new Vector3(Mathf.Abs(dir.z), 0, Mathf.Abs(dir.x));
@@ -323,14 +340,6 @@ public static class WorldBuilder
         bool collapsing = HasCorridorTrap(level, "floor", exit);
         bool chasm = exit.block == "chasm" || collapsing;
         float gap = 4f;
-
-        // Open passages without traps wind about and have a side alcove.
-        if (string.IsNullOrEmpty(exit.requiresFlag) && !HasAnyCorridorTrap(level, exit))
-        {
-            Object.Destroy(corridor);
-            alcoves.Add(Passages.BuildWinding(start, end, parent, "Passage " + exit.from + " to " + exit.to, layoutSeed + exit.from.Length * 31 + exit.to.Length));
-            return;
-        }
 
         // Floor (split around the shaft if there is one).
         Material floor = Art.Floor(new Vector2(1, length / 4f));
@@ -489,13 +498,10 @@ public static class WorldBuilder
             bool forward = exit.from == from && exit.to == to;
             bool backward = exit.from == to && exit.to == from;
             if (!forward && !backward) continue;
-            RoomData a = LevelLoader.FindRoom(level, exit.from), b = LevelLoader.FindRoom(level, exit.to);
-            Vector3 dir = Direction(exit.direction);
-            bool runsAlongX = Mathf.Abs(dir.x) > 0.5f;
-            Vector3 s = Center(a) + dir * ((runsAlongX ? a.width : a.depth) / 2f + WallThickness);
-            Vector3 e = Center(b) - dir * ((runsAlongX ? b.width : b.depth) / 2f + WallThickness);
-            start = forward ? s : e;
-            end = forward ? e : s;
+            Route route = Layout.RouteFor(exit);
+            if (route == null || !route.straight) return false;
+            start = forward ? route.straightStart : route.straightEnd;
+            end = forward ? route.straightEnd : route.straightStart;
             return true;
         }
         return false;

@@ -186,6 +186,9 @@ public class DevConsole : MonoBehaviour
             case "tp": case "room": Teleport(rest); break;
             case "pos": Print("Position " + game.Player.transform.position.ToString("F1") + ", room " + game.State.room + "."); break;
             case "look": Look(rest); break;
+            case "passage": GoToPassage(rest); break;
+            case "secret": GoToSecret(rest); break;
+            case "enemy": GoToEnemy(rest); break;
             case "console": game.ConsoleOpen = true; break;
             case "shot": ScreenCapture.CaptureScreenshot(rest.Length > 0 ? rest : "pyramid-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png"); Print("Screenshot saved."); break;
             case "quit": Application.Quit(); break;
@@ -200,6 +203,8 @@ public class DevConsole : MonoBehaviour
         Print("<b>Moving around</b>");
         Print("  level N      jump to level N (1 to 6)            next     go to the next level");
         Print("  rooms        list this level's rooms              tp ROOM  go to a room (id or part of its name)");
+        Print("  passage [N]  list passages, or go to passage N    secret [N]  stand before a hidden wall");
+        Print("  enemy [KIND] stand facing an enemy (cobra, bat, scorpion, wraith, priest, mummy...)");
         Print("  fly          fly through walls (noclip)           pos      show where you are");
         Print("<b>Staying alive</b>");
         Print("  god          nothing can hurt you                 heal     full health, stamina and breath");
@@ -284,6 +289,53 @@ public class DevConsole : MonoBehaviour
             count++;
         }
         Print("Defeated " + count + " enem" + (count == 1 ? "y." : "ies."));
+    }
+
+    // Goes to the middle of a passage (by number; with no number, lists them).
+    void GoToPassage(string number)
+    {
+        if (!int.TryParse(number, out int index) || index < 1 || index > Layout.Routes.Count)
+        {
+            for (int i = 0; i < Layout.Routes.Count; i++)
+                Print("  " + (i + 1) + "  " + Layout.Routes[i].exit.from + " to " + Layout.Routes[i].exit.to + (Layout.Routes[i].straight ? "  (sealed or trapped)" : ""));
+            return;
+        }
+        Route route = Layout.Routes[index - 1];
+        if (route.line.Count < 2) { Print("That passage is a straight corridor."); return; }
+        int middle = route.line.Count / 2;
+        Vector2Int cell = route.line[middle], next = route.line[middle + 1];
+        game.Player.TeleportTo(Layout.CellCentre(cell, route.floor[cell]) + Vector3.up * 0.2f);
+        game.Player.transform.rotation = Quaternion.LookRotation(new Vector3(next.x - cell.x, 0, next.y - cell.y));
+        Print("In the passage from " + route.exit.from + " to " + route.exit.to + ".");
+    }
+
+    // Stands a few steps in front of an enemy (of a kind, if given), facing it.
+    void GoToEnemy(string kind)
+    {
+        foreach (Mummy enemy in Mummy.All)
+        {
+            if (enemy.IsDead || (kind.Length > 0 && !enemy.kind.ToString().ToLowerInvariant().StartsWith(kind.ToLowerInvariant()))) continue;
+            Vector3 front = enemy.transform.position + enemy.transform.forward * 3.5f;
+            game.Player.TeleportTo(new Vector3(front.x, enemy.transform.position.y + 0.2f, front.z));
+            Vector3 toward = enemy.transform.position - front;
+            game.Player.transform.rotation = Quaternion.LookRotation(new Vector3(toward.x, 0, toward.z));
+            Print("Facing a " + enemy.DisplayName.ToLowerInvariant() + ".");
+            return;
+        }
+        Print("No such enemy on this level.");
+    }
+
+    // Stands in front of a hidden wall (the first, or by number), facing it.
+    void GoToSecret(string number)
+    {
+        HiddenWall[] walls = FindObjectsByType<HiddenWall>();
+        if (walls.Length == 0) { Print("No hidden walls left on this level."); return; }
+        int.TryParse(number, out int index);
+        HiddenWall wall = walls[Mathf.Clamp(index - 1, 0, walls.Length - 1)];
+        Vector3 into = wall.transform.forward;
+        game.Player.TeleportTo(wall.transform.position - into * 2.5f + Vector3.up * 0.2f);
+        game.Player.transform.rotation = Quaternion.LookRotation(new Vector3(into.x, 0, into.z));
+        Print("Facing hidden wall " + (System.Array.IndexOf(walls, wall) + 1) + " of " + walls.Length + ".");
     }
 
     void Look(string degrees)

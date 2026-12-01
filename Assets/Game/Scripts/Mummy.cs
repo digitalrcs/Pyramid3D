@@ -7,13 +7,23 @@
 //               They are never placed in a room with Mummies.
 //   Boss      - the Anubis-headed guardian of each level's gate: a slam that
 //               hits everything around it, and calls scarabs when wounded.
+// New in version 1.7, one more on each level from Level 2:
+//   Cobra     - rears and lunges, and spits venom from a distance (Level 2 on).
+//   Bat       - flies above head height and swoops down to bite (Level 3 on).
+//   Scorpion  - armoured, with snapping claws and a stinging tail (Level 4 on).
+//   Wraith    - a spectral Mummy that vanishes and reappears beside you (Level 5 on).
+//   Priest    - a burning skeleton priest who hurls fireballs (Level 6).
+//
+// Only a few enemies attack at once (see Difficulty.MaxAttackers); the rest
+// circle at a distance and wait their turn. Wounds stay: an enemy you hurt is
+// still hurt when you come back, and looks it.
 //
 // Each attack has a visible wind-up (arms rise, the beast rears) so the
 // player can block, parry or dodge. A parried enemy is stunned for a moment.
 
 using UnityEngine;
 
-public enum EnemyKind { Mummy, Guardian, Scarab, Boss, Skeleton }
+public enum EnemyKind { Mummy, Guardian, Scarab, Boss, Skeleton, Cobra, Bat, Scorpion, Wraith, Priest }
 
 public class Mummy : MonoBehaviour
 {
@@ -32,6 +42,11 @@ public class Mummy : MonoBehaviour
             case EnemyKind.Guardian: return new Stats { health = 220, damage = 22, speed = 1.6f, wake = 11, range = 2.2f, windUp = 0.75f, rest = 1.6f, height = 2.1f, radius = 0.45f, scale = 1f, model = "enemy_guardian" };
             case EnemyKind.Skeleton: return new Stats { health = 70, damage = 14, speed = 2.7f, wake = 11, range = 1.9f, windUp = 0.45f, rest = 1.1f, height = 1.8f, radius = 0.35f, scale = 1f, model = "enemy_skeleton" };
             case EnemyKind.Scarab: return new Stats { health = 22, damage = 5, speed = 4.6f, wake = 9, range = 1.0f, windUp = 0.4f, rest = 0.8f, height = 0.4f, radius = 0.22f, scale = 1.2f, model = "enemy_scarab" };
+            case EnemyKind.Cobra: return new Stats { health = 60, damage = 10, speed = 3.0f, wake = 10, range = 2.1f, windUp = 0.5f, rest = 1.2f, height = 1.0f, radius = 0.4f, scale = 1f, model = "enemy_cobra" };
+            case EnemyKind.Bat: return new Stats { health = 30, damage = 7, speed = 4.6f, wake = 12, range = 1.5f, windUp = 0.4f, rest = 1.0f, height = 0.6f, radius = 0.35f, scale = 1f, model = "enemy_bat" };
+            case EnemyKind.Scorpion: return new Stats { health = 180, damage = 18, speed = 2.3f, wake = 10, range = 2.4f, windUp = 0.7f, rest = 1.5f, height = 0.9f, radius = 0.6f, scale = 1.3f, model = "enemy_scorpion" };
+            case EnemyKind.Wraith: return new Stats { health = 110, damage = 15, speed = 2.4f, wake = 12, range = 1.9f, windUp = 0.6f, rest = 1.4f, height = 1.9f, radius = 0.35f, scale = 1f, model = "mummy" };
+            case EnemyKind.Priest: return new Stats { health = 90, damage = 12, speed = 2.2f, wake = 13, range = 1.9f, windUp = 0.55f, rest = 1.3f, height = 1.8f, radius = 0.35f, scale = 1f, model = "enemy_skeleton" };
             case EnemyKind.Boss: return new Stats { health = 650, damage = 30, speed = 2.3f, wake = 15, range = 2.8f, windUp = 0.85f, rest = 1.5f, height = 2.6f, radius = 0.6f, scale = 1f, model = "enemy_anubis" };
             default: return new Stats { health = 90, damage = 12, speed = 1.7f, wake = 9, range = 1.8f, windUp = 0.55f, rest = 1.3f, height = 1.9f, radius = 0.35f, scale = 1f, model = "mummy" };
         }
@@ -53,10 +68,42 @@ public class Mummy : MonoBehaviour
     bool slamming, calledSwarm;
     Vector3 knockback;
 
+    public static readonly System.Collections.Generic.List<Mummy> All = new System.Collections.Generic.List<Mummy>();
+    public bool Flying => kind == EnemyKind.Bat;
+    public float Height => stats.height;
+    float rangedTimer = 3f;        // Cobras spit and priests throw fire every few seconds.
+    float phaseTimer = 7f;         // Wraiths vanish and reappear.
+    float hiddenTimer;
+    float floorY;                  // Bats fly at a fixed height above this.
+    int circleSide = 1;
+    Renderer[] skin;               // For showing wounds.
+    Color[][] skinColours;
+    float shownWear = -1f;
+
+    void OnEnable() { All.Add(this); }
+    void OnDisable() { All.Remove(this); }
+
     public bool IsDead => state == State.Dead;
     public bool IsHunting => state != State.Dormant && state != State.Dead;
     public bool IsBoss => kind == EnemyKind.Boss;
-    public string DisplayName => kind == EnemyKind.Boss ? "Anubis, Guardian of the Stair" : kind == EnemyKind.Guardian ? "Tomb guardian" : kind == EnemyKind.Scarab ? "Scarab" : kind == EnemyKind.Skeleton ? "Skeleton warrior" : "Mummy";
+    public string DisplayName => NameOf(kind);
+
+    public static string NameOf(EnemyKind kind)
+    {
+        switch (kind)
+        {
+            case EnemyKind.Boss: return "Anubis, Guardian of the Stair";
+            case EnemyKind.Guardian: return "Tomb guardian";
+            case EnemyKind.Scarab: return "Scarab";
+            case EnemyKind.Skeleton: return "Skeleton warrior";
+            case EnemyKind.Cobra: return "Cobra";
+            case EnemyKind.Bat: return "Tomb bat";
+            case EnemyKind.Scorpion: return "Giant scorpion";
+            case EnemyKind.Wraith: return "Sand wraith";
+            case EnemyKind.Priest: return "Fire priest";
+            default: return "Mummy";
+        }
+    }
 
     // Builds an enemy and places it in the level.
     public static Mummy Spawn(Vector3 position, Transform parent, string roomId, float strength = 1f, EnemyKind kind = EnemyKind.Mummy)
@@ -66,16 +113,20 @@ public class Mummy : MonoBehaviour
         CharacterController controller = root.AddComponent<CharacterController>();
         controller.height = stats.height;
         controller.radius = stats.radius;
-        controller.center = new Vector3(0, stats.height / 2f, 0);
-        controller.stepOffset = Mathf.Min(0.3f, stats.height * 0.4f);
+        controller.center = new Vector3(0, kind == EnemyKind.Bat ? 1.7f : stats.height / 2f, 0);
+        controller.stepOffset = Mathf.Min(0.3f, stats.height * 0.45f);
 
         Transform model, legLeft = null, legRight = null, armLeft = null, armRight = null;
         // Prefer the rigged, animated model (anim_*.fbx); fall back to the posed parts.
-        GameObject blender = Models.Spawn(RiggedModel(kind), root.transform, Vector3.zero, stats.scale);
+        Material look = kind == EnemyKind.Wraith ? Art.Plain("wraith", new Color(0.26f, 0.48f, 0.44f), 0f, 0.1f) : kind == EnemyKind.Priest ? Art.Plain("priest", new Color(0.6f, 0.2f, 0.07f), 0f, 0.15f) : null;
+        GameObject blender = Models.Spawn(RiggedModel(kind), root.transform, Vector3.zero, stats.scale, 0f, look);
         CharacterAnimation acting = CharacterAnimation.Attach(blender);
         if (blender != null && acting == null) { Object.Destroy(blender); blender = null; }
         if (blender == null) blender = Models.Spawn(stats.model, root.transform, Vector3.zero, stats.scale);
-        if (blender == null && kind != EnemyKind.Scarab) blender = Models.Spawn("mummy", root.transform, Vector3.zero, stats.height / 1.9f);
+        if (blender == null && kind != EnemyKind.Scarab && kind != EnemyKind.Bat && kind != EnemyKind.Cobra && kind != EnemyKind.Scorpion) blender = Models.Spawn("mummy", root.transform, Vector3.zero, stats.height / 1.9f);
+        if (blender == null && kind == EnemyKind.Bat) blender = Shapes.Part(PrimitiveType.Sphere, "Bat", root.transform, Vector3.zero, new Vector3(0.5f, 0.3f, 0.4f), Art.Black());
+        if (blender == null && (kind == EnemyKind.Cobra || kind == EnemyKind.Scorpion)) blender = Shapes.Part(PrimitiveType.Capsule, kind.ToString(), root.transform, new Vector3(0, 0.4f, 0), new Vector3(0.5f, 0.4f, 0.5f), Art.Named("obsidian"));
+        if (kind == EnemyKind.Bat && blender != null) blender.transform.localPosition = new Vector3(0, 1.7f, 0);
         if (acting != null) model = blender.transform;
         else if (blender != null)
         {
@@ -92,7 +143,18 @@ public class Mummy : MonoBehaviour
         enemy.stats = stats;
         enemy.roomId = roomId;
         enemy.strength = strength;
-        enemy.maxHealth = enemy.health = stats.health * strength;
+        enemy.maxHealth = enemy.health = stats.health * strength * Difficulty.EnemyHealth;
+        enemy.floorY = position.y;
+        enemy.circleSide = Random.value < 0.5f ? -1 : 1;
+        enemy.skin = root.GetComponentsInChildren<Renderer>();
+        enemy.skinColours = new Color[enemy.skin.Length][];
+        for (int r = 0; r < enemy.skin.Length; r++)
+        {
+            Material[] materials = enemy.skin[r].sharedMaterials;
+            enemy.skinColours[r] = new Color[materials.Length];
+            for (int m = 0; m < materials.Length; m++)
+                enemy.skinColours[r][m] = materials[m] != null && materials[m].HasProperty("_BaseColor") ? materials[m].GetColor("_BaseColor") : Color.white;
+        }
         enemy.body = controller;
         enemy.model = model;
         enemy.legLeft = legLeft;
@@ -110,6 +172,8 @@ public class Mummy : MonoBehaviour
         switch (kind)
         {
             case EnemyKind.Guardian: return "anim_guardian";
+            case EnemyKind.Wraith: return "anim_mummy";
+            case EnemyKind.Priest: return "anim_skeleton";
             case EnemyKind.Boss: return "anim_anubis";
             case EnemyKind.Skeleton: return "anim_skeleton";
             case EnemyKind.Mummy: return "anim_mummy";
@@ -151,7 +215,7 @@ public class Mummy : MonoBehaviour
         if (state == State.Stunned)
         {
             stunTimer -= Time.deltaTime;
-            body.SimpleMove(knockback);
+            Walk(knockback);
             Animate(false, -0.6f);
             if (stunTimer <= 0f) state = State.Chasing;
             return;
@@ -161,7 +225,7 @@ public class Mummy : MonoBehaviour
         {
             // Rearing back before the blow: the moment to block, parry or dodge.
             windUpTimer -= Time.deltaTime;
-            body.SimpleMove(knockback);
+            Walk(knockback);
             FaceToward(toPlayer, 2f);
             float raise = 1f - Mathf.Clamp01(windUpTimer / (slamming ? 1.1f : stats.windUp));
             Animate(false, raise);
@@ -169,13 +233,27 @@ public class Mummy : MonoBehaviour
             return;
         }
 
-        // Chasing.
-        FaceToward(toPlayer, kind == EnemyKind.Scarab ? 10f : 4f);
+        // Wraiths fade away and step out of the air beside the player.
+        if (kind == EnemyKind.Wraith && Phase(game)) return;
+
+        // Chasing. Only a few enemies close in at once; the rest circle and wait.
+        FaceToward(toPlayer, kind == EnemyKind.Scarab || kind == EnemyKind.Bat ? 10f : 4f);
         Vector3 move = knockback;
-        bool walking = distance > stats.range * 0.75f;
-        if (walking) move += toPlayer.normalized * stats.speed * (1f + (strength - 1f) * 0.4f);
+        float pace = stats.speed * (1f + (strength - 1f) * 0.4f);
+        bool engaged = IsBoss || CanEngage(distance);
+        bool keepAway = kind == EnemyKind.Priest && distance < 6f && distance > stats.range;   // Priests prefer to throw.
+        float wanted = engaged ? stats.range * 0.75f : 5.5f;
+        bool walking = distance > wanted || keepAway;
+        if (keepAway) move -= toPlayer.normalized * pace * 0.6f;
+        else if (distance > wanted) move += toPlayer.normalized * pace;
+        if (!engaged)
+        {
+            if (distance < wanted - 0.8f) move -= toPlayer.normalized * pace * 0.6f;
+            move += Vector3.Cross(Vector3.up, toPlayer.normalized) * circleSide * pace * 0.35f;
+            walking = true;
+        }
         if (kind == EnemyKind.Scarab) move += Spread();
-        body.SimpleMove(move);
+        Walk(move);
         strikeTimer -= Time.deltaTime;
         Animate(walking, strikeTimer > 0f ? Mathf.Clamp01(strikeTimer / 0.3f) : 0f);
         Voice();
@@ -196,6 +274,16 @@ public class Mummy : MonoBehaviour
                 return;
             }
         }
+        if (engaged && (kind == EnemyKind.Cobra || kind == EnemyKind.Priest))
+        {
+            rangedTimer -= Time.deltaTime;
+            if (rangedTimer <= 0f && distance > 3.5f && distance < 14f && CanSee(game.Player.transform))
+            {
+                rangedTimer = kind == EnemyKind.Cobra ? Random.Range(3.5f, 5.5f) : Random.Range(2.5f, 4f);
+                Shoot(game);
+            }
+        }
+        if (!engaged) return;
         if (distance < stats.range && attackTimer <= 0f)
         {
             slamming = false;
@@ -203,6 +291,94 @@ public class Mummy : MonoBehaviour
             windUpTimer = stats.windUp;
             Act("attack");
             if (kind == EnemyKind.Guardian) Sound.PlayAt("guardian_roar", transform.position + Vector3.up * 1.8f, 0.7f, 0.1f);
+            if (kind == EnemyKind.Scorpion) Sound.PlayAt("scorpion_click", transform.position + Vector3.up, 0.9f, 0.1f);
+            if (kind == EnemyKind.Bat) Sound.PlayAt("bat_screech", transform.position + Vector3.up * 1.7f, 0.8f, 0.15f);
+        }
+    }
+
+    // Moves on the ground with gravity, or (bats) flies at a steady height.
+    void Walk(Vector3 move)
+    {
+        if (!body.enabled) return;
+        if (!Flying) { body.SimpleMove(move); return; }
+        move.y = (floorY - transform.position.y) * 4f;
+        body.Move(move * Time.deltaTime);
+    }
+
+    // True when fewer than the allowed number of enemies are already closer to the player.
+    bool CanEngage(float myDistance)
+    {
+        Vector3 player = GameController.Instance.Player.transform.position;
+        float closer = 0f;
+        foreach (Mummy other in All)
+        {
+            if (other == this || other.IsDead || !other.IsHunting) continue;
+            Vector3 offset = other.transform.position - player;
+            offset.y = 0;
+            if (offset.magnitude < myDistance) closer += other.kind == EnemyKind.Scarab ? 0.5f : 1f;
+        }
+        return closer < Difficulty.MaxAttackers;
+    }
+
+    // Cobra venom or a priest's fireball, aimed at the player.
+    void Shoot(GameController game)
+    {
+        Vector3 from = transform.position + Vector3.up * (kind == EnemyKind.Cobra ? 0.9f : 1.5f) + transform.forward * 0.6f;
+        Vector3 target = game.Player.transform.position + Vector3.up * 1.2f;
+        Vector3 direction = (target - from).normalized;
+        bool venom = kind == EnemyKind.Cobra;
+        Projectile.Launch(venom ? Projectile.Kind.Venom : Projectile.Kind.Fireball, from, direction * (venom ? 14f : 11f), (venom ? 8f : 14f) * strength, false);
+        Sound.PlayAt(venom ? "cobra_spit" : "fireball", from, 0.9f, 0.1f);
+        Act("attack");
+    }
+
+    // Wraith only: every few seconds, vanish and reappear beside the player.
+    bool Phase(GameController game)
+    {
+        if (hiddenTimer > 0f)
+        {
+            hiddenTimer -= Time.deltaTime;
+            if (hiddenTimer > 0f) return true;
+            Vector3 side = Quaternion.Euler(0, Random.Range(-120f, 120f), 0) * game.Player.transform.forward;
+            Vector3 spot = game.Player.transform.position + side * 3f;
+            if (!Physics.Raycast(game.Player.transform.position + Vector3.up, side, 3.2f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                body.enabled = false;
+                transform.position = new Vector3(spot.x, transform.position.y, spot.z);
+            }
+            body.enabled = true;
+            model.gameObject.SetActive(true);
+            Sound.PlayAt("wraith_wail", transform.position + Vector3.up * 1.6f, 0.9f, 0.1f);
+            attackTimer = 0.6f;
+            return false;
+        }
+        phaseTimer -= Time.deltaTime;
+        if (phaseTimer > 0f) return false;
+        phaseTimer = Random.Range(7f, 10f);
+        hiddenTimer = 1.3f;
+        Sound.PlayAt("wraith_vanish", transform.position + Vector3.up * 1.4f, 0.9f, 0.1f);
+        model.gameObject.SetActive(false);
+        return true;
+    }
+
+    // Wounds show: the enemy darkens and reddens as its health falls.
+    void ShowWear()
+    {
+        float wear = 1f - Mathf.Clamp01(health / maxHealth);
+        if (Mathf.Abs(wear - shownWear) < 0.02f || skin == null) return;
+        shownWear = wear;
+        MaterialPropertyBlock block = new MaterialPropertyBlock();
+        for (int r = 0; r < skin.Length; r++)
+        {
+            if (skin[r] == null) continue;
+            for (int m = 0; m < skinColours[r].Length; m++)
+            {
+                Color original = skinColours[r][m];
+                Color hurt = new Color(original.r * 0.55f, original.g * 0.3f, original.b * 0.28f, original.a);
+                skin[r].GetPropertyBlock(block, m);
+                block.SetColor("_BaseColor", Color.Lerp(original, hurt, wear * 0.9f));
+                skin[r].SetPropertyBlock(block, m);
+            }
         }
     }
 
@@ -294,6 +470,11 @@ public class Mummy : MonoBehaviour
             case EnemyKind.Guardian: Sound.PlayAt("guardian_roar", mouth, 0.7f, 0.1f); break;
             case EnemyKind.Boss: Sound.PlayAt("boss_roar", mouth, 0.8f, 0.1f); groanTimer = Random.Range(7f, 11f); break;
             case EnemyKind.Skeleton: Sound.PlayAt("skeleton_rattle", mouth, 0.8f, 0.15f); groanTimer = Random.Range(2.5f, 5f); break;
+            case EnemyKind.Cobra: Sound.PlayAt("cobra_hiss", mouth, 0.8f, 0.1f); break;
+            case EnemyKind.Bat: Sound.PlayAt("bat_flap", transform.position + Vector3.up * 1.7f, 0.7f, 0.2f); groanTimer = Random.Range(0.8f, 1.6f); break;
+            case EnemyKind.Scorpion: Sound.PlayAt("scorpion_click", mouth, 0.8f, 0.15f); groanTimer = Random.Range(2f, 4f); break;
+            case EnemyKind.Wraith: Sound.PlayAt("wraith_wail", mouth, 0.6f, 0.15f); groanTimer = Random.Range(6f, 10f); break;
+            case EnemyKind.Priest: Sound.PlayAt("priest_chant", mouth, 0.7f, 0.05f); groanTimer = Random.Range(6f, 9f); break;
             default: Sound.PlayAt("mummy_groan" + Random.Range(1, 4), mouth, 0.9f, 0.08f); break;
         }
     }
@@ -305,13 +486,30 @@ public class Mummy : MonoBehaviour
         if (acting != null) Act(acting.Has("rise") ? "rise" : "idle");
         else if (kind == EnemyKind.Mummy) model.localEulerAngles = Vector3.zero;
         Vector3 mouth = transform.position + Vector3.up * stats.height * 0.9f;
-        Sound.PlayAt(kind == EnemyKind.Boss ? "boss_roar" : kind == EnemyKind.Scarab ? "scarab_skitter" : kind == EnemyKind.Guardian ? "guardian_roar" : kind == EnemyKind.Skeleton ? "skeleton_wake" : "mummy_wake", mouth, 1f, 0.1f);
+        Sound.PlayAt(WakeSound(), mouth, 1f, 0.1f);
         GameController.Instance.OnMummyWakes(this);
+    }
+
+    string WakeSound()
+    {
+        switch (kind)
+        {
+            case EnemyKind.Boss: return "boss_roar";
+            case EnemyKind.Scarab: return "scarab_skitter";
+            case EnemyKind.Guardian: return "guardian_roar";
+            case EnemyKind.Skeleton: return "skeleton_wake";
+            case EnemyKind.Priest: return "priest_chant";
+            case EnemyKind.Cobra: return "cobra_hiss";
+            case EnemyKind.Bat: return "bat_screech";
+            case EnemyKind.Scorpion: return "scorpion_click";
+            case EnemyKind.Wraith: return "wraith_wail";
+            default: return "mummy_wake";
+        }
     }
 
     bool CanSee(Transform target)
     {
-        Vector3 eye = transform.position + Vector3.up * Mathf.Max(0.3f, stats.height * 0.9f);
+        Vector3 eye = transform.position + Vector3.up * (Flying ? 1.7f : Mathf.Max(0.3f, stats.height * 0.9f));
         Vector3 aim = target.position + Vector3.up * 1.5f;
         if (Physics.Raycast(eye, aim - eye, out RaycastHit hit, stats.wake + 2f, ~0, QueryTriggerInteraction.Ignore))
             return hit.collider.GetComponent<PlayerController>() != null;
@@ -334,6 +532,11 @@ public class Mummy : MonoBehaviour
             }
             return;
         }
+        if (kind == EnemyKind.Cobra || kind == EnemyKind.Bat || kind == EnemyKind.Scorpion)
+        {
+            AnimateCreature(walking, raise);
+            return;
+        }
         if (kind == EnemyKind.Scarab)
         {
             walkCycle += Time.deltaTime * (walking ? 30f : 2f);
@@ -354,11 +557,56 @@ public class Mummy : MonoBehaviour
         model.localEulerAngles = new Vector3(jolt + stagger - lift * 0.1f, 0, sway);
     }
 
-    // Called when the player's weapon, arrow or fire hits. "heavy" blows stagger.
-    public void TakeHit(float damage, Vector3 attackerPosition, bool heavy)
+    // Cobra sways, bat flaps and bobs, scorpion scuttles and raises its tail (code animation).
+    Transform[] parts;
+    void AnimateCreature(bool walking, float raise)
     {
-        if (state == State.Dead) return;
+        if (parts == null) parts = model.GetComponentsInChildren<Transform>();
+        walkCycle += Time.deltaTime * (walking ? 9f : 2.5f);
+        foreach (Transform part in parts)
+        {
+            string name = part.name;
+            if (kind == EnemyKind.Cobra && name.StartsWith("Body"))
+            {
+                int index = name.Length > 4 ? name[4] - '0' : 0;
+                part.localEulerAngles = new Vector3(0, Mathf.Sin(walkCycle - index * 0.8f) * (walking ? 14f : 6f), 0);
+            }
+            else if (kind == EnemyKind.Cobra && name == "Head") part.localEulerAngles = new Vector3(-raise * 35f, Mathf.Sin(walkCycle * 0.7f) * 8f, 0);
+            else if (kind == EnemyKind.Bat && (name == "WingL" || name == "WingR"))
+                part.localEulerAngles = new Vector3(0, 0, Mathf.Sin(walkCycle * 2.6f) * 55f * (name == "WingL" ? 1f : -1f));
+            else if (kind == EnemyKind.Scorpion && name.StartsWith("Leg"))
+            {
+                int index = name.Length > 3 ? name[3] - '0' : 0;
+                part.localEulerAngles = new Vector3(0, Mathf.Sin(walkCycle * 1.6f + index * 1.1f) * (walking ? 18f : 3f), 0);
+            }
+            else if (kind == EnemyKind.Scorpion && name == "Tail") part.localEulerAngles = new Vector3(-raise * 40f + Mathf.Sin(walkCycle * 0.5f) * 5f, 0, 0);
+            else if (kind == EnemyKind.Scorpion && (name == "ClawL" || name == "ClawR"))
+                part.localEulerAngles = new Vector3(0, (raise > 0f ? raise * 25f : Mathf.Sin(walkCycle) * 6f) * (name == "ClawL" ? -1f : 1f), 0);
+        }
+        if (kind == EnemyKind.Bat)
+        {
+            float swoop = raise > 0f ? raise * 0.7f : 0f;
+            model.localPosition = new Vector3(0, 1.7f + Mathf.Sin(walkCycle * 1.3f) * 0.15f - swoop, 0);
+        }
+        float jolt = hurtTimer > 0f ? -12f : 0f;
+        if (kind != EnemyKind.Bat) model.localEulerAngles = new Vector3(jolt, 0, 0);
+    }
+
+    // Called when the player's weapon, arrow or fire hits. "heavy" blows stagger.
+    // "weapon" is the weapon's id, for how well it works against this enemy.
+    public void TakeHit(float damage, Vector3 attackerPosition, bool heavy, string weapon = null)
+    {
+        if (state == State.Dead || hiddenTimer > 0f) return;
+        float effect = weapon != null ? Weapons.Effect(weapon, kind) : 1f;
+        damage *= effect;
         health -= damage;
+        Vector3 top = transform.position + Vector3.up * (Flying ? 2.1f : stats.height + 0.2f);
+        Popups.Add(top, Mathf.RoundToInt(damage).ToString(), effect >= 1.4f ? new Color(1f, 0.85f, 0.2f) : effect <= 0.6f ? new Color(0.6f, 0.6f, 0.65f) : Color.white);
+        if (effect >= 1.4f) Popups.Add(top + Vector3.up * 0.35f, "Effective!", new Color(1f, 0.85f, 0.2f));
+        else if (effect <= 0.6f) Popups.Add(top + Vector3.up * 0.35f, "Barely scratched", new Color(0.7f, 0.7f, 0.75f));
+        Sound.PlayAt("enemy_hit", transform.position + Vector3.up, 0.6f, 0.15f);
+        GameController.Instance.ComboHit();
+        ShowWear();
         hurtTimer = 0.2f;
         if (state != State.WindUp && health > 0f) Act("hit");
         Vector3 away = transform.position - attackerPosition;
@@ -368,7 +616,17 @@ public class Mummy : MonoBehaviour
         if (heavy && kind != EnemyKind.Boss && state == State.WindUp) Stun(0.9f); // A heavy blow breaks the wind-up.
         attackTimer = Mathf.Max(attackTimer, 0.5f);
         if (state == State.Dormant) Wake();
-        if (health <= 0f) Die();
+        if (health <= 0f)
+        {
+            // A finishing blow on a big foe, or any heavy kill, plays in slow motion.
+            if (maxHealth >= 150f || heavy || state == State.Stunned)
+            {
+                GameController.Instance.SlowMotion(maxHealth >= 150f ? 0.9f : 0.45f);
+                Sound.Play("finisher", 0.9f, 0.05f);
+                GameController.Instance.Shake(0.3f);
+            }
+            Die();
+        }
     }
 
     void Die()

@@ -174,6 +174,7 @@ public static class Shapes
             collider.radius = 0.3f * size;
             collider.height = size;
             collider.center = new Vector3(0, size / 2f, 0);
+            root.AddComponent<Breakable>();
             return;
         }
         Part(PrimitiveType.Sphere, "Body", root.transform, new Vector3(0, size * 0.45f, 0), new Vector3(size * 0.6f, size * 0.8f, size * 0.6f), Art.Stone(), true);

@@ -19,6 +19,8 @@ public class RoomData
     public float width = 12f;    // Interior size in metres along X.
     public float depth = 12f;    // Interior size in metres along Z.
     public float height = 7f;    // Ceiling height in metres.
+    public float floor;          // Floor height in metres (rooms up or down a stairway).
+    public float offsetX, offsetZ;   // Metres from the grid position, so rooms need not line up.
     public bool lit;             // True when daylight reaches the room without a lamp.
     public string[] items = new string[0];
 }
@@ -28,6 +30,7 @@ public class ExitData
 {
     public string from;          // Room the passage starts from.
     public string direction;     // north, south, east or west, seen from the "from" room.
+    public string toSide;        // Wall of the "to" room the passage enters (empty: opposite of direction).
     public string to;            // Room the passage leads to.
     public string requiresFlag;  // Empty when always open; otherwise the puzzle flag that opens it.
     public string block;         // How a sealed passage looks: "door" or "chasm".

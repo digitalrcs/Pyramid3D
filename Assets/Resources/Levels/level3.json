@@ -24,7 +24,10 @@
       "lit": false,
       "items": [
         "healing potion"
-      ]
+      ],
+      "offsetX": -6,
+      "offsetZ": 0,
+      "floor": 0
     },
     {
       "id": "hub",
@@ -37,7 +40,10 @@
       "depth": 14,
       "height": 9,
       "lit": false,
-      "items": []
+      "items": [],
+      "offsetX": 0,
+      "offsetZ": 4,
+      "floor": 0
     },
     {
       "id": "west",
@@ -52,7 +58,10 @@
       "lit": false,
       "items": [
         "star chart"
-      ]
+      ],
+      "offsetX": -8,
+      "offsetZ": 4,
+      "floor": 2.4
     },
     {
       "id": "west-shrine",
@@ -67,7 +76,10 @@
       "lit": false,
       "items": [
         "silver crescent"
-      ]
+      ],
+      "offsetX": -8,
+      "offsetZ": 12,
+      "floor": 2.4
     },
     {
       "id": "east",
@@ -75,14 +87,17 @@
       "description": "The engine has a socket for a small cog. Its engraved instruction says: 'Read the chart. Set the constellation, not its brightest star.'",
       "art": "room25",
       "gridX": 1,
-      "gridZ": 1,
+      "gridZ": 0,
       "width": 12,
       "depth": 12,
       "height": 7,
       "lit": false,
       "items": [
         "polishing cloth"
-      ]
+      ],
+      "offsetX": 4,
+      "offsetZ": 12,
+      "floor": -2.4
     },
     {
       "id": "east-shrine",
@@ -97,7 +112,10 @@
       "lit": false,
       "items": [
         "star sapphire"
-      ]
+      ],
+      "offsetX": 8,
+      "offsetZ": -2,
+      "floor": -2.4
     },
     {
       "id": "gallery",
@@ -105,12 +123,15 @@
       "description": "A beam strikes the floor. The mirror's dial reads NORTH, EAST, SOUTH, WEST. A carving shows the rising sun illuminating an eye.",
       "art": "room27",
       "gridX": 0,
-      "gridZ": 3,
+      "gridZ": 2,
       "width": 14,
       "depth": 12,
       "height": 8,
       "lit": false,
-      "items": []
+      "items": [],
+      "offsetX": 0,
+      "offsetZ": 12,
+      "floor": 0
     },
     {
       "id": "study",
@@ -118,7 +139,7 @@
       "description": "An ancient telescope points into the dark. The stair asks: 'Born of light, I follow your feet, yet vanish when light leaves. What am I?' READ TABLET preserves a divine relation.",
       "art": "room28",
       "gridX": -1,
-      "gridZ": 3,
+      "gridZ": 4,
       "width": 10,
       "depth": 10,
       "height": 6,
@@ -127,14 +148,17 @@
         "brass cog",
         "bow",
         "arrows"
-      ]
+      ],
+      "offsetX": -4,
+      "offsetZ": -8,
+      "floor": 0
     },
     {
       "id": "north-shrine",
       "name": "Eye chamber",
       "description": "Light from the east-facing mirror reveals an eye-shaped offering niche within the wall.",
       "art": "room29",
-      "gridX": 1,
+      "gridX": 2,
       "gridZ": 3,
       "width": 10,
       "depth": 10,
@@ -142,7 +166,10 @@
       "lit": false,
       "items": [
         "obsidian eye"
-      ]
+      ],
+      "offsetX": -10,
+      "offsetZ": 6,
+      "floor": 0
     },
     {
       "id": "gate",
@@ -155,39 +182,48 @@
       "depth": 12,
       "height": 9,
       "lit": false,
-      "items": []
+      "items": [],
+      "offsetX": 0,
+      "offsetZ": -8,
+      "floor": 0
     }
   ],
   "exits": [
     {
       "from": "camp",
       "direction": "north",
-      "to": "hub"
+      "to": "hub",
+      "toSide": "south"
     },
     {
       "from": "hub",
       "direction": "west",
-      "to": "west"
+      "to": "west",
+      "toSide": "east"
     },
     {
       "from": "hub",
       "direction": "east",
-      "to": "east"
+      "to": "east",
+      "toSide": "west"
     },
     {
       "from": "hub",
       "direction": "north",
-      "to": "gallery"
+      "to": "gallery",
+      "toSide": "south"
     },
     {
       "from": "gallery",
       "direction": "west",
-      "to": "study"
+      "to": "study",
+      "toSide": "south"
     },
     {
       "from": "gallery",
       "direction": "north",
-      "to": "gate"
+      "to": "gate",
+      "toSide": "south"
     },
     {
       "from": "west",
@@ -196,7 +232,8 @@
       "requiresFlag": "west-open",
       "block": "door",
       "blockedText": "The lunar shrine is shuttered. Its mirror is tarnished.",
-      "bridge": "plank"
+      "bridge": "plank",
+      "toSide": "south"
     },
     {
       "from": "east",
@@ -205,7 +242,8 @@
       "requiresFlag": "east-open",
       "block": "door",
       "blockedText": "The sapphire dome is closed. The star engine is still.",
-      "bridge": "plank"
+      "bridge": "plank",
+      "toSide": "south"
     },
     {
       "from": "gallery",
@@ -214,7 +252,8 @@
       "requiresFlag": "north-open",
       "block": "door",
       "blockedText": "The eastern chamber is dark. The beam does not reach it.",
-      "bridge": "plank"
+      "bridge": "plank",
+      "toSide": "west"
     }
   ],
   "hotspots": [
@@ -348,23 +387,11 @@
   "spawns": [
     {
       "kind": "mummy",
-      "room": "west-shrine"
-    },
-    {
-      "kind": "mummy",
-      "room": "east"
-    },
-    {
-      "kind": "mummy",
       "room": "east-shrine"
     },
     {
       "kind": "mummy",
       "room": "gallery"
-    },
-    {
-      "kind": "mummy",
-      "room": "north-shrine"
     },
     {
       "kind": "mummy",
@@ -417,6 +444,18 @@
     {
       "kind": "boss",
       "room": "gate"
+    },
+    {
+      "kind": "bats",
+      "room": "east"
+    },
+    {
+      "kind": "bats",
+      "room": "west-shrine"
+    },
+    {
+      "kind": "cobras",
+      "room": "north-shrine"
     }
   ],
   "readables": [

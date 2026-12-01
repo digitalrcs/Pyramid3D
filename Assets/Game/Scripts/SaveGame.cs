@@ -24,6 +24,7 @@ public static class SaveGame
         public int layoutSeed;
         public int coins, idols, peekLevel, armorFound, armorCharges;
         public bool peekUsed;
+        public int difficulty = 1;
     }
 
     static string FilePath => Path.Combine(Application.persistentDataPath, "save.json");
@@ -42,7 +43,7 @@ public static class SaveGame
             score = state.score, mummiesDefeated = state.mummiesDefeated, hasShield = state.hasShield,
             layoutSeed = state.layoutSeed,
             coins = state.coins, idols = state.idols, peekLevel = state.peekLevel, peekUsed = state.peekUsed,
-            armorFound = state.armorFound, armorCharges = state.armorCharges,
+            armorFound = state.armorFound, armorCharges = state.armorCharges, difficulty = state.difficulty,
         };
         try { File.WriteAllText(FilePath, JsonUtility.ToJson(data, true)); }
         catch (System.Exception problem) { Debug.LogWarning("Could not save: " + problem.Message); }
@@ -65,8 +66,9 @@ public static class SaveGame
                 score = data.score, mummiesDefeated = data.mummiesDefeated, hasShield = data.hasShield,
                 layoutSeed = data.layoutSeed,
                 coins = data.coins, idols = data.idols, peekLevel = data.peekLevel, peekUsed = data.peekUsed,
-                armorFound = data.armorFound, armorCharges = data.armorCharges,
+                armorFound = data.armorFound, armorCharges = data.armorCharges, difficulty = data.difficulty,
             };
+            if (!state.weapons.Contains("pistol")) state.weapons.Insert(Mathf.Min(1, state.weapons.Count), "pistol");
             if (data.gods != null && data.gods.Length == 5) state.gods = data.gods;
             return state;
         }

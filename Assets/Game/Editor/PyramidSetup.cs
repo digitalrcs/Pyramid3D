@@ -178,6 +178,18 @@ public static class PyramidSetup
         ContactShadows contact = profile.Add<ContactShadows>(true);
         contact.enable.Override(true);
 
+        // Ray tracing (RTX cards): true reflections on water, gold, mirrors and
+        // polished stone, and ray-traced ambient occlusion. HDRP falls back to the
+        // screen-space versions on cards without ray tracing.
+        ScreenSpaceReflection reflection = profile.Add<ScreenSpaceReflection>(true);
+        reflection.enabled.Override(true);
+        reflection.tracing.Override(RayCastingMode.RayTracing);
+        reflection.minSmoothness = 0.55f;
+        reflection.smoothnessFadeStart = 0.6f;
+        occlusion.rayTracing.Override(true);
+        RayTracingSettings tracingSettings = profile.Add<RayTracingSettings>(true);
+        tracingSettings.rayBias.Override(0.002f);
+
         foreach (VolumeComponent component in profile.components)
         {
             component.name = component.GetType().Name;

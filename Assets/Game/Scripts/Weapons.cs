@@ -29,6 +29,7 @@ public static class Weapons
     public static readonly WeaponInfo[] All =
     {
         new WeaponInfo { id = "fists", display = "Fists", model = "", damage = 10, heavyFactor = 1.8f, reach = 1.1f, radius = 0.8f, cooldown = 0.45f, stamina = 8 },
+        new WeaponInfo { id = "pistol", display = "Pistol", model = "weapon_pistol", damage = 24, heavyFactor = 1f, reach = 0f, radius = 0f, cooldown = 0.45f, stamina = 0, ranged = true },
         new WeaponInfo { id = "khopesh", display = "Khopesh", model = "khopesh", damage = 30, heavyFactor = 2f, reach = 1.4f, radius = 1f, cooldown = 0.55f, stamina = 12 },
         new WeaponInfo { id = "spear", display = "Spear", model = "weapon_spear", damage = 26, heavyFactor = 2.2f, reach = 2.4f, radius = 0.7f, cooldown = 0.65f, stamina = 14 },
         new WeaponInfo { id = "axe", display = "War axe", model = "weapon_axe", damage = 44, heavyFactor = 2.2f, reach = 1.5f, radius = 1.1f, cooldown = 0.95f, stamina = 22 },
@@ -40,6 +41,24 @@ public static class Weapons
     {
         foreach (WeaponInfo weapon in All) if (weapon.id == id) return weapon;
         return All[0];
+    }
+
+    // How well a weapon works against each kind of enemy (1 = normal). Shown to the
+    // player as "Effective!" or "Barely scratches it" the first time it matters.
+    public static float Effect(string weapon, EnemyKind kind)
+    {
+        switch (weapon)
+        {
+            case "fists": return kind == EnemyKind.Scarab ? 1.5f : kind == EnemyKind.Boss || kind == EnemyKind.Guardian || kind == EnemyKind.Scorpion ? 0.6f : 1f;
+            case "pistol": return kind == EnemyKind.Bat ? 2f : kind == EnemyKind.Cobra ? 1.4f : kind == EnemyKind.Wraith ? 0.2f : kind == EnemyKind.Skeleton ? 0.6f
+                         : kind == EnemyKind.Guardian || kind == EnemyKind.Scorpion ? 0.5f : kind == EnemyKind.Boss ? 0.4f : 0.9f;
+            case "khopesh": return kind == EnemyKind.Mummy || kind == EnemyKind.Priest ? 1.5f : kind == EnemyKind.Cobra ? 1.3f : 1f;
+            case "spear": return kind == EnemyKind.Cobra || kind == EnemyKind.Bat ? 1.7f : kind == EnemyKind.Scarab ? 1.4f : 1f;
+            case "axe": return kind == EnemyKind.Skeleton ? 1.8f : kind == EnemyKind.Guardian || kind == EnemyKind.Scorpion ? 1.6f : 1f;
+            case "bow": return kind == EnemyKind.Bat ? 2f : kind == EnemyKind.Priest ? 1.4f : 1f;
+            case "flask": return kind == EnemyKind.Mummy || kind == EnemyKind.Wraith ? 2f : kind == EnemyKind.Scarab ? 2f : 1f;
+            default: return 1f;
+        }
     }
 
     // The weapon (if any) that picking up this item gives.

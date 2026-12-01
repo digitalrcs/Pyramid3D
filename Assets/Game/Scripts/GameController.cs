@@ -44,6 +44,12 @@ public class GameController : MonoBehaviour
     const float AnkhHealing = 40f;
     const float PotionHealing = 60f;
     public Vector3 SafeSpot;          // Last safe place the player stood (for falls).
+    public Vector3 Checkpoint;        // Where the player wakes after falling in battle (a lit shrine, or the level start).
+    public string BannerText;         // Large title for an important find (shown for a few seconds).
+    public float BannerTime = -100f;
+    float slowUntil;                  // Slow motion after a finishing blow.
+    public int Combo;                 // Blows landed in a row without being hurt.
+    float lastComboHit;
     float hitStopUntil;
     float gateOpenTimer = -1f;
     float advanceTimer = -1f;
@@ -56,6 +62,7 @@ public class GameController : MonoBehaviour
         gameObject.AddComponent<Music>();
         gameObject.AddComponent<Updater>();
         gameObject.AddComponent<DevConsole>();
+        Debug.Log("[Graphics] " + SystemInfo.graphicsDeviceName + ", ray tracing supported: " + SystemInfo.supportsRayTracing);
         // Automated runs skip the title screen.
         foreach (string arg in System.Environment.GetCommandLineArgs())
             if (arg == "-playtest" || arg == "-capture") TitleOpen = false;
@@ -74,9 +81,10 @@ public class GameController : MonoBehaviour
         }
     }
 
-    public void NewGame()
+    public void NewGame(int difficulty = 1)
     {
         State = new GameState();
+        State.difficulty = difficulty;
         State.layoutSeed = Random.Range(1, 1000000);
         // Shuffle the five gods, as each new expedition in the text game does.
         for (int i = State.gods.Length - 1; i > 0; i--)
@@ -123,6 +131,7 @@ public class GameController : MonoBehaviour
         else Player.TeleportTo(View.playerStart);
 
         SafeSpot = View.playerStart;
+        Checkpoint = View.playerStart;
         RefreshWorld();
         Sound.StartAmbience(Player.transform);
         if (!IsAutomatedRun()) { SaveGame.Save(State); if (number > 1) Sound.Play("save_chime", 0.5f, 0f); }
@@ -155,7 +164,8 @@ public class GameController : MonoBehaviour
     {
         UpdateMenus();
         UpdateCursor();
-        Time.timeScale = Time.unscaledTime < hitStopUntil ? 0.05f : 1f;
+        Time.timeScale = Time.unscaledTime < hitStopUntil ? 0.05f : Time.unscaledTime < slowUntil ? 0.3f : 1f;
+        if (Combo > 0 && Time.time - lastComboHit > 3f) Combo = 0;
         HurtFlash = Mathf.Max(0f, HurtFlash - Time.deltaTime);
         ArmourFlash = Mathf.Max(0f, ArmourFlash - Time.deltaTime);
         RecoverSlowly();
@@ -260,6 +270,7 @@ public class GameController : MonoBehaviour
             case InteractKind.Item: return "Take " + target.label.ToLowerInvariant();
             case InteractKind.Ankh: return "Take healing ankh";
             case InteractKind.Sealed: return "Examine " + target.label.ToLowerInvariant();
+            case InteractKind.Shrine: return target.GetComponent<Shrine>() != null && target.GetComponent<Shrine>().lit ? "Rest at the shrine of Ra" : "Light the shrine of Ra";
         }
         HotspotData hotspot = FindHotspot(target.hotspotId);
         if (hotspot == null) return target.label;
@@ -286,13 +297,14 @@ public class GameController : MonoBehaviour
             case InteractKind.Item: PickUp(target); break;
             case InteractKind.Ankh: UseAnkh(target); break;
             case InteractKind.Sealed: Say(target.message); break;
+            case InteractKind.Shrine: target.GetComponent<Shrine>().Light(); break;
             case InteractKind.Hotspot: UseHotspot(target.hotspotId); break;
         }
     }
 
     void PickUp(Interactable target)
     {
-        if (TakeItem(target.itemName)) Destroy(target.gameObject);
+        if (TakeItem(target.itemName)) { FoundEffect.Play(target.gameObject, target.itemName, Level); Destroy(target.gameObject); }
     }
 
     // Takes an item (from the world, or given by the developer console). False if the satchel is full.
@@ -649,6 +661,7 @@ public class GameController : MonoBehaviour
         if (DeathTimer > 0f || LevelFinished || DevConsole.God) return;
         State.health -= amount;
         lastHurt = Time.time;
+        Combo = 0;
         HurtFlash = 0.4f;
         Sound.Play("mummy_strike", 0.9f, 0.1f);
         Sound.Play("player_hurt", 0.6f, 0.1f);
@@ -668,8 +681,9 @@ public class GameController : MonoBehaviour
         State.stamina = State.maxStamina;
         State.room = "";
         Player.PlayDeath(false);
-        Player.TeleportTo(View.playerStart);
-        Say("You wake at the threshold, sand in your mouth. Your satchel is still with you.", true);
+        Player.TeleportTo(Checkpoint);
+        Combo = 0;
+        Say(Checkpoint != View.playerStart ? "You wake beside the shrine of Ra." : "You wake at the threshold, sand in your mouth. Your satchel is still with you.", true);
         EnterRoom(Level.rooms[0].id);
     }
 
@@ -682,11 +696,30 @@ public class GameController : MonoBehaviour
 
     float lastWakeMessage = -100f;
 
+    // The first time each new kind of enemy appears: a warning and a hint.
+    static readonly System.Collections.Generic.Dictionary<EnemyKind, string[]> FirstMeeting = new System.Collections.Generic.Dictionary<EnemyKind, string[]>
+    {
+        { EnemyKind.Cobra, new[] { "The cobra coils low and spits venom before you can strike.", "Tip: a spear pierces it from beyond the reach of its fangs." } },
+        { EnemyKind.Bat, new[] { "The tomb bat shrieks and dives through the torchlight.", "Tip: a bow or the pistol brings it down while it flies." } },
+        { EnemyKind.Scorpion, new[] { "The giant scorpion raises its stinging tail behind hard armour.", "Tip: a war axe splits its armoured hide." } },
+        { EnemyKind.Wraith, new[] { "A sand wraith! It fades away, and bullets pass straight through it.", "Tip: fire burns it as it reappears. Throw a fire flask." } },
+        { EnemyKind.Priest, new[] { "A fire priest hurls burning orbs from the dark.", "Tip: close in and strike with your khopesh." } },
+    };
+    readonly System.Collections.Generic.HashSet<EnemyKind> met = new System.Collections.Generic.HashSet<EnemyKind>();
+
     public void OnMummyWakes(Mummy mummy)
     {
+        if (FirstMeeting.TryGetValue(mummy.kind, out string[] lines) && met.Add(mummy.kind))
+        {
+            Banner(Mummy.NameOf(mummy.kind));
+            Say(lines[0], true);
+            Say(lines[1]);
+            return;
+        }
         if (Time.time - lastWakeMessage < 8f) return; // Avoid repeating the warning.
         lastWakeMessage = Time.time;
-        Say(mummy.kind == EnemyKind.Skeleton ? "A skeleton rattles toward you!" : mummy.kind == EnemyKind.Scarab ? "Scarabs skitter toward you!" : "A Mummy lurches toward you!", true);
+        Say(mummy.kind == EnemyKind.Skeleton ? "A skeleton rattles toward you!" : mummy.kind == EnemyKind.Scarab ? "Scarabs skitter toward you!"
+            : mummy.kind == EnemyKind.Mummy ? "A Mummy lurches toward you!" : "The " + mummy.DisplayName.ToLowerInvariant() + " comes for you!", true);
     }
 
     public void OnMummyDefeated(Mummy mummy)
@@ -707,6 +740,17 @@ public class GameController : MonoBehaviour
                 break;
             case EnemyKind.Scarab:
                 State.score += 3;
+                break;
+            case EnemyKind.Bat:
+                State.score += 8;
+                break;
+            case EnemyKind.Cobra:
+            case EnemyKind.Scorpion:
+            case EnemyKind.Wraith:
+            case EnemyKind.Priest:
+                State.score += mummy.kind == EnemyKind.Scorpion ? 35 : 20;
+                Say("The " + mummy.DisplayName.ToLowerInvariant() + " is defeated.", true);
+                if (Random.value < 0.3f) WorldBuilder.PlaceItemAt(Random.value < 0.5f ? "healing potion" : "arrows", mummy.transform.position, View.root);
                 break;
             case EnemyKind.Skeleton:
                 State.score += 12;
@@ -744,7 +788,7 @@ public class GameController : MonoBehaviour
     {
         if (Paused || DeathTimer > 0f || State == null || State.health >= State.maxHealth) return;
         if (Time.time - lastHurt < 8f) return;
-        State.health = Mathf.Min(State.maxHealth, State.health + NaturalHealing * Time.deltaTime);
+        State.health = Mathf.Min(State.maxHealth, State.health + NaturalHealing * Difficulty.Healing * Time.deltaTime);
     }
 
     // ----- Weapons, supplies and combat feedback -----
@@ -830,6 +874,22 @@ public class GameController : MonoBehaviour
     }
 
     // A tiny pause on a solid hit makes blows feel weighty.
+    public void SlowMotion(float seconds) => slowUntil = Mathf.Max(slowUntil, Time.unscaledTime + seconds);
+
+    public void Banner(string text)
+    {
+        BannerText = text;
+        BannerTime = Time.unscaledTime;
+    }
+
+    // A blow landed: count the combo, which adds to the score from the third hit on.
+    public void ComboHit()
+    {
+        Combo = Time.time - lastComboHit < 3f ? Combo + 1 : 1;
+        lastComboHit = Time.time;
+        if (Combo >= 3) State.score += Combo;
+    }
+
     public void HitStop(float seconds) => hitStopUntil = Mathf.Max(hitStopUntil, Time.unscaledTime + seconds);
 
     public void Shake(float amount) { if (Player != null) Player.Shake(amount); }

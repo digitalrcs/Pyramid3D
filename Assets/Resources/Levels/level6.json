@@ -26,7 +26,10 @@
         "arrows",
         "fire flasks",
         "healing potion"
-      ]
+      ],
+      "offsetX": 0,
+      "offsetZ": 0,
+      "floor": 0
     },
     {
       "id": "hub",
@@ -41,7 +44,10 @@
       "lit": false,
       "items": [
         "healing potion"
-      ]
+      ],
+      "offsetX": 0,
+      "offsetZ": 4,
+      "floor": 0
     },
     {
       "id": "west",
@@ -56,14 +62,17 @@
       "lit": false,
       "items": [
         "copper rod"
-      ]
+      ],
+      "offsetX": -4,
+      "offsetZ": 4,
+      "floor": 0
     },
     {
       "id": "west-shrine",
       "name": "Feather shrine",
       "description": "A crystal globe hangs over an offering stand. The globe opens at your touch.",
       "art": "room54",
-      "gridX": -1,
+      "gridX": -2,
       "gridZ": 2,
       "width": 10,
       "depth": 10,
@@ -71,7 +80,10 @@
       "lit": false,
       "items": [
         "feather of maat"
-      ]
+      ],
+      "offsetX": -4,
+      "offsetZ": -2,
+      "floor": -2.4
     },
     {
       "id": "east",
@@ -79,21 +91,24 @@
       "description": "The ankh mechanism is missing a straight conductor.",
       "art": "room55",
       "gridX": 1,
-      "gridZ": 1,
+      "gridZ": 0,
       "width": 12,
       "depth": 12,
       "height": 7,
       "lit": false,
       "items": [
         "stone cube"
-      ]
+      ],
+      "offsetX": 6,
+      "offsetZ": 12,
+      "floor": 2.4
     },
     {
       "id": "east-shrine",
       "name": "Chamber of ages",
       "description": "Time feels still. An ankh-shaped offering recess hangs above a timeless altar.",
       "art": "room56",
-      "gridX": 1,
+      "gridX": 2,
       "gridZ": 2,
       "width": 10,
       "depth": 10,
@@ -101,7 +116,10 @@
       "lit": false,
       "items": [
         "ankh of ages"
-      ]
+      ],
+      "offsetX": -12,
+      "offsetZ": -6,
+      "floor": 2.4
     },
     {
       "id": "gallery",
@@ -109,12 +127,15 @@
       "description": "A solar iris points west into darkness. An engraving commands: 'Return the eye to the place of sunrise.'",
       "art": "room57",
       "gridX": 0,
-      "gridZ": 3,
+      "gridZ": 2,
       "width": 14,
       "depth": 12,
       "height": 8,
       "lit": false,
-      "items": []
+      "items": [],
+      "offsetX": 0,
+      "offsetZ": 12,
+      "floor": 0
     },
     {
       "id": "study",
@@ -122,12 +143,15 @@
       "description": "Five gods belong in five niches, numbered 1 to 5 from left to right. The five tablets describe a single possible order. SET <GOD> <NUMBER> at the throne, then INVOKE. The final riddle is: 'I have neither beginning nor end; time is only my shadow.'",
       "art": "room58",
       "gridX": -1,
-      "gridZ": 3,
+      "gridZ": 2,
       "width": 10,
       "depth": 10,
       "height": 6,
       "lit": false,
-      "items": []
+      "items": [],
+      "offsetX": -4,
+      "offsetZ": 12,
+      "floor": 0
     },
     {
       "id": "north-shrine",
@@ -135,14 +159,17 @@
       "description": "The sun's offering pedestal is warm even here beneath the mountain.",
       "art": "room59",
       "gridX": 1,
-      "gridZ": 3,
+      "gridZ": 4,
       "width": 10,
       "depth": 10,
       "height": 7,
       "lit": false,
       "items": [
         "solar heart"
-      ]
+      ],
+      "offsetX": 8,
+      "offsetZ": -8,
+      "floor": 0
     },
     {
       "id": "gate",
@@ -155,39 +182,48 @@
       "depth": 12,
       "height": 9,
       "lit": false,
-      "items": []
+      "items": [],
+      "offsetX": 0,
+      "offsetZ": -6,
+      "floor": 2.4
     }
   ],
   "exits": [
     {
       "from": "camp",
       "direction": "north",
-      "to": "hub"
+      "to": "hub",
+      "toSide": "south"
     },
     {
       "from": "hub",
       "direction": "west",
-      "to": "west"
+      "to": "west",
+      "toSide": "east"
     },
     {
       "from": "hub",
       "direction": "east",
-      "to": "east"
+      "to": "east",
+      "toSide": "west"
     },
     {
       "from": "hub",
       "direction": "north",
-      "to": "gallery"
+      "to": "gallery",
+      "toSide": "south"
     },
     {
       "from": "gallery",
       "direction": "west",
-      "to": "study"
+      "to": "study",
+      "toSide": "east"
     },
     {
       "from": "gallery",
       "direction": "north",
-      "to": "gate"
+      "to": "gate",
+      "toSide": "south"
     },
     {
       "from": "west",
@@ -196,7 +232,8 @@
       "requiresFlag": "west-open",
       "block": "door",
       "blockedText": "The feather shrine is sealed. The scales want stone.",
-      "bridge": "plank"
+      "bridge": "plank",
+      "toSide": "south"
     },
     {
       "from": "east",
@@ -205,16 +242,18 @@
       "requiresFlag": "east-open",
       "block": "door",
       "blockedText": "The chamber of ages is sealed. The ankh mechanism lacks a conductor.",
-      "bridge": "plank"
+      "bridge": "plank",
+      "toSide": "south"
     },
     {
       "from": "gallery",
-      "direction": "east",
+      "direction": "north",
       "to": "north-shrine",
       "requiresFlag": "north-open",
       "block": "door",
       "blockedText": "The solar passage is dark. The iris faces the wrong way.",
-      "bridge": "plank"
+      "bridge": "plank",
+      "toSide": "south"
     }
   ],
   "hotspots": [
@@ -360,23 +399,7 @@
     },
     {
       "kind": "mummy",
-      "room": "east"
-    },
-    {
-      "kind": "mummy",
       "room": "east-shrine"
-    },
-    {
-      "kind": "mummy",
-      "room": "gallery"
-    },
-    {
-      "kind": "mummy",
-      "room": "gallery"
-    },
-    {
-      "kind": "mummy",
-      "room": "north-shrine"
     },
     {
       "kind": "mummy",
@@ -453,6 +476,26 @@
     {
       "kind": "boss",
       "room": "gate"
+    },
+    {
+      "kind": "priest",
+      "room": "gallery"
+    },
+    {
+      "kind": "priest",
+      "room": "east"
+    },
+    {
+      "kind": "wraith",
+      "room": "north-shrine"
+    },
+    {
+      "kind": "scorpion",
+      "room": "hub"
+    },
+    {
+      "kind": "bats",
+      "room": "west-shrine"
     }
   ],
   "readables": [],

@@ -103,7 +103,7 @@ public static class Props
         Part(PrimitiveType.Cylinder, "Post", t, new Vector3(0, 0.6f, 0), new Vector3(0.12f, 0.6f, 0.12f), Art.Bronze());
         Part(PrimitiveType.Cylinder, "Foot", t, new Vector3(0, 0.08f, 0), new Vector3(0.7f, 0.08f, 0.7f), Art.Basalt());
         Part(PrimitiveType.Cylinder, "Tarnish", t, new Vector3(0, 1.6f, 0), new Vector3(1.1f, 0.04f, 1.3f), Art.Named("iron"), new Vector3(90, 0, 0));
-        GameObject shine = Part(PrimitiveType.Cylinder, "Polished", t, new Vector3(0, 1.6f, 0.03f), new Vector3(1.05f, 0.02f, 1.25f), Art.Glow(new Color(0.85f, 0.9f, 1f), 1.2f), new Vector3(90, 0, 0));
+        GameObject shine = Part(PrimitiveType.Cylinder, "Polished", t, new Vector3(0, 1.6f, 0.03f), new Vector3(1.05f, 0.02f, 1.25f), Art.Plain("mirror", new Color(0.92f, 0.94f, 0.97f), 1f, 0.98f), new Vector3(90, 0, 0));   // A true mirror with ray-traced reflections.
         WorldBuilder.Hide(shine, polishedFlag);
         GameObject glow = Shapes.Root("Moonlight", t, new Vector3(0, 1.6f, 0.6f));
         WorldBuilder.AddGlow(glow.transform, new Color(0.7f, 0.8f, 1f), 8f);

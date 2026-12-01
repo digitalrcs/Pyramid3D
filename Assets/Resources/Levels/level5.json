@@ -25,7 +25,10 @@
       "items": [
         "arrows",
         "healing potion"
-      ]
+      ],
+      "offsetX": 0,
+      "offsetZ": 0,
+      "floor": 0
     },
     {
       "id": "hub",
@@ -40,7 +43,10 @@
       "lit": false,
       "items": [
         "fire flasks"
-      ]
+      ],
+      "offsetX": 0,
+      "offsetZ": 4,
+      "floor": 0
     },
     {
       "id": "west",
@@ -48,29 +54,35 @@
       "description": "The scale is heavy with a stone heart. Its empty pan is carved with a feather.",
       "art": "room43",
       "gridX": -1,
-      "gridZ": 1,
+      "gridZ": 2,
       "width": 12,
       "depth": 12,
       "height": 7,
       "lit": false,
       "items": [
         "bronze mirror"
-      ]
+      ],
+      "offsetX": -4,
+      "offsetZ": -6,
+      "floor": 2.4
     },
     {
       "id": "west-shrine",
       "name": "Jade sanctuary",
       "description": "The balanced scales have opened a sanctuary with a heart-shaped offering niche.",
       "art": "room44",
-      "gridX": -1,
-      "gridZ": 2,
+      "gridX": -2,
+      "gridZ": 3,
       "width": 10,
       "depth": 10,
       "height": 6,
       "lit": false,
       "items": [
         "jade heart"
-      ]
+      ],
+      "offsetX": 12,
+      "offsetZ": 6,
+      "floor": 2.4
     },
     {
       "id": "east",
@@ -85,22 +97,28 @@
       "lit": false,
       "items": [
         "feather"
-      ]
+      ],
+      "offsetX": 4,
+      "offsetZ": 4,
+      "floor": 0
     },
     {
       "id": "east-shrine",
       "name": "Royal crypt",
       "description": "The crypt bears no king's name. Its offering plinth belongs to whoever reaches this place.",
       "art": "room46",
-      "gridX": 1,
-      "gridZ": 2,
+      "gridX": 2,
+      "gridZ": 3,
       "width": 10,
       "depth": 10,
       "height": 6,
       "lit": false,
       "items": [
         "royal seal"
-      ]
+      ],
+      "offsetX": -12,
+      "offsetZ": -12,
+      "floor": 0
     },
     {
       "id": "gallery",
@@ -108,12 +126,15 @@
       "description": "A stone serpent blocks the east. Its eyes shine in your lamplight. The wall says: 'Let the watcher behold itself.'",
       "art": "room47",
       "gridX": 0,
-      "gridZ": 3,
+      "gridZ": 2,
       "width": 14,
       "depth": 12,
       "height": 8,
       "lit": false,
-      "items": []
+      "items": [],
+      "offsetX": 0,
+      "offsetZ": 12,
+      "floor": 0
     },
     {
       "id": "study",
@@ -121,29 +142,35 @@
       "description": "A riddle asks: 'A lie may hide me, yet cannot change me. I remain when witnesses disagree.' READ TABLET for the last divine relation.",
       "art": "room48",
       "gridX": -1,
-      "gridZ": 3,
+      "gridZ": 4,
       "width": 10,
       "depth": 10,
       "height": 6,
       "lit": false,
       "items": [
         "healing potion"
-      ]
+      ],
+      "offsetX": -2,
+      "offsetZ": 0,
+      "floor": 0
     },
     {
       "id": "north-shrine",
       "name": "Crown shrine",
       "description": "The serpent has turned inward. A crown-shaped offering plinth stands beyond its coils.",
       "art": "room49",
-      "gridX": 1,
-      "gridZ": 3,
+      "gridX": 2,
+      "gridZ": 4,
       "width": 10,
       "depth": 10,
       "height": 7,
       "lit": false,
       "items": [
         "serpent crown"
-      ]
+      ],
+      "offsetX": -12,
+      "offsetZ": -8,
+      "floor": 0
     },
     {
       "id": "gate",
@@ -156,39 +183,48 @@
       "depth": 12,
       "height": 9,
       "lit": false,
-      "items": []
+      "items": [],
+      "offsetX": -4,
+      "offsetZ": -4,
+      "floor": 0
     }
   ],
   "exits": [
     {
       "from": "camp",
       "direction": "north",
-      "to": "hub"
+      "to": "hub",
+      "toSide": "south"
     },
     {
       "from": "hub",
       "direction": "west",
-      "to": "west"
+      "to": "west",
+      "toSide": "south"
     },
     {
       "from": "hub",
       "direction": "east",
-      "to": "east"
+      "to": "east",
+      "toSide": "west"
     },
     {
       "from": "hub",
       "direction": "north",
-      "to": "gallery"
+      "to": "gallery",
+      "toSide": "south"
     },
     {
       "from": "gallery",
       "direction": "west",
-      "to": "study"
+      "to": "study",
+      "toSide": "south"
     },
     {
       "from": "gallery",
       "direction": "north",
-      "to": "gate"
+      "to": "gate",
+      "toSide": "south"
     },
     {
       "from": "west",
@@ -197,7 +233,8 @@
       "requiresFlag": "west-open",
       "block": "door",
       "blockedText": "The jade sanctuary is sealed. The scales must balance first.",
-      "bridge": "plank"
+      "bridge": "plank",
+      "toSide": "south"
     },
     {
       "from": "east",
@@ -206,7 +243,8 @@
       "requiresFlag": "east-open",
       "block": "door",
       "blockedText": "A stone veil hangs over the crypt. Above it is written NEMA.",
-      "bridge": "plank"
+      "bridge": "plank",
+      "toSide": "south"
     },
     {
       "from": "gallery",
@@ -215,7 +253,8 @@
       "requiresFlag": "north-open",
       "block": "guard",
       "blockedText": "A stone serpent blocks the way east. Let the watcher behold itself.",
-      "bridge": "plank"
+      "bridge": "plank",
+      "toSide": "west"
     }
   ],
   "hotspots": [
@@ -340,23 +379,7 @@
   "spawns": [
     {
       "kind": "mummy",
-      "room": "west"
-    },
-    {
-      "kind": "mummy",
       "room": "west-shrine"
-    },
-    {
-      "kind": "mummy",
-      "room": "east-shrine"
-    },
-    {
-      "kind": "mummy",
-      "room": "gallery"
-    },
-    {
-      "kind": "mummy",
-      "room": "gallery"
     },
     {
       "kind": "mummy",
@@ -425,6 +448,22 @@
     {
       "kind": "boss",
       "room": "gate"
+    },
+    {
+      "kind": "wraith",
+      "room": "west"
+    },
+    {
+      "kind": "wraith",
+      "room": "gallery"
+    },
+    {
+      "kind": "scorpion",
+      "room": "east-shrine"
+    },
+    {
+      "kind": "bats",
+      "room": "study"
     }
   ],
   "readables": [],

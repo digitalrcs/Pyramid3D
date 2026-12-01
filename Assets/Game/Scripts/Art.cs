@@ -29,7 +29,7 @@ public static class Art
     public static Material Ceiling(Vector2 tiling) => Textured("ceiling", CeilingTexture, tiling, 0.1f);
     public static Material Bandage() => Textured("bandage", BandageTexture, new Vector2(2, 2), 0.05f, "linen");
 
-    public static Material Gold() => Plain("gold", new Color(0.95f, 0.72f, 0.25f), 1f, 0.7f);
+    public static Material Gold() => Plain("gold", new Color(0.95f, 0.72f, 0.25f), 1f, 0.8f);
     public static Material Bronze() => Plain("bronze", new Color(0.62f, 0.38f, 0.18f), 1f, 0.55f);
     public static Material Stone() => Plain("stone", new Color(0.45f, 0.40f, 0.34f), 0f, 0.2f);
     public static Material DarkStone() => Plain("darkstone", new Color(0.16f, 0.14f, 0.13f), 0f, 0.35f);
@@ -210,7 +210,7 @@ public static class Art
         material.SetColor("_EmissiveColorLDR", colour);
     }
 
-    static Material Plain(string key, Color color, float metallic, float smoothness)
+    public static Material Plain(string key, Color color, float metallic, float smoothness)
     {
         if (cache.TryGetValue(key, out Material found)) return found;
         Material material = NewMaterial();

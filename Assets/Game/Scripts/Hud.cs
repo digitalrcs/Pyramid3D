@@ -71,10 +71,16 @@ public class Hud : MonoBehaviour
         MakeStyles();
         GameState state = game.State;
 
+        DrawEnemyBars();
+        DrawPopups();
         DrawStatus(state);
         DrawInventory(state);
         DrawMessages();
         DrawCrosshair();
+        DrawBanner();
+        if (game.Combo >= 3)
+            Outlined(new Rect(Screen.width / 2f - 200 * scale, Screen.height * 0.62f, 400 * scale, 40 * scale), "<color=#E0B04A><b>Combo x" + game.Combo + "</b></color>",
+                new GUIStyle(center) { fontSize = Mathf.RoundToInt(26 * scale) });
 
         // Under water: a blue-green tint and a breath bar.
         if (game.Player != null && game.Player.HeadUnderwater)
@@ -198,6 +204,64 @@ public class Hud : MonoBehaviour
         }
     }
 
+    bool choosingDifficulty;
+
+    // A large title in the middle of the screen for an important find.
+    void DrawBanner()
+    {
+        float age = Time.unscaledTime - game.BannerTime;
+        if (age > 3.2f || string.IsNullOrEmpty(game.BannerText)) return;
+        float alpha = age < 0.3f ? age / 0.3f : age > 2.5f ? 1f - (age - 2.5f) / 0.7f : 1f;
+        float grow = 1f + 0.08f * Mathf.Clamp01(1f - age * 2f);
+        Color gold = new Color(0.88f, 0.69f, 0.29f, alpha);
+        GUIStyle style = new GUIStyle(center) { fontSize = Mathf.RoundToInt(46 * scale * grow) };
+        style.normal.textColor = gold;
+        Rect band = new Rect(0, Screen.height * 0.24f, Screen.width, 90 * scale);
+        Fill(new Rect(Screen.width * 0.25f, band.y + 8 * scale, Screen.width * 0.5f, band.height - 16 * scale), new Color(0, 0, 0, 0.45f * alpha));
+        Fill(new Rect(Screen.width * 0.3f, band.y + 6 * scale, Screen.width * 0.4f, 2), gold);
+        Fill(new Rect(Screen.width * 0.3f, band.yMax - 8 * scale, Screen.width * 0.4f, 2), gold);
+        Outlined(band, "<b>" + game.BannerText.ToUpperInvariant() + "</b>", style);
+    }
+
+    // Health bars over wounded or hunting enemies nearby.
+    void DrawEnemyBars()
+    {
+        Camera view = Camera.main;
+        if (view == null || game.Player == null) return;
+        foreach (Mummy enemy in Mummy.All)
+        {
+            if (enemy == null || enemy.IsDead || (!enemy.IsHunting && enemy.health >= enemy.maxHealth)) continue;
+            Vector3 top = enemy.transform.position + Vector3.up * (enemy.Flying ? 2.2f : enemy.Height + 0.35f);
+            if (Vector3.Distance(top, view.transform.position) > 22f) continue;
+            Vector3 screen = view.WorldToScreenPoint(top);
+            if (screen.z < 0.5f) continue;
+            if (Physics.Linecast(view.transform.position, top, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore) && hit.collider.GetComponentInParent<Mummy>() != enemy) continue;
+            float width = (enemy.IsBoss ? 160f : 70f) * scale, height = 7f * scale;
+            Rect bar = new Rect(screen.x - width / 2f, Screen.height - screen.y - height, width, height);
+            float share = Mathf.Clamp01(enemy.health / enemy.maxHealth);
+            Fill(new Rect(bar.x - 1, bar.y - 1, bar.width + 2, bar.height + 2), new Color(0, 0, 0, 0.75f));
+            Fill(new Rect(bar.x, bar.y, bar.width * share, bar.height), Color.Lerp(new Color(0.85f, 0.15f, 0.1f), new Color(0.9f, 0.75f, 0.2f), share));
+        }
+    }
+
+    // Damage numbers rise and fade over the enemy that was hit.
+    void DrawPopups()
+    {
+        Camera view = Camera.main;
+        if (view == null) return;
+        for (int i = Popups.Active.Count - 1; i >= 0; i--)
+        {
+            Popups.Popup popup = Popups.Active[i];
+            float age = Time.time - popup.time;
+            if (age > 1.1f) { Popups.Active.RemoveAt(i); continue; }
+            Vector3 screen = view.WorldToScreenPoint(popup.position + Vector3.up * age * 0.8f);
+            if (screen.z < 0.3f) continue;
+            GUIStyle style = new GUIStyle(center) { fontSize = Mathf.RoundToInt(22 * scale) };
+            style.normal.textColor = new Color(popup.colour.r, popup.colour.g, popup.colour.b, 1f - age / 1.1f);
+            Outlined(new Rect(screen.x - 120 * scale, Screen.height - screen.y - 16 * scale, 240 * scale, 32 * scale), "<b>" + popup.text + "</b>", style);
+        }
+    }
+
     void DrawMessages()
     {
         float y = Screen.height - 150 * scale;
@@ -316,6 +380,21 @@ public class Hud : MonoBehaviour
             Vector2 c = toMap(place.center);
             Fill(new Rect(c.x - place.size.x * unit / 2f, c.y - place.size.z * unit / 2f, place.size.x * unit, place.size.z * unit), secret);
         }
+        // Passages, as faint squares.
+        Color passage = new Color(0.6f, 0.5f, 0.35f, 0.35f);
+        foreach (Route route in Layout.Routes)
+        {
+            foreach (var cell in route.floor.Keys)
+            {
+                Vector2 p = toMap(new Vector3(cell.x + 0.5f, 0, cell.y + 0.5f));
+                Fill(new Rect(p.x - unit / 2f, p.y - unit / 2f, unit + 0.5f, unit + 0.5f), passage);
+            }
+            if (route.straight)
+            {
+                Vector2 a = toMap(route.straightStart), b = toMap(route.straightEnd);
+                Fill(new Rect(Mathf.Min(a.x, b.x) - unit * 1.5f, Mathf.Min(a.y, b.y) - unit * 1.5f, Mathf.Abs(a.x - b.x) + unit * 3f, Mathf.Abs(a.y - b.y) + unit * 3f), passage);
+            }
+        }
         foreach (Interactable thing in FindObjectsByType<Interactable>())
         {
             if (thing.kind != InteractKind.Item && thing.kind != InteractKind.Ankh) continue;
@@ -428,12 +507,30 @@ public class Hud : MonoBehaviour
             if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Continue the expedition", button)) { game.TitleOpen = false; game.ContinueGame(); }
             by += 66 * scale;
         }
-        if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), SaveGame.Exists ? "New expedition" : "Begin the expedition", button))
+        if (choosingDifficulty)
         {
-            game.TitleOpen = false;
-            game.NewGame();
-            IntroFilm.Play(game.gameObject, null);    // The opening film; any key skips it.
+            // Pick how hard the expedition is, then the opening film plays.
+            by = y + 130 * scale;
+            float wide = 560 * scale;
+            for (int i = 0; i < 3; i++)
+            {
+                Rect row = new Rect(Screen.width / 2f - wide / 2f, by, wide, 70 * scale);
+                if (GUI.Button(row, "", button))
+                {
+                    choosingDifficulty = false;
+                    game.TitleOpen = false;
+                    game.NewGame(i);
+                    IntroFilm.Play(game.gameObject, null);    // The opening film; any key skips it.
+                }
+                Outlined(new Rect(row.x + 20 * scale, row.y + 6 * scale, row.width - 40 * scale, 30 * scale), "<b>" + Difficulty.Names[i] + "</b>", text);
+                Outlined(new Rect(row.x + 20 * scale, row.y + 36 * scale, row.width - 40 * scale, 30 * scale), Difficulty.Descriptions[i], small);
+                by += 80 * scale;
+            }
+            if (GUI.Button(new Rect(bx, by + 10 * scale, 320 * scale, 50 * scale), "Back", button)) choosingDifficulty = false;
+            return;
         }
+        if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), SaveGame.Exists ? "New expedition" : "Begin the expedition", button))
+            choosingDifficulty = true;
         by += 66 * scale;
         if (DrawUpdateButton(new Rect(bx, by, 320 * scale, 56 * scale))) by += 66 * scale;
         if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Quit", button)) game.QuitGame();

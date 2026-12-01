@@ -22,7 +22,10 @@
       "depth": 12,
       "height": 7,
       "lit": false,
-      "items": []
+      "items": [],
+      "offsetX": 0,
+      "offsetZ": 0,
+      "floor": 0
     },
     {
       "id": "hub",
@@ -37,7 +40,10 @@
       "lit": false,
       "items": [
         "spear"
-      ]
+      ],
+      "offsetX": 0,
+      "offsetZ": 4,
+      "floor": 0
     },
     {
       "id": "west",
@@ -52,14 +58,17 @@
       "lit": false,
       "items": [
         "iron weight"
-      ]
+      ],
+      "offsetX": -4,
+      "offsetZ": -8,
+      "floor": -2.4
     },
     {
       "id": "west-shrine",
       "name": "Flooded stacks",
       "description": "The water has drained from the stacks. A high shelf sits above the mud line.",
       "art": "room14",
-      "gridX": -1,
+      "gridX": -2,
       "gridZ": 2,
       "width": 10,
       "depth": 10,
@@ -67,7 +76,10 @@
       "lit": false,
       "items": [
         "lapis tablet"
-      ]
+      ],
+      "offsetX": 6,
+      "offsetZ": -2,
+      "floor": -2.4
     },
     {
       "id": "east",
@@ -75,14 +87,17 @@
       "description": "A gate hangs from unbalanced scales. One pan bears a mark shaped like an iron weight. A stone bench stands beside the scales.",
       "art": "room15",
       "gridX": 1,
-      "gridZ": 1,
+      "gridZ": 2,
       "width": 12,
       "depth": 12,
       "height": 7,
       "lit": false,
       "items": [
         "oil flask"
-      ]
+      ],
+      "offsetX": 8,
+      "offsetZ": 0,
+      "floor": 0
     },
     {
       "id": "east-shrine",
@@ -90,14 +105,17 @@
       "description": "Balancing stones surround an offering plinth carved with reeds.",
       "art": "room16",
       "gridX": 1,
-      "gridZ": 2,
+      "gridZ": 4,
       "width": 10,
       "depth": 10,
       "height": 6,
       "lit": false,
       "items": [
         "bronze heron"
-      ]
+      ],
+      "offsetX": 12,
+      "offsetZ": -12,
+      "floor": 2.4
     },
     {
       "id": "gallery",
@@ -110,7 +128,10 @@
       "depth": 12,
       "height": 8,
       "lit": false,
-      "items": []
+      "items": [],
+      "offsetX": 0,
+      "offsetZ": -12,
+      "floor": 0
     },
     {
       "id": "study",
@@ -126,7 +147,10 @@
       "items": [
         "cedar plank",
         "healing potion"
-      ]
+      ],
+      "offsetX": -4,
+      "offsetZ": -12,
+      "floor": 0
     },
     {
       "id": "north-shrine",
@@ -134,14 +158,17 @@
       "description": "The water here is still. Ripples reflect your lamplight across the grotto walls.",
       "art": "room19",
       "gridX": 1,
-      "gridZ": 3,
+      "gridZ": 5,
       "width": 10,
       "depth": 10,
       "height": 7,
       "lit": false,
       "items": [
         "crystal vessel"
-      ]
+      ],
+      "offsetX": -6,
+      "offsetZ": -12,
+      "floor": 0
     },
     {
       "id": "gate",
@@ -154,39 +181,48 @@
       "depth": 12,
       "height": 9,
       "lit": false,
-      "items": []
+      "items": [],
+      "offsetX": -2,
+      "offsetZ": -4,
+      "floor": 0
     }
   ],
   "exits": [
     {
       "from": "camp",
       "direction": "north",
-      "to": "hub"
+      "to": "hub",
+      "toSide": "south"
     },
     {
       "from": "hub",
       "direction": "west",
-      "to": "west"
-    },
-    {
-      "from": "hub",
-      "direction": "east",
-      "to": "east"
+      "to": "west",
+      "toSide": "east"
     },
     {
       "from": "hub",
       "direction": "north",
-      "to": "gallery"
+      "to": "east",
+      "toSide": "south"
+    },
+    {
+      "from": "hub",
+      "direction": "north",
+      "to": "gallery",
+      "toSide": "south"
     },
     {
       "from": "gallery",
       "direction": "west",
-      "to": "study"
+      "to": "study",
+      "toSide": "east"
     },
     {
       "from": "gallery",
       "direction": "north",
-      "to": "gate"
+      "to": "gate",
+      "toSide": "south"
     },
     {
       "from": "west",
@@ -195,7 +231,8 @@
       "requiresFlag": "west-open",
       "block": "door",
       "blockedText": "The flooded stacks are sealed. The sluice works control the water.",
-      "bridge": "plank"
+      "bridge": "plank",
+      "toSide": "south"
     },
     {
       "from": "east",
@@ -204,7 +241,8 @@
       "requiresFlag": "east-open",
       "block": "door",
       "blockedText": "A gate hangs from the unbalanced scales.",
-      "bridge": "plank"
+      "bridge": "plank",
+      "toSide": "south"
     },
     {
       "from": "gallery",
@@ -213,7 +251,8 @@
       "requiresFlag": "north-open",
       "block": "chasm",
       "blockedText": "The bridge is missing its central plank.",
-      "bridge": "plank"
+      "bridge": "plank",
+      "toSide": "south"
     }
   ],
   "hotspots": [
@@ -333,15 +372,7 @@
     },
     {
       "kind": "mummy",
-      "room": "west-shrine"
-    },
-    {
-      "kind": "mummy",
       "room": "east-shrine"
-    },
-    {
-      "kind": "mummy",
-      "room": "gallery"
     },
     {
       "kind": "mummy",
@@ -390,6 +421,14 @@
     {
       "kind": "boss",
       "room": "gate"
+    },
+    {
+      "kind": "cobras",
+      "room": "gallery"
+    },
+    {
+      "kind": "cobras",
+      "room": "west-shrine"
     }
   ],
   "readables": [

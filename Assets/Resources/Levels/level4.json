@@ -25,7 +25,10 @@
       "items": [
         "arrows",
         "healing potion"
-      ]
+      ],
+      "offsetX": 8,
+      "offsetZ": 0,
+      "floor": 0
     },
     {
       "id": "hub",
@@ -40,7 +43,10 @@
       "lit": false,
       "items": [
         "war axe"
-      ]
+      ],
+      "offsetX": 0,
+      "offsetZ": 4,
+      "floor": 0
     },
     {
       "id": "west",
@@ -55,14 +61,17 @@
       "lit": false,
       "items": [
         "reed flute"
-      ]
+      ],
+      "offsetX": -4,
+      "offsetZ": 4,
+      "floor": 0
     },
     {
       "id": "west-shrine",
       "name": "Mask vault",
       "description": "The final vibration has opened a mask-shaped offering niche.",
       "art": "room34",
-      "gridX": -1,
+      "gridX": -2,
       "gridZ": 2,
       "width": 10,
       "depth": 10,
@@ -70,7 +79,10 @@
       "lit": false,
       "items": [
         "amber mask"
-      ]
+      ],
+      "offsetX": -4,
+      "offsetZ": 4,
+      "floor": -2.4
     },
     {
       "id": "east",
@@ -78,14 +90,17 @@
       "description": "A reed-shaped recess fronts a sealed tomb. A velvet tray rests beside the recess. The inscription says: 'Only a reed may answer a reed.'",
       "art": "room35",
       "gridX": 1,
-      "gridZ": 1,
+      "gridZ": 2,
       "width": 12,
       "depth": 12,
       "height": 7,
       "lit": false,
       "items": [
         "tuning fork"
-      ]
+      ],
+      "offsetX": 4,
+      "offsetZ": -8,
+      "floor": 2.4
     },
     {
       "id": "east-shrine",
@@ -93,14 +108,17 @@
       "description": "A carved musician holds out his hands for an offering.",
       "art": "room36",
       "gridX": 1,
-      "gridZ": 2,
+      "gridZ": 3,
       "width": 10,
       "depth": 10,
       "height": 6,
       "lit": false,
       "items": [
         "golden reed"
-      ]
+      ],
+      "offsetX": 10,
+      "offsetZ": 2,
+      "floor": 2.4
     },
     {
       "id": "gallery",
@@ -108,12 +126,15 @@
       "description": "An invisible bridge hums faintly. A stone plate bears the outline of a tuning fork. A warning says to make the bridge sing before crossing.",
       "art": "room37",
       "gridX": 0,
-      "gridZ": 3,
+      "gridZ": 2,
       "width": 14,
       "depth": 12,
       "height": 8,
       "lit": false,
-      "items": []
+      "items": [],
+      "offsetX": 0,
+      "offsetZ": 12,
+      "floor": 0
     },
     {
       "id": "study",
@@ -121,7 +142,7 @@
       "description": "A riddle is carved into the desk: 'Say my name and you break me.' READ TABLET adds another divine relation.",
       "art": "room38",
       "gridX": -1,
-      "gridZ": 3,
+      "gridZ": 2,
       "width": 10,
       "depth": 10,
       "height": 6,
@@ -129,14 +150,17 @@
       "items": [
         "wooden mallet",
         "fire flasks"
-      ]
+      ],
+      "offsetX": -4,
+      "offsetZ": 12,
+      "floor": 0
     },
     {
       "id": "north-shrine",
       "name": "Pearl niche",
       "description": "The resonating bridge leads to a rounded offering niche. Its walls remember every sound.",
       "art": "room39",
-      "gridX": 1,
+      "gridX": 2,
       "gridZ": 3,
       "width": 10,
       "depth": 10,
@@ -144,7 +168,10 @@
       "lit": false,
       "items": [
         "echo pearl"
-      ]
+      ],
+      "offsetX": -2,
+      "offsetZ": -12,
+      "floor": 0
     },
     {
       "id": "gate",
@@ -157,39 +184,48 @@
       "depth": 12,
       "height": 9,
       "lit": false,
-      "items": []
+      "items": [],
+      "offsetX": 10,
+      "offsetZ": -6,
+      "floor": -2.4
     }
   ],
   "exits": [
     {
       "from": "camp",
       "direction": "north",
-      "to": "hub"
+      "to": "hub",
+      "toSide": "south"
     },
     {
       "from": "hub",
       "direction": "west",
-      "to": "west"
+      "to": "west",
+      "toSide": "east"
     },
     {
       "from": "hub",
       "direction": "east",
-      "to": "east"
+      "to": "east",
+      "toSide": "south"
     },
     {
       "from": "hub",
       "direction": "north",
-      "to": "gallery"
+      "to": "gallery",
+      "toSide": "south"
     },
     {
       "from": "gallery",
       "direction": "west",
-      "to": "study"
+      "to": "study",
+      "toSide": "east"
     },
     {
       "from": "gallery",
       "direction": "north",
-      "to": "gate"
+      "to": "gate",
+      "toSide": "west"
     },
     {
       "from": "west",
@@ -198,7 +234,8 @@
       "requiresFlag": "west-open",
       "block": "door",
       "blockedText": "The mask vault is sealed. The bell above must sound in the right order.",
-      "bridge": "light"
+      "bridge": "light",
+      "toSide": "south"
     },
     {
       "from": "east",
@@ -207,7 +244,8 @@
       "requiresFlag": "east-open",
       "block": "door",
       "blockedText": "The musician's tomb is sealed. Only a reed may answer a reed.",
-      "bridge": "light"
+      "bridge": "light",
+      "toSide": "south"
     },
     {
       "from": "gallery",
@@ -216,7 +254,8 @@
       "requiresFlag": "north-open",
       "block": "chasm",
       "blockedText": "Nothing but a faint hum spans the ravine. Make the bridge sing before crossing.",
-      "bridge": "light"
+      "bridge": "light",
+      "toSide": "west"
     }
   ],
   "hotspots": [
@@ -330,23 +369,7 @@
     },
     {
       "kind": "mummy",
-      "room": "east"
-    },
-    {
-      "kind": "mummy",
       "room": "east-shrine"
-    },
-    {
-      "kind": "mummy",
-      "room": "gallery"
-    },
-    {
-      "kind": "mummy",
-      "room": "gallery"
-    },
-    {
-      "kind": "mummy",
-      "room": "study"
     },
     {
       "kind": "mummy",
@@ -407,6 +430,22 @@
     {
       "kind": "boss",
       "room": "gate"
+    },
+    {
+      "kind": "scorpion",
+      "room": "east"
+    },
+    {
+      "kind": "scorpion",
+      "room": "study"
+    },
+    {
+      "kind": "bats",
+      "room": "gallery"
+    },
+    {
+      "kind": "cobras",
+      "room": "west"
     }
   ],
   "readables": [],

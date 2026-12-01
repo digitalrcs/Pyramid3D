@@ -51,10 +51,8 @@ public static class Underworld
 
     static Transform Frame(RoomData room, SecretPlan plan, Transform parent, float wallThickness, out Vector3 outward)
     {
-        outward = plan.side == "north" ? Vector3.forward : plan.side == "south" ? Vector3.back : plan.side == "east" ? Vector3.right : Vector3.left;
-        Vector3 along = new Vector3(Mathf.Abs(outward.z), 0, Mathf.Abs(outward.x));
-        float inner = plan.side == "north" || plan.side == "south" ? room.depth / 2f : room.width / 2f;
-        Vector3 origin = WorldBuilder.Center(room) + outward * (inner + wallThickness / 2f) + along * plan.offset;
+        outward = plan.outward;
+        Vector3 origin = plan.origin;
         Transform root = Shapes.Root(plan.kind == "dungeon" ? "Dungeon" : "Flooded grotto", parent, origin).transform;
         root.rotation = Quaternion.LookRotation(outward);
         return root;

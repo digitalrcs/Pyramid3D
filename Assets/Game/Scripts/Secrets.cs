@@ -17,6 +17,9 @@ public class SecretPlan
     public float offset;       // Metres along the wall from its centre.
     public bool idol;          // A golden idol chamber instead of a coin chamber.
     public string kind = "coins";   // coins, idol, dungeon (stairs down) or water (flooded grotto).
+    public bool inCorridor;    // Behind a passage wall instead of a room wall.
+    public Vector3 origin;     // Middle of the wall opening at floor height (in the wall's thickness).
+    public Vector3 outward;    // From the room or passage into the chamber.
 
     public bool Hidden => kind == "coins" || kind == "idol";
     public float Width => Hidden ? Secrets.OpeningWidth : Underworld.ArchWidth;
@@ -37,44 +40,59 @@ public static class Secrets
     public static List<SecretPlan> Plan(LevelData level, int seed)
     {
         Chambers.Clear();
-        HashSet<string> doors = new HashSet<string>();
-        foreach (ExitData exit in level.exits)
-        {
-            doors.Add(exit.from + ":" + exit.direction);
-            doors.Add(exit.to + ":" + Opposite(exit.direction));
-        }
         bool niches = false;
         foreach (HotspotData hotspot in level.hotspots) if (hotspot.kind == "niche") niches = true;
 
+        // Any wall without a doorway may hide something, if there is solid rock behind it.
         List<SecretPlan> candidates = new List<SecretPlan>();
         foreach (RoomData room in level.rooms)
-        {
-            string side = room.gridX < 0 ? "west" : room.gridX > 0 ? "east" : room.gridZ == 0 ? "south" : room.id == "gate" && !niches ? "north" : null;
-            if (side == null || doors.Contains(room.id + ":" + side)) continue;
-            candidates.Add(new SecretPlan { room = room.id, side = side });
-        }
+            foreach (string side in new[] { "north", "south", "east", "west" })
+            {
+                if (Layout.DoorsOn(room.id, side).Count > 0) continue;
+                if (room.id == "gate" && side == "north" && niches) continue;
+                if (room.lit) continue;
+                candidates.Add(new SecretPlan { room = room.id, side = side });
+            }
         System.Random random = new System.Random(seed + level.number * 131);
         for (int i = candidates.Count - 1; i > 0; i--) { int j = random.Next(i + 1); (candidates[i], candidates[j]) = (candidates[j], candidates[i]); }
 
         // First the open places (a dungeon on even levels, a flooded grotto on odd ones),
         // then the hidden coin chambers and the idol shrine.
+        // A coin chamber may already be hidden behind a passage wall (see Layout.cs).
+        List<SecretPlan> plan = new List<SecretPlan>(Layout.CorridorSecrets);
         List<string> kinds = new List<string>();
         kinds.Add(level.number % 2 == 0 ? "dungeon" : "water");
-        for (int i = 0; i < CoinRoomsPerLevel; i++) kinds.Add("coins");
+        for (int i = plan.Count; i < CoinRoomsPerLevel; i++) kinds.Add("coins");
         if (level.number <= IdolLevels) kinds.Add("idol");
 
-        List<SecretPlan> plan = new List<SecretPlan>();
-        for (int i = 0; i < candidates.Count && plan.Count < kinds.Count; i++)
-        {
-            SecretPlan secret = candidates[i];
-            RoomData room = LevelLoader.FindRoom(level, secret.room);
-            float wallLength = secret.side == "north" || secret.side == "south" ? room.width : room.depth;
-            secret.kind = kinds[plan.Count];
-            secret.idol = secret.kind == "idol";
-            // Open archways sit near the middle of the wall; hidden doors toward one end.
-            secret.offset = (random.Next(2) == 0 ? -1 : 1) * wallLength * (secret.Hidden ? 0.27f : 0.12f);
-            plan.Add(secret);
-        }
+        HashSet<string> used = new HashSet<string>();
+        foreach (string kind in kinds)
+            foreach (SecretPlan candidate in candidates)
+            {
+                if (used.Contains(candidate.room + ":" + candidate.side)) continue;
+                RoomData room = LevelLoader.FindRoom(level, candidate.room);
+                bool open = kind == "dungeon" || kind == "water";
+                if (open && Mathf.Abs(room.floor) > 0.01f) continue;     // Dungeons and grottos only below ground-level rooms.
+                Vector3 outward = Out(candidate.side);
+                Vector3 along = new Vector3(Mathf.Abs(outward.z), 0, Mathf.Abs(outward.x));
+                float inner = candidate.side == "north" || candidate.side == "south" ? room.depth / 2f : room.width / 2f;
+                float wallLength = candidate.side == "north" || candidate.side == "south" ? room.width : room.depth;
+                // Open archways sit near the middle of the wall; hidden doors toward one end.
+                float offset = (random.Next(2) == 0 ? -1 : 1) * wallLength * (open ? 0.12f : 0.27f);
+                Vector3 face = WorldBuilder.Center(room) + outward * (inner + 1f) + along * offset;
+                float reach = kind == "dungeon" ? 30f : kind == "water" ? 33f : Depth + 1.5f;
+                float half = kind == "dungeon" ? 9f : kind == "water" ? 6f : 3.5f;
+                Vector3 cornerA = face - along * half, cornerB = face + outward * reach + along * half;
+                if (!Layout.Free(cornerA, cornerB)) continue;
+                Layout.Reserve(cornerA, cornerB);
+                used.Add(candidate.room + ":" + candidate.side);
+                plan.Add(new SecretPlan
+                {
+                    room = candidate.room, side = candidate.side, offset = offset, kind = kind, idol = kind == "idol",
+                    origin = face - outward * 0.5f, outward = outward,
+                });
+                break;
+            }
         return plan;
     }
 
@@ -100,21 +118,20 @@ public static class Secrets
     // Builds the false wall in the room wall's gap, and the chamber behind it.
     public static void BuildChamber(RoomData room, SecretPlan secret, Transform parent, float wallThickness)
     {
-        Vector3 outward = Out(secret.side);
-        Vector3 along = new Vector3(Mathf.Abs(outward.z), 0, Mathf.Abs(outward.x));
-        float inner = secret.side == "north" || secret.side == "south" ? room.depth / 2f : room.width / 2f;
-        Vector3 wallMiddle = WorldBuilder.Center(room) + outward * (inner + wallThickness / 2f) + along * secret.offset;
-        Transform root = Shapes.Root("Hidden chamber", parent, wallMiddle).transform;
+        Vector3 outward = secret.outward;
+        Transform root = Shapes.Root("Hidden chamber", parent, secret.origin).transform;
         root.rotation = Quaternion.LookRotation(outward);    // Local +Z points into the chamber.
 
         // The false wall: the same carved stone, with a hairline crack as the only hint.
         GameObject slab = Shapes.Root("False wall", root, Vector3.zero);
         slab.transform.localRotation = Quaternion.identity;
-        Shapes.Part(PrimitiveType.Cube, "Stone", slab.transform, new Vector3(0, OpeningHeight / 2f, 0), new Vector3(OpeningWidth, OpeningHeight, wallThickness), Art.Carving("glyphs_wall", new Vector2(1, 1)), true);
-        Material crack = Art.Black();
-        Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(-OpeningWidth / 2f + 0.02f, OpeningHeight / 2f, -wallThickness / 2f - 0.005f), new Vector3(0.012f, OpeningHeight, 0.01f), crack);
-        Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(OpeningWidth / 2f - 0.02f, OpeningHeight / 2f, -wallThickness / 2f - 0.005f), new Vector3(0.012f, OpeningHeight, 0.01f), crack);
-        Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(0, OpeningHeight - 0.02f, -wallThickness / 2f - 0.005f), new Vector3(OpeningWidth, 0.012f, 0.01f), crack);
+        // The same stone as the wall around it, so it only gives itself away up close.
+        Material face = secret.inCorridor ? Art.Sandstone(new Vector2(2, 1)) : Art.Carving("glyphs_wall", new Vector2(OpeningWidth / 4.5f, OpeningHeight / 4.5f));
+        Shapes.Part(PrimitiveType.Cube, "Stone", slab.transform, new Vector3(0, OpeningHeight / 2f, 0), new Vector3(OpeningWidth, OpeningHeight, wallThickness), face, true);
+        Material crack = Art.Plain("crack", new Color(0.16f, 0.11f, 0.07f), 0f, 0.1f);
+        Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(-OpeningWidth / 2f + 0.02f, OpeningHeight / 2f, -wallThickness / 2f - 0.004f), new Vector3(0.006f, OpeningHeight, 0.006f), crack);
+        Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(OpeningWidth / 2f - 0.02f, OpeningHeight / 2f, -wallThickness / 2f - 0.004f), new Vector3(0.006f, OpeningHeight, 0.006f), crack);
+        Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(0, OpeningHeight - 0.02f, -wallThickness / 2f - 0.004f), new Vector3(OpeningWidth, 0.006f, 0.006f), crack);
         slab.AddComponent<HiddenWall>().idol = secret.idol;
 
         // The chamber: floor, ceiling and painted walls.
@@ -168,6 +185,22 @@ public class HiddenWall : MonoBehaviour
     public bool idol;
     bool opening;
     float sunk;
+    Renderer[] cracks;
+
+    // The hairline cracks only show within a few steps of the wall.
+    void LateUpdate()
+    {
+        if (cracks == null)
+        {
+            List<Renderer> found = new List<Renderer>();
+            foreach (Renderer part in GetComponentsInChildren<Renderer>()) if (part.name == "Crack") found.Add(part);
+            cracks = found.ToArray();
+        }
+        GameController game = GameController.Instance;
+        if (game == null || game.Player == null) return;
+        bool near = Vector3.Distance(game.Player.transform.position, transform.position) < 3.2f;
+        foreach (Renderer crack in cracks) if (crack != null && crack.enabled != near) crack.enabled = near;
+    }
 
     public void Open()
     {

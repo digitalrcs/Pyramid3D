@@ -7,7 +7,7 @@ using UnityEngine;
 
 public class Projectile : MonoBehaviour
 {
-    public enum Kind { Arrow, Flask, Dart }
+    public enum Kind { Arrow, Flask, Dart, Venom, Fireball }
 
     public Kind kind;
     public Vector3 velocity;
@@ -20,8 +20,15 @@ public class Projectile : MonoBehaviour
         GameObject root = new GameObject(kind.ToString());
         root.transform.position = position;
         root.transform.rotation = Quaternion.LookRotation(velocity);
-        string modelName = kind == Kind.Arrow ? "weapon_arrow" : kind == Kind.Flask ? "weapon_flask" : "weapon_arrow";
+        string modelName = kind == Kind.Arrow ? "weapon_arrow" : kind == Kind.Flask ? "weapon_flask" : kind == Kind.Dart ? "weapon_arrow" : "";
         GameObject model = Models.Spawn(modelName, root.transform, Vector3.zero, kind == Kind.Dart ? 0.6f : 1f);
+        if (kind == Kind.Venom || kind == Kind.Fireball)
+        {
+            // A glowing ball: green venom, or a burning orb of fire.
+            Color colour = kind == Kind.Venom ? new Color(0.45f, 1f, 0.3f) : new Color(1f, 0.45f, 0.1f);
+            model = Shapes.Part(PrimitiveType.Sphere, kind.ToString(), root.transform, Vector3.zero, Vector3.one * (kind == Kind.Venom ? 0.18f : 0.35f), Art.Glow(colour, 5f));
+            WorldBuilder.AddGlow(root.transform, colour, kind == Kind.Venom ? 3f : 6f);
+        }
         if (model != null)
         {
             // Arrows are modelled pointing forward; the flask tumbles.
@@ -49,7 +56,7 @@ public class Projectile : MonoBehaviour
         life -= Time.deltaTime;
         if (life <= 0f) { Destroy(gameObject); return; }
 
-        float gravity = kind == Kind.Flask ? 9.8f : kind == Kind.Arrow ? 2f : 0f;
+        float gravity = kind == Kind.Flask ? 9.8f : kind == Kind.Arrow ? 2f : kind == Kind.Venom ? 3f : 0f;
         velocity += Vector3.down * gravity * Time.deltaTime;
         Vector3 step = velocity * Time.deltaTime;
 
@@ -68,7 +75,7 @@ public class Projectile : MonoBehaviour
         Mummy enemy = hit.collider.GetComponentInParent<Mummy>();
         PlayerController player = hit.collider.GetComponentInParent<PlayerController>();
 
-        if (kind == Kind.Flask)
+        if (kind == Kind.Flask || kind == Kind.Fireball)
         {
             FireBurst.Explode(hit.point, damage, fromPlayer);
             Destroy(gameObject);
@@ -76,7 +83,7 @@ public class Projectile : MonoBehaviour
         }
         if (fromPlayer && enemy != null && !enemy.IsDead)
         {
-            enemy.TakeHit(damage, transform.position - velocity.normalized, false);
+            enemy.TakeHit(damage, transform.position - velocity.normalized, false, "bow");
             Sound.PlayAt("arrow_hit", hit.point, 0.9f);
         }
         else if (!fromPlayer && player != null)
@@ -118,7 +125,7 @@ public class FireBurst : MonoBehaviour
         foreach (Collider other in Physics.OverlapSphere(position, radius, ~0, QueryTriggerInteraction.Ignore))
         {
             Mummy enemy = other.GetComponentInParent<Mummy>();
-            if (enemy != null && !enemy.IsDead) enemy.TakeHit(damage, position, true);
+            if (enemy != null && !enemy.IsDead) enemy.TakeHit(damage, position, true, fromPlayer ? "flask" : null);
         }
         PlayerController player = GameController.Instance != null ? GameController.Instance.Player : null;
         if (player != null && Vector3.Distance(player.transform.position, position) < radius * 0.8f)

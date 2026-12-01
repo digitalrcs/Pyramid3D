@@ -117,6 +117,7 @@ public class PlayerController : MonoBehaviour
             if (weapon.id == "spear") { held.transform.localPosition = new Vector3(0, -0.6f, 0.1f); held.transform.localEulerAngles = new Vector3(75, -5, 0); }
             if (weapon.id == "bow") { held.transform.localPosition = new Vector3(-0.3f, 0.15f, 0.2f); held.transform.localEulerAngles = new Vector3(0, 0, -15); held.transform.localScale = Vector3.one * 0.7f; }
             if (weapon.id == "flask") held.transform.localScale = Vector3.one * 1.2f;
+            if (weapon.id == "pistol") { held.transform.localPosition = new Vector3(0, 0.08f, 0.05f); held.transform.localEulerAngles = Vector3.zero; held.transform.localScale = Vector3.one * 1.3f; }
             held.SetActive(false);
             player.weaponModels[weapon.id] = held;
         }
@@ -265,7 +266,7 @@ public class PlayerController : MonoBehaviour
         if (PotionPressed()) game.DrinkPotion();
         if (LampPressed()) game.ToggleLamp();
         RememberSafeSpot(game);
-        if (!DevConsole.Fly && transform.position.y < -4f && !Underworld.Below(transform.position + Vector3.up)) game.PlayerFell();
+        if (!DevConsole.Fly && transform.position.y < Layout.LowestFloor - 4f && !Underworld.Below(transform.position + Vector3.up)) game.PlayerFell();
     }
 
     // ----- Input -----
@@ -442,7 +443,7 @@ public class PlayerController : MonoBehaviour
         if (safeTimer > 0f || !body.isGrounded) return;
         safeTimer = 0.5f;
         if (Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.down, out RaycastHit ground, 1.5f, ~0, QueryTriggerInteraction.Ignore)
-            && ground.collider.GetComponentInParent<Trap>() == null && (transform.position.y > -0.5f || Underworld.Below(transform.position + Vector3.up)) && !Swimming)
+            && ground.collider.GetComponentInParent<Trap>() == null && (transform.position.y > Layout.LowestFloor - 0.5f || Underworld.Below(transform.position + Vector3.up)) && !Swimming)
             game.SafeSpot = transform.position;
     }
 
@@ -496,7 +497,7 @@ public class PlayerController : MonoBehaviour
     {
         int chosen = -1;
         if (Keys != null)
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 9; i++)
                 if (Keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) chosen = i;
         int step = 0;
         if (Pointer != null) { float wheel = Pointer.scroll.ReadValue().y; step = wheel > 0.1f ? -1 : wheel < -0.1f ? 1 : 0; }
@@ -527,6 +528,15 @@ public class PlayerController : MonoBehaviour
         WeaponInfo weapon = Weapons.Get(state.weapon);
 
         if (strikePending && Time.time >= strikeAt) { strikePending = false; Strike(state, weapon, heavySwing); }
+
+        if (weapon.id == "pistol")
+        {
+            // The explorer's service revolver: one shot per click, and it never runs dry.
+            bool pressed = AttackHeld() && !triggerDown;
+            triggerDown = AttackHeld();
+            if (pressed && attackCooldown <= 0f) FirePistol(weapon);
+            return;
+        }
 
         if (weapon.id == "bow")
         {
@@ -602,6 +612,8 @@ public class PlayerController : MonoBehaviour
         {
             HiddenWall wall = other.GetComponentInParent<HiddenWall>();
             if (wall != null && weapon.id != "fists") { wall.Open(); continue; }
+            Breakable jar = other.GetComponentInParent<Breakable>();
+            if (jar != null) { jar.Break(transform.position); hitSomething = true; continue; }
             Mummy enemy = other.GetComponentInParent<Mummy>();
             if (enemy != null && !enemy.IsDead && !targets.Contains(enemy)) targets.Add(enemy);
         }
@@ -609,7 +621,7 @@ public class PlayerController : MonoBehaviour
         int limit = heavy ? 2 : 1;
         for (int i = 0; i < targets.Count && i < limit; i++)
         {
-            targets[i].TakeHit(damage, transform.position, heavy || weapon.id == "axe");
+            targets[i].TakeHit(damage, transform.position, heavy || weapon.id == "axe", weapon.id);
             hitSomething = true;
         }
         if (hitSomething)
@@ -619,6 +631,30 @@ public class PlayerController : MonoBehaviour
             Shake(heavy ? 0.25f : 0.12f);
         }
         GameController.Instance.OnPlayerAttack(hitSomething, weapon.id != "fists");
+    }
+
+    bool triggerDown;
+
+    void FirePistol(WeaponInfo weapon)
+    {
+        attackCooldown = weapon.cooldown;
+        swingTimer = swingLength = 0.15f;
+        Sound.Play("pistol_shot", 0.9f, 0.06f);
+        Shake(0.06f);
+        AimFrom(out Vector3 from, out Vector3 direction);
+        GameObject flash = new GameObject("Muzzle flash");
+        flash.transform.position = from;
+        Atmosphere.PointLight(flash, new Color(1f, 0.75f, 0.4f), 8f, 25f, false);
+        Destroy(flash, 0.06f);
+        if (!Physics.Raycast(from, direction, out RaycastHit hit, 80f, ~0, QueryTriggerInteraction.Ignore)) return;
+        Mummy enemy = hit.collider.GetComponentInParent<Mummy>();
+        Breakable jar = hit.collider.GetComponentInParent<Breakable>();
+        if (enemy != null && !enemy.IsDead) enemy.TakeHit(weapon.damage, transform.position, false, "pistol");
+        else if (jar != null) jar.Break(transform.position);
+        else Sound.PlayAt("arrow_hit", hit.point, 0.5f, 0.2f);
+        // A small spark where the bullet strikes.
+        GameObject spark = Shapes.Part(PrimitiveType.Sphere, "Spark", null, hit.point, Vector3.one * 0.08f, Art.Glow(new Color(1f, 0.8f, 0.5f), 8f));
+        Destroy(spark, 0.08f);
     }
 
     void ShootArrow(GameState state, float draw)
@@ -637,6 +673,7 @@ public class PlayerController : MonoBehaviour
         GameController game = GameController.Instance;
         GameState state = game.State;
         if (DevConsole.God) return HitResult.Dodged;
+        damage *= Difficulty.EnemyDamage;
         if (invulnerable > 0f) return HitResult.Dodged;
         if (attacker != null && state.armorCharges > 0)
         {
@@ -703,6 +740,11 @@ public class PlayerController : MonoBehaviour
             weaponPivot.localEulerAngles = Blocking ? new Vector3(-10, -60, -70) : new Vector3(swing * 70f * power, -swing * 40f, -swing * 30f * power);
         }
         if (state.weapon == "bow") weaponPivot.localPosition = rest + new Vector3(-0.25f, 0.25f, -0.1f * BowDraw);
+        if (state.weapon == "pistol")
+        {
+            weaponPivot.localPosition = new Vector3(0.3f, -0.32f, 0.62f) + Vector3.back * swing * 0.06f;
+            weaponPivot.localEulerAngles = new Vector3(-swing * 18f, 0, 0);
+        }
     }
 
     void UpdateShake()

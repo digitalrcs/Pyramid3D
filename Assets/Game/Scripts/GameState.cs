@@ -21,7 +21,7 @@ public class GameState
     public Dictionary<string, int> hintsGiven = new Dictionary<string, int>();
     public string[] gods = { "RA", "ISIS", "THOTH", "ANUBIS", "OSIRIS" }; // Shuffled at the start of a new game.
     // Weapons and supplies (kept between levels, not in the satchel).
-    public List<string> weapons = new List<string> { "fists" };
+    public List<string> weapons = new List<string> { "fists", "pistol" };
     public string weapon = "fists";
     public int arrows, flasks, potions;
     public bool hasShield;
@@ -37,6 +37,7 @@ public class GameState
     public int peekLevel;         // Level whose full map the golden idol reveals once (0 = none).
     public bool peekUsed;      // Decides where tools are hidden; new for each expedition.
     public int mummiesDefeated;
+    public int difficulty = 1;    // 0 Explorer (easy), 1 Adventurer (normal), 2 Legend (hard).
     public int score;
 
     public const int SatchelSize = 8;  // Same limit as the text game.

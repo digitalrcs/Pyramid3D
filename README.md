@@ -22,26 +22,30 @@ Run `Builds/Windows/Pyramid3D.exe` after building (see below).
 | Block (block just before a blow lands to parry) | Hold right click | Hold LT |
 | Dodge (Space also swims up when in water) | Space | B |
 | Swim down (in water) | C or Ctrl | B |
-| Change weapon | 1-6 or mouse wheel | LB / RB |
+| Change weapon | 1-7 or mouse wheel | LB / RB |
 | Drink a healing potion | R | X |
 | Lamp on or off | L | Y |
 | Switch first / third person | V | Right stick press |
 | Map | M | |
 | Journal / hint / menu | J / H / Esc | Start |
 
-Weapons: fists, khopesh, spear (long reach), war axe (slow, staggers), bow (hold to draw) and fire flasks (thrown). A shield makes blocking much stronger. Running, attacking, blocking and dodging use stamina.
+Weapons: fists, Oklahoma Smith's service pistol (never runs out of ammunition), khopesh, spear (long reach), war axe (slow, staggers), bow (hold to draw) and fire flasks (thrown). Each weapon works better against some enemies than others: hits show "Effective!" or "Barely scratched" (for example, the axe shatters skeletons, fire burns Mummies and wraiths, the spear and bow beat cobras and bats, and bullets pass through wraiths). A shield makes blocking much stronger. Running, attacking, blocking and dodging use stamina.
 
-A short, skippable intro film opens each new expedition. The explorer is Oklahoma Smith, an original 1930s desert archaeologist, seen in third person. Passages wind and branch into alcoves; puzzle tools are hidden in different places each expedition. Health slowly recovers when you avoid harm.
+Difficulty: choose Explorer (easy), Adventurer (normal) or Legend (hard) when starting a new expedition. It sets how many enemies appear, how hard they hit, how tough they are, how fast you heal, and how many may attack at once (one, two or three; the rest circle and wait their turn).
 
-Hidden chambers: each level hides two coin chambers (five gold coins struck with hieroglyphs) and, on Levels 1 to 5, a golden idol shrine, behind false walls with faint cracks. Push a suspicious wall (E) or strike it to open it. Coins restore health; an idol restores more and reveals the next level's whole map once. Hidden chambers never show on the map. Finding all 60 coins and 5 idols earns a 2000-point bonus at the end.
+A short, skippable intro film opens each new expedition. The explorer is Oklahoma Smith, an original 1930s desert archaeologist, seen in third person. Every level has its own floor plan: rooms stand on diagonals and at different heights, some walls have two doorways, and passages are routed through the rock between them, becoming stairways where rooms are higher or lower. Passages branch into alcoves; puzzle tools are hidden in different places each expedition. Health slowly recovers when you avoid harm.
+
+Hidden chambers: each level hides two coin chambers (five gold coins struck with hieroglyphs) and, on Levels 1 to 5, a golden idol shrine, behind false walls (in rooms and now in passages too). The false wall is the same stone as the rest; its hairline cracks only show when you are within a few steps. Push a suspicious wall (E) or strike it to open it. Coins restore health; an idol restores more and reveals the next level's whole map once. Hidden chambers never show on the map. Finding all 60 coins and 5 idols earns a 2000-point bonus at the end.
 
 Dungeons and flooded grottos: Levels 2, 4 and 6 each have an open archway with stairs down to a torch-lit dungeon guarded by skeletons. On its far wall stands a set of magic armour: the first set absorbs the next three enemy blows, the second two, the third one. Levels 1, 3 and 5 each have a flooded grotto: dive into the pool, swim through the underwater tunnel (watch the breath bar) and take the Crystal of Thoth, which reveals the answer to the level's gate question and writes it in your journal. Both are optional.
 
 Fair fights: an enemy hurts you only when its blow lands in front of it and within reach, not just by standing close. Each blow hits one enemy (a heavy blow at most two), so scarabs in a swarm must each be killed.
 
-Enemies: Mummies, skeleton warriors (never in the same room as Mummies), scarab swarms, armoured tomb guardians, and Anubis, who guards every level's gate. Traps: spike plates, fire jets, dart corridors, a rolling boulder and collapsing floors. The game saves at the start of each level; choose Continue on the title screen.
+Enemies: Mummies, skeleton warriors (never in the same room as Mummies), scarab swarms, armoured tomb guardians, and Anubis, who guards every level's gate. A new kind joins on each level: cobras that spit venom (Level 2), tomb bats that fly and swoop (Level 3), armoured giant scorpions (Level 4), sand wraiths that vanish and reappear beside you (Level 5) and fire priests who hurl fireballs (Level 6). Wounded enemies show a health bar, darken as they are hurt, and stay hurt if you run and come back. Damage numbers rise from every hit.
 
-Graphics: Unity's High Definition Render Pipeline on DirectX 12 (volumetric fog and light shafts, physically based lights, ambient occlusion). Built for RTX-class graphics cards.
+Also: shrines of Ra in the central hall and the gallery (light one to heal fully; you wake there if you fall), clay jars that shatter and sometimes hide herbs, arrows or gold, slow-motion finishing blows, combo counts that add to the score, and a spinning, glowing reveal with its own sound when you pick something up (with a title banner for relics, idols, armour and crystals). Traps: spike plates, fire jets, dart corridors, a rolling boulder and collapsing floors. The game saves at the start of each level; choose Continue on the title screen.
+
+Graphics: Unity's High Definition Render Pipeline on DirectX 12 (volumetric fog and light shafts, physically based lights), with ray-traced reflections on water, mirrors, gold and polished stone and ray-traced ambient occlusion on RTX cards. Built for RTX-class graphics cards.
 
 ## Developer console
 
@@ -54,6 +58,7 @@ A hidden console for testing and for guided walk-throughs. Normal players never 
 | --- | --- |
 | `level N`, `next` | Jump to level N (1 to 6), or the next level, with the lamp and a sword |
 | `rooms`, `tp ROOM` | List this level's rooms; go to one (by id or part of its name) |
+| `passage [N]`, `secret [N]`, `enemy [KIND]` | List or go to a passage; stand before a hidden wall; stand facing an enemy |
 | `fly` | Fly through walls: W A S D where you look, Space up, C down, Shift fast |
 | `god` | Nothing can hurt you |
 | `heal`, `kill` | Restore health, stamina and breath; defeat every enemy on the level |
@@ -99,6 +104,8 @@ The scene holds one object, `Game`, with `GameController`. Everything else is bu
 | `GameController.cs` | The rules: pickups, puzzles, altar, tablet, gate word, damage, healing, hints, level advance. |
 | `PlayerController.cs` | First-person movement, looking, using, striking and the lamp. |
 | `DevConsole.cs` | The hidden developer console and its commands. |
+| `Layout.cs` | Plans each level: doorways, routed passages and stairways, and where hidden chambers can go. |
+| `Features.cs` | Difficulty, pickup effects, breakable jars, shrines of Ra and damage numbers. |
 | `Underworld.cs` | Builds the dungeons (stairs, vault, armour, skeletons) and flooded grottos (pool, underwater tunnel, crystal), and knows where the water is. |
 | `Mummy.cs` | Mummy construction, waking, chasing, attacking, taking hits and dying. |
 | `Props.cs` | Builds the Level 2 to 6 puzzle props and the god niches. |
