@@ -75,9 +75,39 @@ def build_idol():
     export("golden_idol", [join("GoldenIdol", parts)])
 
 
+def build_armor():
+    # Magic armour: a gold-and-lapis scale corselet with a broad collar and glowing inlays, on a stand.
+    parts = [lathe("Corselet", "gold", [(0, 0.55), (0.17, 0.56), (0.2, 0.7), (0.21, 0.9), (0.18, 1.05), (0.12, 1.12), (0, 1.12)], 32),
+             torus("Collar", "lapis", (0, 0, 1.06), 0.15, 0.035),
+             torus("Belt", "gold", (0, 0, 0.6), 0.18, 0.02)]
+    for row in range(5):
+        z = 0.65 + row * 0.09
+        for i in range(14):
+            a = i * 2 * math.pi / 14 + row * 0.22
+            r = 0.205 if row < 4 else 0.19
+            parts.append(sphere("Scale%d_%d" % (row, i), "lapis" if (i + row) % 3 else "teal_glow", (r * math.cos(a), r * math.sin(a), z), (0.035, 0.035, 0.045)))
+    parts += [cylinder("Stand", "wood", (0, 0, 0), (0, 0, 0.56), 0.03),
+              box("Foot", "basalt", (0, 0, 0.03), (0.4, 0.4, 0.06), 0.01),
+              sphere("Heart", "teal_glow", (0, -0.2, 0.92), (0.05, 0.02, 0.06))]
+    export("magic_armor", [join("MagicArmor", parts)])
+
+
+def build_crystal():
+    # The Crystal of Thoth: a tall hexagonal crystal glowing blue-green, with smaller shards.
+    parts = [lathe("Main", "teal_glow", [(0, 0), (0.07, 0.05), (0.08, 0.32), (0, 0.48)], 6),
+             lathe("ShardA", "crystal", [(0, 0), (0.035, 0.03), (0.04, 0.16), (0, 0.25)], 6, (0.09, 0.02, 0)),
+             lathe("ShardB", "crystal", [(0, 0), (0.03, 0.03), (0.035, 0.12), (0, 0.2)], 6, (-0.08, -0.03, 0)),
+             lathe("Base", "gold", [(0, -0.02), (0.13, -0.02), (0.11, 0.04), (0, 0.04)], 24)]
+    parts[1].rotation_euler = (0.3, 0.2, 0)
+    parts[2].rotation_euler = (-0.25, -0.3, 0)
+    export("answer_crystal", [join("Crystal", parts)])
+
+
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for i, char in enumerate(GLYPHS):
         build_coin(i, char)
     build_idol()
+    build_armor()
+    build_crystal()
     print("Treasures exported")

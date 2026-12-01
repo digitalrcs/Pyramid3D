@@ -20,7 +20,8 @@ Run `Builds/Windows/Pyramid3D.exe` after building (see below).
 | Take or use what the centre dot points at | E | A |
 | Quick attack / heavy attack | Click / hold and release | RT tap / hold |
 | Block (block just before a blow lands to parry) | Hold right click | Hold LT |
-| Dodge | Space | B |
+| Dodge (Space also swims up when in water) | Space | B |
+| Swim down (in water) | C or Ctrl | B |
 | Change weapon | 1-6 or mouse wheel | LB / RB |
 | Drink a healing potion | R | X |
 | Lamp on or off | L | Y |
@@ -33,6 +34,10 @@ Weapons: fists, khopesh, spear (long reach), war axe (slow, staggers), bow (hold
 A short, skippable intro film opens each new expedition. The explorer is Oklahoma Smith, an original 1930s desert archaeologist, seen in third person. Passages wind and branch into alcoves; puzzle tools are hidden in different places each expedition. Health slowly recovers when you avoid harm.
 
 Hidden chambers: each level hides two coin chambers (five gold coins struck with hieroglyphs) and, on Levels 1 to 5, a golden idol shrine, behind false walls with faint cracks. Push a suspicious wall (E) or strike it to open it. Coins restore health; an idol restores more and reveals the next level's whole map once. Hidden chambers never show on the map. Finding all 60 coins and 5 idols earns a 2000-point bonus at the end.
+
+Dungeons and flooded grottos: Levels 2, 4 and 6 each have an open archway with stairs down to a torch-lit dungeon guarded by skeletons. On its far wall stands a set of magic armour: the first set absorbs the next three enemy blows, the second two, the third one. Levels 1, 3 and 5 each have a flooded grotto: dive into the pool, swim through the underwater tunnel (watch the breath bar) and take the Crystal of Thoth, which reveals the answer to the level's gate question and writes it in your journal. Both are optional.
+
+Fair fights: an enemy hurts you only when its blow lands in front of it and within reach, not just by standing close. Each blow hits one enemy (a heavy blow at most two), so scarabs in a swarm must each be killed.
 
 Enemies: Mummies, skeleton warriors (never in the same room as Mummies), scarab swarms, armoured tomb guardians, and Anubis, who guards every level's gate. Traps: spike plates, fire jets, dart corridors, a rolling boulder and collapsing floors. The game saves at the start of each level; choose Continue on the title screen.
 
@@ -52,7 +57,8 @@ Testing aids (run against the built game):
 
 - `Pyramid3D.exe -playtest -logFile playtest.log` plays all six levels automatically and writes `PLAYTEST PASS` or `PLAYTEST FAIL` to the log.
 - `Pyramid3D.exe -level 4` starts at a chosen level with the lamp and sword.
-- `Pyramid3D.exe -capture C:\temp\shots -screen-fullscreen 0` saves a screenshot of every room and of a Mummy.
+- `Pyramid3D.exe -capture C:\temp\shots -screen-fullscreen 0` saves a screenshot of every room, the level's dungeon or grotto, and a Mummy.
+- `Pyramid3D.exe -captureintro C:\temp\intro -screen-fullscreen 0` plays the intro film and saves a frame from each shot.
 
 ## How the code is organised
 
@@ -69,6 +75,7 @@ The scene holds one object, `Game`, with `GameController`. Everything else is bu
 | `Art.cs` | Creates materials. Sandstone, floor, starry ceiling and bandage textures are painted in code; the gold friezes reuse the original room art. |
 | `GameController.cs` | The rules: pickups, puzzles, altar, tablet, gate word, damage, healing, hints, level advance. |
 | `PlayerController.cs` | First-person movement, looking, using, striking and the lamp. |
+| `Underworld.cs` | Builds the dungeons (stairs, vault, armour, skeletons) and flooded grottos (pool, underwater tunnel, crystal), and knows where the water is. |
 | `Mummy.cs` | Mummy construction, waking, chasing, attacking, taking hits and dying. |
 | `Props.cs` | Builds the Level 2 to 6 puzzle props and the god niches. |
 | `Hud.cs` | The on-screen display, journal, gate word prompt and menu. |

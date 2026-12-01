@@ -57,6 +57,8 @@ public static class Shapes
             case "shield": model = "weapon_shield"; scale = 0.8f; break;
             case "healing potion": model = "pickup_potion"; scale = 1.5f; break;
             case "golden idol": model = "golden_idol"; scale = 1.3f; break;
+            case "magic armor": model = "magic_armor"; scale = 1f; break;
+            case "crystal of thoth": model = "answer_crystal"; scale = 1.3f; break;
             default:
                 if (item.StartsWith("gold coin ")) { model = "coin_" + item.Substring(10); scale = 1.8f; break; }
                 model = item.Replace(' ', '_'); scale = 1.4f; break; // Levels 2 to 6 items.

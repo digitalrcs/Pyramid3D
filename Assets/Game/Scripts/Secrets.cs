@@ -16,6 +16,11 @@ public class SecretPlan
     public string side;        // Wall: north, south, east or west.
     public float offset;       // Metres along the wall from its centre.
     public bool idol;          // A golden idol chamber instead of a coin chamber.
+    public string kind = "coins";   // coins, idol, dungeon (stairs down) or water (flooded grotto).
+
+    public bool Hidden => kind == "coins" || kind == "idol";
+    public float Width => Hidden ? Secrets.OpeningWidth : Underworld.ArchWidth;
+    public float Height => Hidden ? Secrets.OpeningHeight : Underworld.ArchHeight;
 }
 
 public static class Secrets
@@ -51,15 +56,23 @@ public static class Secrets
         System.Random random = new System.Random(seed + level.number * 131);
         for (int i = candidates.Count - 1; i > 0; i--) { int j = random.Next(i + 1); (candidates[i], candidates[j]) = (candidates[j], candidates[i]); }
 
+        // First the open places (a dungeon on even levels, a flooded grotto on odd ones),
+        // then the hidden coin chambers and the idol shrine.
+        List<string> kinds = new List<string>();
+        kinds.Add(level.number % 2 == 0 ? "dungeon" : "water");
+        for (int i = 0; i < CoinRoomsPerLevel; i++) kinds.Add("coins");
+        if (level.number <= IdolLevels) kinds.Add("idol");
+
         List<SecretPlan> plan = new List<SecretPlan>();
-        int wanted = CoinRoomsPerLevel + (level.number <= IdolLevels ? 1 : 0);
-        for (int i = 0; i < candidates.Count && plan.Count < wanted; i++)
+        for (int i = 0; i < candidates.Count && plan.Count < kinds.Count; i++)
         {
             SecretPlan secret = candidates[i];
             RoomData room = LevelLoader.FindRoom(level, secret.room);
             float wallLength = secret.side == "north" || secret.side == "south" ? room.width : room.depth;
-            secret.offset = (random.Next(2) == 0 ? -1 : 1) * wallLength * 0.27f;
-            secret.idol = plan.Count == CoinRoomsPerLevel;
+            secret.kind = kinds[plan.Count];
+            secret.idol = secret.kind == "idol";
+            // Open archways sit near the middle of the wall; hidden doors toward one end.
+            secret.offset = (random.Next(2) == 0 ? -1 : 1) * wallLength * (secret.Hidden ? 0.27f : 0.12f);
             plan.Add(secret);
         }
         return plan;

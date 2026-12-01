@@ -22,7 +22,7 @@ public static class SaveGame
         public int arrows, flasks, potions, score, mummiesDefeated;
         public bool hasShield;
         public int layoutSeed;
-        public int coins, idols, peekLevel;
+        public int coins, idols, peekLevel, armorFound, armorCharges;
         public bool peekUsed;
     }
 
@@ -42,6 +42,7 @@ public static class SaveGame
             score = state.score, mummiesDefeated = state.mummiesDefeated, hasShield = state.hasShield,
             layoutSeed = state.layoutSeed,
             coins = state.coins, idols = state.idols, peekLevel = state.peekLevel, peekUsed = state.peekUsed,
+            armorFound = state.armorFound, armorCharges = state.armorCharges,
         };
         try { File.WriteAllText(FilePath, JsonUtility.ToJson(data, true)); }
         catch (System.Exception problem) { Debug.LogWarning("Could not save: " + problem.Message); }
@@ -64,6 +65,7 @@ public static class SaveGame
                 score = data.score, mummiesDefeated = data.mummiesDefeated, hasShield = data.hasShield,
                 layoutSeed = data.layoutSeed,
                 coins = data.coins, idols = data.idols, peekLevel = data.peekLevel, peekUsed = data.peekUsed,
+                armorFound = data.armorFound, armorCharges = data.armorCharges,
             };
             if (data.gods != null && data.gods.Length == 5) state.gods = data.gods;
             return state;

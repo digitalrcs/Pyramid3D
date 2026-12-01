@@ -40,6 +40,7 @@ public static class WorldBuilder
         alcoves.Clear();
         layoutSeed = seed + level.number * 7919;
         secrets = Secrets.Plan(level, layoutSeed);
+        Underworld.Clear();
         LevelView view = new LevelView();
         view.root = new GameObject("Level " + level.number).transform;
 
@@ -50,7 +51,9 @@ public static class WorldBuilder
         foreach (SecretPlan secret in secrets)
         {
             RoomData room = LevelLoader.FindRoom(level, secret.room);
-            Secrets.BuildChamber(room, secret, view.root, WallThickness);
+            if (secret.kind == "dungeon") Underworld.BuildDungeon(level, room, secret, view.root, WallThickness);
+            else if (secret.kind == "water") Underworld.BuildGrotto(level, room, secret, view.root, WallThickness);
+            else Secrets.BuildChamber(room, secret, view.root, WallThickness);
             Taken(room.id).Add(Secrets.EntranceSpot(room, secret));
         }
         foreach (HotspotData hotspot in level.hotspots)
@@ -242,7 +245,7 @@ public static class WorldBuilder
         if (!hasDoor && secret != null)
         {
             // A gap for a hidden chamber's false wall: stone left, right and above it.
-            float gap = Secrets.OpeningWidth, top = Secrets.OpeningHeight;
+            float gap = secret.Width, top = secret.Height;
             float start = -length / 2f, gapStart = secret.offset - gap / 2f, gapEnd = secret.offset + gap / 2f, end = length / 2f;
             Material stone = Art.Carving("glyphs_wall", new Vector2(length / 9f, h / 4.5f));
             Box("Wall " + side + " A", r, center + along * ((start + gapStart) / 2f), AlongSize(along, gapStart - start, WallThickness, h), stone);

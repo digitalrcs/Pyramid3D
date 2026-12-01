@@ -31,6 +31,9 @@ public class GameState
     public bool won;
     public int layoutSeed;
     public int coins, idols;      // Hidden treasure found.
+    public int armorFound, armorCharges;   // Magic armour sets found, and blows it can still absorb.
+    public int crystalLevel;      // Level whose gate answer the Crystal of Thoth has revealed.
+    public float breath = 15f;    // Seconds of air when under water.
     public int peekLevel;         // Level whose full map the golden idol reveals once (0 = none).
     public bool peekUsed;      // Decides where tools are hidden; new for each expedition.
     public int mummiesDefeated;

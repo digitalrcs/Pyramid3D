@@ -265,7 +265,7 @@ public class PlayerController : MonoBehaviour
         if (PotionPressed()) game.DrinkPotion();
         if (LampPressed()) game.ToggleLamp();
         RememberSafeSpot(game);
-        if (transform.position.y < -4f) game.PlayerFell();
+        if (transform.position.y < -4f && !Underworld.Below(transform.position + Vector3.up)) game.PlayerFell();
     }
 
     // ----- Input -----
@@ -308,8 +308,58 @@ public class PlayerController : MonoBehaviour
         pitch = Mathf.Clamp(pitch - turn.y, -80f, 80f);
     }
 
+    public bool Swimming { get; private set; }
+    public bool HeadUnderwater { get; private set; }
+    float drownTimer;
+
+    // In water: swim where you look, Space to rise, C (or Ctrl) to sink. Breath runs out under water.
+    bool Swim(GameState state)
+    {
+        Swimming = Underworld.InWater(transform.position + Vector3.up * 0.9f);
+        HeadUnderwater = Underworld.InWater(view.transform.position);
+        if (HeadUnderwater)
+        {
+            state.breath -= Time.deltaTime;
+            if (state.breath <= 0f)
+            {
+                state.breath = 0f;
+                drownTimer -= Time.deltaTime;
+                if (drownTimer <= 0f) { drownTimer = 1f; GameController.Instance.DamagePlayer(8f); GameController.Instance.Say("You are drowning! Swim up for air!", true); }
+            }
+        }
+        else state.breath = Mathf.Min(15f, state.breath + Time.deltaTime * 5f);
+        if (!Swimming) return false;
+
+        Vector2 input = MoveInput();
+        Vector3 move = (view.transform.forward * input.y + transform.right * input.x) * 3.2f;
+        bool up = Keys != null && Keys.spaceKey.isPressed || Pad != null && Pad.buttonSouth.isPressed;
+        bool down = Keys != null && (Keys.cKey.isPressed || Keys.leftCtrlKey.isPressed) || Pad != null && Pad.buttonEast.isPressed;
+        move.y += up ? 2.4f : down ? -2.4f : -0.25f;
+        // Never rise far above the surface.
+        if (transform.position.y + 1.4f > Underworld.WaterLevel + 0.15f && move.y > 0f) move.y = 0f;
+        verticalSpeed = 0f;
+        body.Move(move * Time.deltaTime);
+        ClimbOut(input);
+        return true;
+    }
+
+    // At the surface, swimming against a ledge lifts the explorer out of the water.
+    void ClimbOut(Vector2 input)
+    {
+        if (input.y < 0.5f || HeadUnderwater) return;
+        Vector3 ahead = transform.position + transform.forward * 0.9f + Vector3.up * 3f;
+        if (Physics.Raycast(ahead, Vector3.down, out RaycastHit ledge, 3.2f, ~0, QueryTriggerInteraction.Ignore)
+            && ledge.point.y > Underworld.WaterLevel + 0.1f && ledge.point.y - transform.position.y < 2.4f)
+        {
+            Quaternion facing = transform.rotation;
+            TeleportTo(ledge.point + Vector3.up * 0.1f);
+            transform.rotation = facing;
+        }
+    }
+
     void Move(GameState state)
     {
+        if (Swim(state)) return;
         Vector2 input = MoveInput();
         bool running = RunHeld() && state.stamina > 1f && !Blocking;
         float speed = Blocking ? WalkSpeed * 0.5f : running ? RunSpeed : WalkSpeed;
@@ -341,7 +391,7 @@ public class PlayerController : MonoBehaviour
     {
         dodgeTimer -= Time.deltaTime;
         invulnerable -= Time.deltaTime;
-        if (!DodgePressed() || dodgeTimer > -0.35f) return;
+        if (Swimming || !DodgePressed() || dodgeTimer > -0.35f) return;
         if (state.stamina < DodgeCost * 0.5f) { Sound.Play("stamina_empty", 0.6f); return; }
         UseStamina(state, DodgeCost);
         Vector2 input = MoveInput();
@@ -371,7 +421,7 @@ public class PlayerController : MonoBehaviour
         if (safeTimer > 0f || !body.isGrounded) return;
         safeTimer = 0.5f;
         if (Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.down, out RaycastHit ground, 1.5f, ~0, QueryTriggerInteraction.Ignore)
-            && ground.collider.GetComponentInParent<Trap>() == null && transform.position.y > -0.5f)
+            && ground.collider.GetComponentInParent<Trap>() == null && (transform.position.y > -0.5f || Underworld.Below(transform.position + Vector3.up)) && !Swimming)
             game.SafeSpot = transform.position;
     }
 
@@ -525,14 +575,20 @@ public class PlayerController : MonoBehaviour
             : view.transform.position + view.transform.forward * weapon.reach + Vector3.down * 0.3f;
         float damage = weapon.damage * (heavy ? weapon.heavyFactor : 1f);
         bool hitSomething = false;
-        System.Collections.Generic.HashSet<Mummy> struck = new System.Collections.Generic.HashSet<Mummy>();
+        // A normal blow strikes the single nearest enemy; a heavy blow at most two.
+        System.Collections.Generic.List<Mummy> targets = new System.Collections.Generic.List<Mummy>();
         foreach (Collider other in Physics.OverlapSphere(strikePoint, weapon.radius, ~0, QueryTriggerInteraction.Ignore))
         {
             HiddenWall wall = other.GetComponentInParent<HiddenWall>();
             if (wall != null && weapon.id != "fists") { wall.Open(); continue; }
             Mummy enemy = other.GetComponentInParent<Mummy>();
-            if (enemy == null || enemy.IsDead || !struck.Add(enemy)) continue;
-            enemy.TakeHit(damage, transform.position, heavy || weapon.id == "axe");
+            if (enemy != null && !enemy.IsDead && !targets.Contains(enemy)) targets.Add(enemy);
+        }
+        targets.Sort((x, y) => (x.transform.position - strikePoint).sqrMagnitude.CompareTo((y.transform.position - strikePoint).sqrMagnitude));
+        int limit = heavy ? 2 : 1;
+        for (int i = 0; i < targets.Count && i < limit; i++)
+        {
+            targets[i].TakeHit(damage, transform.position, heavy || weapon.id == "axe");
             hitSomething = true;
         }
         if (hitSomething)
@@ -560,6 +616,15 @@ public class PlayerController : MonoBehaviour
         GameController game = GameController.Instance;
         GameState state = game.State;
         if (invulnerable > 0f) return HitResult.Dodged;
+        if (attacker != null && state.armorCharges > 0)
+        {
+            state.armorCharges--;
+            Sound.Play("parry", 0.9f, 0.05f);
+            Shake(0.12f);
+            game.ArmourFlash = 0.35f;
+            game.Say(state.armorCharges > 0 ? "Your magic armour turns the blow aside. (" + state.armorCharges + " left)" : "Your magic armour turns the blow aside, and its glow fades.", true);
+            return HitResult.Blocked;
+        }
 
         Vector3 toAttacker = from - transform.position;
         toAttacker.y = 0;

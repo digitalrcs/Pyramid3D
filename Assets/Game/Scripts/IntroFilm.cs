@@ -44,9 +44,12 @@ public class IntroFilm : MonoBehaviour
         film.StartCoroutine(film.Run());
     }
 
+    float started;
+
     IEnumerator Run()
     {
         Playing = true;
+        started = Time.time;
         string[] args = Environment.GetCommandLineArgs();
         for (int i = 0; i < args.Length - 1; i++) if (args[i] == "-captureintro") captureFolder = args[i + 1];
         if (captureFolder != null) { System.IO.Directory.CreateDirectory(captureFolder); StartCoroutine(CaptureFrames()); }
@@ -55,10 +58,19 @@ public class IntroFilm : MonoBehaviour
         Camera playerCamera = GameController.Instance.Player != null ? GameController.Instance.Player.view : null;
         if (playerCamera != null) playerCamera.enabled = false;
 
-        music = gameObject.AddComponent<AudioSource>();
+        // The score: its own 2D source at full volume, heard through the film camera
+        // (the player's ear is switched off while the film runs, so only one listens).
+        AudioListener playerEar = playerCamera != null ? playerCamera.GetComponent<AudioListener>() : null;
+        if (playerEar != null) playerEar.enabled = false;
+        GameObject musicHolder = new GameObject("Intro score");
+        musicHolder.transform.SetParent(set, false);
+        music = musicHolder.AddComponent<AudioSource>();
         music.clip = Resources.Load<AudioClip>("Music/music_intro");
-        music.volume = 0.8f * Mathf.Max(0.2f, Music.Volume);
-        if (music.clip != null) music.Play();
+        music.spatialBlend = 0f;
+        music.priority = 0;
+        music.volume = Mathf.Clamp(Music.Volume * 1.4f, 0.5f, 1f);
+        if (music.clip != null) { music.clip.LoadAudioData(); music.Play(); }
+        if (captureFolder != null) Debug.Log("[Intro] score " + (music.clip != null ? music.clip.name + " " + music.clip.length + "s playing " + music.isPlaying : "missing"));
 
         yield return Shot1Desert();
         if (!skipped) yield return Shot2Camp();
@@ -69,8 +81,8 @@ public class IntroFilm : MonoBehaviour
         // Fade the music, tidy up and hand over to the game.
         for (float t = 0; t < 1f && music.isPlaying; t += Time.unscaledDeltaTime) { music.volume *= 0.95f; yield return null; }
         if (playerCamera != null) playerCamera.enabled = true;
+        if (playerEar != null) playerEar.enabled = true;
         Destroy(set.gameObject);
-        Destroy(music);
         Playing = false;
         finished?.Invoke();
         Destroy(this);
@@ -85,7 +97,7 @@ public class IntroFilm : MonoBehaviour
             nextReport = Time.realtimeSinceStartup + 3f;
             Debug.Log("[Intro] frame " + Time.frameCount + " level time " + Time.timeSinceLevelLoad + " timescale " + Time.timeScale + " caption " + caption);
         }
-        if (!Playing || skipped) return;
+        if (!Playing || skipped || Time.time - started < 1f) return;   // Ignore the click that started the film.
         bool pressed = (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame)
                        || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                        || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame);
@@ -227,10 +239,10 @@ public class IntroFilm : MonoBehaviour
     {
         // A low flight over the dunes toward the pyramid at sunset.
         float y0 = GroundY(new Vector3(30, 0, 230)) + 22f;
-        yield return Move(new Vector3(40, y0, 240), new Vector3(0, 40, -150), new Vector3(10, y0 - 6f, 60), new Vector3(0, 45, -150), 10f, t =>
+        yield return Move(new Vector3(40, y0, 240), new Vector3(0, 40, -150), new Vector3(10, y0 - 6f, 60), new Vector3(0, 45, -150), 15f, t =>
         {
-            Caption(t, 0.6f, 3.6f, "EGYPT, 1936");
-            Caption(t, 3.8f, 9.6f, "For eleven years, Oklahoma Smith chased a legend: a pyramid swallowed by the Great Sand Sea, raised for a pharaoh whose name was cut from every monument.");
+            Caption(t, 0.8f, 4.6f, "EGYPT, 1936");
+            Caption(t, 5f, 14.4f, "For eleven years, Oklahoma Smith chased a legend: a pyramid swallowed by the Great Sand Sea, raised for a pharaoh whose name was cut from every monument.");
         });
     }
 
@@ -250,9 +262,9 @@ public class IntroFilm : MonoBehaviour
         GameObject lampGlow = Shapes.Root("Table lamp light", set, new Vector3(0.5f, ground + 1.4f, 0.5f));
         Atmosphere.PointLight(lampGlow, new Color(1f, 0.75f, 0.45f), 8f, 60f, false);
         fire.AddComponent<Flicker>();
-        yield return Move(new Vector3(9, ground + 3f, 9), new Vector3(1, ground + 1.2f, 1), new Vector3(5, ground + 1.9f, 5.5f), new Vector3(1, ground + 1.4f, 1), 7f, t =>
+        yield return Move(new Vector3(9, ground + 3f, 9), new Vector3(1, ground + 1.2f, 1), new Vector3(5, ground + 1.9f, 5.5f), new Vector3(1, ground + 1.4f, 1), 8f, t =>
         {
-            Caption(t, 1f, 6.5f, "Then the dunes shifted.");
+            Caption(t, 1f, 7.4f, "Then the dunes shifted.");
         });
         Destroy(smith);
     }
@@ -269,10 +281,10 @@ public class IntroFilm : MonoBehaviour
         CharacterAnimation acting = CharacterAnimation.Attach(smith);
         acting?.Loop("walk");
         Vector3 walkFrom = new Vector3(-2, ground, -55), walkTo = new Vector3(-2, ground, -68);
-        yield return Move(new Vector3(6, ground + 1.2f, -48), new Vector3(-2, ground + 1.6f, -57), new Vector3(3, ground + 9f, -42), new Vector3(0, 18f, -92), 9f, t =>
+        yield return Move(new Vector3(6, ground + 1.2f, -48), new Vector3(-2, ground + 1.6f, -57), new Vector3(3, ground + 9f, -42), new Vector3(0, 18f, -92), 13f, t =>
         {
-            if (smith != null) smith.transform.position = set.TransformPoint(Vector3.Lerp(walkFrom, walkTo, t / 9f));
-            Caption(t, 0.8f, 8.6f, "Its gold still lies within. So do its guardians. The priests of Anubis bound the dead to the treasure, and broke the order of the five gods to seal it.");
+            if (smith != null) smith.transform.position = set.TransformPoint(Vector3.Lerp(walkFrom, walkTo, t / 13f));
+            Caption(t, 0.8f, 12.5f, "Its gold still lies within. So do its guardians. The priests of Anubis bound the dead to the treasure, and broke the order of the five gods to seal it.");
         });
         Destroy(smith);
     }
@@ -294,9 +306,9 @@ public class IntroFilm : MonoBehaviour
             glow.AddComponent<Flicker>();
         }
         fog.enabled.Override(false);
-        yield return Move(c + new Vector3(3.5f, 1.3f, 5f), c + new Vector3(0, 0.8f, -0.5f), c + new Vector3(-0.5f, 1.7f, 3f), c + new Vector3(-4.3f, 1.8f, -4.3f), 9f, t =>
+        yield return Move(c + new Vector3(3.5f, 1.3f, 5f), c + new Vector3(0, 0.8f, -0.5f), c + new Vector3(-0.5f, 1.7f, 3f), c + new Vector3(-4.3f, 1.8f, -4.3f), 12f, t =>
         {
-            Caption(t, 0.8f, 8.6f, "Whoever enters must restore that order before dawn... or join the dead who guard it.");
+            Caption(t, 0.8f, 11.5f, "Whoever enters must restore that order before dawn... or join the dead who guard it.");
         });
     }
 
@@ -313,7 +325,7 @@ public class IntroFilm : MonoBehaviour
 
     IEnumerator CaptureFrames()
     {
-        foreach (float time in new[] { 2f, 7f, 13f, 22f, 30f, 36f })
+        foreach (float time in new[] { 3f, 10f, 19f, 30f, 42f, 52f })
         {
             yield return new WaitForSeconds(time - Time.timeSinceLevelLoad > 0 ? 0 : 0);
             while (Time.timeSinceLevelLoad < time) yield return null;

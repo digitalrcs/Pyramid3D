@@ -75,6 +75,16 @@ public class Hud : MonoBehaviour
         DrawMessages();
         DrawCrosshair();
 
+        // Under water: a blue-green tint and a breath bar.
+        if (game.Player != null && game.Player.HeadUnderwater)
+        {
+            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.05f, 0.25f, 0.3f, 0.45f));
+            Rect breath = new Rect(Screen.width / 2f - 150 * scale, Screen.height * 0.18f, 300 * scale, 14 * scale);
+            Fill(new Rect(breath.x - 2, breath.y - 2, breath.width + 4, breath.height + 4), new Color(0, 0, 0, 0.7f));
+            Fill(new Rect(breath.x, breath.y, breath.width * state.breath / 15f, breath.height), state.breath < 4f ? new Color(0.9f, 0.3f, 0.2f) : new Color(0.5f, 0.85f, 1f));
+            Outlined(new Rect(breath.x, breath.y - 30 * scale, breath.width, 26 * scale), "Breath", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        }
+        if (game.ArmourFlash > 0f) Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.3f, 0.7f, 1f, game.ArmourFlash * 0.6f));
         if (game.HurtFlash > 0f) Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.6f, 0f, 0f, game.HurtFlash));
         if (game.DeathTimer > 0f)
         {
@@ -145,7 +155,7 @@ public class Hud : MonoBehaviour
             Outlined(new Rect(slot.x + 10 * scale, slot.y, slot.width, slot.height), label, new GUIStyle(small) { alignment = TextAnchor.MiddleLeft });
         }
         float below = y + state.weapons.Count * 36 * scale + 6 * scale;
-        string extras = "Potions " + state.potions + " (R)" + (state.hasShield ? "   Shield" : "")
+        string extras = "Potions " + state.potions + " (R)" + (state.hasShield ? "   Shield" : "") + (state.armorCharges > 0 ? "   Armour " + state.armorCharges : "")
             + (state.coins + state.idols > 0 ? "\nHidden gold " + state.coins + "/" + Secrets.TotalCoins + (state.idols > 0 ? "  Idols " + state.idols : "") : "");
         Outlined(new Rect(x, below, 220 * scale, 52 * scale), extras, small);
         if (game.Player != null && game.Player.BowDraw > 0f)

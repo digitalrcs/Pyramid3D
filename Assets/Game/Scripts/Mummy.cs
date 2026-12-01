@@ -31,7 +31,7 @@ public class Mummy : MonoBehaviour
         {
             case EnemyKind.Guardian: return new Stats { health = 220, damage = 22, speed = 1.6f, wake = 11, range = 2.2f, windUp = 0.75f, rest = 1.6f, height = 2.1f, radius = 0.45f, scale = 1f, model = "enemy_guardian" };
             case EnemyKind.Skeleton: return new Stats { health = 70, damage = 14, speed = 2.7f, wake = 11, range = 1.9f, windUp = 0.45f, rest = 1.1f, height = 1.8f, radius = 0.35f, scale = 1f, model = "enemy_skeleton" };
-            case EnemyKind.Scarab: return new Stats { health = 22, damage = 5, speed = 4.6f, wake = 9, range = 1.0f, windUp = 0.25f, rest = 0.8f, height = 0.4f, radius = 0.22f, scale = 1.2f, model = "enemy_scarab" };
+            case EnemyKind.Scarab: return new Stats { health = 22, damage = 5, speed = 4.6f, wake = 9, range = 1.0f, windUp = 0.4f, rest = 0.8f, height = 0.4f, radius = 0.22f, scale = 1.2f, model = "enemy_scarab" };
             case EnemyKind.Boss: return new Stats { health = 650, damage = 30, speed = 2.3f, wake = 15, range = 2.8f, windUp = 0.85f, rest = 1.5f, height = 2.6f, radius = 0.6f, scale = 1f, model = "enemy_anubis" };
             default: return new Stats { health = 90, damage = 12, speed = 1.7f, wake = 9, range = 1.8f, windUp = 0.55f, rest = 1.3f, height = 1.9f, radius = 0.35f, scale = 1f, model = "mummy" };
         }
@@ -174,6 +174,7 @@ public class Mummy : MonoBehaviour
         Vector3 move = knockback;
         bool walking = distance > stats.range * 0.75f;
         if (walking) move += toPlayer.normalized * stats.speed * (1f + (strength - 1f) * 0.4f);
+        if (kind == EnemyKind.Scarab) move += Spread();
         body.SimpleMove(move);
         strikeTimer -= Time.deltaTime;
         Animate(walking, strikeTimer > 0f ? Mathf.Clamp01(strikeTimer / 0.3f) : 0f);
@@ -205,6 +206,21 @@ public class Mummy : MonoBehaviour
         }
     }
 
+    // Scarabs edge away from each other so a swarm spreads out around the player.
+    Vector3 Spread()
+    {
+        Vector3 push = Vector3.zero;
+        foreach (Collider other in Physics.OverlapSphere(transform.position, 1.1f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            Mummy beetle = other.GetComponent<Mummy>();
+            if (beetle == null || beetle == this || beetle.kind != EnemyKind.Scarab) continue;
+            Vector3 away = transform.position - beetle.transform.position;
+            away.y = 0;
+            if (away.sqrMagnitude > 0.0001f) push += away.normalized * (1.1f - away.magnitude) * 3f;
+        }
+        return push;
+    }
+
     void FaceToward(Vector3 direction, float speed)
     {
         if (direction.sqrMagnitude > 0.0001f)
@@ -226,9 +242,15 @@ public class Mummy : MonoBehaviour
             if (distance < 4f) player.ReceiveHit(stats.damage * 1.3f * strength, transform.position, true, this);
             return;
         }
+        // The blow only lands if the player is actually where it strikes: in front of
+        // the enemy, inside its reach, at the moment of impact. Being near is not enough.
         Vector3 toPlayer = player.transform.position - transform.position;
         toPlayer.y = 0;
-        if (distance < stats.range * 1.3f && Vector3.Angle(transform.forward, toPlayer) < 70f)
+        Vector3 impact = transform.position + transform.forward * stats.range * 0.65f;
+        Vector3 offset = player.transform.position - impact;
+        offset.y = 0;
+        if (kind == EnemyKind.Scarab) knockback = transform.forward * 4f;   // The scarab pounces.
+        if (distance < stats.range && Vector3.Angle(transform.forward, toPlayer) < 45f && offset.magnitude < stats.range * 0.55f + 0.35f)
         {
             HitResult result = player.ReceiveHit(stats.damage * strength, transform.position, false, this);
             if (result == HitResult.Parried) Stun(1.4f);

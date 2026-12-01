@@ -70,8 +70,9 @@ public class Music : MonoBehaviour
         }
         threat = Mathf.MoveTowards(threat, target, FadeSpeed * Time.deltaTime);
 
-        calm.volume = Volume * CalmLevel * (1f - 0.7f * threat);
-        danger.volume = Volume * DangerLevel * threat;
+        float quiet = IntroFilm.Playing ? 0f : 1f;       // The film has its own score.
+        calm.volume = Volume * CalmLevel * (1f - 0.7f * threat) * quiet;
+        danger.volume = Volume * DangerLevel * threat * quiet;
     }
 
     float target;

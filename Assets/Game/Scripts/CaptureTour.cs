@@ -78,6 +78,23 @@ public class CaptureTour : MonoBehaviour
             yield return Shot("84-hidden-chamber");
         }
 
+        // The dungeon stairs and vault, or the flooded grotto (whichever this level has).
+        GameObject below = GameObject.Find("Dungeon") ?? GameObject.Find("Flooded grotto");
+        if (below != null)
+        {
+            Transform root = below.transform;
+            Vector3[] spots = below.name == "Dungeon"
+                ? new[] { new Vector3(0, 0.2f, -3f), new Vector3(0, -2.6f, 9f), new Vector3(0, -5.8f, 15f) }
+                : new[] { new Vector3(0, 0.2f, 5.5f), new Vector3(0, -2.6f, 9.5f), new Vector3(0, -2.4f, 21f), new Vector3(0, -1.6f, 24.5f) };
+            for (int i = 0; i < spots.Length; i++)
+            {
+                game.Player.TeleportTo(root.TransformPoint(spots[i]));
+                game.Player.transform.rotation = Quaternion.LookRotation(root.forward);
+                yield return new WaitForSeconds(1.2f);
+                yield return Shot("85-" + below.name.Replace(' ', '-').ToLowerInvariant() + "-" + i);
+            }
+        }
+
         // A close look at a Mummy.
         Mummy mummy = FindAnyObjectByType<Mummy>();
         if (mummy != null)

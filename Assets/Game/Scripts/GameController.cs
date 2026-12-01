@@ -34,6 +34,7 @@ public class GameController : MonoBehaviour
 
     public static readonly string[] GodNames = { "RA", "ISIS", "THOTH", "ANUBIS", "OSIRIS" };
     public float HurtFlash;           // Red screen tint after taking a blow (seconds left).
+    public float ArmourFlash;         // Blue shimmer when the magic armour absorbs a blow.
     public float DeathTimer;          // Counts down while the player is fallen.
     public bool Paused => IntroFilm.Playing || TitleOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
 
@@ -141,6 +142,7 @@ public class GameController : MonoBehaviour
         UpdateCursor();
         Time.timeScale = Time.unscaledTime < hitStopUntil ? 0.05f : 1f;
         HurtFlash = Mathf.Max(0f, HurtFlash - Time.deltaTime);
+        ArmourFlash = Mathf.Max(0f, ArmourFlash - Time.deltaTime);
         RecoverSlowly();
         RecordTrail();
 
@@ -664,7 +666,7 @@ public class GameController : MonoBehaviour
     {
         if (Time.time - lastWakeMessage < 8f) return; // Avoid repeating the warning.
         lastWakeMessage = Time.time;
-        Say("A Mummy lurches toward you!", true);
+        Say(mummy.kind == EnemyKind.Skeleton ? "A skeleton rattles toward you!" : mummy.kind == EnemyKind.Scarab ? "Scarabs skitter toward you!" : "A Mummy lurches toward you!", true);
     }
 
     public void OnMummyDefeated(Mummy mummy)
@@ -753,6 +755,25 @@ public class GameController : MonoBehaviour
             State.health = Mathf.Min(State.maxHealth, State.health + 12f);
             Sound.Play("relic", 0.7f, 0.05f);
             Say("A gold coin struck with a hieroglyph. Hidden gold: " + State.coins + " of " + Secrets.TotalCoins + ". You feel stronger.", true);
+            return;
+        }
+        if (item == "magic armor")
+        {
+            // The first set absorbs three blows, the second two, the third one.
+            State.armorFound++;
+            int blows = Mathf.Max(1, 4 - State.armorFound);
+            State.armorCharges += blows;
+            Sound.Play("gate_open", 0.5f, 0.1f);
+            Say("Magic armour of the old kings! It will turn aside the next " + State.armorCharges + " blow" + (State.armorCharges == 1 ? "" : "s") + " from any enemy.", true);
+            return;
+        }
+        if (item == "crystal of thoth")
+        {
+            State.crystalLevel = State.level;
+            string answer = "Crystal of Thoth: the answer at the gate of " + Level.name + " is " + Level.word.ToUpperInvariant() + ".";
+            if (!State.journal.Contains(answer)) State.journal.Add(answer);
+            Sound.Play("relic", 0.8f, 0f);
+            Say("The Crystal of Thoth glows in your hand, and a word forms in your mind: " + Level.word.ToUpperInvariant() + ". (Saved in your journal.)", true);
             return;
         }
         if (item == "golden idol")
