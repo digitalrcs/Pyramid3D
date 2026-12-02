@@ -59,7 +59,7 @@ LAYOUTS = {
                   "east-shrine": (40, 46, 2.4), "gallery": (0, 64, 0), "study": (-30, 64, 0), "gate": (0, 98, 2.4), "north-shrine": (34, 96, 0)},
         "sides": {"camp>hub": ("north", "south"), "hub>west": ("west", "east"), "hub>east": ("east", "west"), "hub>gallery": ("north", "south"),
                   "west>west-shrine": ("north", "south"), "east>east-shrine": ("north", "south"), "gallery>study": ("west", "east"),
-                  "gallery>gate": ("north", "south"), "gallery>north-shrine": ("north", "south")},
+                  "gallery>gate": ("north", "south"), "gallery>north-shrine": ("east", "south")},
         "new": {"priest": ["gallery", "east"], "wraith": ["north-shrine"], "scorpion": ["hub"], "bats": ["west-shrine"]}},
 }
 

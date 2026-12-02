@@ -247,7 +247,7 @@
     },
     {
       "from": "gallery",
-      "direction": "north",
+      "direction": "east",
       "to": "north-shrine",
       "requiresFlag": "north-open",
       "block": "door",

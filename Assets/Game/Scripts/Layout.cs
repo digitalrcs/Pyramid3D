@@ -284,18 +284,57 @@ public static class Layout
                 }
         }
 
-        // The doorways: the rock squares just inside each wall stay open.
+        // The doorways: the squares inside each wall stay open (the room's floor and
+        // doorway are there), so they are neither passage floor nor passage wall.
         foreach (Door door in new[] { a, b })
         {
             Vector2Int inside = Cell(door.face - door.outward * 0.5f);
             Vector2Int across = Dir(new Vector3(Mathf.Abs(door.outward.z), 0, Mathf.Abs(door.outward.x)));
-            for (int k = -1; k <= 1; k++) route.open.Add(inside + across * k);
+            for (int k = -2; k <= 2; k++)
+            {
+                route.open.Add(inside + across * k);
+                route.floor.Remove(inside + across * k);
+            }
         }
 
         foreach (var pair in route.floor)
             for (int dx = -1; dx <= 1; dx++)
                 for (int dz = -1; dz <= 1; dz++)
                     taken.Add(pair.Key + new Vector2Int(dx, dz));
+    }
+
+    // Test aid: walks a capsule the size of the explorer through every open passage,
+    // from inside one room to inside the other, and lists anything that blocks it.
+    public static List<string> CheckWalkable()
+    {
+        List<string> problems = new List<string>();
+        foreach (Route route in Routes)
+        {
+            List<Vector3> points = new List<Vector3>();
+            bool sealedStretch = route.straight && !string.IsNullOrEmpty(route.exit.requiresFlag);
+            if (!route.straight || !sealedStretch) points.Add(route.a.face - route.a.outward * 2.5f);
+            if (route.straight && !sealedStretch) points.Add(route.straightEnd - route.a.outward * 0.5f);
+            if (route.straight && sealedStretch) points.Add(route.straightEnd - route.a.outward * 1f);
+            if (!route.straightOnly)
+                foreach (Vector2Int cell in route.line) points.Add(CellCentre(cell, route.floor.TryGetValue(cell, out float h) ? h : route.a.face.y));
+            points.Add(route.b.face - route.b.outward * 2.5f);
+            for (int i = 0; i + 1 < points.Count; i++)
+            {
+                Vector3 from = points[i], to = points[i + 1];
+                Vector3 step = to - from;
+                step.y = 0;
+                if (step.magnitude < 0.01f) continue;
+                float rise = Mathf.Max(0f, to.y - from.y);
+                Vector3 bottom = from + Vector3.up * (0.5f + rise), top = from + Vector3.up * 1.6f;
+                if (Physics.CapsuleCast(bottom, top, 0.3f, step.normalized, out RaycastHit hit, step.magnitude, ~0, QueryTriggerInteraction.Ignore)
+                    && hit.collider.GetComponentInParent<Mummy>() == null)
+                {
+                    problems.Add(route.exit.from + " to " + route.exit.to + ": blocked by '" + hit.collider.name + "' near " + hit.point.ToString("F1"));
+                    break;
+                }
+            }
+        }
+        return problems;
     }
 
     // A* search for a passage centre line with room either side, preferring few turns.

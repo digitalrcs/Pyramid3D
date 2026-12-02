@@ -31,6 +31,10 @@ public class PlayTest : MonoBehaviour
             yield return new WaitForSeconds(0.5f);
             Debug.Log("PLAYTEST level " + level + ": " + game.Level.name);
             string failure = null;
+            // Every passage must be walkable from room to room (not only by teleporting).
+            System.Collections.Generic.List<string> blocked = Layout.CheckWalkable();
+            foreach (string problem in blocked) Debug.Log("PLAYTEST blocked passage: " + problem);
+            if (blocked.Count > 0) { Debug.Log("PLAYTEST FAIL: level " + level + ": " + blocked.Count + " blocked passage(s)"); Application.Quit(); yield break; }
             yield return PlayLevel(message => failure = message);
             if (failure != null) { Debug.Log("PLAYTEST FAIL: level " + level + ": " + failure); Application.Quit(); yield break; }
         }
