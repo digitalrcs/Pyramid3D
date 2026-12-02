@@ -207,9 +207,11 @@ public class SettingsScreen : MonoBehaviour
         float master = Slider("Master volume", s.master, 0f, 1f, Mathf.RoundToInt(s.master * 100) + "%");
         float music = Slider("Music", s.music, 0f, 1f, Mathf.RoundToInt(s.music * 100) + "%");
         float effects = Slider("Sound effects", s.effects, 0f, 1f, Mathf.RoundToInt(s.effects * 100) + "%");
-        if (master != s.master || music != s.music || effects != s.effects)
+        float voice = Slider("Voices", s.voice, 0f, 1f, Mathf.RoundToInt(s.voice * 100) + "%");
+        s.subtitles = Toggle("Subtitles for voices", s.subtitles);
+        if (master != s.master || music != s.music || effects != s.effects || voice != s.voice)
         {
-            s.master = master; s.music = music; s.effects = effects;
+            s.master = master; s.music = music; s.effects = effects; s.voice = voice;
             Settings.Apply();
         }
     }
@@ -241,5 +243,6 @@ public class SettingsScreen : MonoBehaviour
         if (fov != s.fieldOfView) { s.fieldOfView = fov; Settings.Apply(); }
         s.cameraShake = Toggle("Camera shake", s.cameraShake);
         s.damageNumbers = Toggle("Damage numbers over enemies", s.damageNumbers);
+        s.gore = Choice("Carnage when fighting", s.gore, Carnage.Levels, "Bits, splashes and marks; High breaks the dead apart");
     }
 }

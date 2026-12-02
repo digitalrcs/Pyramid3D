@@ -487,6 +487,7 @@ public class Mummy : MonoBehaviour
         else if (kind == EnemyKind.Mummy) model.localEulerAngles = Vector3.zero;
         Vector3 mouth = transform.position + Vector3.up * stats.height * 0.9f;
         Sound.PlayAt(WakeSound(), mouth, 1f, 0.1f);
+        if (IsBoss) global::Voice.Speak("anubis_wake", true);
         GameController.Instance.OnMummyWakes(this);
     }
 
@@ -606,6 +607,7 @@ public class Mummy : MonoBehaviour
         else if (effect <= 0.6f) Popups.Add(top + Vector3.up * 0.35f, "Barely scratched", new Color(0.7f, 0.7f, 0.75f));
         Sound.PlayAt("enemy_hit", transform.position + Vector3.up, 0.6f, 0.15f);
         GameController.Instance.ComboHit();
+        Carnage.Hit(this, attackerPosition, damage);
         ShowWear();
         hurtTimer = 0.2f;
         if (state != State.WindUp && health > 0f) Act("hit");
@@ -633,6 +635,8 @@ public class Mummy : MonoBehaviour
     {
         state = State.Dead;
         body.enabled = false;
+        Carnage.Death(this);
+        if (IsBoss) global::Voice.Speak("anubis_fall");
         Act("death", true);
         Vector3 mouth = transform.position + Vector3.up * stats.height * 0.6f;
         Sound.PlayAt(kind == EnemyKind.Scarab ? "scarab_die" : kind == EnemyKind.Boss ? "boss_roar" : kind == EnemyKind.Skeleton ? "skeleton_die" : "mummy_death", mouth, 1f, 0.05f);

@@ -1,0 +1,74 @@
+{
+  "lines": [
+    {
+      "id": "ibis_greet",
+      "speaker": "Sacred ibis",
+      "text": "Kraa! I am the sacred ibis of Thoth. None pass beneath my arch while I am hungry."
+    },
+    {
+      "id": "ibis_need",
+      "speaker": "Sacred ibis",
+      "text": "Grain, seeker. Bring me grain from the fields of Osiris, and the arch is yours."
+    },
+    {
+      "id": "ibis_thanks",
+      "speaker": "Sacred ibis",
+      "text": "Ahh, the grain of the river fields. Pass, seeker, and walk in wisdom."
+    },
+    {
+      "id": "serpent_greet",
+      "speaker": "Stone serpent",
+      "text": "Ssso. A living thing. I am the watcher of this hall. Nothing passes my gaze."
+    },
+    {
+      "id": "serpent_need",
+      "speaker": "Stone serpent",
+      "text": "Show me something worthy of my eyes, and perhaps I will look away."
+    },
+    {
+      "id": "serpent_thanks",
+      "speaker": "Stone serpent",
+      "text": "What is this? It is... me. Go, then. I have seen enough."
+    },
+    {
+      "id": "anubis_wake",
+      "speaker": "Anubis",
+      "text": "Who dares climb the stair of the dead? Your heart will be weighed!"
+    },
+    {
+      "id": "anubis_fall",
+      "speaker": "Anubis",
+      "text": "The scales... favour you. The stair is yours."
+    },
+    {
+      "id": "gate_ask",
+      "speaker": "Voice of the gate",
+      "text": "Speak the word that was written, and the way will open."
+    },
+    {
+      "id": "gate_wrong",
+      "speaker": "Voice of the gate",
+      "text": "That is not the word. Read the riddle again."
+    },
+    {
+      "id": "gate_need",
+      "speaker": "Voice of the gate",
+      "text": "Not yet. The relics must rest on the altar, and the guardian must fall."
+    },
+    {
+      "id": "gate_open",
+      "speaker": "Voice of the gate",
+      "text": "The word is true. Climb the stair, seeker, and pass through the light."
+    },
+    {
+      "id": "ra_rest",
+      "speaker": "Ra",
+      "text": "Rest in my light, child of the sun. If you fall, here you will rise again."
+    },
+    {
+      "id": "gods_throne",
+      "speaker": "Voice of the gate",
+      "text": "Set the five gods in their rightful places, and call upon them at the throne."
+    }
+  ]
+}

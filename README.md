@@ -45,6 +45,12 @@ Enemies: Mummies, skeleton warriors (never in the same room as Mummies), scarab 
 
 Also: shrines of Ra in the central hall and the gallery (light one to heal fully; you wake there if you fall), clay jars that shatter and sometimes hide herbs, arrows or gold, slow-motion finishing blows, combo counts that add to the score, and a spinning, glowing reveal with its own sound when you pick something up (with a title banner for relics, idols, armour and crystals). Traps: spike plates, fire jets, dart corridors, a rolling boulder and collapsing floors. The game saves at the start of each level; choose Continue on the title screen.
 
+Voices: the sacred ibis, the stone serpent, Anubis, the voice of the gate and Ra at the shrines speak their lines, with subtitles. They are made offline by `ArtSource/build_voices.py` with Piper text-to-speech, using only voice models trained on public domain or CC0 recordings (see `ArtSource/LICENSES-voices.md`).
+
+Music: each level has its own playlist of three CC0 pieces that crossfade as you explore, a fight loop that blends in when enemies hunt you, and a battle theme for Anubis. Even-numbered levels are built from a second stone (Poly Haven CC0 textures, with the hieroglyphs carved into it).
+
+Carnage (Settings > Gameplay): Off, Normal or High. Hits throw out bits suited to each enemy (linen and dust, bone, ichor and chitin, scales, embers, mist) and leave marks on the floor; on High the dead break apart.
+
 Finishing a level: when the gate opens, a stair behind it climbs to a carved portal gateway; walk through the portal to rise to the next level. Picking up a relic shows a banner and a message saying to take it back to the relic altar in the first room.
 
 Breakable things: clay jars, statues, chests, urns, braziers and coffins all shatter when struck or shot (big pieces take a few blows).
@@ -115,6 +121,8 @@ The scene holds one object, `Game`, with `GameController`. Everything else is bu
 | `GameController.cs` | The rules: pickups, puzzles, altar, tablet, gate word, damage, healing, hints, level advance. |
 | `PlayerController.cs` | First-person movement, looking, using, striking and the lamp. |
 | `DevConsole.cs` | The hidden developer console and its commands. |
+| `Voice.cs` | Spoken lines and subtitles. |
+| `Carnage.cs` | Hit bursts, floor marks and breaking the dead apart. |
 | `Portal.cs` | The stair hall behind each gate and the portal to the next level. |
 | `Collectibles.cs` | Treasures in clay jars: what each jar holds, spilling and collecting them. |
 | `IbisLife.cs` | Makes the sacred ibis dip its head and shift its weight. |

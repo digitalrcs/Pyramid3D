@@ -100,7 +100,8 @@ public class PlayTest : MonoBehaviour
             Vector3 step = to - from; step.y = 0;
             float rise = Mathf.Max(0f, to.y - from.y);
             if (Physics.CapsuleCast(from + Vector3.up * (0.6f + rise), from + Vector3.up * (1.8f + rise), 0.3f, step.normalized, out RaycastHit hit, step.magnitude, ~0, QueryTriggerInteraction.Ignore)
-                && hit.collider.GetComponentInParent<Breakable>() == null && hit.collider.GetComponentInParent<Mummy>() == null)
+                && hit.collider.GetComponentInParent<Breakable>() == null && hit.collider.GetComponentInParent<Mummy>() == null
+                && hit.collider.GetComponentInParent<Interactable>() == null)   // Items in the way can simply be picked up.
             { fail("the stair to the portal is blocked by '" + hit.collider.name + "'"); yield break; }
         }
         game.Player.TeleportTo(portal + Vector3.up * 0.2f);

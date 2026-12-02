@@ -1,0 +1,124 @@
+// Carnage.cs
+// What flies when a blow lands, chosen to suit each enemy: torn linen and
+// dust from Mummies, bone chips from skeletons, green ichor and chitin from
+// scarabs and scorpions, scales and venom from cobras, dark blood and fur from
+// bats, spectral mist from wraiths, embers from fire priests. Hits leave marks
+// on the floor that stay for a while, and on High the dead break apart.
+//
+// Settings > Gameplay > Carnage: Off, Normal or High.
+
+using System.Collections.Generic;
+using UnityEngine;
+
+public static class Carnage
+{
+    public static readonly string[] Levels = { "Off", "Normal", "High" };
+    static int Level => Mathf.Clamp(Settings.Current.gore, 0, 2);
+
+    struct Look { public Color chunk, splash, mark; public bool glow; public float size; }
+
+    static Look LookFor(EnemyKind kind)
+    {
+        switch (kind)
+        {
+            case EnemyKind.Skeleton: return new Look { chunk = new Color(0.86f, 0.82f, 0.7f), splash = new Color(0.75f, 0.7f, 0.6f), mark = new Color(0.55f, 0.5f, 0.42f), size = 0.07f };
+            case EnemyKind.Scarab: case EnemyKind.Scorpion: return new Look { chunk = new Color(0.06f, 0.06f, 0.05f), splash = new Color(0.35f, 0.55f, 0.1f), mark = new Color(0.22f, 0.32f, 0.06f), size = kind == EnemyKind.Scarab ? 0.04f : 0.08f };
+            case EnemyKind.Cobra: return new Look { chunk = new Color(0.12f, 0.4f, 0.2f), splash = new Color(0.3f, 0.6f, 0.15f), mark = new Color(0.18f, 0.3f, 0.08f), size = 0.05f };
+            case EnemyKind.Bat: return new Look { chunk = new Color(0.12f, 0.08f, 0.07f), splash = new Color(0.4f, 0.04f, 0.04f), mark = new Color(0.25f, 0.03f, 0.03f), size = 0.04f };
+            case EnemyKind.Wraith: return new Look { chunk = new Color(0.3f, 0.7f, 0.62f), splash = new Color(0.4f, 0.9f, 0.8f), mark = new Color(0.2f, 0.4f, 0.36f), glow = true, size = 0.08f };
+            case EnemyKind.Priest: return new Look { chunk = new Color(0.25f, 0.08f, 0.03f), splash = new Color(1f, 0.45f, 0.1f), mark = new Color(0.12f, 0.08f, 0.06f), glow = true, size = 0.05f };
+            case EnemyKind.Boss: return new Look { chunk = new Color(0.08f, 0.07f, 0.06f), splash = new Color(0.45f, 0.32f, 0.08f), mark = new Color(0.25f, 0.18f, 0.05f), size = 0.09f };
+            default: return new Look { chunk = new Color(0.8f, 0.74f, 0.6f), splash = new Color(0.55f, 0.48f, 0.36f), mark = new Color(0.35f, 0.28f, 0.2f), size = 0.07f };   // Mummy and guardian: linen and dust.
+        }
+    }
+
+    static readonly Dictionary<Color, Material> materials = new Dictionary<Color, Material>();
+    static Material Paint(Color colour, bool glow)
+    {
+        if (materials.TryGetValue(colour, out Material found)) return found;
+        Material material = glow ? Art.Glow(colour, 1.5f) : Art.Plain("carnage" + colour, colour, 0f, 0.35f);
+        materials[colour] = material;
+        return material;
+    }
+
+    // A blow lands: a burst of bits and a splash, and a mark on the floor below.
+    public static void Hit(Mummy enemy, Vector3 from, float damage)
+    {
+        if (Level == 0 || enemy == null) return;
+        Look look = LookFor(enemy.kind);
+        Vector3 at = enemy.transform.position + Vector3.up * (enemy.Flying ? 1.7f : enemy.Height * 0.6f);
+        Vector3 away = at - from;
+        away.y = 0;
+        away = away.sqrMagnitude > 0.01f ? away.normalized : Vector3.forward;
+        int count = (Level == 2 ? 12 : 6) + Mathf.Min(8, Mathf.RoundToInt(damage / 15f));
+        Burst(at, away, count, look, 1f);
+        if (enemy.kind != EnemyKind.Wraith) Mark(enemy.transform.position + away * Random.Range(0.3f, 1.2f), look, Level == 2 ? 0.7f : 0.45f);
+    }
+
+    // The end: on High the body breaks into pieces; on Normal a larger burst and pool.
+    public static void Death(Mummy enemy)
+    {
+        if (Level == 0 || enemy == null) return;
+        Look look = LookFor(enemy.kind);
+        Vector3 at = enemy.transform.position + Vector3.up * (enemy.Flying ? 1.7f : enemy.Height * 0.5f);
+        Burst(at, Vector3.up, Level == 2 ? 24 : 12, look, 1.5f);
+        if (enemy.kind != EnemyKind.Wraith && !enemy.Flying) Mark(enemy.transform.position, look, Level == 2 ? 1.6f : 1f);
+        if (Level == 2 && enemy.kind != EnemyKind.Boss) BreakApart(enemy);
+    }
+
+    static void Burst(Vector3 at, Vector3 away, int count, Look look, float force)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            bool splash = i % 3 != 0;
+            Color colour = splash ? look.splash : look.chunk;
+            float size = look.size * Random.Range(0.5f, 1.4f) * (splash ? 0.6f : 1f);
+            GameObject bit = Shapes.Part(splash ? PrimitiveType.Sphere : PrimitiveType.Cube, "Bit", null,
+                at + Random.insideUnitSphere * 0.2f, new Vector3(size, size * (splash ? 1f : 0.35f), size * (splash ? 1f : 2.2f)), Paint(colour, look.glow), true);
+            bit.layer = 2;
+            Rigidbody body = bit.AddComponent<Rigidbody>();
+            body.mass = 0.05f;
+            body.linearVelocity = (away * Random.Range(1.5f, 4f) + Random.insideUnitSphere * 2f + Vector3.up * Random.Range(1f, 3.5f)) * force;
+            body.angularVelocity = Random.insideUnitSphere * 15f;
+            Object.Destroy(bit, splash ? Random.Range(0.8f, 1.6f) : Random.Range(3f, 6f));
+        }
+    }
+
+    // A flat stain on the floor that fades after a while (stays much longer on High).
+    static void Mark(Vector3 floor, Look look, float size)
+    {
+        if (!Physics.Raycast(floor + Vector3.up * 0.8f, Vector3.down, out RaycastHit ground, 2f, ~0, QueryTriggerInteraction.Ignore)) return;
+        GameObject stain = Shapes.Part(PrimitiveType.Cylinder, "Mark", null, ground.point + Vector3.up * 0.006f,
+            new Vector3(size * Random.Range(0.8f, 1.3f), 0.002f, size * Random.Range(0.6f, 1.1f)), Paint(look.mark, false));
+        stain.transform.rotation = Quaternion.FromToRotation(Vector3.up, ground.normal) * Quaternion.Euler(0, Random.Range(0f, 360f), 0);
+        Object.Destroy(stain, Level == 2 ? 180f : 45f);
+    }
+
+    // Shatters the body into chunks of its own materials, which tumble away.
+    static void BreakApart(Mummy enemy)
+    {
+        Bounds bounds = new Bounds(enemy.transform.position + Vector3.up * enemy.Height * 0.5f, Vector3.one * 0.3f);
+        List<Material> looks = new List<Material>();
+        foreach (Renderer part in enemy.GetComponentsInChildren<Renderer>())
+        {
+            bounds.Encapsulate(part.bounds);
+            if (part.sharedMaterial != null && looks.Count < 4 && !looks.Contains(part.sharedMaterial)) looks.Add(part.sharedMaterial);
+            part.enabled = false;
+        }
+        if (looks.Count == 0) return;
+        float size = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
+        int count = Mathf.Clamp(Mathf.RoundToInt(size * 12), 10, 26);
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 spot = new Vector3(Random.Range(bounds.min.x, bounds.max.x), Random.Range(bounds.min.y, bounds.max.y), Random.Range(bounds.min.z, bounds.max.z));
+            float piece = size * Random.Range(0.04f, 0.09f);
+            GameObject chunk = Shapes.Part(PrimitiveType.Cube, "Remains", null, spot, new Vector3(piece, piece * Random.Range(0.6f, 1.6f), piece), looks[i % looks.Count], true);
+            chunk.layer = 2;
+            Rigidbody body = chunk.AddComponent<Rigidbody>();
+            body.mass = 0.5f;
+            body.linearVelocity = (spot - bounds.center).normalized * Random.Range(2f, 4.5f) + Vector3.up * Random.Range(1.5f, 3f);
+            body.angularVelocity = Random.insideUnitSphere * 8f;
+            Object.Destroy(chunk, 10f);
+        }
+    }
+}

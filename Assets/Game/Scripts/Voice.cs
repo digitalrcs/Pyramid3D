@@ -1,0 +1,83 @@
+// Voice.cs
+// Spoken lines for the pyramid's characters: the sacred ibis, the stone
+// serpent, Anubis, the voice of the gate and Ra at the shrines. The audio is
+// made by ArtSource/build_voices.py (Resources/Voices/<id>.ogg) and the
+// subtitles come from Resources/Voices/lines.json.
+//
+// Speak("ibis_need") plays a line once at a time (a new line replaces the old
+// one) and shows the subtitle at the bottom of the screen while it plays.
+// VoiceTrigger speaks a line the first time the explorer comes near.
+
+using System.Collections.Generic;
+using UnityEngine;
+
+public static class Voice
+{
+    [System.Serializable] class LineData { public string id, speaker, text; }
+    [System.Serializable] class LineList { public LineData[] lines; }
+
+    static Dictionary<string, LineData> lines;
+    static AudioSource source;
+    static readonly HashSet<string> spoken = new HashSet<string>();
+    public static string Speaker, Subtitle;
+    public static float SubtitleUntil;
+
+    static void Load()
+    {
+        if (lines != null) return;
+        lines = new Dictionary<string, LineData>();
+        TextAsset file = Resources.Load<TextAsset>("Voices/lines");
+        if (file == null) return;
+        foreach (LineData line in JsonUtility.FromJson<LineList>(file.text).lines) lines[line.id] = line;
+    }
+
+    // Plays a line. "once": only the first time this expedition (for greetings).
+    public static void Speak(string id, bool once = false)
+    {
+        Load();
+        if (!lines.TryGetValue(id, out LineData line)) return;
+        if (once && !spoken.Add(id)) return;
+        AudioClip clip = Resources.Load<AudioClip>("Voices/" + id);
+        if (source == null)
+        {
+            source = new GameObject("Voice").AddComponent<AudioSource>();
+            Object.DontDestroyOnLoad(source.gameObject);
+            source.spatialBlend = 0f;
+            source.priority = 0;
+        }
+        source.Stop();
+        float length = 3f + line.text.Length * 0.05f;
+        if (clip != null)
+        {
+            source.clip = clip;
+            source.volume = Settings.Current.voice;
+            source.Play();
+            length = clip.length + 0.6f;
+        }
+        Speaker = line.speaker;
+        Subtitle = line.text;
+        SubtitleUntil = Time.unscaledTime + length;
+        GameController.Instance?.Say("<color=#9FD8FF>" + line.speaker + ":</color> " + line.text);
+    }
+
+    // Which lines a puzzle prop speaks: "<kind>_need" when the explorer lacks something,
+    // "<kind>_thanks" when it is solved, "<kind>_greet" when first approached.
+    public static void ForHotspot(string kind, string moment) => Speak(kind + "_" + moment);
+
+    public static void NewExpedition() => spoken.Clear();
+}
+
+public class VoiceTrigger : MonoBehaviour
+{
+    public string line;
+    public float radius = 6f;
+
+    void Update()
+    {
+        GameController game = GameController.Instance;
+        if (game == null || game.Player == null || game.Paused) return;
+        if (Vector3.Distance(game.Player.transform.position, transform.position) > radius) return;
+        Voice.Speak(line, true);
+        Destroy(this);
+    }
+}

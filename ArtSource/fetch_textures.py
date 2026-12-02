@@ -25,6 +25,9 @@ TEXTURES = {
     "floor": "large_sandstone_blocks_01",   # Worn flagstones for floors and corridors.
     "sand": "sand_01",                      # Wind-blown sand at the desert threshold.
     "linen": "rough_linen",                 # Mummy wrappings (re-tinted below).
+    # Version 2.1: a second set for even-numbered levels (Art.TextureSet = 1).
+    "wall2": "old_sandstone_02",            # Rough-hewn, weathered sandstone courses.
+    "floor2": "red_sandstone_pavement",     # Darker red sandstone paving.
 }
 
 

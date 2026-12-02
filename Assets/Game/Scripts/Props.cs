@@ -273,6 +273,7 @@ public static class Props
     static void Serpent(Transform t, RoomData room, string passFlag)
     {
         GameObject serpent = Models.Spawn("serpent", t, Vector3.zero, 1.1f);
+        t.gameObject.AddComponent<VoiceTrigger>().line = "serpent_greet";
         if (serpent == null) serpent = Part(PrimitiveType.Capsule, "Serpent", t, new Vector3(0, 1f, 0), new Vector3(1f, 1f, 1f), Art.Stone());
         // When it sees itself, it turns its gaze inward and slides aside.
         FlagReactor move = t.gameObject.AddComponent<FlagReactor>();

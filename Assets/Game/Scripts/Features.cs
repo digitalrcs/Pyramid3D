@@ -219,6 +219,7 @@ public class Shrine : MonoBehaviour
         game.State.stamina = game.State.maxStamina;
         game.Checkpoint = transform.position + transform.forward * 1.8f + Vector3.up * 0.2f;
         Sound.PlayAt("shrine_activate", transform.position + Vector3.up, 1f, 0f);
+        Voice.Speak("ra_rest");
         if (!lit)
         {
             lit = true;

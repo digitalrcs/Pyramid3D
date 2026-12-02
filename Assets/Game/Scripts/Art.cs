@@ -222,11 +222,17 @@ public static class Art
         return material;
     }
 
+    // Which stone the level is built from: 0 the first set, 1 the second set
+    // (wall2, floor2 and their carvings; used on even-numbered levels).
+    public static int TextureSet;
+    static readonly string[] SecondSet = { "wall", "floor", "glyphs_wall", "glyphs_painted", "glyphs_column", "glyphs_frieze" };
+
     static Material Textured(string name, System.Func<Texture2D> painter, Vector2 tiling, float smoothness, string scan = null)
     {
+        if (TextureSet == 1 && scan != null && System.Array.IndexOf(SecondSet, scan) >= 0) scan += "2";
         // Round the tiling so walls of similar size share one material.
         Vector2 rounded = new Vector2(Mathf.Max(1, Mathf.Round(tiling.x)), Mathf.Max(1, Mathf.Round(tiling.y)));
-        string key = name + rounded;
+        string key = name + (scan ?? "") + rounded;
         if (cache.TryGetValue(key, out Material found)) return found;
         Material material = NewMaterial();
         SetSurface(material, 0f, smoothness);

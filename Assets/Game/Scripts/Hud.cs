@@ -76,6 +76,7 @@ public class Hud : MonoBehaviour
         DrawMessages();
         DrawCrosshair();
         DrawBanner();
+        DrawSubtitle();
         if (game.Combo >= 3)
             Outlined(new Rect(Screen.width / 2f - 200 * scale, Screen.height * 0.62f, 400 * scale, 40 * scale), "<color=#E0B04A><b>Combo x" + game.Combo + "</b></color>",
                 new GUIStyle(center) { fontSize = Mathf.RoundToInt(26 * scale) });
@@ -205,6 +206,19 @@ public class Hud : MonoBehaviour
     }
 
     bool choosingDifficulty;
+
+    // The spoken line, at the bottom centre while it plays.
+    void DrawSubtitle()
+    {
+        if (!Settings.Current.subtitles || Time.unscaledTime > Voice.SubtitleUntil || string.IsNullOrEmpty(Voice.Subtitle)) return;
+        float width = Mathf.Min(Screen.width * 0.7f, 1100 * scale);
+        GUIStyle style = new GUIStyle(text) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(24 * scale) };
+        string line = "<color=#9FD8FF>" + Voice.Speaker + ":</color>  " + Voice.Subtitle;
+        float height = style.CalcHeight(new GUIContent(line), width - 40 * scale) + 20 * scale;
+        Rect area = new Rect((Screen.width - width) / 2f, Screen.height * 0.66f - height / 2f, width, height);   // Above the message log.
+        Fill(area, new Color(0, 0, 0, 0.65f));
+        Outlined(new Rect(area.x + 20 * scale, area.y, area.width - 40 * scale, area.height), line, style);
+    }
 
     // A large title in the middle of the screen for an important find.
     void DrawBanner()

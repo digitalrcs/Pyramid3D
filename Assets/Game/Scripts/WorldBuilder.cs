@@ -629,6 +629,7 @@ public static class WorldBuilder
                 GameObject bird = Models.Spawn("ibis_bird", t, Vector3.zero, 1.2f);
                 if (bird != null) bird.AddComponent<IbisLife>();
                 else if (Models.Spawn("ibis", t, Vector3.zero, 1.3f) == null) Shapes.Ibis(t, 1.9f, Art.White());
+                root.AddComponent<VoiceTrigger>().line = "ibis_greet";      // It speaks when the explorer comes near.
                 FlagReactor move = root.AddComponent<FlagReactor>();
                 move.flag = flag;
                 move.effect = FlagEffect.MoveTo;

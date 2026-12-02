@@ -43,7 +43,8 @@ public class SettingsData
     public int frameCap = 0;             // 0 unlimited, otherwise frames per second.
 
     // Audio.
-    public float master = 1f, music = 0.6f, effects = 1f;
+    public float master = 1f, music = 0.6f, effects = 1f, voice = 1f;
+    public bool subtitles = true;
 
     // Gameplay and controls.
     public float mouseSensitivity = 0.1f;
@@ -51,6 +52,7 @@ public class SettingsData
     public float fieldOfView = 70f;
     public bool cameraShake = true;
     public bool damageNumbers = true;
+    public int gore = 1;                 // Carnage when fighting: 0 off, 1 normal, 2 high.
     public List<string> actions = new List<string>();   // Key bindings, as pairs: action and key.
     public List<string> keys = new List<string>();
 }

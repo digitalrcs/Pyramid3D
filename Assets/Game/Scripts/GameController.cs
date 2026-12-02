@@ -88,6 +88,7 @@ public class GameController : MonoBehaviour
     {
         State = new GameState();
         State.difficulty = difficulty;
+        Voice.NewExpedition();
         State.layoutSeed = Random.Range(1, 1000000);
         // Shuffle the five gods, as each new expedition in the text game does.
         for (int i = State.gods.Length - 1; i > 0; i--)
@@ -129,6 +130,7 @@ public class GameController : MonoBehaviour
         gateOpenTimer = -1f;
 
         SetAtmosphere();
+        Art.TextureSet = number % 2 == 0 ? 1 : 0;      // Even levels are built from a different stone.
         View = WorldBuilder.Build(Level, State.layoutSeed);
         if (Player == null) Player = PlayerController.Spawn(View.playerStart);
         else Player.TeleportTo(View.playerStart);
@@ -394,7 +396,7 @@ public class GameController : MonoBehaviour
 
         List<string> missing = new List<string>();
         foreach (string item in puzzle.needs) if (!State.Has(item)) missing.Add(item);
-        if (missing.Count > 0) { Say("You need to carry: " + string.Join(", ", missing) + ". Press H for a hint."); return; }
+        if (missing.Count > 0) { Voice.ForHotspot(hotspot.kind, "need"); Say("You need to carry: " + string.Join(", ", missing) + ". Press H for a hint."); return; }
         if (!State.FlagsSet(puzzle.requires)) { Say("Something must be prepared first. Press H for a hint."); return; }
         if (puzzle.IsChoice) { OpenChoice(puzzle); return; }
         SolvePuzzle(puzzle);
@@ -404,6 +406,8 @@ public class GameController : MonoBehaviour
     {
         State.flags.Add(puzzle.flag);
         State.score += 25;
+        HotspotData solvedAt = FindHotspot(puzzle.hotspot);
+        if (solvedAt != null) Voice.ForHotspot(solvedAt.kind, "thanks");
         Say(puzzle.response, true);
         Sound.Play("puzzle", 0.7f, 0f);
         if (IsOpeningFlag(puzzle.flag)) Sound.Play("door_grind", 0.7f, 0f);
@@ -454,7 +458,7 @@ public class GameController : MonoBehaviour
     void UseGate()
     {
         if (LevelFinished) return;
-        if (!State.flags.Contains("word")) { WordPromptOpen = true; return; }
+        if (!State.flags.Contains("word")) { WordPromptOpen = true; Voice.Speak("gate_ask"); return; }
         TryAscend();
     }
 
@@ -467,10 +471,10 @@ public class GameController : MonoBehaviour
             State.flags.Add("word");
             State.score += 25;
             Say("The ancient word is accepted.", true);
-            if (FindHotspotKind("throne") != "") Say("Now set the five gods in their niches and invoke them at the throne.");
+            if (FindHotspotKind("throne") != "") { Voice.Speak("gods_throne"); Say("Now set the five gods in their niches and invoke them at the throne."); }
             else TryAscend();
         }
-        else Say("Silence answers you. The riddle in the study holds the answer.");
+        else { Voice.Speak("gate_wrong"); Say("Silence answers you. The riddle in the study holds the answer."); }
     }
 
     void TryAscend()
@@ -481,7 +485,7 @@ public class GameController : MonoBehaviour
         if (missingRelics > 0) needed.Add(missingRelics + " more relic" + (missingRelics == 1 ? "" : "s") + " on the threshold altar");
         if (BossAlive()) needed.Add("the defeat of its guardian, Anubis"); 
         if (!State.journal.Contains(TabletText(State.level))) needed.Add("the scribe's tablet in your journal");
-        if (needed.Count > 0) { Say("The gate requires " + string.Join(" and ", needed) + "."); return; }
+        if (needed.Count > 0) { Voice.Speak("gate_need"); Say("The gate requires " + string.Join(" and ", needed) + "."); return; }
 
         LevelFinished = true;
         State.score += 100;
@@ -490,6 +494,7 @@ public class GameController : MonoBehaviour
         Say("LEVEL " + State.level + " COMPLETE. The gate grinds open.", true);
         if (Portal.Current != null)
         {
+            Voice.Speak("gate_open");
             Portal.Current.Open();
             Say("Beyond the gate a stair climbs to a glowing portal. Walk through it to rise to the next level.", true);
             Banner("The way is open", "Climb the stair to the portal");

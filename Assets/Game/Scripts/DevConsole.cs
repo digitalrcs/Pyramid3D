@@ -187,6 +187,8 @@ public class DevConsole : MonoBehaviour
             case "pos": Print("Position " + game.Player.transform.position.ToString("F1") + ", room " + game.State.room + "."); break;
             case "look": Look(rest); break;
             case "prop": GoToProp(rest); break;
+            case "gore": { int g = System.Array.IndexOf(new[] { "off", "normal", "high" }, rest.ToLowerInvariant()); if (g >= 0) { Settings.Current.gore = g; Print("Carnage " + Carnage.Levels[g] + "."); } break; }
+            case "say": Voice.Speak(rest); break;
             case "opengate": game.ForceOpenGate(); Print("The gate opens."); break;
             case "portal": if (Portal.Current != null) { Vector3 f = Portal.Current.Foot; Vector3 dir = Portal.Current.StairBottom - f; dir.y = 0; game.Player.TeleportTo(f - dir.normalized * 4f + Vector3.up * 0.2f); game.Player.transform.rotation = Quaternion.LookRotation(dir); Print("Facing the gate and the stair."); } break;
             case "stairs": if (Portal.Current != null) { Vector3 b = Portal.Current.StairBottom; Vector3 dir = Portal.Current.StairTop - b; dir.y = 0; game.Player.TeleportTo((rest == "top" ? Portal.Current.StairTop : b) + Vector3.up * 0.3f); game.Player.transform.rotation = Quaternion.LookRotation(dir); } break;

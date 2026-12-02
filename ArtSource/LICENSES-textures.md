@@ -8,3 +8,5 @@ All textures are CC0 (public domain) from Poly Haven.
 | floor | [Large Sandstone Blocks 01](https://polyhaven.com/a/large_sandstone_blocks_01) | Rob Tuytel | CC0 |
 | sand | [Sand 01](https://polyhaven.com/a/sand_01) | Rob Tuytel | CC0 |
 | linen | [Rough Linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers | CC0 |
+| wall2 | [Old Sandstone 02](https://polyhaven.com/a/old_sandstone_02) | Dimitrios Savva | CC0 |
+| floor2 | [Red Sandstone Pavement](https://polyhaven.com/a/red_sandstone_pavement) | Amal Kumar | CC0 |

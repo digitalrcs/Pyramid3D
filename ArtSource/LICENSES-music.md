@@ -7,6 +7,16 @@ All from OpenGameArt.org, released under CC0 (public domain).
 | music_tomb | [Osiris Tomb](https://opengameart.org/content/osiris-tomb) | Bobjt | CC0 |
 | music_desert | [Desert calmness and fighting (calm loop)](https://opengameart.org/content/desert-calmness-and-fighting-orchestral-141) | Dizzy Crow | CC0 |
 | music_danger | [Desert calmness and fighting (fight loop)](https://opengameart.org/content/desert-calmness-and-fighting-orchestral-141) | Dizzy Crow | CC0 |
+| music_meditation | [Egyptian Meditation Music (CC0 option of a dual licence)](https://opengameart.org/content/egyptian-meditation-music) | HaelDB | CC0 |
+| music_hidden_temple | [Hidden Temple](https://opengameart.org/content/hidden-temple) | Eldritch Grim | CC0 |
+| music_caravan | [Desert Theme (Caravan)](https://opengameart.org/content/desert-theme) | yd | CC0 |
+| music_settlement | [Desert Settlement](https://opengameart.org/content/desert-settlement) | vitalezzz | CC0 |
+| music_forgotten_tomb1 | [Forgotten Tomb Ambience 1](https://opengameart.org/content/forgoten-tomb-ambience) | Kindland | CC0 |
+| music_forgotten_tomb2 | [Forgotten Tomb Ambience 2](https://opengameart.org/content/forgoten-tomb-ambience) | Kindland | CC0 |
+| music_desert_creep | [DesertCreep](https://opengameart.org/content/desertcreep) | tozan | CC0 |
+| music_desert_loop | [Desert Loop](https://opengameart.org/content/desert-loop) | iamoneabe | CC0 |
+| music_white_limestone | [White Limestone (extended)](https://opengameart.org/content/white-limestone) | Bobjt | CC0 |
+| music_boss | [Egyptian Fortress Boss (CC0 option of a multi licence)](https://opengameart.org/content/egyptian-fortress-boss) | Spring Spring | CC0 |
 | mummy_groan1 | [Undead Moans](https://opengameart.org/content/undead-moans) | AntumDeluge | CC0 |
 | mummy_groan2 | [Undead Moans](https://opengameart.org/content/undead-moans) | AntumDeluge | CC0 |
 | mummy_groan3 | [Undead Moans](https://opengameart.org/content/undead-moans) | AntumDeluge | CC0 |

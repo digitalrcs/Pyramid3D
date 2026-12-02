@@ -25,6 +25,7 @@ wraps around the canvas edges, so wrapped layouts tile seamlessly.
 """
 
 import os
+import sys
 import unicodedata
 
 import numpy as np
@@ -546,7 +547,7 @@ def load_base(w, h, x_off=0, y_off=0):
         a = np.asarray(Image.open(os.path.join(TEX_DIR, name)))
         a = np.roll(np.roll(a, -y_off, 0), -x_off, 1)
         return a[:h, :w]
-    return get("wall_diff.jpg"), get("wall_nor.jpg"), get("wall_mask.png")
+    return get(BASE + "_diff.jpg"), get(BASE + "_nor.jpg"), get(BASE + "_mask.png")
 
 
 def lerp(a, b, t):
@@ -742,13 +743,22 @@ def layout_frieze(seed):
     return cv
 
 
+# The stone the carvings are cut into: "wall" (first set) or "wall2" (second
+# set, for even levels). Run "python ArtSource/make_glyphs.py 2" for the second set.
+BASE = "wall"
+SUFFIX = ""
+
+
 def main():
+    global BASE, SUFFIX
+    if len(sys.argv) > 1 and sys.argv[1] == "2":
+        BASE, SUFFIX = "wall2", "2"
     os.makedirs(TEX_DIR, exist_ok=True)
-    print("font:", FONT_PATH)
-    save_set("glyphs_wall", build_maps(layout_wall(11, mono=DEFAULT_COLOUR), 11, "plain"))
-    save_set("glyphs_painted", build_maps(layout_wall(23), 23, "painted", x_off=700))
-    save_set("glyphs_column", build_maps(layout_column(5), 5, "plain", x_off=300))
-    save_set("glyphs_frieze", build_maps(layout_frieze(7), 7, "gold", y_off=820))
+    print("font:", FONT_PATH, "stone:", BASE)
+    save_set("glyphs_wall" + SUFFIX, build_maps(layout_wall(11, mono=DEFAULT_COLOUR), 11, "plain"))
+    save_set("glyphs_painted" + SUFFIX, build_maps(layout_wall(23), 23, "painted", x_off=700))
+    save_set("glyphs_column" + SUFFIX, build_maps(layout_column(5), 5, "plain", x_off=300))
+    save_set("glyphs_frieze" + SUFFIX, build_maps(layout_frieze(7), 7, "gold", y_off=820))
 
 
 if __name__ == "__main__":
