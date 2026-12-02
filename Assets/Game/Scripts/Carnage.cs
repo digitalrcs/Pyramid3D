@@ -103,7 +103,8 @@ public static class Carnage
             Blood.Spray(at, Vector3.up, fluid, Level == 2 ? 50 : 26, 1.2f);
             Blood.Pool(enemy.transform.position, fluid, (Level == 2 ? 2.4f : 1.6f) * Mathf.Clamp(enemy.Height, 0.5f, 2.6f) / 1.9f);
         }
-        else if (enemy.kind != EnemyKind.Wraith && !enemy.Flying) Mark(enemy.transform.position, look, Level == 2 ? 1.6f : 1f);
+        // Version 2.6.2: a skeleton leaves only its scattered bones, no stain beneath it.
+        else if (enemy.kind != EnemyKind.Wraith && enemy.kind != EnemyKind.Skeleton && !enemy.Flying) Mark(enemy.transform.position, look, Level == 2 ? 1.6f : 1f);
         if (Level == 2 && enemy.kind != EnemyKind.Boss) BreakApart(enemy);
     }
 
@@ -134,14 +135,15 @@ public static class Carnage
         }
     }
 
-    // A flat stain on the floor that fades after a while (stays much longer on High).
+    // A stain of dust or soot on the floor that fades after a while.
+    // Version 2.6.2: a soft, ragged splash painted onto the floor (the same kind of
+    // decal as the blood stains), instead of a flat round disc that looked like an object.
     static void Mark(Vector3 floor, Look look, float size)
     {
         if (!Physics.Raycast(floor + Vector3.up * 0.8f, Vector3.down, out RaycastHit ground, 2f, ~0, QueryTriggerInteraction.Ignore)) return;
-        GameObject stain = Shapes.Part(PrimitiveType.Cylinder, "Mark", null, ground.point + Vector3.up * 0.006f,
-            new Vector3(size * Random.Range(0.8f, 1.3f), 0.002f, size * Random.Range(0.6f, 1.1f)), Paint(look.mark, false));
-        stain.transform.rotation = Quaternion.FromToRotation(Vector3.up, ground.normal) * Quaternion.Euler(0, Random.Range(0f, 360f), 0);
-        Object.Destroy(stain, Level == 2 ? 180f : 45f);
+        Color dust = look.mark;
+        dust.a = 0.55f;
+        Blood.Stain(ground.point, ground.normal, dust, size * Random.Range(1f, 1.4f));
     }
 
     // What each creature breaks into, and in what share.

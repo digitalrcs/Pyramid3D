@@ -224,6 +224,7 @@ public class DevConsole : MonoBehaviour
             case "secret": GoToSecret(rest); break;
             case "idol": GoToIdol(); break;
             case "enemy": GoToEnemy(rest); break;
+            case "decor": GoToDecor(rest); break;
             case "console": game.ConsoleOpen = true; break;
             case "shot": ScreenCapture.CaptureScreenshot(rest.Length > 0 ? rest : "pyramid-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png"); Print("Screenshot saved."); break;
             case "quit": Application.Quit(); break;
@@ -240,6 +241,7 @@ public class DevConsole : MonoBehaviour
         Print("  rooms        list this level's rooms              tp ROOM  go to a room (id or part of its name)");
         Print("  passage [N]  list passages, or go to passage N    secret [N]  stand before a hidden wall");
         Print("  smash        break every clay jar within 12 metres");
+        Print("  decor NAME   stand facing a furnishing (stele, anubis, bastet, obelisk...)");
         Print("  enemy [KIND] stand facing an enemy (cobra, bat, scorpion, wraith, priest, mummy...)");
         Print("  fly          fly through walls (noclip)           pos      show where you are");
         Print("<b>Staying alive</b>");
@@ -371,6 +373,23 @@ public class DevConsole : MonoBehaviour
     }
 
     // Stands a few steps in front of an enemy (of a kind, if given), facing it.
+    // Stands 3 m in front of the first furnishing with this model name (for example
+    // "stele" for decor_stele), facing it, to check how it looks (version 2.6.2).
+    void GoToDecor(string name)
+    {
+        foreach (Transform thing in FindObjectsByType<Transform>())
+        {
+            if (!thing.name.StartsWith("decor_" + name.ToLowerInvariant()) || thing.childCount == 0) continue;
+            Transform model = thing.GetChild(0);
+            Vector3 front = thing.position + model.forward * 3f;
+            game.Player.TeleportTo(new Vector3(front.x, thing.position.y + 0.2f, front.z));
+            game.Player.transform.rotation = Quaternion.LookRotation(-new Vector3(model.forward.x, 0, model.forward.z));
+            Print("Facing " + thing.name + ".");
+            return;
+        }
+        Print("No such furnishing on this level.");
+    }
+
     void GoToEnemy(string kind)
     {
         foreach (Mummy enemy in Mummy.All)

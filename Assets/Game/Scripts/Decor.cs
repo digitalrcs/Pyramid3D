@@ -45,7 +45,10 @@ public static class Decor
             string model = pool[random.Next(pool.Length)];
             Vector3 toCentre = centre - spot;
             toCentre.y = 0;
-            float yaw = Quaternion.LookRotation(-toCentre).eulerAngles.y;   // Back to the wall, facing the room.
+            // Back to the wall, facing the room. The models are built with their carved or
+            // painted front on the side that arrives in Unity as +Z, so +Z must point at the
+            // room centre (version 2.6.2: it pointed at the wall, hiding the stelae faces).
+            float yaw = Quaternion.LookRotation(toCentre).eulerAngles.y;
             Place(model, spot, yaw, parent);
             taken.Add(spot);
             placed++;
