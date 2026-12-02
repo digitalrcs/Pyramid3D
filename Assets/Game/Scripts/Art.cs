@@ -108,6 +108,18 @@ public static class Art
             case "palm_trunk": return Plain("palm_trunk", new Color(0.42f, 0.31f, 0.20f), 0f, 0.1f);
             case "tent_canvas": return Plain("tent_canvas", new Color(0.78f, 0.71f, 0.55f), 0f, 0.05f);
             case "fire_glow": return Glow(new Color(1f, 0.45f, 0.12f), 6f);
+            // Version 2.7: the weapons' textured surfaces (ArtSource/build_weapons.py).
+            case "w_steel": return WeaponSurface(name, "metal", new Color(0.62f, 0.63f, 0.66f), 0.85f, 0.72f);
+            case "w_blued": return WeaponSurface(name, "metal", new Color(0.24f, 0.26f, 0.3f), 0.8f, 0.7f);
+            case "w_iron": return WeaponSurface(name, "metal", new Color(0.3f, 0.29f, 0.28f), 0.8f, 0.5f);
+            case "w_bronze": return WeaponSurface(name, "metal", new Color(0.72f, 0.52f, 0.3f), 0.85f, 0.66f);
+            case "w_brass": return WeaponSurface(name, "metal", new Color(0.86f, 0.7f, 0.38f), 0.9f, 0.7f);
+            case "w_gold": return WeaponSurface(name, "metal", new Color(1f, 0.78f, 0.36f), 0.9f, 0.78f);
+            case "w_walnut": return WeaponSurface(name, "walnut", new Color(0.78f, 0.64f, 0.56f), 0f, 0.6f);
+            case "w_oldwood": return WeaponSurface(name, "oldwood", new Color(0.95f, 0.9f, 0.85f), 0f, 0.4f);
+            case "w_leather": return WeaponSurface(name, "leather", new Color(0.62f, 0.45f, 0.32f), 0f, 0.45f);
+            case "w_cord": return WeaponSurface(name, "cord", new Color(0.68f, 0.56f, 0.4f), 0f, 0.15f);
+            case "w_linen": return WeaponSurface(name, "linen", new Color(0.95f, 0.92f, 0.85f), 0f, 0.1f);
             default: return Stone();
         }
     }
@@ -204,6 +216,35 @@ public static class Art
         material.SetFloat("_SmoothnessRemapMax", smoothness);
         material.SetFloat("_AORemapMin", 1f);
         material.SetFloat("_AORemapMax", 1f);
+    }
+
+    // Version 2.7: a weapon surface from a texture set in Resources/Textures (colour,
+    // normal and mask maps from ArtSource/make_weapon_textures.py). The tint colours
+    // the pale metal texture as steel, bronze, brass or gold; the mask's smoothness is
+    // spread between 40% and 100% of the given value, so scratches catch the light.
+    static Material WeaponSurface(string name, string scan, Color tint, float metallic, float smoothness)
+    {
+        string key = "weapon " + name;
+        if (cache.TryGetValue(key, out Material found)) return found;
+        Material material = NewMaterial();
+        SetSurface(material, metallic, smoothness);
+        material.SetColor("_BaseColor", tint);
+        Texture2D colour = Resources.Load<Texture2D>("Textures/" + scan + "_diff");
+        if (colour != null) material.SetTexture("_BaseColorMap", colour);
+        Texture2D normal = Resources.Load<Texture2D>("Textures/" + scan + "_nor");
+        if (normal != null) { material.SetTexture("_NormalMap", normal); material.SetFloat("_NormalScale", 1f); }
+        Texture2D mask = Resources.Load<Texture2D>("Textures/" + scan + "_mask");
+        if (mask != null)
+        {
+            material.SetTexture("_MaskMap", mask);
+            material.SetFloat("_AORemapMin", 0.2f);
+            material.SetFloat("_MetallicRemapMin", 0f);
+            material.SetFloat("_MetallicRemapMax", metallic);
+            material.SetFloat("_SmoothnessRemapMin", smoothness * 0.4f);
+            material.SetFloat("_SmoothnessRemapMax", smoothness);
+        }
+        cache[key] = material;
+        return material;
     }
 
     static void SetEmission(Material material, Color colour)

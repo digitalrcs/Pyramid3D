@@ -54,7 +54,7 @@ public class PlayerController : MonoBehaviour
     public float BowDraw { get; private set; }         // 0..1 while drawing the bow.
 
     CharacterController body;
-    Light lamp;
+    Light lamp, heldLamp;
     GameObject lampModel, shieldModel;
     Transform weaponPivot;
     readonly System.Collections.Generic.Dictionary<string, GameObject> weaponModels = new System.Collections.Generic.Dictionary<string, GameObject>();
@@ -101,6 +101,13 @@ public class PlayerController : MonoBehaviour
         player.lampLightObject = lampObject;
         player.lamp = Atmosphere.PointLight(lampObject, new Color(1f, 0.72f, 0.42f), 20f, Atmosphere.LampStrength, true);
         lampObject.AddComponent<Flicker>();
+        // Version 2.7: the lamp lights only the world; this gentler copy at the same spot
+        // lights the weapons in the hands, so they show their metal and wood without glare.
+        Atmosphere.LightLayers(player.lamp, Atmosphere.WorldLayer);
+        GameObject heldGlow = Shapes.Root("Lamp light on the hands", lampObject.transform, Vector3.zero);
+        player.heldLamp = Atmosphere.PointLight(heldGlow, new Color(1f, 0.72f, 0.42f), 6f, Atmosphere.LampStrength * Atmosphere.HeldLampShare, false);
+        Atmosphere.LightLayers(player.heldLamp, Atmosphere.HeldLayer);
+        heldGlow.AddComponent<Flicker>();
 
         player.lampModel = Shapes.ItemModel("lamp", cameraObject.transform);
         player.lampModel.transform.localPosition = new Vector3(-0.42f, -0.42f, 0.8f);
@@ -125,14 +132,13 @@ public class PlayerController : MonoBehaviour
         player.shieldModel = Models.Spawn("weapon_shield", cameraObject.transform, new Vector3(-0.55f, -0.6f, 0.75f), 0.8f, 10f);
         if (player.shieldModel != null) player.shieldModel.SetActive(false);
 
-        // The lamp is so close to the held models that it would glare off them,
-        // so they use unlit copies of their materials instead.
+        // Version 2.7: the held models keep their real, textured materials and are lit like
+        // everything else, but on their own light layer (see Atmosphere.HeldLayer), where the
+        // lamp is gentler. Before, they were drawn unlit in flat colours.
         foreach (Renderer part in cameraObject.GetComponentsInChildren<Renderer>(true))
         {
             part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            Material[] materials = part.sharedMaterials;
-            for (int i = 0; i < materials.Length; i++) materials[i] = Art.Held(materials[i]);
-            part.sharedMaterials = materials;
+            part.renderingLayerMask = Atmosphere.HeldLayer;
         }
         player.BuildCharacter();
         return player;
@@ -255,6 +261,9 @@ public class PlayerController : MonoBehaviour
         Vector3 target = ShotCast(view.transform.position, view.transform.forward, 80f, out RaycastHit hit) ? hit.point : view.transform.position + view.transform.forward * 80f;
         direction = (target - origin).normalized;
     }
+
+    // How far the view looks up (negative) or down (positive), in degrees.
+    public float Pitch { get => pitch; set => pitch = Mathf.Clamp(value, -80f, 80f); }
 
     public void TeleportTo(Vector3 position)
     {
@@ -776,6 +785,7 @@ public class PlayerController : MonoBehaviour
         bool hasLamp = state.Has("lamp");
         lampModel.SetActive(hasLamp && !Blocking && !ThirdPerson);
         lamp.enabled = hasLamp && state.lampOn;
+        heldLamp.enabled = lamp.enabled;
         foreach (var pair in weaponModels) pair.Value.SetActive(pair.Key == state.weapon && !ThirdPerson);
         foreach (var pair in handWeapons) pair.Value.SetActive(pair.Key == state.weapon && ThirdPerson);
         if (shieldModel != null) shieldModel.SetActive(state.hasShield && Blocking && !ThirdPerson);

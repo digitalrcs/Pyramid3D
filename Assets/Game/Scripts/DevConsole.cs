@@ -225,6 +225,8 @@ public class DevConsole : MonoBehaviour
             case "idol": GoToIdol(); break;
             case "enemy": GoToEnemy(rest); break;
             case "decor": GoToDecor(rest); break;
+            case "item": GoToItem(rest); break;
+            case "wield": if (!game.State.weapons.Contains(rest)) game.GiveWeapon(rest); game.State.weapon = rest; Print("Holding " + Weapons.Get(rest).display + "."); break;
             case "console": game.ConsoleOpen = true; break;
             case "shot": ScreenCapture.CaptureScreenshot(rest.Length > 0 ? rest : "pyramid-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png"); Print("Screenshot saved."); break;
             case "quit": Application.Quit(); break;
@@ -242,6 +244,8 @@ public class DevConsole : MonoBehaviour
         Print("  passage [N]  list passages, or go to passage N    secret [N]  stand before a hidden wall");
         Print("  smash        break every clay jar within 12 metres");
         Print("  decor NAME   stand facing a furnishing (stele, anubis, bastet, obelisk...)");
+        Print("  wield ID     hold a weapon (pistol, shotgun, khopesh, spear, axe, bow, flask)");
+        Print("  item NAME    stand by an item lying in the level (spear, bow, fire flasks...)");
         Print("  enemy [KIND] stand facing an enemy (cobra, bat, scorpion, wraith, priest, mummy...)");
         Print("  fly          fly through walls (noclip)           pos      show where you are");
         Print("<b>Staying alive</b>");
@@ -388,6 +392,25 @@ public class DevConsole : MonoBehaviour
             return;
         }
         Print("No such furnishing on this level.");
+    }
+
+    // Stands 1.6 m from the first item of this name lying in the level, facing it (version 2.7).
+    void GoToItem(string name)
+    {
+        foreach (Transform thing in FindObjectsByType<Transform>())
+        {
+            if (thing.name != "Item " + name.ToLowerInvariant()) continue;
+            Vector3 away = game.Player.transform.position - thing.position;
+            away.y = 0;
+            away = away.sqrMagnitude > 0.01f ? away.normalized : Vector3.back;
+            Vector3 stand = thing.position + away * 1.6f;
+            game.Player.TeleportTo(new Vector3(stand.x, thing.position.y + 0.2f, stand.z));
+            game.Player.transform.rotation = Quaternion.LookRotation(-away);
+            game.Player.Pitch = 28f;        // Looking down at it.
+            Print("Beside the " + name + ".");
+            return;
+        }
+        Print("No such item lying in this level.");
     }
 
     void GoToEnemy(string kind)

@@ -233,6 +233,8 @@ public static class PyramidSetup
         SetBool(settings, "m_RenderPipelineSettings.supportSSR", true);
         SetBool(settings, "m_RenderPipelineSettings.supportContactShadows", true);
         SetBool(settings, "m_RenderPipelineSettings.supportRayTracing", true);
+        // Version 2.7: light layers, so the lamp can light the weapons in the hands more gently than the world.
+        SetBool(settings, "m_RenderPipelineSettings.supportLightLayers", true);
         // Render scale and NVIDIA DLSS (set from the settings screen; 100% keeps full resolution).
         SetBool(settings, "m_RenderPipelineSettings.dynamicResolutionSettings.enabled", true);
         SetBool(settings, "m_RenderPipelineSettings.dynamicResolutionSettings.enableDLSS", true);

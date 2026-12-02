@@ -15,6 +15,13 @@ using UnityEngine.Rendering.HighDefinition;
 public static class Atmosphere
 {
     public const float LampStrength = 11f;
+
+    // Version 2.7: light layers. The world is drawn on layer 1 and the weapons in the
+    // player's hands on layer 2. Every light reaches both, except the lamp, which is
+    // so close to the hands that it would glare off the weapons: it lights only the
+    // world, and a second, gentler copy of it lights the hands (see PlayerController).
+    public const uint WorldLayer = 1u, HeldLayer = 2u;
+    public const float HeldLampShare = 0.3f;        // How bright the lamp is on the hands, compared with the world.
     const float LumensPerStrength = 150f;
 
     public static float Brightness(float strength) => strength * LumensPerStrength;
@@ -47,9 +54,19 @@ public static class Atmosphere
         light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
         HDAdditionalLightData data = light.GetComponent<HDAdditionalLightData>();
         if (data == null) data = light.gameObject.AddComponent<HDAdditionalLightData>();
+        LightLayers(light, WorldLayer | HeldLayer);
         data.affectsVolumetric = true;      // Light shafts through the dusty air.
         data.volumetricDimmer = 1f;
         if (shadows) data.SetShadowResolution(1024);
+    }
+
+    // Which layers (WorldLayer, HeldLayer) a light shines on.
+    public static void LightLayers(Light light, uint layers)
+    {
+        HDAdditionalLightData data = light.GetComponent<HDAdditionalLightData>();
+        if (data == null) data = light.gameObject.AddComponent<HDAdditionalLightData>();
+        light.renderingLayerMask = (int)layers;
+        data.lightlayersMask = (UnityEngine.Rendering.HighDefinition.RenderingLayerMask)layers;
     }
 
     // Anti-aliasing and a black background for the player's camera.

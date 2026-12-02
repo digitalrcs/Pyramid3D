@@ -55,6 +55,7 @@ public static class Shapes
             case "arrows": model = "weapon_arrow"; break;
             case "fire flasks": model = "weapon_flask"; scale = 1.5f; break;
             case "shield": model = "weapon_shield"; scale = 0.8f; break;
+            case "shotgun": model = "weapon_shotgun"; break;    // Version 2.7: modelled in ArtSource/build_weapons.py.
             case "healing potion": model = "pickup_potion"; scale = 1.5f; break;
             case "golden idol": model = "golden_idol"; scale = 1.3f; break;
             case "magic armor": model = "magic_armor"; scale = 1f; break;
