@@ -37,6 +37,7 @@ public class GameState
     public int peekLevel;         // Level whose full map the golden idol reveals once (0 = none).
     public bool peekUsed;      // Decides where tools are hidden; new for each expedition.
     public int mummiesDefeated;
+    public List<string> treasures = new List<string>();   // Deben and amulets from broken jars (see Collectibles.cs).
     public int difficulty = 1;    // 0 Explorer (easy), 1 Adventurer (normal), 2 Legend (hard).
     public int score;
 

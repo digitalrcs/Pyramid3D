@@ -105,6 +105,7 @@ public class Hud : MonoBehaviour
 
         if (game.MapOpen) DrawMap(state);
         if (game.JournalOpen) DrawJournal(state);
+        if (game.InventoryOpen) DrawInventoryScreen(state);
         if (game.WordPromptOpen) DrawWordPrompt();
         if (game.ChoiceOpen) DrawChoice();
         if (game.MenuOpen) DrawMenu();
@@ -412,6 +413,64 @@ public class Hud : MonoBehaviour
             Fill(new Rect(p.x - 4, p.y - 4, 8, 8), new Color(0.95f, 0.2f, 0.15f));
         }
     }
+
+    // The inventory (I): the satchel, weapons and supplies, and the treasures collected.
+    void DrawInventoryScreen(GameState state)
+    {
+        Rect area = new Rect(Screen.width * 0.12f, Screen.height * 0.1f, Screen.width * 0.76f, Screen.height * 0.76f);
+        Frame(area);
+        Fill(area, new Color(0, 0, 0, 0.85f));
+        Outlined(new Rect(area.x, area.y + 12 * scale, area.width, 44 * scale), "INVENTORY", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
+        float column = (area.width - 80 * scale) / 3f;
+        float top = area.y + 70 * scale;
+
+        // Satchel.
+        GUILayout.BeginArea(new Rect(area.x + 20 * scale, top, column, area.height - 120 * scale));
+        GUILayout.Label("<color=#E0B04A>Satchel</color>  (" + state.inventory.Count + " of " + GameState.SatchelSize + ")", text);
+        if (state.inventory.Count == 0) GUILayout.Label("Empty.", small);
+        foreach (string item in state.inventory) GUILayout.Label("•  " + WorldBuilder.Capitalise(item), small);
+        GUILayout.Space(14 * scale);
+        GUILayout.Label("<color=#E0B04A>Relics on the altar</color>", text);
+        GUILayout.Label(state.banked.Count == 0 ? "None yet." : string.Join(", ", state.banked), small);
+        GUILayout.EndArea();
+
+        // Weapons and supplies.
+        GUILayout.BeginArea(new Rect(area.x + 40 * scale + column, top, column, area.height - 120 * scale));
+        GUILayout.Label("<color=#E0B04A>Weapons</color>", text);
+        for (int i = 0; i < state.weapons.Count; i++) GUILayout.Label((i + 1) + "  " + Weapons.Get(state.weapons[i]).display + (state.weapons[i] == state.weapon ? "  (in hand)" : ""), small);
+        GUILayout.Space(14 * scale);
+        GUILayout.Label("<color=#E0B04A>Supplies</color>", text);
+        GUILayout.Label("Healing potions: " + state.potions, small);
+        if (state.weapons.Contains("bow")) GUILayout.Label("Arrows: " + state.arrows, small);
+        if (state.flasks > 0) GUILayout.Label("Fire flasks: " + state.flasks, small);
+        if (state.hasShield) GUILayout.Label("Shield", small);
+        if (state.armorCharges > 0) GUILayout.Label("Magic armour: " + state.armorCharges + " blows", small);
+        GUILayout.Label("Lamp: " + (state.Has("lamp") ? (state.lampOn ? "lit" : "unlit") : "not found yet"), small);
+        GUILayout.Space(14 * scale);
+        GUILayout.Label("<color=#E0B04A>Hidden gold</color>", text);
+        GUILayout.Label("Gold coins: " + state.coins + " of " + Secrets.TotalCoins + "    Golden idols: " + state.idols, small);
+        GUILayout.EndArea();
+
+        // Treasures from the jars, grouped, with what each one is.
+        GUILayout.BeginArea(new Rect(area.x + 60 * scale + column * 2, top, column, area.height - 120 * scale));
+        GUILayout.Label("<color=#E0B04A>Treasures</color>  (worth " + Collectibles.TotalValue(state) + ")", text);
+        if (state.treasures.Count == 0) GUILayout.Label("Break clay jars: some hold deben, amulets and other treasures.", small);
+        inventoryScroll = GUILayout.BeginScrollView(inventoryScroll);
+        foreach (CollectibleInfo info in Collectibles.All)
+        {
+            int count = state.treasures.FindAll(t => t == info.name).Count;
+            if (count == 0) continue;
+            GUILayout.Label((count > 1 ? count + " x " : "") + WorldBuilder.Capitalise(info.name) + "  <color=#E0B04A>" + info.value * count + "</color>", text);
+            GUILayout.Label(info.about, small);
+            GUILayout.Space(6 * scale);
+        }
+        GUILayout.EndScrollView();
+        GUILayout.EndArea();
+
+        Outlined(new Rect(area.x, area.yMax - 40 * scale, area.width, 30 * scale), "Press " + Controls.Name("Inventory") + " or Esc to close.", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+    }
+
+    Vector2 inventoryScroll;
 
     void DrawJournal(GameState state)
     {

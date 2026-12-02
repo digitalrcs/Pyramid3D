@@ -45,6 +45,10 @@ Enemies: Mummies, skeleton warriors (never in the same room as Mummies), scarab 
 
 Also: shrines of Ra in the central hall and the gallery (light one to heal fully; you wake there if you fall), clay jars that shatter and sometimes hide herbs, arrows or gold, slow-motion finishing blows, combo counts that add to the score, and a spinning, glowing reveal with its own sound when you pick something up (with a title banner for relics, idols, armour and crystals). Traps: spike plates, fire jets, dart corridors, a rolling boulder and collapsing floors. The game saves at the start of each level; choose Continue on the title screen.
 
+Clay jars: break them (strike or shoot) and about half hold something: copper or silver deben (the weights Egyptians priced goods in), a scarab, Eye of Horus or Isis knot amulet, an ushabti figurine, a gold signet ring, a broad collar, healing herbs or arrows. Spilled items are gathered by walking over them. The inventory (I or Tab) lists the satchel, weapons, supplies, hidden gold and every treasure with what it is.
+
+The puzzle props (the sacred ibis, mirror, cistern, basin, altar, stela, sluice, dial, bell frame, reed panel, tuning plate, veil, archive and shrine niches) are detailed Blender models made by `ArtSource/build_props_a.py` and `build_props_b.py`; the treasures by `build_collectibles.py`. All are original and covered by the project licence (no third-party store assets are used, so the source can stay public).
+
 Settings (title screen or pause menu): on first run the game picks Low, Medium, High or Ultra graphics to suit the graphics card (Ultra on ray tracing cards with 10 GB or more). Every option can be changed: render scale with NVIDIA DLSS upscaling, ray tracing, reflections, shadows, volumetric fog, ambient occlusion, texture quality, anti-aliasing and film effects; resolution, window mode, vertical sync and frame rate limit; master, music and effects volume; mouse sensitivity, invert mouse, field of view, camera shake and damage numbers; and the keyboard keys for every action. Settings are saved for this PC in `settings.json` next to the saved game.
 
 Graphics: Unity's High Definition Render Pipeline on DirectX 12 (volumetric fog and light shafts, physically based lights), with ray-traced reflections on water, mirrors, gold and polished stone and ray-traced ambient occlusion on RTX cards. Built for RTX-class graphics cards.
@@ -107,6 +111,8 @@ The scene holds one object, `Game`, with `GameController`. Everything else is bu
 | `GameController.cs` | The rules: pickups, puzzles, altar, tablet, gate word, damage, healing, hints, level advance. |
 | `PlayerController.cs` | First-person movement, looking, using, striking and the lamp. |
 | `DevConsole.cs` | The hidden developer console and its commands. |
+| `Collectibles.cs` | Treasures in clay jars: what each jar holds, spilling and collecting them. |
+| `IbisLife.cs` | Makes the sacred ibis dip its head and shift its weight. |
 | `Settings.cs`, `SettingsScreen.cs` | Graphics presets, all the player's settings and key bindings, and the settings screen. |
 | `Layout.cs` | Plans each level: doorways, routed passages and stairways, and where hidden chambers can go. |
 | `Features.cs` | Difficulty, pickup effects, breakable jars, shrines of Ra and damage numbers. |

@@ -186,6 +186,16 @@ public class DevConsole : MonoBehaviour
             case "tp": case "room": Teleport(rest); break;
             case "pos": Print("Position " + game.Player.transform.position.ToString("F1") + ", room " + game.State.room + "."); break;
             case "look": Look(rest); break;
+            case "prop": GoToProp(rest); break;
+            case "inventory": game.InventoryOpen = !game.InventoryOpen; break;
+            case "smash":
+            {
+                int smashed = 0;
+                foreach (Breakable jar in FindObjectsByType<Breakable>())
+                    if (Vector3.Distance(jar.transform.position, game.Player.transform.position) < (float.TryParse(rest, out float reach) ? reach : 12f)) { jar.Break(game.Player.transform.position); smashed++; }
+                Print("Smashed " + smashed + " jar" + (smashed == 1 ? "" : "s") + " nearby.");
+                break;
+            }
             case "preset": { int p = System.Array.IndexOf(new[] { "low", "medium", "high", "ultra" }, rest.ToLowerInvariant()); if (p < 0) Print("preset low, medium, high or ultra"); else { Settings.SetPreset(p); Settings.Apply(); Print("Graphics preset " + Settings.Presets[p] + "."); } break; }
             case "settings": SettingsScreen.Show(); break;
             case "passage": GoToPassage(rest); break;
@@ -206,6 +216,7 @@ public class DevConsole : MonoBehaviour
         Print("  level N      jump to level N (1 to 6)            next     go to the next level");
         Print("  rooms        list this level's rooms              tp ROOM  go to a room (id or part of its name)");
         Print("  passage [N]  list passages, or go to passage N    secret [N]  stand before a hidden wall");
+        Print("  smash        break every clay jar within 12 metres");
         Print("  enemy [KIND] stand facing an enemy (cobra, bat, scorpion, wraith, priest, mummy...)");
         Print("  fly          fly through walls (noclip)           pos      show where you are");
         Print("<b>Staying alive</b>");
@@ -271,6 +282,7 @@ public class DevConsole : MonoBehaviour
         if (item == "axe") item = "war axe";
         if (item == "flasks") item = "fire flasks";
         Print(game.TakeItem(item) ? "Given: " + item + "." : "Could not give " + item + " (the satchel may be full).");
+        if (item == "lamp") game.State.lampOn = true;
     }
 
     void Heal()
@@ -309,6 +321,30 @@ public class DevConsole : MonoBehaviour
         game.Player.TeleportTo(Layout.CellCentre(cell, route.floor[cell]) + Vector3.up * 0.2f);
         game.Player.transform.rotation = Quaternion.LookRotation(new Vector3(next.x - cell.x, 0, next.y - cell.y));
         Print("In the passage from " + route.exit.from + " to " + route.exit.to + ".");
+    }
+
+    // Stands in front of a puzzle prop (by its kind, such as mirror or cistern), facing it.
+    void GoToProp(string kind)
+    {
+        foreach (Interactable thing in FindObjectsByType<Interactable>())
+        {
+            if (thing.kind != InteractKind.Hotspot) continue;
+            HotspotData hotspot = null;
+            foreach (HotspotData h in game.Level.hotspots) if (h.id == thing.hotspotId) hotspot = h;
+            if (hotspot == null || (kind.Length > 0 && hotspot.kind != kind.ToLowerInvariant())) continue;
+            Transform t = thing.transform;
+            RoomData room = LevelLoader.FindRoom(game.Level, hotspot.room);
+            Vector3 toward = room != null ? WorldBuilder.Center(room) - t.position : t.forward;
+            toward.y = 0;
+            if (toward.sqrMagnitude < 1f) toward = t.forward;
+            toward.Normalize();
+            Vector3 front = room != null ? Vector3.Lerp(WorldBuilder.Center(room), t.position, 0.4f) : t.position + toward * 2.2f;
+            game.Player.TeleportTo(new Vector3(front.x, t.position.y + 0.2f, front.z));
+            game.Player.transform.rotation = Quaternion.LookRotation(-toward);
+            Print("Facing the " + hotspot.label.ToLowerInvariant() + ".");
+            return;
+        }
+        Print("No such prop on this level.");
     }
 
     // Stands a few steps in front of an enemy (of a kind, if given), facing it.

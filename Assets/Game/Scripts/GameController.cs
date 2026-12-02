@@ -21,7 +21,8 @@ public class GameController : MonoBehaviour
     public readonly List<Message> Messages = new List<Message>();
     public bool MenuOpen, JournalOpen, WordPromptOpen, LevelFinished;
     public bool TitleOpen = true;   // The title screen shown when the game starts.
-    public bool ConsoleOpen;        // The developer console (DevConsole.cs) is open.
+    public bool ConsoleOpen;
+    public bool InventoryOpen;      // The inventory screen (I).        // The developer console (DevConsole.cs) is open.
     public bool MapOpen;            // The map (M) is drawn over the game; play continues.
     public readonly List<Vector3> Trail = new List<Vector3>();   // Where the player has walked on this level.
 
@@ -37,7 +38,7 @@ public class GameController : MonoBehaviour
     public float HurtFlash;           // Red screen tint after taking a blow (seconds left).
     public float ArmourFlash;         // Blue shimmer when the magic armour absorbs a blow.
     public float DeathTimer;          // Counts down while the player is fallen.
-    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
+    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || InventoryOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
 
     public struct Message { public string text; public float time; public bool important; }
 
@@ -204,7 +205,8 @@ public class GameController : MonoBehaviour
         if (TitleOpen || ConsoleOpen || SettingsScreen.Open) return;
         if (escape)
         {
-            if (WordPromptOpen) WordPromptOpen = false;
+            if (InventoryOpen) InventoryOpen = false;
+            else if (WordPromptOpen) WordPromptOpen = false;
             else if (ChoiceOpen) CloseChoice();
             else if (JournalOpen) JournalOpen = false;
             else MenuOpen = !MenuOpen;
@@ -217,7 +219,8 @@ public class GameController : MonoBehaviour
             return;
         }
         if (WordPromptOpen || MenuOpen || keys == null) return;
-        if (Controls.Pressed("Journal") || keys.tabKey.wasPressedThisFrame) JournalOpen = !JournalOpen;
+        if (Controls.Pressed("Journal")) { JournalOpen = !JournalOpen; InventoryOpen = false; }
+        if (Controls.Pressed("Inventory") || keys.tabKey.wasPressedThisFrame) { InventoryOpen = !InventoryOpen; JournalOpen = false; }
         if (Controls.Pressed("Map"))
         {
             if (MapOpen && State.peekLevel == State.level) State.peekUsed = true;   // The idol's vision fades.
@@ -228,7 +231,7 @@ public class GameController : MonoBehaviour
 
     void UpdateCursor()
     {
-        bool free = TitleOpen || ConsoleOpen || SettingsScreen.Open || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
+        bool free = TitleOpen || ConsoleOpen || SettingsScreen.Open || InventoryOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
         Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = free;
     }
@@ -804,6 +807,7 @@ public class GameController : MonoBehaviour
 
     void TakeSupply(string item)
     {
+        if (Collectibles.Is(item)) { Collectibles.Collect(this, item); return; }
         Sound.Play("weapon_pickup", 0.8f, 0.05f);
         string weapon = Weapons.FromItem(item);
         if (weapon != null)

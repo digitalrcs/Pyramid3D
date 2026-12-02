@@ -61,6 +61,9 @@ public static class Shapes
             case "crystal of thoth": model = "answer_crystal"; scale = 1.3f; break;
             default:
                 if (item.StartsWith("gold coin ")) { model = "coin_" + item.Substring(10); scale = 1.8f; break; }
+                if (item == "healing herbs") { model = "healing_herbs"; scale = 2.5f; break; }
+                CollectibleInfo treasure = Collectibles.Find(item);
+                if (treasure != null) { model = treasure.model; scale = item == "broad collar" ? 1.6f : item == "ushabti figurine" ? 2.2f : 3f; break; }
                 model = item.Replace(' ', '_'); scale = 1.4f; break; // Levels 2 to 6 items.
         }
         return model != null;

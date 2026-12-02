@@ -50,13 +50,14 @@ public class FoundEffect : MonoBehaviour
 
     public static bool IsImportant(string item, LevelData level) =>
         item == "golden idol" || item == "magic armor" || item == "crystal of thoth" || item == "lamp" ||
+        (Collectibles.Find(item) != null && Collectibles.Find(item).rare) ||
         (level != null && System.Array.IndexOf(level.relics, item) >= 0);
 
     // Copies the item's model, lifts and spins it with a burst of light, then lets it fade.
     public static void Play(GameObject source, string item, LevelData level)
     {
         bool important = IsImportant(item, level);
-        bool coin = item.StartsWith("gold coin");
+        bool coin = item.StartsWith("gold coin") || item.EndsWith("deben");
         bool weapon = Weapons.FromItem(item) != null || item == "shield";
         Sound.Play(important ? "find_important" : coin ? "find_coin" : weapon ? "find_weapon" : "find_small", important ? 1f : 0.8f, 0.03f);
         if (important) GameController.Instance.Banner(WorldBuilder.Capitalise(item));
@@ -127,34 +128,10 @@ public class Breakable : MonoBehaviour
             body.angularVelocity = Random.insideUnitSphere * 10f;
             Destroy(shard, 6f);
         }
-        Loot(at);
+        Collectibles.SpillFrom(at);
         Destroy(gameObject);
     }
 
-    // About one jar in three hides something.
-    static void Loot(Vector3 at)
-    {
-        GameController game = GameController.Instance;
-        int roll = Random.Range(0, 100);
-        if (roll < 18)
-        {
-            game.State.health = Mathf.Min(game.State.maxHealth, game.State.health + 15f);
-            game.Say("The clay jar breaks, revealing healing herbs. (+15 health)");
-            Sound.Play("find_small", 0.7f, 0.05f);
-        }
-        else if (roll < 28 && game.State.weapons.Contains("bow"))
-        {
-            game.State.arrows += 4;
-            game.Say("Cracked shards spill a bundle of arrows. (+4 arrows)");
-            Sound.Play("find_small", 0.7f, 0.05f);
-        }
-        else if (roll < 38)
-        {
-            game.State.score += 25;
-            game.Say("A broken jar exposes a small gold trinket. (+25 score)");
-            Sound.Play("find_coin", 0.7f, 0.05f);
-        }
-    }
 }
 
 // ----- Shrines of Ra -----

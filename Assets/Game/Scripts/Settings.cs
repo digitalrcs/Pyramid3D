@@ -202,8 +202,8 @@ public static class Settings
 // Keyboard bindings for the actions that can be changed in the settings.
 public static class Controls
 {
-    public static readonly string[] Actions = { "Forward", "Back", "Left", "Right", "Run", "Use", "Dodge / swim up", "Swim down", "Potion", "Lamp", "View", "Map", "Journal", "Hint" };
-    static readonly Key[] Defaults = { Key.W, Key.S, Key.A, Key.D, Key.LeftShift, Key.E, Key.Space, Key.C, Key.R, Key.L, Key.V, Key.M, Key.J, Key.H };
+    public static readonly string[] Actions = { "Forward", "Back", "Left", "Right", "Run", "Use", "Dodge / swim up", "Swim down", "Potion", "Lamp", "View", "Map", "Journal", "Hint", "Inventory" };
+    static readonly Key[] Defaults = { Key.W, Key.S, Key.A, Key.D, Key.LeftShift, Key.E, Key.Space, Key.C, Key.R, Key.L, Key.V, Key.M, Key.J, Key.H, Key.I };
     static readonly Dictionary<string, Key> bound = new Dictionary<string, Key>();
 
     public static Key KeyFor(string action) => bound.TryGetValue(action, out Key key) ? key : Defaults[Mathf.Max(0, Array.IndexOf(Actions, action))];

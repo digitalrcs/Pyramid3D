@@ -553,9 +553,14 @@ public static class WorldBuilder
         switch (hotspot.kind)
         {
             case "altar":
-                Shapes.Part(PrimitiveType.Cube, "Block", t, new Vector3(0, 0.5f, 0), new Vector3(2.6f, 1f, 1.2f), Art.Stone());
-                Shapes.Part(PrimitiveType.Cube, "Top", t, new Vector3(0, 1.03f, 0), new Vector3(2.7f, 0.08f, 1.3f), Art.Gold());
-                Shapes.Part(PrimitiveType.Cube, "Front", t, new Vector3(0, 0.55f, 0.61f), new Vector3(2.4f, 0.8f, 0.02f), Art.Frieze(room.art, 1));
+                if (Props.Model("prop_altar", t) != null)
+                    Shapes.Part(PrimitiveType.Cube, "Front", t, new Vector3(0, 0.48f, 0.576f), new Vector3(2.3f, 0.56f, 0.01f), Art.Frieze(room.art, 1));
+                else
+                {
+                    Shapes.Part(PrimitiveType.Cube, "Block", t, new Vector3(0, 0.5f, 0), new Vector3(2.6f, 1f, 1.2f), Art.Stone());
+                    Shapes.Part(PrimitiveType.Cube, "Top", t, new Vector3(0, 1.03f, 0), new Vector3(2.7f, 0.08f, 1.3f), Art.Gold());
+                    Shapes.Part(PrimitiveType.Cube, "Front", t, new Vector3(0, 0.55f, 0.61f), new Vector3(2.4f, 0.8f, 0.02f), Art.Frieze(room.art, 1));
+                }
                 view.altarSlots = Shapes.Root("Slots", t, new Vector3(0, 1.08f, 0)).transform;
                 collider.center = new Vector3(0, 0.6f, 0);
                 collider.size = new Vector3(2.7f, 1.2f, 1.3f);
@@ -563,6 +568,25 @@ public static class WorldBuilder
 
             case "basin":
             {
+                GameObject basin = Props.Model("prop_basin", t);
+                if (basin != null)
+                {
+                    GameObject hanging = Props.Child(basin, "Bowl");
+                    Hide(Props.Child(basin, "Water"), flag);
+                    if (hanging != null)
+                    {
+                        FlagReactor lower = hanging.AddComponent<FlagReactor>();
+                        lower.flag = flag;
+                        lower.effect = FlagEffect.MoveTo;
+                        lower.target = hanging.transform.position + Vector3.down * 0.7f;
+                        lower.speed = 0.4f;
+                        GameObject surface = Props.Child(basin, "Water");
+                        if (surface != null) surface.transform.SetParent(hanging.transform, true);
+                    }
+                    collider.center = new Vector3(0, 1f, 0);
+                    collider.size = new Vector3(1.6f, 2f, 1.6f);
+                    break;
+                }
                 GameObject bowl = Shapes.Root("Bowl", t, Vector3.zero);
                 Shapes.Part(PrimitiveType.Cylinder, "Chain", bowl.transform, new Vector3(0, 3.5f, 0), new Vector3(0.06f, 2f, 0.06f), Art.Bronze());
                 Shapes.Part(PrimitiveType.Cylinder, "Basin", bowl.transform, new Vector3(0, 1.4f, 0), new Vector3(1.5f, 0.2f, 1.5f), Art.Stone());
@@ -581,6 +605,12 @@ public static class WorldBuilder
             }
 
             case "cistern":
+                if (Props.Model("prop_cistern", t) != null)
+                {
+                    collider.center = new Vector3(0, 0.5f, 0);
+                    collider.size = new Vector3(3f, 1f, 3f);
+                    break;
+                }
                 Shapes.Part(PrimitiveType.Cylinder, "Rim", t, new Vector3(0, 0.25f, 0), new Vector3(3f, 0.25f, 3f), Art.Stone());
                 Shapes.Part(PrimitiveType.Cylinder, "Water", t, new Vector3(0, 0.5f, 0), new Vector3(2.7f, 0.02f, 2.7f), Art.Water());
                 Shapes.Part(PrimitiveType.Cube, "Plinth", t, new Vector3(0, 0.6f, -1.3f), new Vector3(1f, 1.2f, 0.6f), Art.Stone());
@@ -593,16 +623,23 @@ public static class WorldBuilder
 
             case "ibis":
             {
-                if (Models.Spawn("ibis", t, Vector3.zero, 1.3f) == null) Shapes.Ibis(t, 1.9f, Art.White());
+                GameObject bird = Models.Spawn("ibis_bird", t, Vector3.zero, 1.2f);
+                if (bird != null) bird.AddComponent<IbisLife>();
+                else if (Models.Spawn("ibis", t, Vector3.zero, 1.3f) == null) Shapes.Ibis(t, 1.9f, Art.White());
                 FlagReactor move = root.AddComponent<FlagReactor>();
                 move.flag = flag;
                 move.effect = FlagEffect.MoveTo;
                 move.target = Center(room) + SlotOffset(room, "ne") + new Vector3(-0.5f, 0, -0.5f);
                 move.speed = 1f;
                 GameObject bowl = Shapes.Root("Feeding bowl", view.root, Center(room) + offset + new Vector3(-1.4f, 0, -0.4f));
-                Shapes.Part(PrimitiveType.Cylinder, "Bowl", bowl.transform, new Vector3(0, 0.12f, 0), new Vector3(0.7f, 0.12f, 0.7f), Art.Stone());
-                GameObject grain = Shapes.Part(PrimitiveType.Sphere, "Grain", bowl.transform, new Vector3(0, 0.22f, 0), new Vector3(0.55f, 0.12f, 0.55f), Art.Grain());
-                Hide(grain, flag);
+                GameObject dish = Props.Model("prop_feeding_bowl", bowl.transform);
+                if (dish != null) Hide(Props.Child(dish, "Grain"), flag);
+                else
+                {
+                    Shapes.Part(PrimitiveType.Cylinder, "Bowl", bowl.transform, new Vector3(0, 0.12f, 0), new Vector3(0.7f, 0.12f, 0.7f), Art.Stone());
+                    GameObject grain = Shapes.Part(PrimitiveType.Sphere, "Grain", bowl.transform, new Vector3(0, 0.22f, 0), new Vector3(0.55f, 0.12f, 0.55f), Art.Grain());
+                    Hide(grain, flag);
+                }
                 collider.center = new Vector3(0, 0.8f, 0);
                 collider.size = new Vector3(0.9f, 1.6f, 1.2f);
                 break;
@@ -610,6 +647,14 @@ public static class WorldBuilder
 
             case "ring":
             {
+                GameObject post = Props.Model("prop_ring", t);
+                if (post != null)
+                {
+                    Hide(Props.Child(post, "Rope"), flag);
+                    collider.center = new Vector3(0, 0.9f, 0);
+                    collider.size = new Vector3(0.8f, 1.8f, 0.8f);
+                    break;
+                }
                 Shapes.Part(PrimitiveType.Cube, "Post", t, new Vector3(0, 0.8f, 0), new Vector3(0.4f, 1.6f, 0.4f), Art.Stone());
                 Shapes.Part(PrimitiveType.Cylinder, "Ring", t, new Vector3(0, 1.4f, 0.25f), new Vector3(0.45f, 0.03f, 0.45f), Art.Bronze(), false, new Vector3(90, 0, 0));
                 GameObject coil = Shapes.Root("Tied rope", t, new Vector3(0, 0, 0.5f));
@@ -623,10 +668,15 @@ public static class WorldBuilder
             }
 
             case "tablet":
-                Shapes.Part(PrimitiveType.Cube, "Slab", t, new Vector3(0, 1.1f, 0), new Vector3(2f, 1.8f, 0.3f), Art.DarkStone());
-                Shapes.Part(PrimitiveType.Cube, "Inscription", t, new Vector3(0, 1.1f, 0.16f), new Vector3(1.8f, 0.6f, 0.02f), Art.Frieze(room.art, 1));
-                Shapes.Part(PrimitiveType.Cube, "Cap", t, new Vector3(0, 2.05f, 0), new Vector3(2.2f, 0.12f, 0.4f), Art.Gold());
-                Shapes.Part(PrimitiveType.Cube, "Foot", t, new Vector3(0, 0.1f, 0), new Vector3(2.4f, 0.2f, 0.6f), Art.Stone());
+                if (Props.Model("prop_tablet", t) != null)
+                    Shapes.Part(PrimitiveType.Cube, "Inscription", t, new Vector3(0, 1.1f, 0.165f), new Vector3(1.8f, 0.6f, 0.02f), Art.Frieze(room.art, 1));
+                else
+                {
+                    Shapes.Part(PrimitiveType.Cube, "Slab", t, new Vector3(0, 1.1f, 0), new Vector3(2f, 1.8f, 0.3f), Art.DarkStone());
+                    Shapes.Part(PrimitiveType.Cube, "Inscription", t, new Vector3(0, 1.1f, 0.16f), new Vector3(1.8f, 0.6f, 0.02f), Art.Frieze(room.art, 1));
+                    Shapes.Part(PrimitiveType.Cube, "Cap", t, new Vector3(0, 2.05f, 0), new Vector3(2.2f, 0.12f, 0.4f), Art.Gold());
+                    Shapes.Part(PrimitiveType.Cube, "Foot", t, new Vector3(0, 0.1f, 0), new Vector3(2.4f, 0.2f, 0.6f), Art.Stone());
+                }
                 collider.center = new Vector3(0, 1.1f, 0);
                 collider.size = new Vector3(2.2f, 2.2f, 0.6f);
                 break;
@@ -667,6 +717,7 @@ public static class WorldBuilder
     // Hides an object until a flag is set.
     public static void Hide(GameObject target, string flag)
     {
+        if (target == null) return;
         FlagReactor reactor = target.AddComponent<FlagReactor>();
         reactor.flag = flag;
         reactor.effect = FlagEffect.Appear;
@@ -679,12 +730,14 @@ public static class WorldBuilder
 
     public static GameObject PlaceItem(string item, RoomData room, Transform parent) => PlaceItemAt(item, NextSpot(room), parent);
 
-    public static GameObject PlaceItemAt(string item, Vector3 position, Transform parent)
+    // "plinth": items placed in the level stand on a small stone plinth; things that
+    // spill from a broken jar lie on the floor.
+    public static GameObject PlaceItemAt(string item, Vector3 position, Transform parent, bool plinth = true)
     {
         GameObject root = Shapes.Root("Item " + item, parent, position);
-        Shapes.Part(PrimitiveType.Cylinder, "Plinth", root.transform, new Vector3(0, 0.25f, 0), new Vector3(0.6f, 0.25f, 0.6f), Art.Stone());
+        if (plinth) Shapes.Part(PrimitiveType.Cylinder, "Plinth", root.transform, new Vector3(0, 0.25f, 0), new Vector3(0.6f, 0.25f, 0.6f), Art.Stone());
         GameObject model = Shapes.ItemModel(item, root.transform);
-        model.transform.localPosition = new Vector3(0, 0.5f, 0);
+        model.transform.localPosition = new Vector3(0, plinth ? 0.5f : 0.15f, 0);
         model.AddComponent<Hover>();
 
         Interactable pickup = root.AddComponent<Interactable>();

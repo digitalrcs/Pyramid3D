@@ -88,6 +88,8 @@ public static class Art
             case "velvet": return Plain("velvet", new Color(0.35f, 0.05f, 0.08f), 0f, 0.1f);
             case "reed": return Plain("reed", new Color(0.55f, 0.6f, 0.3f), 0f, 0.3f);
             case "linen_cloth": return Plain("linen_cloth", new Color(0.85f, 0.8f, 0.68f), 0f, 0.05f);
+            case "water": return Water();
+            case "mirror": return Plain("mirror", new Color(0.92f, 0.94f, 0.97f), 1f, 0.98f);
             case "teal_glow": return Glow(new Color(0.3f, 0.9f, 1f), 4f);
             case "bone": return Plain("bone", new Color(0.80f, 0.74f, 0.60f), 0f, 0.35f);
             case "skin": return Plain("skin", new Color(0.72f, 0.52f, 0.38f), 0f, 0.35f);
