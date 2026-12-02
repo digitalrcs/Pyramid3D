@@ -218,6 +218,20 @@ public static class PyramidSetup
         SetBool(settings, "m_RenderPipelineSettings.supportSSR", true);
         SetBool(settings, "m_RenderPipelineSettings.supportContactShadows", true);
         SetBool(settings, "m_RenderPipelineSettings.supportRayTracing", true);
+        // Render scale and NVIDIA DLSS (set from the settings screen; 100% keeps full resolution).
+        SetBool(settings, "m_RenderPipelineSettings.dynamicResolutionSettings.enabled", true);
+        SetBool(settings, "m_RenderPipelineSettings.dynamicResolutionSettings.enableDLSS", true);
+        SetInt(settings, "m_RenderPipelineSettings.dynamicResolutionSettings.dynResType", 1);   // Hardware.
+        SetFloat(settings, "m_RenderPipelineSettings.dynamicResolutionSettings.minPercentage", 50f);
+        SetFloat(settings, "m_RenderPipelineSettings.dynamicResolutionSettings.maxPercentage", 100f);
+        // Upscaler order: DLSS on NVIDIA cards, otherwise Unity's STP.
+        var upscalers = settings.FindProperty("m_RenderPipelineSettings.dynamicResolutionSettings.advancedUpscalersByPriority");
+        if (upscalers != null && upscalers.isArray)
+        {
+            upscalers.arraySize = 2;
+            upscalers.GetArrayElementAtIndex(0).intValue = 0;   // DLSS
+            upscalers.GetArrayElementAtIndex(1).intValue = 2;   // STP
+        }
         SetInt(settings, "m_RenderPipelineSettings.hdShadowInitParams.maxShadowRequests", 256);
         SetInt(settings, "m_RenderPipelineSettings.hdShadowInitParams.punctualLightShadowAtlas.shadowAtlasResolution", 8192);
         SetInt(settings, "m_RenderPipelineSettings.lightLoopSettings.maxPunctualLightsOnScreen", 256);

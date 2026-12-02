@@ -86,7 +86,7 @@ public class PlayerController : MonoBehaviour
         Camera camera = cameraObject.AddComponent<Camera>();
         camera.nearClipPlane = 0.05f;
         camera.farClipPlane = 150f;
-        camera.fieldOfView = 70f;
+        camera.fieldOfView = Settings.Current.fieldOfView;
         camera.clearFlags = CameraClearFlags.SolidColor;
         camera.backgroundColor = Color.black;
         cameraObject.AddComponent<AudioListener>();
@@ -242,7 +242,7 @@ public class PlayerController : MonoBehaviour
         body.enabled = true;
     }
 
-    public void Shake(float amount) => shake = Mathf.Max(shake, amount);
+    public void Shake(float amount) { if (Settings.Current.cameraShake) shake = Mathf.Max(shake, amount); }
 
     void Update()
     {
@@ -280,30 +280,31 @@ public class PlayerController : MonoBehaviour
         Vector2 input = Vector2.zero;
         if (Keys != null)
         {
-            if (Keys.wKey.isPressed || Keys.upArrowKey.isPressed) input.y += 1;
-            if (Keys.sKey.isPressed || Keys.downArrowKey.isPressed) input.y -= 1;
-            if (Keys.dKey.isPressed || Keys.rightArrowKey.isPressed) input.x += 1;
-            if (Keys.aKey.isPressed || Keys.leftArrowKey.isPressed) input.x -= 1;
+            if (Controls.Held("Forward") || Keys.upArrowKey.isPressed) input.y += 1;
+            if (Controls.Held("Back") || Keys.downArrowKey.isPressed) input.y -= 1;
+            if (Controls.Held("Right") || Keys.rightArrowKey.isPressed) input.x += 1;
+            if (Controls.Held("Left") || Keys.leftArrowKey.isPressed) input.x -= 1;
         }
         if (Pad != null) input += Pad.leftStick.ReadValue();
         return Vector2.ClampMagnitude(input, 1f);
     }
 
-    static bool RunHeld() => (Keys != null && Keys.leftShiftKey.isPressed) || (Pad != null && Pad.leftStickButton.isPressed);
-    static bool UsePressed() => (Keys != null && Keys.eKey.wasPressedThisFrame) || (Pad != null && Pad.buttonSouth.wasPressedThisFrame);
+    static bool RunHeld() => Controls.Held("Run") || (Pad != null && Pad.leftStickButton.isPressed);
+    static bool UsePressed() => Controls.Pressed("Use") || (Pad != null && Pad.buttonSouth.wasPressedThisFrame);
     static bool AttackHeld() => (Pointer != null && Pointer.leftButton.isPressed) || (Pad != null && Pad.rightTrigger.isPressed);
     static bool BlockHeld() => (Pointer != null && Pointer.rightButton.isPressed) || (Pad != null && Pad.leftTrigger.isPressed);
-    static bool DodgePressed() => (Keys != null && Keys.spaceKey.wasPressedThisFrame) || (Pad != null && Pad.buttonEast.wasPressedThisFrame);
-    static bool LampPressed() => (Keys != null && Keys.lKey.wasPressedThisFrame) || (Pad != null && Pad.buttonNorth.wasPressedThisFrame);
-    static bool ViewPressed() => (Keys != null && Keys.vKey.wasPressedThisFrame) || (Pad != null && Pad.rightStickButton.wasPressedThisFrame);
-    static bool PotionPressed() => (Keys != null && Keys.rKey.wasPressedThisFrame) || (Pad != null && Pad.buttonWest.wasPressedThisFrame);
+    static bool DodgePressed() => Controls.Pressed("Dodge / swim up") || (Pad != null && Pad.buttonEast.wasPressedThisFrame);
+    static bool LampPressed() => Controls.Pressed("Lamp") || (Pad != null && Pad.buttonNorth.wasPressedThisFrame);
+    static bool ViewPressed() => Controls.Pressed("View") || (Pad != null && Pad.rightStickButton.wasPressedThisFrame);
+    static bool PotionPressed() => Controls.Pressed("Potion") || (Pad != null && Pad.buttonWest.wasPressedThisFrame);
 
     // ----- Movement -----
 
     void Look()
     {
         Vector2 turn = Vector2.zero;
-        if (Pointer != null) turn += Pointer.delta.ReadValue() * MouseSensitivity;
+        if (Pointer != null) turn += Pointer.delta.ReadValue() * Settings.Current.mouseSensitivity;
+        if (Settings.Current.invertY) turn.y = -turn.y;
         if (Pad != null) turn += Pad.rightStick.ReadValue() * StickSensitivity * Time.deltaTime;
         transform.Rotate(0f, turn.x, 0f);
         pitch = Mathf.Clamp(pitch - turn.y, -80f, 80f);
@@ -333,8 +334,8 @@ public class PlayerController : MonoBehaviour
 
         Vector2 input = MoveInput();
         Vector3 move = (view.transform.forward * input.y + transform.right * input.x) * 3.2f;
-        bool up = Keys != null && Keys.spaceKey.isPressed || Pad != null && Pad.buttonSouth.isPressed;
-        bool down = Keys != null && (Keys.cKey.isPressed || Keys.leftCtrlKey.isPressed) || Pad != null && Pad.buttonEast.isPressed;
+        bool up = Controls.Held("Dodge / swim up") || Pad != null && Pad.buttonSouth.isPressed;
+        bool down = Controls.Held("Swim down") || Keys != null && Keys.leftCtrlKey.isPressed || Pad != null && Pad.buttonEast.isPressed;
         move.y += up ? 2.4f : down ? -2.4f : -0.25f;
         // Never rise far above the surface.
         if (transform.position.y + 1.4f > Underworld.WaterLevel + 0.15f && move.y > 0f) move.y = 0f;
@@ -371,8 +372,8 @@ public class PlayerController : MonoBehaviour
         Vector2 input = MoveInput();
         float speed = RunHeld() ? 20f : 7f;
         Vector3 move = (view.transform.forward * input.y + transform.right * input.x) * speed;
-        if (Keys != null && Keys.spaceKey.isPressed) move.y += speed * 0.7f;
-        if (Keys != null && (Keys.cKey.isPressed || Keys.leftCtrlKey.isPressed)) move.y -= speed * 0.7f;
+        if (Controls.Held("Dodge / swim up")) move.y += speed * 0.7f;
+        if (Controls.Held("Swim down") || Keys != null && Keys.leftCtrlKey.isPressed) move.y -= speed * 0.7f;
         transform.position += move * Time.deltaTime;
         verticalSpeed = 0f;
         return true;

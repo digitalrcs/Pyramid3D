@@ -1,0 +1,242 @@
+// Settings.cs
+// The player's settings for this PC: graphics, display, audio, controls and
+// gameplay. Saved as settings.json next to the saved game:
+//   %USERPROFILE%\AppData\LocalLow\DigitalRCS\Pyramid 3D\settings.json
+//
+// On the first run a graphics preset is picked from the graphics card:
+//   Ultra  - ray tracing card with 10 GB or more (ray-traced reflections and shadows of light)
+//   High   - ray tracing card, or 7 GB or more
+//   Medium - 3.5 GB or more
+//   Low    - anything smaller (lower render scale, no volumetric fog, few shadows)
+// Changing any single graphics option turns the preset into "Custom".
+//
+// Testing aid: "-preset low" (or medium, high, ultra) on the command line.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+
+[Serializable]
+public class SettingsData
+{
+    // Graphics.
+    public int preset = -1;              // 0 Low, 1 Medium, 2 High, 3 Ultra, 4 Custom (-1: not chosen yet).
+    public float renderScale = 1f;       // 0.5 to 1: share of the screen resolution the 3D view is drawn at.
+    public bool dlss = true;             // Upscale with NVIDIA DLSS when the card supports it.
+    public bool rayTracing = true;
+    public bool reflections = true;      // Screen-space reflections (when ray tracing is off).
+    public int shadows = 3;              // 0 off, 1 low, 2 medium, 3 high.
+    public bool volumetricFog = true;
+    public bool ambientOcclusion = true;
+    public int textures = 0;             // 0 full, 1 half, 2 quarter resolution.
+    public int antialiasing = 3;         // 0 off, 1 FXAA, 2 SMAA, 3 TAA.
+    public bool filmEffects = true;      // Bloom, film grain and vignette.
+
+    // Display.
+    public int width, height;            // 0: the monitor's own resolution.
+    public int windowMode = 0;           // 0 borderless full screen, 1 exclusive full screen, 2 window.
+    public bool vsync = true;
+    public int frameCap = 0;             // 0 unlimited, otherwise frames per second.
+
+    // Audio.
+    public float master = 1f, music = 0.6f, effects = 1f;
+
+    // Gameplay and controls.
+    public float mouseSensitivity = 0.1f;
+    public bool invertY;
+    public float fieldOfView = 70f;
+    public bool cameraShake = true;
+    public bool damageNumbers = true;
+    public List<string> actions = new List<string>();   // Key bindings, as pairs: action and key.
+    public List<string> keys = new List<string>();
+}
+
+public static class Settings
+{
+    public static SettingsData Current = new SettingsData();
+    public static readonly string[] Presets = { "Low", "Medium", "High", "Ultra", "Custom" };
+    static string FilePath => Path.Combine(Application.persistentDataPath, "settings.json");
+
+    // ----- Loading and saving -----
+
+    public static void Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath)) Current = JsonUtility.FromJson<SettingsData>(File.ReadAllText(FilePath)) ?? new SettingsData();
+        }
+        catch (Exception problem) { Debug.LogWarning("Could not read settings: " + problem.Message); Current = new SettingsData(); }
+        string[] args = Environment.GetCommandLineArgs();
+        for (int i = 0; i < args.Length - 1; i++)
+            if (args[i] == "-preset") { int chosen = Array.IndexOf(new[] { "low", "medium", "high", "ultra" }, args[i + 1].ToLowerInvariant()); if (chosen >= 0) SetPreset(chosen); }
+        if (Current.preset < 0)
+        {
+            SetPreset(DetectPreset());
+            Save();
+        }
+        Controls.Load(Current);
+        Debug.Log("[Settings] Preset " + Presets[Current.preset] + ", " + SystemInfo.graphicsDeviceName + " (" + SystemInfo.graphicsMemorySize + " MB), ray tracing " + (SystemInfo.supportsRayTracing ? "available" : "not available"));
+    }
+
+    public static void Save()
+    {
+        Controls.Store(Current);
+        try { File.WriteAllText(FilePath, JsonUtility.ToJson(Current, true)); }
+        catch (Exception problem) { Debug.LogWarning("Could not save settings: " + problem.Message); }
+    }
+
+    // Picks a preset to suit the graphics card.
+    public static int DetectPreset()
+    {
+        int memory = SystemInfo.graphicsMemorySize;
+        if (SystemInfo.supportsRayTracing && memory >= 10000) return 3;
+        if (SystemInfo.supportsRayTracing || memory >= 7000) return 2;
+        if (memory >= 3500) return 1;
+        return 0;
+    }
+
+    public static void SetPreset(int preset)
+    {
+        SettingsData s = Current;
+        s.preset = preset;
+        if (preset > 3) return;
+        s.renderScale = new[] { 0.67f, 0.85f, 1f, 1f }[preset];
+        s.rayTracing = preset == 3 && SystemInfo.supportsRayTracing;
+        s.reflections = preset >= 1;
+        s.shadows = new[] { 1, 2, 3, 3 }[preset];
+        s.volumetricFog = preset >= 1;
+        s.ambientOcclusion = preset >= 1;
+        s.textures = preset == 0 ? 1 : 0;
+        s.antialiasing = new[] { 1, 2, 3, 3 }[preset];
+        s.filmEffects = preset >= 1;
+    }
+
+    // ----- Applying -----
+
+    public static bool DlssAvailable => HDDynamicResolutionPlatformCapabilities.DLSSDetected;
+
+    // Applies everything that can change while playing.
+    public static void Apply()
+    {
+        SettingsData s = Current;
+        QualitySettings.vSyncCount = s.vsync ? 1 : 0;
+        Application.targetFrameRate = s.frameCap > 0 ? s.frameCap : -1;
+        QualitySettings.globalTextureMipmapLimit = Mathf.Clamp(s.textures, 0, 2);
+        AudioListener.volume = s.master;
+        Music.SetVolume(s.music);
+        float scale = Mathf.Clamp(s.renderScale, 0.5f, 1f) * 100f;
+        DynamicResolutionHandler.SetDynamicResScaler(() => scale, DynamicResScalePolicyType.ReturnsPercentage);
+        foreach (Camera camera in Camera.allCameras) ApplyToCamera(camera);
+        ApplyToVolume();
+    }
+
+    public static void ApplyDisplay()
+    {
+        SettingsData s = Current;
+        FullScreenMode mode = s.windowMode == 1 ? FullScreenMode.ExclusiveFullScreen : s.windowMode == 2 ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
+        int width = s.width > 0 ? s.width : Display.main.systemWidth;
+        int height = s.height > 0 ? s.height : Display.main.systemHeight;
+        if (s.windowMode == 2 && s.width <= 0) { width = Mathf.RoundToInt(width * 0.8f); height = Mathf.RoundToInt(height * 0.8f); }
+        Screen.SetResolution(width, height, mode);
+    }
+
+    // Per-camera options: which HDRP features are drawn, anti-aliasing and DLSS.
+    public static void ApplyToCamera(Camera camera)
+    {
+        if (camera == null) return;
+        SettingsData s = Current;
+        HDAdditionalCameraData data = camera.GetComponent<HDAdditionalCameraData>();
+        if (data == null) data = camera.gameObject.AddComponent<HDAdditionalCameraData>();
+        data.antialiasing = s.antialiasing == 3 ? HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing
+                          : s.antialiasing == 2 ? HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing
+                          : s.antialiasing == 1 ? HDAdditionalCameraData.AntialiasingMode.FastApproximateAntialiasing
+                          : HDAdditionalCameraData.AntialiasingMode.None;
+        data.allowDynamicResolution = true;
+        data.allowDeepLearningSuperSampling = s.dlss;
+        data.customRenderingSettings = true;
+        void Feature(FrameSettingsField field, bool on)
+        {
+            data.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)field] = true;
+            data.renderingPathCustomFrameSettings.SetEnabled(field, on);
+        }
+        Feature(FrameSettingsField.RayTracing, s.rayTracing && SystemInfo.supportsRayTracing);
+        Feature(FrameSettingsField.SSR, s.reflections || s.rayTracing);
+        Feature(FrameSettingsField.SSAO, s.ambientOcclusion);
+        Feature(FrameSettingsField.Volumetrics, s.volumetricFog);
+        Feature(FrameSettingsField.ShadowMaps, s.shadows > 0);
+        Feature(FrameSettingsField.ContactShadows, s.shadows >= 3);
+        if (camera.GetComponentInParent<PlayerController>() != null) camera.fieldOfView = s.fieldOfView;
+    }
+
+    // Options kept in the scene's look profile: ray-traced or screen-space
+    // reflections, shadow distance, and the film effects.
+    static void ApplyToVolume()
+    {
+        SettingsData s = Current;
+        foreach (Volume volume in UnityEngine.Object.FindObjectsByType<Volume>())
+        {
+            if (!volume.isGlobal) continue;
+            VolumeProfile profile = volume.profile;     // A copy for this run; the asset is not changed.
+            if (profile.TryGet(out ScreenSpaceReflection reflection))
+                reflection.tracing.Override(s.rayTracing && SystemInfo.supportsRayTracing ? RayCastingMode.RayTracing : RayCastingMode.RayMarching);
+            if (profile.TryGet(out ScreenSpaceAmbientOcclusion occlusion))
+                occlusion.rayTracing.Override(s.rayTracing && SystemInfo.supportsRayTracing);
+            if (!profile.TryGet(out HDShadowSettings shadows)) shadows = profile.Add<HDShadowSettings>(true);
+            shadows.maxShadowDistance.Override(new[] { 0f, 25f, 45f, 90f }[Mathf.Clamp(s.shadows, 0, 3)]);
+            if (profile.TryGet(out Fog fog)) fog.enableVolumetricFog.Override(s.volumetricFog);
+            if (profile.TryGet(out Bloom bloom)) bloom.active = s.filmEffects;
+            if (profile.TryGet(out FilmGrain grain)) grain.active = s.filmEffects;
+            if (profile.TryGet(out Vignette vignette)) vignette.active = s.filmEffects;
+        }
+    }
+
+    // Whether a light may cast shadows at the current shadow setting
+    // (torches and glows only on Medium and above; the lamp and daylight on Low too).
+    public static bool AllowShadows(bool important) => Current.shadows >= (important ? 1 : 2);
+}
+
+// Keyboard bindings for the actions that can be changed in the settings.
+public static class Controls
+{
+    public static readonly string[] Actions = { "Forward", "Back", "Left", "Right", "Run", "Use", "Dodge / swim up", "Swim down", "Potion", "Lamp", "View", "Map", "Journal", "Hint" };
+    static readonly Key[] Defaults = { Key.W, Key.S, Key.A, Key.D, Key.LeftShift, Key.E, Key.Space, Key.C, Key.R, Key.L, Key.V, Key.M, Key.J, Key.H };
+    static readonly Dictionary<string, Key> bound = new Dictionary<string, Key>();
+
+    public static Key KeyFor(string action) => bound.TryGetValue(action, out Key key) ? key : Defaults[Mathf.Max(0, Array.IndexOf(Actions, action))];
+
+    public static void Bind(string action, Key key) => bound[action] = key;
+
+    public static void ResetAll() => bound.Clear();
+
+    public static bool Held(string action)
+    {
+        Keyboard keys = Keyboard.current;
+        return keys != null && keys[KeyFor(action)].isPressed;
+    }
+
+    public static bool Pressed(string action)
+    {
+        Keyboard keys = Keyboard.current;
+        return keys != null && keys[KeyFor(action)].wasPressedThisFrame;
+    }
+
+    public static string Name(string action) => KeyFor(action).ToString();
+
+    public static void Load(SettingsData data)
+    {
+        bound.Clear();
+        for (int i = 0; i < data.actions.Count && i < data.keys.Count; i++)
+            if (Enum.TryParse(data.keys[i], out Key key)) bound[data.actions[i]] = key;
+    }
+
+    public static void Store(SettingsData data)
+    {
+        data.actions = new List<string>(bound.Keys);
+        data.keys = new List<string>();
+        foreach (string action in data.actions) data.keys.Add(bound[action].ToString());
+    }
+}

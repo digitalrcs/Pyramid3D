@@ -186,6 +186,8 @@ public class DevConsole : MonoBehaviour
             case "tp": case "room": Teleport(rest); break;
             case "pos": Print("Position " + game.Player.transform.position.ToString("F1") + ", room " + game.State.room + "."); break;
             case "look": Look(rest); break;
+            case "preset": { int p = System.Array.IndexOf(new[] { "low", "medium", "high", "ultra" }, rest.ToLowerInvariant()); if (p < 0) Print("preset low, medium, high or ultra"); else { Settings.SetPreset(p); Settings.Apply(); Print("Graphics preset " + Settings.Presets[p] + "."); } break; }
+            case "settings": SettingsScreen.Show(); break;
             case "passage": GoToPassage(rest); break;
             case "secret": GoToSecret(rest); break;
             case "enemy": GoToEnemy(rest); break;

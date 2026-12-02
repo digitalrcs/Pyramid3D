@@ -37,7 +37,7 @@ public class GameController : MonoBehaviour
     public float HurtFlash;           // Red screen tint after taking a blow (seconds left).
     public float ArmourFlash;         // Blue shimmer when the magic armour absorbs a blow.
     public float DeathTimer;          // Counts down while the player is fallen.
-    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
+    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
 
     public struct Message { public string text; public float time; public bool important; }
 
@@ -58,7 +58,9 @@ public class GameController : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        Settings.Load();
         gameObject.AddComponent<Hud>();
+        gameObject.AddComponent<SettingsScreen>();
         gameObject.AddComponent<Music>();
         gameObject.AddComponent<Updater>();
         gameObject.AddComponent<DevConsole>();
@@ -135,6 +137,7 @@ public class GameController : MonoBehaviour
         RefreshWorld();
         Sound.StartAmbience(Player.transform);
         if (!IsAutomatedRun()) { SaveGame.Save(State); if (number > 1) Sound.Play("save_chime", 0.5f, 0f); }
+        Settings.Apply();
         Say("LEVEL " + number + ": " + Level.name.ToUpperInvariant(), true);
         Say(Level.objective);
         EnterRoom(Level.rooms[0].id);
@@ -198,7 +201,7 @@ public class GameController : MonoBehaviour
         Keyboard keys = Keyboard.current;
         Gamepad pad = Gamepad.current;
         bool escape = (keys != null && keys.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame);
-        if (TitleOpen || ConsoleOpen) return;
+        if (TitleOpen || ConsoleOpen || SettingsScreen.Open) return;
         if (escape)
         {
             if (WordPromptOpen) WordPromptOpen = false;
@@ -214,18 +217,18 @@ public class GameController : MonoBehaviour
             return;
         }
         if (WordPromptOpen || MenuOpen || keys == null) return;
-        if (keys.jKey.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame) JournalOpen = !JournalOpen;
-        if (keys.mKey.wasPressedThisFrame)
+        if (Controls.Pressed("Journal") || keys.tabKey.wasPressedThisFrame) JournalOpen = !JournalOpen;
+        if (Controls.Pressed("Map"))
         {
             if (MapOpen && State.peekLevel == State.level) State.peekUsed = true;   // The idol's vision fades.
             MapOpen = !MapOpen;
         }
-        if (keys.hKey.wasPressedThisFrame && !JournalOpen) GiveHint();
+        if (Controls.Pressed("Hint") && !JournalOpen) GiveHint();
     }
 
     void UpdateCursor()
     {
-        bool free = TitleOpen || ConsoleOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
+        bool free = TitleOpen || ConsoleOpen || SettingsScreen.Open || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
         Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = free;
     }

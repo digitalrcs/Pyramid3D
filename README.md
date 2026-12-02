@@ -45,6 +45,8 @@ Enemies: Mummies, skeleton warriors (never in the same room as Mummies), scarab 
 
 Also: shrines of Ra in the central hall and the gallery (light one to heal fully; you wake there if you fall), clay jars that shatter and sometimes hide herbs, arrows or gold, slow-motion finishing blows, combo counts that add to the score, and a spinning, glowing reveal with its own sound when you pick something up (with a title banner for relics, idols, armour and crystals). Traps: spike plates, fire jets, dart corridors, a rolling boulder and collapsing floors. The game saves at the start of each level; choose Continue on the title screen.
 
+Settings (title screen or pause menu): on first run the game picks Low, Medium, High or Ultra graphics to suit the graphics card (Ultra on ray tracing cards with 10 GB or more). Every option can be changed: render scale with NVIDIA DLSS upscaling, ray tracing, reflections, shadows, volumetric fog, ambient occlusion, texture quality, anti-aliasing and film effects; resolution, window mode, vertical sync and frame rate limit; master, music and effects volume; mouse sensitivity, invert mouse, field of view, camera shake and damage numbers; and the keyboard keys for every action. Settings are saved for this PC in `settings.json` next to the saved game.
+
 Graphics: Unity's High Definition Render Pipeline on DirectX 12 (volumetric fog and light shafts, physically based lights), with ray-traced reflections on water, mirrors, gold and polished stone and ray-traced ambient occlusion on RTX cards. Built for RTX-class graphics cards.
 
 ## Developer console
@@ -84,6 +86,7 @@ From the command line:
 Testing aids (run against the built game):
 
 - `Pyramid3D.exe -playtest -logFile playtest.log` plays all six levels automatically and writes `PLAYTEST PASS` or `PLAYTEST FAIL` to the log.
+- `Pyramid3D.exe -preset low` starts with a graphics preset (low, medium, high or ultra).
 - `Pyramid3D.exe -level 4` starts at a chosen level with the lamp and sword.
 - `Pyramid3D.exe -capture C:\temp\shots -screen-fullscreen 0` saves a screenshot of every room, the level's dungeon or grotto, and a Mummy.
 - `Pyramid3D.exe -captureintro C:\temp\intro -screen-fullscreen 0` plays the intro film and saves a frame from each shot.
@@ -104,6 +107,7 @@ The scene holds one object, `Game`, with `GameController`. Everything else is bu
 | `GameController.cs` | The rules: pickups, puzzles, altar, tablet, gate word, damage, healing, hints, level advance. |
 | `PlayerController.cs` | First-person movement, looking, using, striking and the lamp. |
 | `DevConsole.cs` | The hidden developer console and its commands. |
+| `Settings.cs`, `SettingsScreen.cs` | Graphics presets, all the player's settings and key bindings, and the settings screen. |
 | `Layout.cs` | Plans each level: doorways, routed passages and stairways, and where hidden chambers can go. |
 | `Features.cs` | Difficulty, pickup effects, breakable jars, shrines of Ra and damage numbers. |
 | `Underworld.cs` | Builds the dungeons (stairs, vault, armour, skeletons) and flooded grottos (pool, underwater tunnel, crystal), and knows where the water is. |

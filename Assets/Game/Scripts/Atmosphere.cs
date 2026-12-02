@@ -43,6 +43,7 @@ public static class Atmosphere
         light.range = range;
         light.lightUnit = LightUnit.Lumen;
         light.intensity = Brightness(strength);
+        shadows = shadows && Settings.AllowShadows(light.type != LightType.Point || range >= 20f);   // Torches only cast shadows on Medium and above.
         light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
         HDAdditionalLightData data = light.GetComponent<HDAdditionalLightData>();
         if (data == null) data = light.gameObject.AddComponent<HDAdditionalLightData>();

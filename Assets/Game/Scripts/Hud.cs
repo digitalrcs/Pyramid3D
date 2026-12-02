@@ -141,7 +141,8 @@ public class Hud : MonoBehaviour
 
         // Bottom right: controls reminder.
         Outlined(new Rect(Screen.width - 1240 * scale, Screen.height - 34 * scale, 1220 * scale, 30 * scale),
-            "Click attack (hold: heavy) · Right click block · Space dodge · 1-6 weapons · R potion · E use · V view · M map · L lamp · J journal · Esc menu",
+            "Click attack (hold: heavy) · Right click block · " + Controls.Name("Dodge / swim up") + " dodge · 1-7 weapons · " + Controls.Name("Potion") + " potion · " + Controls.Name("Use") + " use · "
+            + Controls.Name("View") + " view · " + Controls.Name("Map") + " map · " + Controls.Name("Lamp") + " lamp · " + Controls.Name("Journal") + " journal · Esc menu",
             new GUIStyle(small) { alignment = TextAnchor.MiddleRight });
     }
 
@@ -249,6 +250,7 @@ public class Hud : MonoBehaviour
     {
         Camera view = Camera.main;
         if (view == null) return;
+        if (!Settings.Current.damageNumbers) { Popups.Active.Clear(); return; }
         for (int i = Popups.Active.Count - 1; i >= 0; i--)
         {
             Popups.Popup popup = Popups.Active[i];
@@ -533,6 +535,8 @@ public class Hud : MonoBehaviour
             choosingDifficulty = true;
         by += 66 * scale;
         if (DrawUpdateButton(new Rect(bx, by, 320 * scale, 56 * scale))) by += 66 * scale;
+        if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Settings", button)) SettingsScreen.Show();
+        by += 66 * scale;
         if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Quit", button)) game.QuitGame();
         Outlined(new Rect(0, Screen.height - 50 * scale, Screen.width, 30 * scale),
             "Version " + Application.version + "  ·  © DigitalRCS  ·  digitalrcs.com", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
@@ -556,14 +560,15 @@ public class Hud : MonoBehaviour
         Fill(area, new Color(0, 0, 0, 0.4f));
         Outlined(new Rect(area.x, area.y + 20 * scale, area.width, 50 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(44 * scale) });
         Outlined(new Rect(area.x + 30 * scale, area.y + 80 * scale, area.width - 60 * scale, 170 * scale),
-            "W A S D: walk (Shift to run)   Mouse: look\nE: take or use   Click: strike (hold: heavy)\nRight click: block   Space: dodge   R: potion\nV: first / third person   M: map\nL: lamp   J: journal   H: hint", new GUIStyle(small) { alignment = TextAnchor.UpperCenter });
+            Controls.Name("Forward") + " " + Controls.Name("Left") + " " + Controls.Name("Back") + " " + Controls.Name("Right") + ": walk (" + Controls.Name("Run") + " to run)   Mouse: look\n" + Controls.Name("Use") + ": take or use   Click: strike (hold: heavy)\nRight click: block   " + Controls.Name("Dodge / swim up") + ": dodge   " + Controls.Name("Potion") + ": potion\n" + Controls.Name("View") + ": first / third person   " + Controls.Name("Map") + ": map\n" + Controls.Name("Lamp") + ": lamp   " + Controls.Name("Journal") + ": journal   " + Controls.Name("Hint") + ": hint", new GUIStyle(small) { alignment = TextAnchor.UpperCenter });
         float bx = area.x + area.width / 2f - 140 * scale;
         if (GUI.Button(new Rect(bx, area.y + 270 * scale, 280 * scale, 50 * scale), "Resume", button)) game.MenuOpen = false;
         if (GUI.Button(new Rect(bx, area.y + 330 * scale, 280 * scale, 50 * scale), "New expedition", button)) { game.MenuOpen = false; game.NewGame(); }
-        if (GUI.Button(new Rect(bx, area.y + 390 * scale, 280 * scale, 50 * scale), "Quit", button)) game.QuitGame();
+        if (GUI.Button(new Rect(bx, area.y + 390 * scale, 280 * scale, 50 * scale), "Settings", button)) SettingsScreen.Show();
+        if (GUI.Button(new Rect(area.x + area.width + 20 * scale, area.y + 390 * scale, 200 * scale, 50 * scale), "Quit", button)) game.QuitGame();
         Outlined(new Rect(area.x + 40 * scale, area.y + 455 * scale, 160 * scale, 30 * scale), "Music", text);
         float volume = GUI.HorizontalSlider(new Rect(area.x + 160 * scale, area.y + 465 * scale, area.width - 200 * scale, 20 * scale), Music.Volume, 0f, 1f);
-        if (!Mathf.Approximately(volume, Music.Volume)) Music.SetVolume(volume);
+        if (!Mathf.Approximately(volume, Music.Volume)) { Music.SetVolume(volume); Settings.Current.music = volume; }
         Outlined(new Rect(area.x, area.y + 500 * scale, area.width, 30 * scale), "Pyramid 3D " + Application.version + "  ·  DigitalRCS  ·  digitalrcs.com", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
         if (DrawUpdateButton(new Rect(area.x + area.width + 20 * scale, area.y + 270 * scale, 300 * scale, 50 * scale)) && !string.IsNullOrEmpty(Updater.Status))
             Outlined(new Rect(area.x + area.width + 20 * scale, area.y + 330 * scale, 300 * scale, 60 * scale), Updater.Status, small);

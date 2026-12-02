@@ -37,7 +37,7 @@ public static class Sound
         holder.transform.position = position;
         AudioSource source = holder.AddComponent<AudioSource>();
         source.clip = clip;
-        source.volume = volume;
+        source.volume = volume * Settings.Current.effects;
         source.pitch = 1f + Random.Range(-pitchVariation, pitchVariation);
         source.spatialBlend = spatial ? 1f : 0f;
         source.minDistance = 2f;

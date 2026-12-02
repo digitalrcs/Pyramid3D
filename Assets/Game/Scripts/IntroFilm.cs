@@ -133,6 +133,7 @@ public class IntroFilm : MonoBehaviour
         filmCamera.farClipPlane = 3000f;
         HDAdditionalCameraData data = cameraObject.AddComponent<HDAdditionalCameraData>();
         data.antialiasing = HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
+        Settings.ApplyToCamera(filmCamera);
         cameraObject.AddComponent<AudioListener>();
 
         GameObject sunObject = new GameObject("Sun");
