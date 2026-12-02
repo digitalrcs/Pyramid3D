@@ -60,7 +60,7 @@ public class FoundEffect : MonoBehaviour
         bool coin = item.StartsWith("gold coin") || item.EndsWith("deben");
         bool weapon = Weapons.FromItem(item) != null || item == "shield";
         Sound.Play(important ? "find_important" : coin ? "find_coin" : weapon ? "find_weapon" : "find_small", important ? 1f : 0.8f, 0.03f);
-        if (important && (level == null || System.Array.IndexOf(level.relics, item) < 0)) GameController.Instance.Banner(WorldBuilder.Capitalise(item));
+        if (important && item != "golden idol" && (level == null || System.Array.IndexOf(level.relics, item) < 0)) GameController.Instance.Banner(WorldBuilder.Capitalise(item));   // The idol shows its own banner.
 
         GameObject copy = Instantiate(source, source.transform.position, source.transform.rotation);
         foreach (Collider part in copy.GetComponentsInChildren<Collider>()) Destroy(part);

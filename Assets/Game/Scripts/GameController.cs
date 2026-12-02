@@ -146,6 +146,9 @@ public class GameController : MonoBehaviour
         Settings.Apply();
         Say("LEVEL " + number + ": " + Level.name.ToUpperInvariant(), true);
         Say(Level.objective);
+        // Version 2.6.1: remind the player of the idol's vision when it is waiting.
+        if (State.peekLevel == number && !State.peekUsed)
+            Say("The idol's vision is with you: open the map (" + Controls.Name("Map") + ") to see every chamber of this level, once.", true);
         EnterRoom(Level.rooms[0].id);
     }
 
@@ -1004,7 +1007,8 @@ public class GameController : MonoBehaviour
             State.peekLevel = State.level + 1;
             State.peekUsed = false;
             Sound.Play("gate_open", 0.6f, 0f);
-            Say("The golden idol of Horus! Its eyes show you the way: on the next level, the map (M) will reveal every chamber, once.", true);
+            Say("The golden idol of Horus! Its eyes show you the way: on the next level, open the map (M) to see every chamber, once.", true);
+            Banner("GOLDEN IDOL OF HORUS", "A vision of the next level: open the map (" + Controls.Name("Map") + ") there to see every chamber, once");
             return;
         }
         switch (item)
