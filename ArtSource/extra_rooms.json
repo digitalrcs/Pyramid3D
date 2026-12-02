@@ -1,0 +1,214 @@
+{
+  "levels": [
+    {
+      "level": 1,
+      "order": [
+        "east",
+        "west",
+        "middle"
+      ],
+      "direction": null,
+      "rooms": [
+        {
+          "name": "Basket Store",
+          "description": "Shelves sag under rows of dusty clay jars and woven baskets. Sand sifts from the cracked floor as you step inside."
+        },
+        {
+          "name": "Hall of Three Levers",
+          "description": "Three bronze levers stand at the west, middle, and east walls. A scratched verse says: east first, then west, middle last."
+        },
+        {
+          "name": "Sand Treasury",
+          "description": "Beyond a sliding stone door lies a dim treasury of gold beads and jade seals. The air is cool and silent."
+        },
+        {
+          "name": "Guard Post",
+          "description": "A painted tomb guardian stands at the post, its hand gripping a bronze key. Its eyes follow you as you pass."
+        },
+        {
+          "name": "Bronze Vault",
+          "description": "A heavy door with a narrow keyhole blocks the path. The bronze key turns with a soft click inside it."
+        },
+        {
+          "name": "Weighing Chamber",
+          "description": "Scales are carved into every wall of this narrow chamber. It opened when a stone weight pressed the plate in the gallery."
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "order": [
+        "middle",
+        "east",
+        "west"
+      ],
+      "direction": "west",
+      "rooms": [
+        {
+          "name": "Salt Store",
+          "description": "Broken clay jars and woven baskets crowd the flooded floor, their labels half erased by salt. A dry niche holds an empty amphora waiting for a seal."
+        },
+        {
+          "name": "Sluice Lever Hall",
+          "description": "Three bronze levers stand west, middle, and east along a blackened wall. A scratched verse reads: 'Middle calls, east answers, west closes the gate.'"
+        },
+        {
+          "name": "Drowned Treasury",
+          "description": "Behind the lever hall, gold scarabs and lapis beads glitter in shallow water. A stone chest lies open, its contents long scattered."
+        },
+        {
+          "name": "Wet Guard Post",
+          "description": "A tomb guardian stands rigid on a wet dais, clutching a bronze key that fits no visible lock. Its eyes remain fixed on the sealed doorway ahead."
+        },
+        {
+          "name": "Chained Vault",
+          "description": "The vault door is bound with rusted chains and waits for the guardian's bronze key. Water drips slowly from a broken seal above it."
+        },
+        {
+          "name": "Western Sun Chamber",
+          "description": "A bronze mirror hangs in a shaft of pale light, ready to be turned toward the western window. When the beam strikes the west wall, the chamber's true door will open."
+        }
+      ]
+    },
+    {
+      "level": 3,
+      "order": [
+        "west",
+        "middle",
+        "east"
+      ],
+      "direction": null,
+      "rooms": [
+        {
+          "name": "Grain Store",
+          "description": "Dusted clay jars and woven baskets crowd the low floor of the store room. The air smells of dry grain and old rope."
+        },
+        {
+          "name": "Star Lever Hall",
+          "description": "Three bronze levers stand in a row, labeled west, middle, and east. A scratched verse below them says west first, middle next, east last."
+        },
+        {
+          "name": "Moon Treasury",
+          "description": "Behind the lever hall, a hidden treasury holds gold bands and lapis beads. Their dull shine is barely visible in the dark."
+        },
+        {
+          "name": "Watch Post",
+          "description": "At the guard post, a tomb guardian stands still with a bronze key at its belt. Its painted eyes seem to follow you across the sand."
+        },
+        {
+          "name": "Astronomer's Vault",
+          "description": "The sealed vault has a small lock shaped for a bronze key. When it turns, heavy stone doors grind open into shadow."
+        },
+        {
+          "name": "Weighing Room",
+          "description": "Weights and balances are painted along the walls. It opened when a stone weight pressed the plate in the gallery."
+        }
+      ]
+    },
+    {
+      "level": 4,
+      "order": [
+        "east",
+        "middle",
+        "west"
+      ],
+      "direction": "north",
+      "rooms": [
+        {
+          "name": "Echoing Store",
+          "description": "Dust hangs above clay jars and woven baskets stacked to the ceiling. A dry rattle echoes as your footstep finds a loose shard."
+        },
+        {
+          "name": "Hall of Bronze Levers",
+          "description": "Three bronze levers stand marked west, middle, and east beneath a carved eye. A scratched verse reads: East, then middle, last west."
+        },
+        {
+          "name": "Silent Treasury",
+          "description": "Beyond the lever hall, gold vessels and lapis beads gleam in low light. The air smells of old oil and long patience."
+        },
+        {
+          "name": "Sleeping Guard Post",
+          "description": "A tomb guardian sleeps beside a bronze key resting on its belt. Its dark eyes track you without waking."
+        },
+        {
+          "name": "Quiet Vault",
+          "description": "A heavy stone door bears a cold, smooth keyhole. The bronze key from the guard post turns it open into deeper quiet."
+        },
+        {
+          "name": "Northern Sun Chamber",
+          "description": "A bronze mirror waits on a stone plinth, its face dull but ready. Turn it toward the true north to let hidden sunlight find the lock."
+        }
+      ]
+    },
+    {
+      "level": 5,
+      "order": [
+        "middle",
+        "west",
+        "east"
+      ],
+      "direction": null,
+      "rooms": [
+        {
+          "name": "Reed Store",
+          "description": "Dusty clay jars and woven baskets fill the low room in silent rows."
+        },
+        {
+          "name": "Lever Hall of Truth",
+          "description": "Three bronze levers are set into the wall, labeled west, middle, and east. A scratched verse beneath them reads: 'Middle first, then west; East last.'"
+        },
+        {
+          "name": "Treasury of Offerings",
+          "description": "Gold vessels and jeweled crowns glimmer behind the lever hall. The air is dry and thick with old incense."
+        },
+        {
+          "name": "Judge's Guard Post",
+          "description": "A tomb guardian stands motionless in a stone niche. A bronze key dangles from its belt."
+        },
+        {
+          "name": "Vault of Records",
+          "description": "A heavy door blocks the passage ahead, waiting for the bronze key. Its lock fits only one ancient mark."
+        },
+        {
+          "name": "Chamber of Balance",
+          "description": "A carved scale fills the far wall, its pans level at last. It opened when a stone weight pressed the plate in the gallery."
+        }
+      ]
+    },
+    {
+      "level": 6,
+      "order": [
+        "west",
+        "east",
+        "middle"
+      ],
+      "direction": "east",
+      "rooms": [
+        {
+          "name": "Divine Store",
+          "description": "Clay jars and woven baskets crowd the low shelves, dusting the floor with old grain."
+        },
+        {
+          "name": "Hall of the Gods' Levers",
+          "description": "Three bronze levers stand west, middle, and east beneath a scratched verse: West first, then East; Middle waits last."
+        },
+        {
+          "name": "Golden Treasury",
+          "description": "Behind the lever hall lies a treasury of lapis beads, gold rings, and sealed alabaster boxes."
+        },
+        {
+          "name": "Guard of the Gods",
+          "description": "A tomb guardian blocks the passage, its bronze key glinting from a leather cord."
+        },
+        {
+          "name": "Vault of Eternity",
+          "description": "The vault door is sealed by a narrow slot that fits only the guardian's bronze key."
+        },
+        {
+          "name": "Chamber of the Rising Sun",
+          "description": "A bronze mirror faces a dark stone disc; turn it toward the rising sun to open the chamber."
+        }
+      ]
+    }
+  ]
+}

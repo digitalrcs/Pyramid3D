@@ -64,18 +64,223 @@ LAYOUTS = {
 }
 
 
+# ----- Version 2.4: six more rooms on every level, with new ways to open them -----
+#   x-store     a store room crowded with breakable jars (open)
+#   x-levers    a lever hall: pull three levers in the order a scratched verse gives (open)
+#   x-treasury  behind the lever hall's sealed door; holds one of the level's puzzle tools
+#   x-guard     a guard post; its tomb guardian carries the bronze key
+#   x-vault     opened with that key at the keyhole in the guard post
+#   x-chamber   odd levels: a stone weight on the plate in the gallery opens it;
+#               even levels: turn the sun mirror in the gallery the right way.
+# Rooms are placed automatically clear of everything else; text comes from
+# ArtSource/extra_rooms.json (written with help from a local language model, checked by hand).
+
+EXTRA = [  # id, role index, parent, width, depth, height, sealed by
+    ("x-store", 0, "hub", 12, 10, 6, None),
+    ("x-levers", 1, "west", 12, 12, 7, None),
+    ("x-treasury", 2, "x-levers", 10, 10, 6, "levers-open"),
+    ("x-guard", 3, "east", 12, 12, 7, None),
+    ("x-vault", 4, "x-guard", 10, 10, 6, "vault-open"),
+    ("x-chamber", 5, "gallery", 10, 10, 7, "chamber-open"),
+]
+
+
+def rect_gap(a, b):
+    """Gap in metres between two room rectangles (x, z, w, d) including walls; negative when overlapping."""
+    gx = abs(a[0] - b[0]) - (a[2] + b[2]) / 2 - 2
+    gz = abs(a[1] - b[1]) - (a[3] + b[3]) / 2 - 2
+    return max(gx, gz)
+
+
+def segments_cross(p1, p2, p3, p4):
+    def side(a, b, c): return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    d1, d2, d3, d4 = side(p3, p4, p1), side(p3, p4, p2), side(p1, p2, p3), side(p1, p2, p4)
+    return (d1 > 0) != (d2 > 0) and (d3 > 0) != (d4 > 0)
+
+
+def line_hits_rect(a, b, r, pad=3):
+    # Samples the straight line from a to b against a room rectangle grown by pad metres.
+    for i in range(1, 40):
+        t = i / 40
+        x, z = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+        if abs(x - r[0]) < r[2] / 2 + pad and abs(z - r[1]) < r[3] / 2 + pad: return True
+    return False
+
+
+def clear_path(rooms, links, parent, cand):
+    a = rooms[parent][:2]
+    for rid, r in rooms.items():
+        if rid != parent and line_hits_rect(a, cand[:2], r): return False
+    for f, t in links:
+        if parent in (f, t): continue
+        if segments_cross(a, cand[:2], rooms[f][:2], rooms[t][:2]): return False
+    return True
+
+
+def place_extra(rooms, parent, w, d, avoid, links=(), used=()):
+    import math
+    px, pz = rooms[parent][0], rooms[parent][1]
+    cx = sum(r[0] for r in rooms.values()) / len(rooms)
+    cz = sum(r[1] for r in rooms.values()) / len(rooms)
+    out = math.atan2(pz - cz, px - cx)       # Prefer the side away from the middle of the level.
+    best = None
+    for gap, free_wall in ((12, True), (10, True), (12, False), (10, False), (8, False)):
+        for dist in (30, 34, 38, 44, 50, 58, 66, 76):
+            for k in range(24):
+                for sign in (1, -1):
+                    a = out + sign * k * math.pi / 12
+                    x, z = round(px + math.cos(a) * dist), round(pz + math.sin(a) * dist)
+                    cand = (x, z, w, d)
+                    if all(rect_gap(cand, r) >= gap for r in rooms.values()) and all(rect_gap(cand, r) >= 4 for r in avoid) and clear_path(rooms, links, parent, cand) and (not free_wall or sides_between(rooms[parent], cand)[0] not in used):
+                        return x, z
+    raise SystemExit("No room for an extra room next to " + parent)
+
+
+OPPOSITE = {"north": "south", "south": "north", "east": "west", "west": "east"}
+
+
+def sides_between(a, b):
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    if abs(dx) >= abs(dz):
+        return ("east", "west") if dx > 0 else ("west", "east")
+    return ("north", "south") if dz > 0 else ("south", "north")
+
+
+def add_extras(data, number):
+    import json as _json
+    texts = {L["level"]: L for L in _json.load(open(os.path.join(ROOT, "ArtSource", "extra_rooms.json"), encoding="utf-8"))["levels"]}
+    text = texts[number]
+    # Undo an earlier run (put a moved tool back first).
+    for room in data["rooms"]:
+        if room["id"] == "x-treasury" and room.get("movedFrom"):
+            for r in data["rooms"]:
+                if r["id"] == room["movedFrom"]:
+                    r["items"] = r["items"] + [i for i in room["items"] if i == room.get("movedTool")]
+    data["rooms"] = [r for r in data["rooms"] if not r["id"].startswith("x-")]
+    for r in data["rooms"]:
+        r["items"] = [i for i in r["items"] if i != "stone weight"]
+    data["exits"] = [e for e in data["exits"] if not e["to"].startswith("x-")]
+    data["hotspots"] = [h for h in data["hotspots"] if h["id"] not in ("levers", "keyhole", "weightplate", "sunmirror")]
+    data["puzzles"] = [p for p in data["puzzles"] if p["flag"] not in ("levers-open", "vault-open", "chamber-open")]
+    data["spawns"] = [s for s in data["spawns"] if not s["room"].startswith("x-")]
+
+    rooms = {r["id"]: (r["gridX"] * CELL + r.get("offsetX", 0), r["gridZ"] * CELL + r.get("offsetZ", 0), r["width"], r["depth"]) for r in data["rooms"]}
+    floors = {r["id"]: r.get("floor", 0) for r in data["rooms"]}
+    # Keep clear of the stair to the portal behind the gate (north of the gate room) and of the sealed stubs.
+    g = rooms["gate"]
+    avoid = [(g[0], g[1] + g[3] / 2 + 12, 12, 24)]
+    arts = [r["art"] for r in data["rooms"]]
+    sealed_targets = {e["to"] for e in data["exits"] if e.get("requiresFlag")}
+    for index, (rid, role, parent, w, d, h, flag) in enumerate(EXTRA):
+        links = [(e["from"], e["to"]) for e in data["exits"] if e["from"] in rooms and e["to"] in rooms]
+        if rid == "x-chamber":
+            # The sealed chamber joins the gallery if a gallery wall is free, otherwise another
+            # open room with a free wall (the plate or mirror in the gallery still opens it).
+            def walls_used(room_id):
+                return {e["direction"] for e in data["exits"] if e["from"] == room_id} | {e.get("toSide") or OPPOSITE[e["direction"]] for e in data["exits"] if e["to"] == room_id}
+            options = [r["id"] for r in data["rooms"] if r["id"] not in sealed_targets and not r["id"].startswith("x-") and r["id"] not in ("camp", "hub", "gate")]
+            options.sort(key=lambda r: (len(walls_used(r)) >= 4, r != "gallery", len(walls_used(r)), abs(rooms[r][0] - rooms["gallery"][0]) + abs(rooms[r][1] - rooms["gallery"][1])))
+            parent = options[0]
+        used = {e["direction"] for e in data["exits"] if e["from"] == parent} | {e.get("toSide") or OPPOSITE[e["direction"]] for e in data["exits"] if e["to"] == parent}
+        x, z = place_extra(rooms, parent, w, d, avoid, links, used)
+        rooms[rid] = (x, z, w, d)
+        info = text["rooms"][role]
+        gx, gz = round(x / CELL), round(z / CELL)
+        data["rooms"].append({"id": rid, "name": info["name"], "description": info["description"], "art": arts[(index * 3 + number) % len(arts)],
+                              "gridX": gx, "gridZ": gz, "offsetX": x - gx * CELL, "offsetZ": z - gz * CELL, "floor": floors[parent],
+                              "width": w, "depth": d, "height": h, "lit": False, "items": []})
+        floors[rid] = floors[parent]
+        side, to_side = sides_between(rooms[parent], rooms[rid])
+        # Use a wall of the parent room that has no doorway yet, if the room lies that way.
+        used = {e["direction"] for e in data["exits"] if e["from"] == parent} | {e.get("toSide") or OPPOSITE[e["direction"]] for e in data["exits"] if e["to"] == parent}
+        if side in used:
+            dx, dz = rooms[rid][0] - rooms[parent][0], rooms[rid][1] - rooms[parent][1]
+            other = (("east", "west") if dx > 0 else ("west", "east")) if abs(dx) < abs(dz) else (("north", "south") if dz > 0 else ("south", "north"))
+            if other[0] not in used: side, to_side = other
+            else: print("  warning: %s shares the %s wall of %s" % (rid, side, parent))
+        exit = {"from": parent, "direction": side, "to": rid, "toSide": to_side}
+        if flag:
+            exit.update({"requiresFlag": flag, "block": "door",
+                         "blockedText": {"levers-open": "A stone door with no handle. Three bronze levers stand in the hall.",
+                                         "vault-open": "A heavy door with a bronze keyhole. The guard post's tomb guardian carries the key.",
+                                         "chamber-open": "A sealed door. Something in the gallery must open it."}[flag]})
+        data["exits"].append(exit)
+
+    room = {r["id"]: r for r in data["rooms"]}
+    # The lever hall: three levers, pulled in the verse's order.
+    order = [o.capitalize() + " lever" for o in text["order"]]
+    data["hotspots"].append({"id": "levers", "room": "x-levers", "kind": "levers", "slot": "c", "label": "Three bronze levers"})
+    data["puzzles"].append({"hotspot": "levers", "action": "Pull a lever", "needs": [], "requires": [], "flag": "levers-open",
+                            "response": "The last lever thuds home. Behind you a stone door grinds open.",
+                            "hints": ["The scratched verse in the lever hall gives the order.", "Read the hall's description again: it names the levers in order.",
+                                      "Pull the " + ", then the ".join(o.lower() for o in order) + "."],
+                            "options": ["West lever", "Middle lever", "East lever"], "answer": order})
+    # The guard post: the key is carried by its guardian; the keyhole opens the vault.
+    data["hotspots"].append({"id": "keyhole", "room": "x-guard", "kind": "keyhole", "slot": "c", "label": "Bronze keyhole"})
+    data["puzzles"].append({"hotspot": "keyhole", "action": "Turn the bronze key", "needs": ["bronze key"], "requires": [], "flag": "vault-open",
+                            "response": "The bronze key turns with a heavy clunk, and the vault door sinks into the floor.",
+                            "hints": ["The tomb guardian of the guard post carries a key.", "Defeat the guardian and take the bronze key it drops.",
+                                      "Carry the bronze key to the keyhole in the guard post."]})
+    # The gallery: a weight plate (odd levels) or a sun mirror (even levels) opens the last chamber.
+    if number % 2 == 1:
+        data["hotspots"].append({"id": "weightplate", "room": "gallery", "kind": "weightplate", "slot": "sw", "label": "Pressure plate"})
+        data["puzzles"].append({"hotspot": "weightplate", "action": "Set the stone weight on the plate", "needs": ["stone weight"], "requires": [], "flag": "chamber-open",
+                                "response": "The plate sinks under the stone weight. A sealed door nearby slides open.",
+                                "hints": ["A pressure plate needs something heavy.", "A stone weight lies somewhere on this level.", "Carry the stone weight to the plate in the gallery."]})
+        data["rooms"][[r["id"] for r in data["rooms"]].index("x-store")]["items"].append("stone weight")
+    else:
+        direction = text["direction"].capitalize()
+        data["hotspots"].append({"id": "sunmirror", "room": "gallery", "kind": "sunmirror", "slot": "sw", "label": "Sun mirror"})
+        data["puzzles"].append({"hotspot": "sunmirror", "action": "Turn the sun mirror", "needs": [], "requires": [], "flag": "chamber-open",
+                                "response": "The mirror catches the light and throws a beam across the gallery. A sealed door slides open.",
+                                "hints": ["The sun chamber's door wants light from a certain direction.", "The words on the chamber door say which way.",
+                                          "Turn the mirror to face " + direction.lower() + "."],
+                                "options": ["North", "East", "South", "West"], "answer": [direction]})
+        # The clue: written on the sealed door.
+        for e in data["exits"]:
+            if e["to"] == "x-chamber": e["blockedText"] = "A sealed door. Words in gold: 'Turn the sun's eye to the " + direction.lower() + ", and I will open.' A mirror stands in the gallery."
+
+    # One puzzle tool now waits in the treasury, so the lever hall must be solved.
+    moved = None
+    for puzzle in data["puzzles"]:
+        for need in puzzle["needs"]:
+            if need in ("lamp", "bronze key", "stone weight"): continue
+            for r in data["rooms"]:
+                if need in r["items"] and r["id"] not in sealed_targets and not r["id"].startswith("x-"):
+                    moved = (need, r["id"]); break
+            if moved: break
+        if moved: break
+    if moved:
+        room[moved[1]]["items"].remove(moved[0])
+        room["x-treasury"]["items"].append(moved[0])
+        room["x-treasury"]["movedFrom"], room["x-treasury"]["movedTool"] = moved[1], moved[0]
+        room["x-treasury"]["keepItems"] = True
+    room["x-treasury"]["items"] += ["healing potion"]
+    room["x-vault"]["items"] += ["magic armor" if number % 2 == 1 else "fire flasks", "healing potion"]
+    room["x-chamber"]["items"] += ["arrows", "healing potion"]
+    for rid in ("x-treasury", "x-vault", "x-chamber"): room[rid]["keepItems"] = True
+
+    # Who lives there.
+    newest = {2: "cobras", 3: "bats", 4: "scorpion", 5: "wraith", 6: "priest"}.get(number, "mummy")
+    data["spawns"] += [{"kind": "scarabs", "room": "x-store"}, {"kind": "skeletons", "room": "x-levers"},
+                       {"kind": "keyguard", "room": "x-guard"}, {"kind": "mummy", "room": "x-vault"},
+                       {"kind": newest, "room": "x-chamber"}, {"kind": "ankh", "room": "x-treasury"}]
+    print("  extra rooms:", ", ".join("%s at %s" % (rid, rooms[rid][:2]) for rid, *_ in EXTRA), "| tool in treasury:", moved)
+
+
 def apply(number):
     path = os.path.join(LEVELS, "level%d.json" % number)
     data = json.load(open(path, encoding="utf-8"))
     layout = LAYOUTS[number]
     for room in data["rooms"]:
+        if room["id"] not in layout["rooms"]: continue
         x, z, floor = layout["rooms"][room["id"]]
         room["gridX"], room["gridZ"] = round(x / CELL), round(z / CELL)
         room["offsetX"], room["offsetZ"] = x - room["gridX"] * CELL, z - room["gridZ"] * CELL
         room["floor"] = floor
     for exit in data["exits"]:
         key = exit["from"] + ">" + exit["to"]
-        exit["direction"], exit["toSide"] = layout["sides"][key]
+        if key in layout["sides"]: exit["direction"], exit["toSide"] = layout["sides"][key]
     # New enemies replace a Mummy in the same room where there is one, so levels do not get more crowded.
     spawns = [s for s in data["spawns"] if s["kind"] not in ("cobras", "bats", "scorpion", "wraith", "priest")]
     for kind, rooms in layout["new"].items():
@@ -86,6 +291,8 @@ def apply(number):
                     break
             spawns.append({"kind": kind, "room": room})
     data["spawns"] = spawns
+    add_extras(data, number)
+    spawns = data["spawns"]
     with open(path, "w", encoding="utf-8") as file:
         json.dump(data, file, indent=2)
     print("Level", number, "laid out:", len(data["rooms"]), "rooms,", len(spawns), "spawns")

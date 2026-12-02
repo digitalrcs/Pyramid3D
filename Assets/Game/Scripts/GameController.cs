@@ -363,6 +363,8 @@ public class GameController : MonoBehaviour
             return;
         }
         State.health = Mathf.Min(State.maxHealth, State.health + AnkhHealing);
+        int id = NetIds.IdOf(target.gameObject);
+        if (id != 0) { NetIds.Taken.Add(id); Coop.Send("TAKE", id); }      // Gone for the other explorer too.
         Destroy(target.gameObject);
         Sound.Play("ankh_heal", 0.8f, 0f);
         Say("The ankh warms in your hand. Life returns to you.");
@@ -416,6 +418,9 @@ public class GameController : MonoBehaviour
         State.flags.Add(puzzle.flag);
         Coop.Send("FLAG", puzzle.flag);
         State.score += 25;
+        // The key stays in its lock and the weight on its plate, freeing a place in the satchel.
+        foreach (string left in new[] { "bronze key", "stone weight" })
+            if (System.Array.IndexOf(puzzle.needs, left) >= 0) State.inventory.Remove(left);
         HotspotData solvedAt = FindHotspot(puzzle.hotspot);
         if (solvedAt != null) Voice.ForHotspot(solvedAt.kind, "thanks");
         Say(puzzle.response, true);
@@ -685,7 +690,8 @@ public class GameController : MonoBehaviour
 
         PuzzleData puzzle = choicePuzzle;
         ChoiceEntries.Add(picked);
-        Sound.Play(puzzle.options.Length == 3 ? "bell_strike" : "dial_click", 0.8f, 0.02f);
+        bool levers = puzzle.hotspot == "levers";
+        Sound.Play(levers ? "dial_click" : puzzle.options.Length == 3 ? "bell_strike" : "dial_click", 0.8f, 0.02f);
         int step = ChoiceEntries.Count - 1;
         if (step >= puzzle.answer.Length || ChoiceEntries[step] != puzzle.answer[step])
         {
@@ -698,7 +704,7 @@ public class GameController : MonoBehaviour
             CloseChoice();
             SolvePuzzle(puzzle);
         }
-        else Say(picked + ". The note hangs in the air...");
+        else Say(levers ? picked + " thuds down. Somewhere in the wall, a weight shifts..." : picked + ". The note hangs in the air...");
     }
 
     static int NicheNumber(string id) => int.Parse(id.Substring(5));
@@ -840,21 +846,43 @@ public class GameController : MonoBehaviour
             : mummy.kind == EnemyKind.Mummy ? "A Mummy lurches toward you!" : "The " + mummy.DisplayName.ToLowerInvariant() + " comes for you!", true);
     }
 
+    // Drops loot where an enemy fell. In co-op only the host decides what drops; it
+    // tells the other explorer, so both see the same thing in the same place.
+    public void Drop(string item, Vector3 position)
+    {
+        if (Coop.Active && Coop.IsClient) return;
+        GameObject thing = item == "ankh" ? WorldBuilder.PlaceAnkhAt(position, View.root) : WorldBuilder.PlaceItemAt(item, position, View.root, item == "bronze key");
+        int id = NetIds.TagDrop(thing);
+        if (Coop.Active) Coop.Send("DROP", item, position.x, position.y, position.z, id);
+    }
+
+    public void ApplyRemoteDrop(string item, Vector3 position, int id)
+    {
+        if (View == null) return;
+        GameObject thing = item == "ankh" ? WorldBuilder.PlaceAnkhAt(position, View.root) : WorldBuilder.PlaceItemAt(item, position, View.root, item == "bronze key");
+        NetIds.TagDrop(thing, id);
+    }
+
     public void OnMummyDefeated(Mummy mummy)
     {
         State.mummiesDefeated++;
+        if (mummy.carriesKey)
+        {
+            Say("The guardian drops a heavy bronze key.", true);
+            Drop("bronze key", mummy.transform.position + Vector3.forward * 0.8f);
+        }
         switch (mummy.kind)
         {
             case EnemyKind.Boss:
                 State.score += 200;
                 Say("ANUBIS FALLS. The way to the stair is open.", true);
-                WorldBuilder.PlaceItemAt("healing potion", mummy.transform.position + Vector3.left, View.root);
-                WorldBuilder.PlaceItemAt("arrows", mummy.transform.position + Vector3.right, View.root);
+                Drop("healing potion", mummy.transform.position + Vector3.left);
+                Drop("arrows", mummy.transform.position + Vector3.right);
                 break;
             case EnemyKind.Guardian:
                 State.score += 40;
                 Say("The guardian crashes to the floor.", true);
-                WorldBuilder.PlaceItemAt(Random.value < 0.5f ? "arrows" : "fire flasks", mummy.transform.position, View.root);
+                Drop(Random.value < 0.5f ? "arrows" : "fire flasks", mummy.transform.position);
                 break;
             case EnemyKind.Scarab:
                 State.score += 3;
@@ -868,18 +896,18 @@ public class GameController : MonoBehaviour
             case EnemyKind.Priest:
                 State.score += mummy.kind == EnemyKind.Scorpion ? 35 : 20;
                 Say("The " + mummy.DisplayName.ToLowerInvariant() + " is defeated.", true);
-                if (Random.value < 0.3f) WorldBuilder.PlaceItemAt(Random.value < 0.5f ? "healing potion" : "arrows", mummy.transform.position, View.root);
+                if (Random.value < 0.3f) Drop(Random.value < 0.5f ? "healing potion" : "arrows", mummy.transform.position);
                 break;
             case EnemyKind.Skeleton:
                 State.score += 12;
                 Say("The skeleton clatters apart.", true);
-                if (Random.value < 0.25f) WorldBuilder.PlaceItemAt("arrows", mummy.transform.position, View.root);
+                if (Random.value < 0.25f) Drop("arrows", mummy.transform.position);
                 break;
             default:
                 State.score += 15;
                 Say("The Mummy collapses into dust and linen.", true);
-                if (Random.value < 0.3f) WorldBuilder.PlaceAnkhAt(mummy.transform.position, View.root);
-                else if (Random.value < 0.15f) WorldBuilder.PlaceItemAt("healing potion", mummy.transform.position, View.root);
+                if (Random.value < 0.3f) Drop("ankh", mummy.transform.position);
+                else if (Random.value < 0.15f) Drop("healing potion", mummy.transform.position);
                 break;
         }
     }

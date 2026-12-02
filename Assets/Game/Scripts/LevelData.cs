@@ -22,6 +22,7 @@ public class RoomData
     public float floor;          // Floor height in metres (rooms up or down a stairway).
     public float offsetX, offsetZ;   // Metres from the grid position, so rooms need not line up.
     public bool lit;             // True when daylight reaches the room without a lamp.
+    public bool keepItems;       // Version 2.4: items stay in this room (a reward behind a sealed door), not scattered.
     public string[] items = new string[0];
 }
 

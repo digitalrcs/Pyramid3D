@@ -31,6 +31,11 @@ public static class Props
             case "archive": Archive(t, room); Size(collider, 0, 1.2f, -0.4f, 3f, 2.4f, 1f); return true;
             case "throne": Throne(t); Size(collider, 0, 1.2f, 0, 2.4f, 2.4f, 2f); return true;
             case "niche": Niche(t, hotspot); Size(collider, 0, 1.4f, 0, 1.8f, 2.8f, 0.8f); return true;
+            // Version 2.4: the challenges in the new rooms.
+            case "levers": Levers(t, lastFlag); Size(collider, 0, 1f, 0, 4.4f, 2f, 1.2f); return true;
+            case "keyhole": Keyhole(t, lastFlag); Size(collider, 0, 0.8f, 0, 1f, 1.6f, 1f); return true;
+            case "weightplate": WeightPlate(t, lastFlag); Size(collider, 0, 0.4f, 0, 1.6f, 0.8f, 1.6f); return true;
+            case "sunmirror": SunMirror(t, lastFlag); Size(collider, 0, 1.1f, 0, 1.4f, 2.2f, 0.8f); return true;
         }
         return false;
     }
@@ -343,6 +348,82 @@ public static class Props
             view.names[god] = Label(t, god, new Vector3(0, 0.45f, 0.45f), 0.16f, GoldText);
         view.Show("");
     }
+    // ----- Version 2.4: lever hall, keyhole, pressure plate and sun mirror -----
+
+    // Three bronze levers on a stone base (west, middle, east, seen from the room).
+    // When the right order is pulled, all three swing down.
+    static void Levers(Transform t, string openFlag)
+    {
+        Part(PrimitiveType.Cube, "Base", t, new Vector3(0, 0.3f, 0), new Vector3(4.2f, 0.6f, 0.9f), Art.Sandstone(Vector2.one));
+        Part(PrimitiveType.Cube, "Trim", t, new Vector3(0, 0.62f, 0), new Vector3(4.3f, 0.06f, 1f), Art.Gold());
+        string[] names = { "East", "Middle", "West" };   // The base faces the room, so its left is the room's east.
+        for (int i = 0; i < 3; i++)
+        {
+            float x = (i - 1) * 1.4f;
+            Part(PrimitiveType.Cylinder, "Socket " + names[i], t, new Vector3(x, 0.68f, 0), new Vector3(0.36f, 0.06f, 0.36f), Art.Basalt());
+            GameObject pivot = Shapes.Root("Lever " + names[i], t, new Vector3(x, 0.7f, 0));
+            pivot.transform.localRotation = Quaternion.Euler(-35, 0, 0);
+            Part(PrimitiveType.Cylinder, "Handle", pivot.transform, new Vector3(0, 0.55f, 0), new Vector3(0.09f, 0.55f, 0.09f), Art.Bronze());
+            Part(PrimitiveType.Sphere, "Knob", pivot.transform, new Vector3(0, 1.12f, 0), new Vector3(0.22f, 0.22f, 0.22f), Art.Gold());
+            FlagReactor pull = pivot.AddComponent<FlagReactor>();
+            pull.flag = openFlag;
+            pull.effect = FlagEffect.Tilt;
+            pull.tiltTo = new Vector3(35, 0, 0);
+            Label(t, names[i].ToUpper(), new Vector3(x, 0.32f, 0.47f), 0.12f, GoldText);
+        }
+    }
+
+    // A squat stone post with a bronze lock plate; a key appears in it once turned.
+    static void Keyhole(Transform t, string openFlag)
+    {
+        Part(PrimitiveType.Cube, "Post", t, new Vector3(0, 0.7f, 0), new Vector3(0.8f, 1.4f, 0.8f), Art.Sandstone(Vector2.one));
+        Part(PrimitiveType.Cube, "Cap", t, new Vector3(0, 1.43f, 0), new Vector3(0.9f, 0.08f, 0.9f), Art.Gold());
+        Part(PrimitiveType.Cube, "Lock plate", t, new Vector3(0, 1.05f, 0.41f), new Vector3(0.36f, 0.46f, 0.03f), Art.Bronze());
+        Part(PrimitiveType.Cylinder, "Keyhole", t, new Vector3(0, 1.1f, 0.43f), new Vector3(0.07f, 0.01f, 0.07f), Art.Black(), new Vector3(90, 0, 0));
+        Part(PrimitiveType.Cube, "Keyhole slot", t, new Vector3(0, 1.03f, 0.43f), new Vector3(0.03f, 0.1f, 0.01f), Art.Black());
+        GameObject key = Shapes.Root("Key", t, new Vector3(0, 1.1f, 0.5f));
+        Part(PrimitiveType.Cylinder, "Shaft", key.transform, new Vector3(0, 0, 0.06f), new Vector3(0.04f, 0.08f, 0.04f), Art.Bronze(), new Vector3(90, 0, 0));
+        Part(PrimitiveType.Cylinder, "Bow", key.transform, new Vector3(0, 0, 0.16f), new Vector3(0.16f, 0.015f, 0.16f), Art.Bronze(), new Vector3(0, 0, 90));
+        WorldBuilder.Hide(key, openFlag);
+    }
+
+    // A square stone plate set into the floor; a stone weight appears on it and it sinks a little.
+    static void WeightPlate(Transform t, string pressedFlag)
+    {
+        Part(PrimitiveType.Cube, "Rim", t, new Vector3(0, 0.03f, 0), new Vector3(1.7f, 0.06f, 1.7f), Art.DarkStone());
+        GameObject plate = Shapes.Root("Plate", t, Vector3.zero);
+        Part(PrimitiveType.Cube, "Slab", plate.transform, new Vector3(0, 0.1f, 0), new Vector3(1.4f, 0.12f, 1.4f), Art.Stone());
+        Part(PrimitiveType.Cube, "Glyph", plate.transform, new Vector3(0, 0.165f, 0), new Vector3(0.5f, 0.01f, 0.5f), Art.Gold(), new Vector3(0, 45, 0));
+        GameObject weight = Part(PrimitiveType.Cube, "Weight", plate.transform, new Vector3(0, 0.42f, 0), new Vector3(0.5f, 0.5f, 0.5f), Art.Basalt());
+        WorldBuilder.Hide(weight, pressedFlag);
+        FlagReactor sink = plate.AddComponent<FlagReactor>();
+        sink.flag = pressedFlag;
+        sink.effect = FlagEffect.Sink;
+        sink.sinkDepth = 0.08f;
+        sink.speed = 0.1f;
+    }
+
+    // A bronze mirror on a turning post. Turned the right way, it throws a beam of sunlight.
+    static void SunMirror(Transform t, string litFlag)
+    {
+        GameObject turn = Shapes.Root("Turning post", t, Vector3.zero);
+        if (Model("prop_mirror", turn.transform) == null)
+        {
+            Part(PrimitiveType.Cylinder, "Post", turn.transform, new Vector3(0, 0.6f, 0), new Vector3(0.12f, 0.6f, 0.12f), Art.Bronze());
+            Part(PrimitiveType.Cylinder, "Disc", turn.transform, new Vector3(0, 1.6f, 0), new Vector3(1.05f, 0.02f, 1.25f), Art.Plain("mirror", new Color(0.92f, 0.94f, 0.97f), 1f, 0.98f), new Vector3(90, 0, 0));
+        }
+        Part(PrimitiveType.Cylinder, "Turntable", t, new Vector3(0, 0.05f, 0), new Vector3(1.1f, 0.05f, 1.1f), Art.Basalt());
+        FlagReactor spin = turn.AddComponent<FlagReactor>();
+        spin.flag = litFlag;
+        spin.effect = FlagEffect.Tilt;
+        spin.tiltTo = new Vector3(0, 60, 0);
+        GameObject beam = Part(PrimitiveType.Cylinder, "Sunbeam", t, new Vector3(0, 1.6f, 3f), new Vector3(0.25f, 3f, 0.25f), Art.Glow(new Color(1f, 0.85f, 0.45f), 3f), new Vector3(90, 0, 0));
+        WorldBuilder.Hide(beam, litFlag);
+        GameObject glow = Shapes.Root("Sunlight", t, new Vector3(0, 1.6f, 0.6f));
+        WorldBuilder.AddGlow(glow.transform, new Color(1f, 0.85f, 0.5f), 10f);
+        WorldBuilder.Hide(glow, litFlag);
+    }
+
 }
 
 // Shows which god stands in a niche of the final chamber.
@@ -357,4 +438,5 @@ public class NicheView : MonoBehaviour
         statue.SetActive(!string.IsNullOrEmpty(god));
         foreach (var pair in names) if (pair.Value != null) pair.Value.SetActive(pair.Key == god);
     }
+
 }

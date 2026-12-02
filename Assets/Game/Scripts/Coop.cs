@@ -270,6 +270,7 @@ public class Coop : MonoBehaviour
                 case "BANK": game.ApplyRemoteBank(f[1]); break;
                 case "WALL": NetIds.OpenWall(I(f[1])); break;
                 case "JAR": NetIds.BreakJar(I(f[1])); break;
+                case "DROP": game.ApplyRemoteDrop(f[1], new Vector3(F(f[2]), F(f[3]), F(f[4])), I(f[5])); break;   // Loot an enemy dropped at the host.
                 case "JOURNAL": if (!game.State.journal.Contains(f[1])) game.State.journal.Add(f[1]); break;
                 case "GATE": game.ApplyRemoteGate(); break;
                 case "PORTAL": game.ApplyRemotePortal(I(f[1])); break;
@@ -403,6 +404,19 @@ public static class NetIds
     }
 
     public static void Tag(GameObject target) { int id = Assign(target); if (id != 0) target.AddComponent<NetTag>().id = id; }
+
+    // Things dropped while playing (an enemy's loot) get numbers from a separate range.
+    // The host numbers them and tells the other explorer (DROP), who uses the same number.
+    static int nextDrop = 1000000;
+    public static int TagDrop(GameObject target, int id = 0)
+    {
+        if (target == null) return 0;
+        if (id == 0) id = ++nextDrop;
+        objects[id] = target;
+        target.AddComponent<NetTag>().id = id;
+        if (Taken.Contains(id)) UnityEngine.Object.Destroy(target);   // Already picked up by the other explorer.
+        return id;
+    }
 
     public static void RemoveTaken(int id)
     {

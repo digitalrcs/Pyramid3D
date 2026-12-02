@@ -74,7 +74,8 @@ public static class WorldBuilder
             if (room == null) continue;
             if (spawn.kind == "ankh") { PlaceAnkh(room, view.root); continue; }
             // The boss, and the first of each new kind of enemy, always appear.
-            bool firstOfKind = (spawn.kind == "cobras" || spawn.kind == "bats" || spawn.kind == "scorpion" || spawn.kind == "wraith" || spawn.kind == "priest") && newKinds.Add(spawn.kind);
+            // The key-carrying guardian always appears: the vault cannot open without its key.
+            bool firstOfKind = spawn.kind == "keyguard" || (spawn.kind == "cobras" || spawn.kind == "bats" || spawn.kind == "scorpion" || spawn.kind == "wraith" || spawn.kind == "priest") && newKinds.Add(spawn.kind);
             if (spawn.kind != "boss" && !firstOfKind && !Difficulty.Keep(spawnIndex++, layoutSeed)) continue;
             float power = level.mummyStrength;
             if (spawn.kind == "cobras")
@@ -85,6 +86,7 @@ public static class WorldBuilder
             if (spawn.kind == "wraith") Mummy.Spawn(NextSpot(room), view.root, room.id, power, EnemyKind.Wraith);
             if (spawn.kind == "priest") Mummy.Spawn(NextSpot(room), view.root, room.id, power, EnemyKind.Priest);
             if (spawn.kind == "mummy") PlaceMummy(room, view.root, level.mummyStrength);
+            if (spawn.kind == "keyguard") Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Guardian).carriesKey = true;
             if (spawn.kind == "guardian") Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Guardian);
             if (spawn.kind == "boss") Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Boss);
             if (spawn.kind == "skeletons" && !MummiesIn(level, room.id))
@@ -466,14 +468,22 @@ public static class WorldBuilder
         foreach (RoomData room in level.rooms)
             foreach (string item in room.items)
             {
-                if (!tools.Contains(item) || item == "lamp") { PlaceItem(item, room, parent); continue; }
+                if (!tools.Contains(item) || item == "lamp" || room.keepItems) { PlaceItem(item, room, parent); continue; }
                 usedIn.TryGetValue(item, out string useRoom);
+                RoomData useAt = useRoom != null ? LevelLoader.FindRoom(level, useRoom) : null;
+                // Version 2.4: tools are scattered farther from where they are used. Of a few
+                // random places, the one farthest from the room that needs the tool wins.
                 object place = null;
-                for (int tries = 0; tries < 20 && place == null; tries++)
+                float farthest = -1f;
+                int found = 0;
+                for (int tries = 0; tries < 30 && found < 3; tries++)
                 {
                     object candidate = places[random.Next(places.Count)];
                     if (candidate is RoomData r && (r.id == useRoom || r.id == room.id && tries < 10)) continue;
-                    place = candidate;
+                    found++;
+                    Vector3 spot = candidate is RoomData cr ? Center(cr) : (Vector3)candidate;
+                    float distance = useAt != null ? Vector3.Distance(spot, Center(useAt)) : 0f;
+                    if (distance > farthest) { farthest = distance; place = candidate; }
                 }
                 if (place == null) place = room;
                 if (place is RoomData target) PlaceItem(item, target, parent);
@@ -766,7 +776,7 @@ public static class WorldBuilder
 
     static void PlaceAnkh(RoomData room, Transform parent) => PlaceAnkhAt(NextSpot(room), parent);
 
-    public static void PlaceAnkhAt(Vector3 position, Transform parent)
+    public static GameObject PlaceAnkhAt(Vector3 position, Transform parent)
     {
         GameObject root = Shapes.Root("Ankh", parent, position);
         GameObject model = Shapes.ItemModel("ankh", root.transform);
@@ -779,6 +789,8 @@ public static class WorldBuilder
         collider.center = new Vector3(0, 0.7f, 0);
         collider.radius = 0.5f;
         AddGlow(root.transform, new Color(1f, 0.8f, 0.4f), 2.5f);
+        NetIds.Tag(root);
+        return root;
     }
 
     static void PlaceMummy(RoomData room, Transform parent, float strength)

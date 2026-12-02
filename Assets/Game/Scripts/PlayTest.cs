@@ -46,25 +46,57 @@ public class PlayTest : MonoBehaviour
     {
         LevelData level = game.Level;
 
-        // Take every item lying in the level.
-        foreach (Interactable item in FindObjectsByType<Interactable>())
-            if (item.kind == InteractKind.Item) game.Interact(item);
-        yield return null;
-
-        // Solve each puzzle in order.
+        // Version 2.4: play as a player must. Only items in rooms that are open can be
+        // taken, only puzzles whose hotspot is in an open room can be tried, and the
+        // guard post's guardian must fall before its key can be picked up. Keep going
+        // until nothing more can be done; every puzzle must then be solved.
         foreach (PuzzleData puzzle in level.puzzles)
+            if (FindHotspot(puzzle.hotspot) == null) { fail("no hotspot " + puzzle.hotspot); yield break; }
+        bool progress = true;
+        System.Collections.Generic.Dictionary<Interactable, int> tries = new System.Collections.Generic.Dictionary<Interactable, int>();
+        while (progress)
         {
-            Interactable hotspot = FindHotspot(puzzle.hotspot);
-            if (hotspot == null) { fail("no hotspot " + puzzle.hotspot); yield break; }
-            game.Interact(hotspot);
-            if (puzzle.IsChoice)
+            progress = false;
+            // Lay any relics on the altar first, as a player would when the satchel fills.
+            game.Interact(FindHotspot("altar"));
+            foreach (Interactable item in FindObjectsByType<Interactable>())
             {
-                if (!game.ChoiceOpen) { fail("choice did not open for " + puzzle.action); yield break; }
-                foreach (string answer in puzzle.answer) game.Choose(System.Array.IndexOf(puzzle.options, answer));
+                if (item.kind != InteractKind.Item || !IsOpen(level, item.transform.position)) continue;
+                tries.TryGetValue(item, out int count);
+                if (count >= 3) continue;
+                tries[item] = count + 1;
+                game.Interact(item);
+                progress = true;
             }
-            if (!game.State.flags.Contains(puzzle.flag)) { fail("puzzle not solved: " + puzzle.action); yield break; }
+            foreach (Mummy enemy in FindObjectsByType<Mummy>())
+                if (enemy.carriesKey && !enemy.IsDead && IsOpen(level, enemy.transform.position))
+                {
+                    enemy.TakeHit(100000f, enemy.transform.position + Vector3.back, true);
+                    progress = true;
+                }
             yield return new WaitForSeconds(0.3f);
+            foreach (PuzzleData puzzle in level.puzzles)
+            {
+                if (game.State.flags.Contains(puzzle.flag)) continue;
+                Interactable hotspot = FindHotspot(puzzle.hotspot);
+                if (!IsOpen(level, hotspot.transform.position) || !game.State.FlagsSet(puzzle.requires)) continue;
+                bool carried = true;
+                foreach (string need in puzzle.needs) if (!game.State.Has(need)) carried = false;
+                if (!carried) continue;
+                game.Interact(hotspot);
+                if (puzzle.IsChoice)
+                {
+                    if (!game.ChoiceOpen) { fail("choice did not open for " + puzzle.action); yield break; }
+                    foreach (string answer in puzzle.answer) game.Choose(System.Array.IndexOf(puzzle.options, answer));
+                }
+                if (!game.State.flags.Contains(puzzle.flag)) { fail("puzzle not solved: " + puzzle.action); yield break; }
+                progress = true;
+                yield return new WaitForSeconds(0.3f);
+            }
         }
+        foreach (PuzzleData puzzle in level.puzzles)
+            if (!game.State.flags.Contains(puzzle.flag)) { fail("puzzle cannot be reached or solved: " + puzzle.action + " (" + puzzle.flag + ")"); yield break; }
+        Debug.Log("PLAYTEST level " + level.number + ": " + level.rooms.Length + " rooms, " + level.puzzles.Length + " puzzles solved, score " + game.State.score);
 
         // Defeat the gate's guardian (the test does not fight, it just settles the matter).
         foreach (Mummy enemy in FindObjectsByType<Mummy>())
@@ -105,6 +137,21 @@ public class PlayTest : MonoBehaviour
             { fail("the stair to the portal is blocked by '" + hit.collider.name + "'"); yield break; }
         }
         game.Player.TeleportTo(portal + Vector3.up * 0.2f);
+    }
+
+    // True when a point is in a room the player can enter now (or in a passage).
+    // A room is closed while the flag on its sealed doorway is not set.
+    bool IsOpen(LevelData level, Vector3 point)
+    {
+        foreach (RoomData room in level.rooms)
+        {
+            Vector3 c = WorldBuilder.Center(room);
+            if (Mathf.Abs(point.x - c.x) > room.width / 2f + 0.5f || Mathf.Abs(point.z - c.z) > room.depth / 2f + 0.5f || Mathf.Abs(point.y - c.y) > 4f) continue;
+            foreach (ExitData exit in level.exits)
+                if (exit.to == room.id && !string.IsNullOrEmpty(exit.requiresFlag) && !game.State.flags.Contains(exit.requiresFlag)) return false;
+            return true;
+        }
+        return true;
     }
 
     static Interactable FindHotspot(string id)

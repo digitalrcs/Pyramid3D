@@ -51,6 +51,26 @@ public static class Decor
             placed++;
         }
 
+        // Version 2.4: clusters of clay jars in the corners to smash for coins. The store
+        // rooms are crowded with them.
+        int jars = room.id == "x-store" ? 14 : room.width >= 10f ? 3 : 2;
+        List<Vector3> corners = new List<Vector3>();
+        float cx = room.width / 2f - 0.8f, cz = room.depth / 2f - 0.8f;
+        foreach (float sx in new[] { -1f, 1f })
+            foreach (float sz in new[] { -1f, 1f })
+                corners.Add(centre + new Vector3(sx * cx, 0, sz * cz));
+        Shuffle(corners, random);
+        for (int i = 0; i < jars; i++)
+        {
+            // Fill the corners first, then a second and third row along the walls.
+            Vector3 corner = corners[i % 4];
+            int row = i / 4;
+            Vector3 along = new Vector3(-Mathf.Sign(corner.x - centre.x) * row * 0.9f, 0, row % 2 == 1 ? -Mathf.Sign(corner.z - centre.z) * 0.4f : 0);
+            Vector3 spot = corner + along;
+            if (Near(spot, taken, 1.4f) || NearDoor(room, spot)) continue;
+            Shapes.Jar(parent, spot, 0.75f + (float)random.NextDouble() * 0.4f);
+        }
+
         // Two wall torches on the side walls for a little flickering light.
         AddTorch(centre + new Vector3(room.width / 2f - 0.05f, 2.4f, -room.depth * 0.3f), -90f, parent);
         AddTorch(centre + new Vector3(-room.width / 2f + 0.05f, 2.4f, room.depth * 0.3f), 90f, parent);
@@ -80,6 +100,19 @@ public static class Decor
         GameObject glow = Shapes.Root("Flame light", root.transform, Quaternion.Euler(0, yaw, 0) * new Vector3(0, 0.4f, 0.45f));
         Atmosphere.PointLight(glow, new Color(1f, 0.6f, 0.3f), 8f, 3f, true);
         glow.AddComponent<Flicker>();
+    }
+
+    // True when a spot is close to one of the room's doorways (keeps jars out of the way).
+    static bool NearDoor(RoomData room, Vector3 spot)
+    {
+        foreach (string side in new[] { "north", "south", "east", "west" })
+            foreach (Door door in Layout.DoorsOn(room.id, side))
+            {
+                Vector3 gap = door.face - spot;
+                gap.y = 0;
+                if (gap.magnitude < 3.2f) return true;
+            }
+        return false;
     }
 
     static bool Near(Vector3 spot, List<Vector3> taken, float distance)

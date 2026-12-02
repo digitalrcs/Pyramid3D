@@ -92,9 +92,7 @@
       "depth": 12,
       "height": 7,
       "lit": false,
-      "items": [
-        "oil flask"
-      ],
+      "items": [],
       "offsetX": 8,
       "offsetZ": 0,
       "floor": 0
@@ -185,6 +183,116 @@
       "offsetX": -2,
       "offsetZ": -4,
       "floor": 0
+    },
+    {
+      "id": "x-store",
+      "name": "Salt Store",
+      "description": "Broken clay jars and woven baskets crowd the flooded floor, their labels half erased by salt. A dry niche holds an empty amphora waiting for a seal.",
+      "art": "room13",
+      "gridX": 1,
+      "gridZ": 1,
+      "offsetX": 3,
+      "offsetZ": -2,
+      "floor": 0,
+      "width": 12,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "x-levers",
+      "name": "Sluice Lever Hall",
+      "description": "Three bronze levers stand west, middle, and east along a blackened wall. A scratched verse reads: 'Middle calls, east answers, west closes the gate.'",
+      "art": "room16",
+      "gridX": -2,
+      "gridZ": 0,
+      "offsetX": 10,
+      "offsetZ": -9,
+      "floor": -2.4,
+      "width": 12,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "x-treasury",
+      "name": "Drowned Treasury",
+      "description": "Behind the lever hall, gold scarabs and lapis beads glitter in shallow water. A stone chest lies open, its contents long scattered.",
+      "art": "room19",
+      "gridX": -2,
+      "gridZ": -1,
+      "offsetX": -7,
+      "offsetZ": -8,
+      "floor": -2.4,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "oil flask",
+        "healing potion"
+      ],
+      "movedFrom": "east",
+      "movedTool": "oil flask",
+      "keepItems": true
+    },
+    {
+      "id": "x-guard",
+      "name": "Wet Guard Post",
+      "description": "A tomb guardian stands rigid on a wet dais, clutching a bronze key that fits no visible lock. Its eyes remain fixed on the sealed doorway ahead.",
+      "art": "room12",
+      "gridX": 2,
+      "gridZ": 2,
+      "offsetX": 11,
+      "offsetZ": 6,
+      "floor": 0,
+      "width": 12,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "x-vault",
+      "name": "Chained Vault",
+      "description": "The vault door is bound with rusted chains and waits for the guardian's bronze key. Water drips slowly from a broken seal above it.",
+      "art": "room15",
+      "gridX": 4,
+      "gridZ": 2,
+      "offsetX": -12,
+      "offsetZ": 12,
+      "floor": 0,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "fire flasks",
+        "healing potion"
+      ],
+      "keepItems": true
+    },
+    {
+      "id": "x-chamber",
+      "name": "Western Sun Chamber",
+      "description": "A bronze mirror hangs in a shaft of pale light, ready to be turned toward the western window. When the beam strikes the west wall, the chamber's true door will open.",
+      "art": "room18",
+      "gridX": -2,
+      "gridZ": 3,
+      "offsetX": -4,
+      "offsetZ": 3,
+      "floor": 0,
+      "width": 10,
+      "depth": 10,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "arrows",
+        "healing potion"
+      ],
+      "keepItems": true
     }
   ],
   "exits": [
@@ -253,6 +361,51 @@
       "blockedText": "The bridge is missing its central plank.",
       "bridge": "plank",
       "toSide": "south"
+    },
+    {
+      "from": "hub",
+      "direction": "east",
+      "to": "x-store",
+      "toSide": "west"
+    },
+    {
+      "from": "west",
+      "direction": "south",
+      "to": "x-levers",
+      "toSide": "north"
+    },
+    {
+      "from": "x-levers",
+      "direction": "south",
+      "to": "x-treasury",
+      "toSide": "north",
+      "requiresFlag": "levers-open",
+      "block": "door",
+      "blockedText": "A stone door with no handle. Three bronze levers stand in the hall."
+    },
+    {
+      "from": "east",
+      "direction": "east",
+      "to": "x-guard",
+      "toSide": "west"
+    },
+    {
+      "from": "x-guard",
+      "direction": "east",
+      "to": "x-vault",
+      "toSide": "west",
+      "requiresFlag": "vault-open",
+      "block": "door",
+      "blockedText": "A heavy door with a bronze keyhole. The guard post's tomb guardian carries the key."
+    },
+    {
+      "from": "study",
+      "direction": "west",
+      "to": "x-chamber",
+      "toSide": "east",
+      "requiresFlag": "chamber-open",
+      "block": "door",
+      "blockedText": "A sealed door. Words in gold: 'Turn the sun's eye to the west, and I will open.' A mirror stands in the gallery."
     }
   ],
   "hotspots": [
@@ -297,6 +450,27 @@
       "kind": "gate",
       "slot": "n",
       "label": "Archive stair"
+    },
+    {
+      "id": "levers",
+      "room": "x-levers",
+      "kind": "levers",
+      "slot": "c",
+      "label": "Three bronze levers"
+    },
+    {
+      "id": "keyhole",
+      "room": "x-guard",
+      "kind": "keyhole",
+      "slot": "c",
+      "label": "Bronze keyhole"
+    },
+    {
+      "id": "sunmirror",
+      "room": "gallery",
+      "kind": "sunmirror",
+      "slot": "sw",
+      "label": "Sun mirror"
     }
   ],
   "puzzles": [
@@ -363,6 +537,66 @@
         "Carry CEDAR PLANK here and LAY PLANK."
       ],
       "command": "lay plank"
+    },
+    {
+      "hotspot": "levers",
+      "action": "Pull a lever",
+      "needs": [],
+      "requires": [],
+      "flag": "levers-open",
+      "response": "The last lever thuds home. Behind you a stone door grinds open.",
+      "hints": [
+        "The scratched verse in the lever hall gives the order.",
+        "Read the hall's description again: it names the levers in order.",
+        "Pull the middle lever, then the east lever, then the west lever."
+      ],
+      "options": [
+        "West lever",
+        "Middle lever",
+        "East lever"
+      ],
+      "answer": [
+        "Middle lever",
+        "East lever",
+        "West lever"
+      ]
+    },
+    {
+      "hotspot": "keyhole",
+      "action": "Turn the bronze key",
+      "needs": [
+        "bronze key"
+      ],
+      "requires": [],
+      "flag": "vault-open",
+      "response": "The bronze key turns with a heavy clunk, and the vault door sinks into the floor.",
+      "hints": [
+        "The tomb guardian of the guard post carries a key.",
+        "Defeat the guardian and take the bronze key it drops.",
+        "Carry the bronze key to the keyhole in the guard post."
+      ]
+    },
+    {
+      "hotspot": "sunmirror",
+      "action": "Turn the sun mirror",
+      "needs": [],
+      "requires": [],
+      "flag": "chamber-open",
+      "response": "The mirror catches the light and throws a beam across the gallery. A sealed door slides open.",
+      "hints": [
+        "The sun chamber's door wants light from a certain direction.",
+        "The words on the chamber door say which way.",
+        "Turn the mirror to face west."
+      ],
+      "options": [
+        "North",
+        "East",
+        "South",
+        "West"
+      ],
+      "answer": [
+        "West"
+      ]
     }
   ],
   "spawns": [
@@ -429,6 +663,30 @@
     {
       "kind": "cobras",
       "room": "west-shrine"
+    },
+    {
+      "kind": "scarabs",
+      "room": "x-store"
+    },
+    {
+      "kind": "skeletons",
+      "room": "x-levers"
+    },
+    {
+      "kind": "keyguard",
+      "room": "x-guard"
+    },
+    {
+      "kind": "mummy",
+      "room": "x-vault"
+    },
+    {
+      "kind": "cobras",
+      "room": "x-chamber"
+    },
+    {
+      "kind": "ankh",
+      "room": "x-treasury"
     }
   ],
   "readables": [

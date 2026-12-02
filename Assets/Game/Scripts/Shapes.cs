@@ -119,6 +119,16 @@ public static class Shapes
             case "ankh":
                 Ankh(t, 0.5f);
                 break;
+            case "bronze key":   // Version 2.4: carried by the guard post's tomb guardian.
+                Part(PrimitiveType.Cylinder, "Shaft", t, new Vector3(0, 0.04f, 0), new Vector3(0.05f, 0.16f, 0.05f), Art.Bronze(), false, new Vector3(90, 0, 0));
+                Part(PrimitiveType.Cylinder, "Bow", t, new Vector3(0, 0.04f, -0.2f), new Vector3(0.2f, 0.02f, 0.2f), Art.Bronze());
+                Part(PrimitiveType.Cube, "Bit", t, new Vector3(0.05f, 0.04f, 0.14f), new Vector3(0.08f, 0.03f, 0.05f), Art.Bronze());
+                Part(PrimitiveType.Cube, "Bit 2", t, new Vector3(0.05f, 0.04f, 0.06f), new Vector3(0.06f, 0.03f, 0.04f), Art.Bronze());
+                break;
+            case "stone weight": // Version 2.4: for the pressure plate.
+                Part(PrimitiveType.Cube, "Block", t, new Vector3(0, 0.17f, 0), new Vector3(0.34f, 0.34f, 0.34f), Art.Basalt());
+                Part(PrimitiveType.Cylinder, "Ring", t, new Vector3(0, 0.36f, 0), new Vector3(0.14f, 0.02f, 0.14f), Art.Bronze());
+                break;
             default:
                 Part(PrimitiveType.Cube, "Box", t, new Vector3(0, 0.12f, 0), new Vector3(0.24f, 0.24f, 0.24f), Art.Gold());
                 break;

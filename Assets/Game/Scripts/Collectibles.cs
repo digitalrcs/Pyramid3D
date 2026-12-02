@@ -62,14 +62,15 @@ public static class Collectibles
         GameController game = GameController.Instance;
         int roll = Random.Range(0, 100);
         List<string> found = new List<string>();
-        if (roll < 28)
+        // Version 2.4: more jars hold coins (40 in 100), and sometimes a good handful.
+        if (roll < 40)
         {
-            int count = Random.Range(1, 5);
+            int count = Random.Range(1, roll < 8 ? 8 : 5);
             for (int i = 0; i < count; i++) found.Add(Random.value < 0.3f ? "silver deben" : "copper deben");
         }
-        else if (roll < 42) found.Add(RandomTreasure().name);
-        else if (roll < 52) found.Add("healing herbs");
-        else if (roll < 58 && game.State.weapons.Contains("bow")) found.Add("arrows");
+        else if (roll < 52) found.Add(RandomTreasure().name);
+        else if (roll < 60) found.Add("healing herbs");
+        else if (roll < 66 && game.State.weapons.Contains("bow")) found.Add("arrows");
         for (int i = 0; i < found.Count; i++)
         {
             Vector3 spot = jar + Quaternion.Euler(0, i * 360f / Mathf.Max(1, found.Count) + Random.Range(0f, 40f), 0) * Vector3.forward * (found.Count > 1 ? 0.5f : 0.2f);

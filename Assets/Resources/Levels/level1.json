@@ -23,7 +23,6 @@
       "description": "The desert has kept its secret for four thousand years. Sunlight falls through the broken seal above. This threshold is your safe place: lay recovered relics on the altar.",
       "items": [
         "lamp",
-        "bottle",
         "bronze khopesh"
       ],
       "offsetX": 0,
@@ -178,6 +177,118 @@
       "offsetX": 4,
       "offsetZ": -6,
       "floor": 2.4
+    },
+    {
+      "id": "x-store",
+      "name": "Basket Store",
+      "description": "Shelves sag under rows of dusty clay jars and woven baskets. Sand sifts from the cracked floor as you step inside.",
+      "art": "room2",
+      "gridX": -1,
+      "gridZ": 0,
+      "offsetX": -4,
+      "offsetZ": 12,
+      "floor": 0,
+      "width": 12,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "stone weight"
+      ]
+    },
+    {
+      "id": "x-levers",
+      "name": "Hall of Three Levers",
+      "description": "Three bronze levers stand at the west, middle, and east walls. A scratched verse says: east first, then west, middle last.",
+      "art": "room5",
+      "gridX": -2,
+      "gridZ": 1,
+      "offsetX": -5,
+      "offsetZ": 2,
+      "floor": 0,
+      "width": 12,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "x-treasury",
+      "name": "Sand Treasury",
+      "description": "Beyond a sliding stone door lies a dim treasury of gold beads and jade seals. The air is cool and silent.",
+      "art": "room8",
+      "gridX": -3,
+      "gridZ": 1,
+      "offsetX": -6,
+      "offsetZ": -10,
+      "floor": 0,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "bottle",
+        "healing potion"
+      ],
+      "movedFrom": "camp",
+      "movedTool": "bottle",
+      "keepItems": true
+    },
+    {
+      "id": "x-guard",
+      "name": "Guard Post",
+      "description": "A painted tomb guardian stands at the post, its hand gripping a bronze key. Its eyes follow you as you pass.",
+      "art": "room1",
+      "gridX": 2,
+      "gridZ": 0,
+      "offsetX": 4,
+      "offsetZ": 10,
+      "floor": 0,
+      "width": 12,
+      "depth": 12,
+      "height": 7,
+      "lit": false,
+      "items": []
+    },
+    {
+      "id": "x-vault",
+      "name": "Bronze Vault",
+      "description": "A heavy door with a narrow keyhole blocks the path. The bronze key turns with a soft click inside it.",
+      "art": "room4",
+      "gridX": 3,
+      "gridZ": 0,
+      "offsetX": 4,
+      "offsetZ": -4,
+      "floor": 0,
+      "width": 10,
+      "depth": 10,
+      "height": 6,
+      "lit": false,
+      "items": [
+        "magic armor",
+        "healing potion"
+      ],
+      "keepItems": true
+    },
+    {
+      "id": "x-chamber",
+      "name": "Weighing Chamber",
+      "description": "Scales are carved into every wall of this narrow chamber. It opened when a stone weight pressed the plate in the gallery.",
+      "art": "room7",
+      "gridX": -2,
+      "gridZ": 5,
+      "offsetX": 5,
+      "offsetZ": -8,
+      "floor": 0,
+      "width": 10,
+      "depth": 10,
+      "height": 7,
+      "lit": false,
+      "items": [
+        "arrows",
+        "healing potion"
+      ],
+      "keepItems": true
     }
   ],
   "exits": [
@@ -243,6 +354,51 @@
       "direction": "north",
       "to": "gate",
       "toSide": "south"
+    },
+    {
+      "from": "hub",
+      "direction": "west",
+      "to": "x-store",
+      "toSide": "east"
+    },
+    {
+      "from": "west",
+      "direction": "west",
+      "to": "x-levers",
+      "toSide": "east"
+    },
+    {
+      "from": "x-levers",
+      "direction": "west",
+      "to": "x-treasury",
+      "toSide": "east",
+      "requiresFlag": "levers-open",
+      "block": "door",
+      "blockedText": "A stone door with no handle. Three bronze levers stand in the hall."
+    },
+    {
+      "from": "east",
+      "direction": "east",
+      "to": "x-guard",
+      "toSide": "west"
+    },
+    {
+      "from": "x-guard",
+      "direction": "east",
+      "to": "x-vault",
+      "toSide": "west",
+      "requiresFlag": "vault-open",
+      "block": "door",
+      "blockedText": "A heavy door with a bronze keyhole. The guard post's tomb guardian carries the key."
+    },
+    {
+      "from": "study",
+      "direction": "north",
+      "to": "x-chamber",
+      "toSide": "south",
+      "requiresFlag": "chamber-open",
+      "block": "door",
+      "blockedText": "A sealed door. Something in the gallery must open it."
     }
   ],
   "hotspots": [
@@ -294,6 +450,27 @@
       "kind": "gate",
       "slot": "n",
       "label": "Buried gate"
+    },
+    {
+      "id": "levers",
+      "room": "x-levers",
+      "kind": "levers",
+      "slot": "c",
+      "label": "Three bronze levers"
+    },
+    {
+      "id": "keyhole",
+      "room": "x-guard",
+      "kind": "keyhole",
+      "slot": "c",
+      "label": "Bronze keyhole"
+    },
+    {
+      "id": "weightplate",
+      "room": "gallery",
+      "kind": "weightplate",
+      "slot": "sw",
+      "label": "Pressure plate"
     }
   ],
   "puzzles": [
@@ -358,6 +535,59 @@
         "A rope hangs in the cistern.",
         "Carry the rope here and tie it to the ring."
       ]
+    },
+    {
+      "hotspot": "levers",
+      "action": "Pull a lever",
+      "needs": [],
+      "requires": [],
+      "flag": "levers-open",
+      "response": "The last lever thuds home. Behind you a stone door grinds open.",
+      "hints": [
+        "The scratched verse in the lever hall gives the order.",
+        "Read the hall's description again: it names the levers in order.",
+        "Pull the east lever, then the west lever, then the middle lever."
+      ],
+      "options": [
+        "West lever",
+        "Middle lever",
+        "East lever"
+      ],
+      "answer": [
+        "East lever",
+        "West lever",
+        "Middle lever"
+      ]
+    },
+    {
+      "hotspot": "keyhole",
+      "action": "Turn the bronze key",
+      "needs": [
+        "bronze key"
+      ],
+      "requires": [],
+      "flag": "vault-open",
+      "response": "The bronze key turns with a heavy clunk, and the vault door sinks into the floor.",
+      "hints": [
+        "The tomb guardian of the guard post carries a key.",
+        "Defeat the guardian and take the bronze key it drops.",
+        "Carry the bronze key to the keyhole in the guard post."
+      ]
+    },
+    {
+      "hotspot": "weightplate",
+      "action": "Set the stone weight on the plate",
+      "needs": [
+        "stone weight"
+      ],
+      "requires": [],
+      "flag": "chamber-open",
+      "response": "The plate sinks under the stone weight. A sealed door nearby slides open.",
+      "hints": [
+        "A pressure plate needs something heavy.",
+        "A stone weight lies somewhere on this level.",
+        "Carry the stone weight to the plate in the gallery."
+      ]
     }
   ],
   "spawns": [
@@ -412,6 +642,30 @@
     {
       "kind": "skeletons",
       "room": "east"
+    },
+    {
+      "kind": "scarabs",
+      "room": "x-store"
+    },
+    {
+      "kind": "skeletons",
+      "room": "x-levers"
+    },
+    {
+      "kind": "keyguard",
+      "room": "x-guard"
+    },
+    {
+      "kind": "mummy",
+      "room": "x-vault"
+    },
+    {
+      "kind": "mummy",
+      "room": "x-chamber"
+    },
+    {
+      "kind": "ankh",
+      "room": "x-treasury"
     }
   ],
   "traps": [

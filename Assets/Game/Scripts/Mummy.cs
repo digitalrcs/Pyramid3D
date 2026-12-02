@@ -86,6 +86,7 @@ public class Mummy : MonoBehaviour
     public bool IsDead => state == State.Dead;
 
     // ----- Co-op (see Coop.cs) -----
+    public bool carriesKey;                         // Version 2.4: the guard post's guardian drops the bronze key.
     public int netId;                               // The same number on both PCs (0: only on this PC).
     public static int NextNet;
     Transform hunted;                               // The explorer this enemy is after.
