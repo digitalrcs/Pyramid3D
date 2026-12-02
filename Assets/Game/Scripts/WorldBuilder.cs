@@ -39,6 +39,9 @@ public static class WorldBuilder
         taken.Clear();
         alcoves.Clear();
         layoutSeed = seed + level.number * 7919;
+        NetIds.Reset();
+        NetIds.Building = true;          // Things made now get the same numbers on both PCs (co-op).
+        Mummy.NextNet = 0;
         Layout.Plan(level, layoutSeed);
         secrets = Secrets.Plan(level, layoutSeed);
         Underworld.Clear();
@@ -115,6 +118,7 @@ public static class WorldBuilder
             Decor.Furnish(level, room, i, view.root, occupied);
         }
 
+        NetIds.Building = false;
         RoomData start = level.rooms[0];
         view.playerStart = Center(start) + new Vector3(0, 0.2f, -start.depth / 2f + 2.5f);
         return view;
@@ -745,6 +749,7 @@ public static class WorldBuilder
         model.transform.localPosition = new Vector3(0, plinth ? 0.5f : 0.15f, 0);
         model.AddComponent<Hover>();
 
+        NetIds.Tag(root);
         Interactable pickup = root.AddComponent<Interactable>();
         pickup.kind = InteractKind.Item;
         pickup.itemName = item;

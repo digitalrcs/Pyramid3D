@@ -84,6 +84,46 @@ public class Mummy : MonoBehaviour
     void OnDisable() { All.Remove(this); }
 
     public bool IsDead => state == State.Dead;
+
+    // ----- Co-op (see Coop.cs) -----
+    public int netId;                               // The same number on both PCs (0: only on this PC).
+    public static int NextNet;
+    Transform hunted;                               // The explorer this enemy is after.
+    Vector3 netPosition; float netYaw; bool netWalking, hasNet;
+    public int NetState => (int)state;
+    public bool NetWalking => lastWalking;
+    bool lastWalking;
+
+    public static Mummy FindNet(int id)
+    {
+        foreach (Mummy enemy in All) if (enemy.netId == id) return enemy;
+        return null;
+    }
+
+    // The host's view of this enemy, applied on the joining PC.
+    public void ApplyNetState(Vector3 position, float yaw, float hp, int netState, bool walking)
+    {
+        netPosition = position; netYaw = yaw; netWalking = walking; hasNet = true;
+        health = hp;
+        ShowWear();
+        State wanted = (State)netState;
+        if (wanted == State.Dead && state != State.Dead) { Die(); return; }
+        if (state == State.Dead) return;
+        if (wanted != State.Dormant && state == State.Dormant) Wake();
+        if (wanted == State.WindUp && state != State.WindUp) Act("attack");
+        state = wanted;
+    }
+
+    // On the joining PC: follow the host's positions smoothly and animate.
+    void Puppet()
+    {
+        if (!hasNet) { Animate(false, 0f); return; }
+        if (body.enabled) { body.enabled = false; }
+        transform.position = Vector3.Lerp(transform.position, netPosition, Mathf.Clamp01(Time.deltaTime * 10f));
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0, netYaw, 0), Mathf.Clamp01(Time.deltaTime * 10f));
+        hurtTimer -= Time.deltaTime;
+        Animate(netWalking, state == State.WindUp ? 0.8f : state == State.Stunned ? -0.6f : 0f);
+    }
     public bool IsHunting => state != State.Dormant && state != State.Dead;
     public bool IsBoss => kind == EnemyKind.Boss;
     public string DisplayName => NameOf(kind);
@@ -162,6 +202,13 @@ public class Mummy : MonoBehaviour
         enemy.armLeft = armLeft;
         enemy.armRight = armRight;
         enemy.acting = acting;
+        enemy.hunted = GameController.Instance != null && GameController.Instance.Player != null ? GameController.Instance.Player.transform : null;
+        if (NetIds.Building) enemy.netId = ++NextNet;
+        else if (Coop.IsHost && Coop.Active)
+        {
+            enemy.netId = ++NextNet;      // Made during play (Anubis's scarabs): tell the other PC.
+            Coop.Send("SPAWN", enemy.netId, (int)kind, position.x, position.y, position.z, strength);
+        }
         if (acting != null) acting.Loop("idle");
         else if (kind == EnemyKind.Mummy) model.localEulerAngles = new Vector3(8, 0, 0); // Resting, slightly slumped.
         return enemy;
@@ -195,15 +242,17 @@ public class Mummy : MonoBehaviour
     {
         if (state == State.Dead) { UpdateDeath(); return; }
         GameController game = GameController.Instance;
-        if (game == null || game.Player == null || game.Paused) return;
+        if (game == null || game.Player == null || (game.Paused && !Coop.Active)) return;
+        if (Coop.IsClient && Coop.Active && netId != 0) { Puppet(); return; }     // The host runs this enemy.
+        hunted = Coop.TargetFor(transform.position);
 
-        Vector3 toPlayer = game.Player.transform.position - transform.position;
+        Vector3 toPlayer = hunted.position - transform.position;
         toPlayer.y = 0;
         float distance = toPlayer.magnitude;
 
         if (state == State.Dormant)
         {
-            if (distance < stats.wake && CanSee(game.Player.transform)) Wake();
+            if (distance < stats.wake && CanSee(hunted)) Wake();
             Animate(false, 0f);
             return;
         }
@@ -253,6 +302,7 @@ public class Mummy : MonoBehaviour
             walking = true;
         }
         if (kind == EnemyKind.Scarab) move += Spread();
+        lastWalking = walking;
         Walk(move);
         strikeTimer -= Time.deltaTime;
         Animate(walking, strikeTimer > 0f ? Mathf.Clamp01(strikeTimer / 0.3f) : 0f);
@@ -262,7 +312,7 @@ public class Mummy : MonoBehaviour
         if (IsBoss)
         {
             slamTimer -= Time.deltaTime;
-            if (!calledSwarm && health < maxHealth * 0.5f) CallSwarm();
+            if (!calledSwarm && health < maxHealth * 0.5f && !Coop.IsClient) CallSwarm();
             if (slamTimer <= 0f && distance < 7f)
             {
                 slamTimer = Random.Range(6f, 9f);
@@ -277,7 +327,7 @@ public class Mummy : MonoBehaviour
         if (engaged && (kind == EnemyKind.Cobra || kind == EnemyKind.Priest))
         {
             rangedTimer -= Time.deltaTime;
-            if (rangedTimer <= 0f && distance > 3.5f && distance < 14f && CanSee(game.Player.transform))
+            if (rangedTimer <= 0f && distance > 3.5f && distance < 14f && CanSee(hunted))
             {
                 rangedTimer = kind == EnemyKind.Cobra ? Random.Range(3.5f, 5.5f) : Random.Range(2.5f, 4f);
                 Shoot(game);
@@ -308,7 +358,7 @@ public class Mummy : MonoBehaviour
     // True when fewer than the allowed number of enemies are already closer to the player.
     bool CanEngage(float myDistance)
     {
-        Vector3 player = GameController.Instance.Player.transform.position;
+        Vector3 player = hunted != null ? hunted.position : GameController.Instance.Player.transform.position;
         float closer = 0f;
         foreach (Mummy other in All)
         {
@@ -324,7 +374,7 @@ public class Mummy : MonoBehaviour
     void Shoot(GameController game)
     {
         Vector3 from = transform.position + Vector3.up * (kind == EnemyKind.Cobra ? 0.9f : 1.5f) + transform.forward * 0.6f;
-        Vector3 target = game.Player.transform.position + Vector3.up * 1.2f;
+        Vector3 target = hunted.position + Vector3.up * 1.2f;
         Vector3 direction = (target - from).normalized;
         bool venom = kind == EnemyKind.Cobra;
         Projectile.Launch(venom ? Projectile.Kind.Venom : Projectile.Kind.Fireball, from, direction * (venom ? 14f : 11f), (venom ? 8f : 14f) * strength, false);
@@ -339,9 +389,9 @@ public class Mummy : MonoBehaviour
         {
             hiddenTimer -= Time.deltaTime;
             if (hiddenTimer > 0f) return true;
-            Vector3 side = Quaternion.Euler(0, Random.Range(-120f, 120f), 0) * game.Player.transform.forward;
-            Vector3 spot = game.Player.transform.position + side * 3f;
-            if (!Physics.Raycast(game.Player.transform.position + Vector3.up, side, 3.2f, ~0, QueryTriggerInteraction.Ignore))
+            Vector3 side = Quaternion.Euler(0, Random.Range(-120f, 120f), 0) * hunted.forward;
+            Vector3 spot = hunted.position + side * 3f;
+            if (!Physics.Raycast(hunted.position + Vector3.up, side, 3.2f, ~0, QueryTriggerInteraction.Ignore))
             {
                 body.enabled = false;
                 transform.position = new Vector3(spot.x, transform.position.y, spot.z);
@@ -410,24 +460,30 @@ public class Mummy : MonoBehaviour
         attackTimer = stats.rest;
         strikeTimer = 0.3f;
         PlayerController player = game.Player;
+        bool partner = Coop.Partner != null && hunted == Coop.Partner.transform;   // The other explorer (on the other PC).
         if (slamming)
         {
             slamming = false;
             game.Shake(0.5f);
             Sound.PlayAt("boss_hit", transform.position, 1f, 0.05f);
-            if (distance < 4f) player.ReceiveHit(stats.damage * 1.3f * strength, transform.position, true, this);
+            if (distance < 4f)
+            {
+                if (partner) Coop.Send("HURT", stats.damage * 1.3f * strength, transform.position.x, transform.position.y, transform.position.z, 1);
+                else player.ReceiveHit(stats.damage * 1.3f * strength, transform.position, true, this);
+            }
             return;
         }
         // The blow only lands if the player is actually where it strikes: in front of
         // the enemy, inside its reach, at the moment of impact. Being near is not enough.
-        Vector3 toPlayer = player.transform.position - transform.position;
+        Vector3 toPlayer = hunted.position - transform.position;
         toPlayer.y = 0;
         Vector3 impact = transform.position + transform.forward * stats.range * 0.65f;
-        Vector3 offset = player.transform.position - impact;
+        Vector3 offset = hunted.position - impact;
         offset.y = 0;
         if (kind == EnemyKind.Scarab) knockback = transform.forward * 4f;   // The scarab pounces.
         if (distance < stats.range && Vector3.Angle(transform.forward, toPlayer) < 45f && offset.magnitude < stats.range * 0.55f + 0.35f)
         {
+            if (partner) { Coop.Send("HURT", stats.damage * strength, transform.position.x, transform.position.y, transform.position.z, 0); return; }
             HitResult result = player.ReceiveHit(stats.damage * strength, transform.position, false, this);
             if (result == HitResult.Parried) Stun(1.4f);
         }
@@ -513,7 +569,7 @@ public class Mummy : MonoBehaviour
         Vector3 eye = transform.position + Vector3.up * (Flying ? 1.7f : Mathf.Max(0.3f, stats.height * 0.9f));
         Vector3 aim = target.position + Vector3.up * 1.5f;
         if (Physics.Raycast(eye, aim - eye, out RaycastHit hit, stats.wake + 2f, ~0, QueryTriggerInteraction.Ignore))
-            return hit.collider.GetComponent<PlayerController>() != null;
+            return hit.collider.transform.root == target.root;
         return false;
     }
 
@@ -595,9 +651,21 @@ public class Mummy : MonoBehaviour
 
     // Called when the player's weapon, arrow or fire hits. "heavy" blows stagger.
     // "weapon" is the weapon's id, for how well it works against this enemy.
-    public void TakeHit(float damage, Vector3 attackerPosition, bool heavy, string weapon = null)
+    public void TakeHit(float damage, Vector3 attackerPosition, bool heavy, string weapon = null, bool fromNetwork = false)
     {
         if (state == State.Dead || hiddenTimer > 0f) return;
+        if (Coop.IsClient && Coop.Active && netId != 0 && !fromNetwork)
+        {
+            // The host decides the damage; show the blow here straight away.
+            Coop.Send("HIT", netId, damage, heavy ? 1 : 0, weapon ?? "-", attackerPosition.x, attackerPosition.y, attackerPosition.z);
+            float shown = damage * (weapon != null ? Weapons.Effect(weapon, kind) : 1f);
+            Popups.Add(transform.position + Vector3.up * (Flying ? 2.1f : stats.height + 0.2f), Mathf.RoundToInt(shown).ToString(), Color.white);
+            Sound.PlayAt("enemy_hit", transform.position + Vector3.up, 0.6f, 0.15f);
+            GameController.Instance.ComboHit();
+            Carnage.Hit(this, attackerPosition, shown);
+            hurtTimer = 0.2f;
+            return;
+        }
         float effect = weapon != null ? Weapons.Effect(weapon, kind) : 1f;
         damage *= effect;
         health -= damage;

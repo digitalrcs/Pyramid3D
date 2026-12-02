@@ -134,6 +134,7 @@ public static class Secrets
         Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(OpeningWidth / 2f - 0.02f, OpeningHeight / 2f, -wallThickness / 2f - 0.004f), new Vector3(0.006f, OpeningHeight, 0.006f), crack);
         Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(0, OpeningHeight - 0.02f, -wallThickness / 2f - 0.004f), new Vector3(OpeningWidth, 0.006f, 0.006f), crack);
         slab.AddComponent<HiddenWall>().idol = secret.idol;
+        NetIds.Tag(slab);
 
         // The chamber: floor, ceiling and painted walls.
         float width = 4f, height = 3.2f;
@@ -203,10 +204,11 @@ public class HiddenWall : MonoBehaviour
         foreach (Renderer crack in cracks) if (crack != null && crack.enabled != near) crack.enabled = near;
     }
 
-    public void Open()
+    public void Open(bool fromPartner = false)
     {
         if (opening) return;
         opening = true;
+        if (!fromPartner) { int id = NetIds.IdOf(gameObject); if (id != 0) { NetIds.OpenedWalls.Add(id); Coop.Send("WALL", id); } }
         Sound.PlayAt("door_grind", transform.position + Vector3.up, 1f, 0.05f);
         GameController.Instance.Say(idol ? "The wall grinds away... a gleam of gold in the dark. A hidden shrine!" : "The wall grinds away. A hidden chamber!", true);
         GameController.Instance.Shake(0.15f);

@@ -51,6 +51,12 @@ Music: each level has its own playlist of three CC0 pieces that crossfade as you
 
 Carnage (Settings > Gameplay): Off, Normal or High. Creatures that bleed spray droplets that splash and run on floors and walls, carry wound marks where they were struck, and leave pools that spread beneath them (Mummies bleed old dark blood, scarabs and scorpions green ichor); skeletons, wraiths and priests throw out bone, mist and embers. On High the dead break apart and stains last longer. The blood textures are painted in code by `ArtSource/make_blood.py`.
 
+Co-op (Play together, on the title screen and pause menu): two explorers in one pyramid over the network. One PC hosts (it is the server) and the other joins by address. The host chooses a new expedition (any difficulty) or their saved one; the joining explorer arrives on the same level with the same layout. Both see each other, share the enemies (which hunt whichever explorer is nearer), puzzles, relics, doors, hidden walls, jars and the gate, and rise through the portal together.
+
+- Port: TCP 47515 by default, changeable on the co-op screen. Games on the same home network can be found with "Find games on my home network" (UDP 47516).
+- Over the internet: the host's game asks the router to open the port automatically (UPnP) and shows whether it worked and which internet address to give a friend. If the router does not allow it, forward TCP 47515 to the host PC in the router's settings.
+- Windows may ask whether Pyramid 3D may use the network the first time you host: choose Allow.
+
 Explorers and high scores (title screen): several people can play on one PC, each with their own saved expedition and settings. The high-score table lists the best expeditions of every explorer on the PC.
 
 Finishing a level: when the gate opens, a stair behind it climbs to a carved portal gateway; walk through the portal to rise to the next level. Picking up a relic shows a banner and a message saying to take it back to the relic altar in the first room.
@@ -123,6 +129,7 @@ The scene holds one object, `Game`, with `GameController`. Everything else is bu
 | `GameController.cs` | The rules: pickups, puzzles, altar, tablet, gate word, damage, healing, hints, level advance. |
 | `PlayerController.cs` | First-person movement, looking, using, striking and the lamp. |
 | `DevConsole.cs` | The hidden developer console and its commands. |
+| `Coop.cs`, `CoopScreen.cs`, `RemoteExplorer.cs`, `Upnp.cs` | Co-op: the link between the two PCs, the Play together screen, the other explorer, and automatic router port opening. |
 | `Blood.cs` | Blood and ichor: droplet sprays, stains (HDRP decals), pools and wound marks. |
 | `Profiles.cs`, `ProfileScreen.cs` | Explorer profiles, their save folders, and the high-score table. |
 | `Voice.cs` | Spoken lines and subtitles. |

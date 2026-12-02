@@ -37,6 +37,7 @@ public static class Profiles
 
     public static string Current { get { Load(); return list.current; } }
     public static List<string> Names { get { Load(); return list.names; } }
+    public static string CurrentSafe => Current.Replace("|", "/");
 
     // The folder for the current explorer's save and settings.
     public static string Folder

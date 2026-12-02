@@ -618,6 +618,8 @@ public class Hud : MonoBehaviour
         by += 66 * scale;
         if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Explorers and high scores", button)) ProfileScreen.Show();
         by += 66 * scale;
+        if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Play together (co-op)", button)) CoopScreen.Show();
+        by += 66 * scale;
         if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Quit", button)) game.QuitGame();
         Outlined(new Rect(0, Screen.height - 50 * scale, Screen.width, 30 * scale),
             "Version " + Application.version + "  ·  © DigitalRCS  ·  digitalrcs.com", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
@@ -638,7 +640,7 @@ public class Hud : MonoBehaviour
     void DrawMenu()
     {
         bool update = Updater.AvailableVersion != null;
-        float height = (update ? 760 : 700) * scale;
+        float height = (update ? 822 : 762) * scale;
         Rect area = new Rect(Screen.width / 2f - 270 * scale, Screen.height / 2f - height / 2f, 540 * scale, height);
         Frame(area);
         Fill(area, new Color(0.02f, 0.015f, 0.01f, 0.88f));
@@ -654,6 +656,8 @@ public class Hud : MonoBehaviour
         if (UiStyle.Button(new Rect(bx, y, bw, bh), "Resume", button)) game.MenuOpen = false;
         y += gap;
         if (UiStyle.Button(new Rect(bx, y, bw, bh), "Settings", button)) SettingsScreen.Show();
+        y += gap;
+        if (UiStyle.Button(new Rect(bx, y, bw, bh), Coop.Active ? "Co-op: with " + Coop.PartnerName : Coop.Mode == CoopMode.Host ? "Co-op: waiting for a friend" : "Play together (co-op)", button)) CoopScreen.Show();
         y += gap;
         if (UiStyle.Button(new Rect(bx, y, bw, bh), "New expedition", button)) { game.MenuOpen = false; game.NewGame(); }
         y += gap;

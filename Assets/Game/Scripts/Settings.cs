@@ -52,7 +52,8 @@ public class SettingsData
     public float fieldOfView = 70f;
     public bool cameraShake = true;
     public bool damageNumbers = true;
-    public int gore = 1;                 // Carnage when fighting: 0 off, 1 normal, 2 high.
+    public int gore = 1;
+    public int coopPort = Coop.DefaultPort;   // Co-op: the TCP port the host listens on.                 // Carnage when fighting: 0 off, 1 normal, 2 high.
     public List<string> actions = new List<string>();   // Key bindings, as pairs: action and key.
     public List<string> keys = new List<string>();
 }

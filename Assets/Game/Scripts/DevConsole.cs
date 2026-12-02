@@ -189,6 +189,10 @@ public class DevConsole : MonoBehaviour
             case "prop": GoToProp(rest); break;
             case "gore": { int g = System.Array.IndexOf(new[] { "off", "normal", "high" }, rest.ToLowerInvariant()); if (g >= 0) { Settings.Current.gore = g; Print("Carnage " + Carnage.Levels[g] + "."); } break; }
             case "say": Voice.Speak(rest); break;
+            case "host": Coop.Instance.Host(Settings.Current.coopPort); Print(Coop.Status); break;
+            case "join": Coop.Instance.Join(rest.Length > 0 ? rest : "127.0.0.1", Settings.Current.coopPort); Print(Coop.Status); break;
+            case "partner": Print(Coop.Partner == null ? "No partner shown." : "Partner at " + Coop.Partner.transform.position.ToString("F1") + ", active " + Coop.Partner.gameObject.activeInHierarchy + ", renderers " + Coop.Partner.GetComponentsInChildren<Renderer>().Length + "; me at " + game.Player.transform.position.ToString("F1")); break;
+            case "coop": Print("Co-op: " + Coop.Mode + ", " + (Coop.Active ? "connected to " + Coop.PartnerName : "not connected") + ". " + Coop.Status + " " + Upnp.Result); break;
             case "explorers": ProfileScreen.Show(); Close(); break;
             case "bleed":
             {

@@ -1,0 +1,127 @@
+// CoopScreen.cs
+// "Play together": host a co-op game (this PC is the server) or join one by
+// address. Opened from the title screen and the pause menu.
+//
+// Hosting shows this PC's address on the home network and, if the router
+// opened the port by itself (UPnP), the internet address to give a friend.
+// Joining takes an address and port, or a game found on the home network.
+
+using System.Collections.Generic;
+using UnityEngine;
+
+public class CoopScreen : MonoBehaviour
+{
+    public static bool Open;
+    string address = "";
+    string portText = "";
+    List<Coop.Found> found = new List<Coop.Found>();
+    bool searched;
+    float scale;
+
+    public static void Show() { Open = true; }
+
+    void Update()
+    {
+        if (Open && UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame) Open = false;
+    }
+
+    void OnGUI()
+    {
+        if (!Open) return;
+        GUI.depth = -50;
+        scale = Mathf.Max(0.75f, Screen.height / 1080f);
+        if (portText.Length == 0) portText = Settings.Current.coopPort.ToString();
+        GUI.color = new Color(0.02f, 0.015f, 0.01f, 0.96f);
+        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+
+        GUIStyle heading = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(40 * scale), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+        heading.normal.textColor = UiStyle.Gold;
+        GUIStyle label = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(21 * scale), richText = true, wordWrap = true };
+        label.normal.textColor = new Color(0.93f, 0.88f, 0.76f);
+        GUIStyle small = new GUIStyle(label) { fontSize = Mathf.RoundToInt(17 * scale) };
+        GUIStyle button = UiStyle.Button(scale, 21);
+        GUIStyle field = new GUIStyle(GUI.skin.textField) { fontSize = Mathf.RoundToInt(22 * scale) };
+        GameController game = GameController.Instance;
+
+        float width = Mathf.Min(Screen.width - 40 * scale, 1300 * scale);
+        Rect area = new Rect((Screen.width - width) / 2f, 30 * scale, width, Screen.height - 60 * scale);
+        GUI.Label(new Rect(area.x, area.y, area.width, 60 * scale), "PLAY TOGETHER", heading);
+        float y = area.y + 80 * scale;
+        GUI.Label(new Rect(area.x, y, area.width, 60 * scale), "Two explorers in one pyramid. One PC hosts (it is the server); the other joins it. Both find relics, fight and solve puzzles together, and rise through the portal together.", small);
+        y += 64 * scale;
+
+        // The port, used by both host and joiner.
+        GUI.Label(new Rect(area.x, y, 200 * scale, 40 * scale), "Port (TCP):", label);
+        portText = GUI.TextField(new Rect(area.x + 200 * scale, y, 140 * scale, 40 * scale), portText, 5, field);
+        if (int.TryParse(portText, out int port) && port > 1023 && port < 65536 && port != Settings.Current.coopPort) { Settings.Current.coopPort = port; Settings.Save(); }
+        GUI.Label(new Rect(area.x + 360 * scale, y, area.width - 360 * scale, 44 * scale), "Default 47515. The host forwards this port on the router, or lets the game open it automatically.", small);
+        y += 60 * scale;
+
+        float column = (area.width - 40 * scale) / 2f;
+        float left = area.x, right = area.x + column + 40 * scale;
+        float top = y;
+
+        // Host.
+        GUI.Label(new Rect(left, y, column, 34 * scale), "<color=#E0B04A>Host a game</color>", label);
+        y += 44 * scale;
+        if (Coop.Mode == CoopMode.Host)
+        {
+            GUI.Label(new Rect(left, y, column, 60 * scale), Coop.Status, label); y += 64 * scale;
+            GUI.Label(new Rect(left, y, column, 90 * scale), Upnp.Result, small); y += 94 * scale;
+            GUI.Label(new Rect(left, y, column, 30 * scale), "On your home network, friends join <color=#E0B04A>" + Coop.LocalAddress() + ":" + Settings.Current.coopPort + "</color>", small); y += 40 * scale;
+            GUI.Label(new Rect(left, y, column, 50 * scale), "Windows may ask whether Pyramid 3D may use the network: choose Allow.", small); y += 54 * scale;
+            if (UiStyle.Button(new Rect(left, y, column, 46 * scale), "Stop hosting", button)) Coop.Instance.Stop();
+        }
+        else if (Coop.Mode == CoopMode.Off)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                if (UiStyle.Button(new Rect(left, y, column, 46 * scale), "Host a new expedition: " + Difficulty.Names[i], button)) StartHosting(i);
+                y += 54 * scale;
+            }
+            if (SaveGame.Exists && UiStyle.Button(new Rect(left, y, column, 46 * scale), "Host my saved expedition", button)) StartHosting(-1);
+        }
+
+        // Join.
+        y = top;
+        GUI.Label(new Rect(right, y, column, 34 * scale), "<color=#E0B04A>Join a game</color>", label);
+        y += 44 * scale;
+        if (Coop.Mode == CoopMode.Client)
+        {
+            GUI.Label(new Rect(right, y, column, 60 * scale), Coop.Status, label); y += 70 * scale;
+            if (UiStyle.Button(new Rect(right, y, column, 46 * scale), "Leave", button)) Coop.Instance.Stop();
+        }
+        else if (Coop.Mode == CoopMode.Off)
+        {
+            GUI.Label(new Rect(right, y, column, 30 * scale), "Host's address (for example 192.168.1.20 or an internet address):", small); y += 32 * scale;
+            address = GUI.TextField(new Rect(right, y, column - 150 * scale, 44 * scale), address, 64, field);
+            if (UiStyle.Button(new Rect(right + column - 140 * scale, y, 140 * scale, 44 * scale), "Join", button) && address.Trim().Length > 0)
+                Coop.Instance.Join(address.Trim(), Settings.Current.coopPort);
+            y += 60 * scale;
+            if (UiStyle.Button(new Rect(right, y, column, 46 * scale), "Find games on my home network", button)) { found = Coop.Search(); searched = true; }
+            y += 56 * scale;
+            if (searched && found.Count == 0) GUI.Label(new Rect(right, y, column, 50 * scale), "No games found. Is the host waiting, and on the same network?", small);
+            foreach (Coop.Found game2 in found)
+            {
+                if (UiStyle.Button(new Rect(right, y, column, 44 * scale), game2.name + "'s game  (" + game2.address + ":" + game2.port + ")", button))
+                    Coop.Instance.Join(game2.address, game2.port);
+                y += 52 * scale;
+            }
+            if (!string.IsNullOrEmpty(Coop.Status)) GUI.Label(new Rect(right, y + 10 * scale, column, 60 * scale), Coop.Status, small);
+        }
+        else if (Coop.Mode == CoopMode.Host) GUI.Label(new Rect(right, y, column, 60 * scale), "This PC is hosting.", small);
+
+        if (UiStyle.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.yMax - 50 * scale, 300 * scale, 48 * scale), game.TitleOpen ? "Back" : "Return to the game", button)) Open = false;
+    }
+
+    // Starts hosting and the expedition (difficulty, or -1 to continue the saved one).
+    void StartHosting(int difficulty)
+    {
+        GameController game = GameController.Instance;
+        Coop.Instance.Host(Settings.Current.coopPort);
+        game.TitleOpen = false;
+        if (difficulty < 0) game.ContinueGame(); else game.NewGame(difficulty);
+        Open = false;
+    }
+}

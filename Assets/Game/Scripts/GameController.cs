@@ -38,7 +38,7 @@ public class GameController : MonoBehaviour
     public float HurtFlash;           // Red screen tint after taking a blow (seconds left).
     public float ArmourFlash;         // Blue shimmer when the magic armour absorbs a blow.
     public float DeathTimer;          // Counts down while the player is fallen.
-    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || InventoryOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
+    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
 
     public struct Message { public string text; public float time; public bool important; }
 
@@ -63,6 +63,8 @@ public class GameController : MonoBehaviour
         gameObject.AddComponent<Hud>();
         gameObject.AddComponent<SettingsScreen>();
         gameObject.AddComponent<ProfileScreen>();
+        gameObject.AddComponent<CoopScreen>();
+        Coop.Ensure(gameObject);
         gameObject.AddComponent<Music>();
         gameObject.AddComponent<Updater>();
         gameObject.AddComponent<DevConsole>();
@@ -234,7 +236,7 @@ public class GameController : MonoBehaviour
 
     void UpdateCursor()
     {
-        bool free = TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || InventoryOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
+        bool free = TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
         Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = free;
     }
@@ -313,7 +315,13 @@ public class GameController : MonoBehaviour
 
     void PickUp(Interactable target)
     {
-        if (TakeItem(target.itemName)) { FoundEffect.Play(target.gameObject, target.itemName, Level); Destroy(target.gameObject); }
+        if (TakeItem(target.itemName))
+        {
+            int id = NetIds.IdOf(target.gameObject);
+            if (id != 0) { NetIds.Taken.Add(id); Coop.Send("TAKE", id); }      // Gone for the other explorer too.
+            FoundEffect.Play(target.gameObject, target.itemName, Level);
+            Destroy(target.gameObject);
+        }
     }
 
     // Takes an item (from the world, or given by the developer console). False if the satchel is full.
@@ -406,6 +414,7 @@ public class GameController : MonoBehaviour
     void SolvePuzzle(PuzzleData puzzle)
     {
         State.flags.Add(puzzle.flag);
+        Coop.Send("FLAG", puzzle.flag);
         State.score += 25;
         HotspotData solvedAt = FindHotspot(puzzle.hotspot);
         if (solvedAt != null) Voice.ForHotspot(solvedAt.kind, "thanks");
@@ -419,7 +428,7 @@ public class GameController : MonoBehaviour
     {
         List<string> laid = new List<string>();
         foreach (string item in State.inventory.ToArray())
-            if (IsRelic(item)) { State.inventory.Remove(item); State.banked.Add(item); laid.Add(item); }
+            if (IsRelic(item)) { State.inventory.Remove(item); State.banked.Add(item); laid.Add(item); Coop.Send("BANK", item); }
         if (laid.Count > 0)
         {
             State.score += 20 * laid.Count;
@@ -434,6 +443,7 @@ public class GameController : MonoBehaviour
     {
         string clue = TabletText(State.level);
         Say("The scribe's riddle: '" + Level.riddle + "'", true);
+        if (!State.journal.Contains(TabletText(State.level))) Coop.Send("JOURNAL", TabletText(State.level));
         if (!State.journal.Contains(clue))
         {
             State.journal.Add(clue);
@@ -470,6 +480,7 @@ public class GameController : MonoBehaviour
         if (answer.Trim().ToLowerInvariant() == Level.word)
         {
             State.flags.Add("word");
+            Coop.Send("FLAG", "word");
             State.score += 25;
             Say("The ancient word is accepted.", true);
             if (FindHotspotKind("throne") != "") { Voice.Speak("gods_throne"); Say("Now set the five gods in their niches and invoke them at the throne."); }
@@ -489,6 +500,7 @@ public class GameController : MonoBehaviour
         if (needed.Count > 0) { Voice.Speak("gate_need"); Say("The gate requires " + string.Join(" and ", needed) + "."); return; }
 
         LevelFinished = true;
+        Coop.Send("GATE");
         State.score += 100;
         gateOpenTimer = 0f;
         Sound.Play("gate_open", 1f, 0f);
@@ -507,6 +519,63 @@ public class GameController : MonoBehaviour
         }
     }
 
+    // ----- Co-op: the other explorer changed the shared world (see Coop.cs) -----
+
+    // The joining explorer starts the host's expedition: same level, layout, gods and difficulty.
+    public void StartCoopExpedition(int level, int seed, int difficulty, string[] gods)
+    {
+        State = new GameState { difficulty = difficulty, layoutSeed = seed };
+        if (gods.Length == 5) State.gods = gods;
+        if (level > 1) { State.inventory.Add("lamp"); GiveWeapon("khopesh"); State.lampOn = true; }
+        TitleOpen = false;
+        CoopScreen.Open = false;
+        LoadLevel(level);
+        Say("You join the expedition. Find your partner and work together.", true);
+    }
+
+    public void ApplyRemoteFlag(string flag)
+    {
+        if (!State.flags.Add(flag)) return;
+        foreach (PuzzleData puzzle in Level.puzzles) if (puzzle.flag == flag) Say("<color=#9FD8FF>" + Coop.PartnerName + "</color>: " + puzzle.response, true);
+        Sound.Play("puzzle", 0.6f, 0f);
+        RefreshWorld();
+    }
+
+    public void ApplyRemoteBank(string relic)
+    {
+        if (State.banked.Contains(relic)) return;
+        State.inventory.Remove(relic);
+        State.banked.Add(relic);
+        Say(Coop.PartnerName + " laid the " + relic + " on the altar. The altar holds " + State.banked.Count + " of " + Level.relics.Length + ".", true);
+        RefreshWorld();
+    }
+
+    public void ApplyRemoteGate()
+    {
+        if (LevelFinished) return;
+        LevelFinished = true;
+        gateOpenTimer = 0f;
+        Sound.Play("gate_open", 1f, 0f);
+        Say("LEVEL " + State.level + " COMPLETE. The gate grinds open.", true);
+        if (Portal.Current != null) { Portal.Current.Open(); Banner("The way is open", "Climb the stair to the portal"); }
+    }
+
+    public void ApplyRemotePortal(int level)
+    {
+        if (State.level != level || !LevelFinished) { if (State.level == level) { LevelFinished = true; } else return; }
+        Say(Coop.PartnerName + " stepped through the portal. You rise with them.", true);
+        AdvanceLevel();
+    }
+
+    public void ApplyRemoteWin()
+    {
+        if (State.won) return;
+        State.won = true;
+        LevelFinished = true;
+        State.score += 250;
+        Profiles.Record(State);
+    }
+
     // Developer console: opens the gate without solving the level.
     public void ForceOpenGate()
     {
@@ -520,6 +589,7 @@ public class GameController : MonoBehaviour
     public void EnterPortal()
     {
         if (!LevelFinished) return;
+        Coop.Send("PORTAL", State.level);       // Both explorers rise together.
         Sound.Play("find_important", 0.9f, 0f);
         HurtFlash = 0f;
         AdvanceLevel();
@@ -663,6 +733,7 @@ public class GameController : MonoBehaviour
             }
         State.won = true;
         LevelFinished = true;
+        Coop.Send("WIN");
         State.score += 250;
         Profiles.Record(State);
         if (State.coins >= Secrets.TotalCoins && State.idols >= Secrets.IdolLevels)

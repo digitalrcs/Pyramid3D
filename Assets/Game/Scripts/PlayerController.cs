@@ -776,6 +776,7 @@ public class PlayerController : MonoBehaviour
     void Act(string clip, bool hold = false, float speed = 1f)
     {
         if (acting != null) acting.Play(clip, 0.08f, speed, hold);
+        if (clip != "idle") Coop.Send("ACT", clip);        // The partner sees the swing too.
     }
 
     // Called by the game when the explorer falls, and when he gets up again.

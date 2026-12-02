@@ -122,6 +122,7 @@ public class Breakable : MonoBehaviour
         if (target == null) return;
         Breakable breakable = target.AddComponent<Breakable>();
         breakable.jar = jar;
+        NetIds.Tag(target);
         Bounds bounds = new Bounds(target.transform.position, Vector3.zero);
         foreach (Renderer part in target.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(part.bounds);
         float size = bounds.size.x * bounds.size.y * bounds.size.z;
@@ -151,10 +152,11 @@ public class Breakable : MonoBehaviour
         transform.position = rest + (shakeTime > 0f ? Random.insideUnitSphere * 0.03f : Vector3.zero);
     }
 
-    public void Break(Vector3 from)
+    public void Break(Vector3 from, bool fromPartner = false)
     {
         if (broken) return;
         broken = true;
+        if (!fromPartner) { int id = NetIds.IdOf(gameObject); if (id != 0) Coop.Send("JAR", id); }
         Vector3 at = shakeTime > 0f ? rest : transform.position;
         Bounds bounds = new Bounds(at + Vector3.up * 0.5f, Vector3.one * 0.5f);
         List<Material> looks = new List<Material>();
@@ -182,7 +184,8 @@ public class Breakable : MonoBehaviour
             Destroy(shard, 7f);
         }
         GameController.Instance?.Shake(Mathf.Clamp(size * 0.05f, 0.02f, 0.2f));
-        if (jar) Collectibles.SpillFrom(at);
+        if (fromPartner) { }                                             // Whatever it held went to the other explorer.
+        else if (jar) Collectibles.SpillFrom(at);
         else if (Random.value < 0.2f) Collectibles.SpillFrom(at);      // Now and then a chest or statue hides something too.
         Destroy(gameObject);
     }
