@@ -111,6 +111,16 @@ public static class Layout
             Reserve(c - half, c + half);
         }
 
+        // The stair hall to the portal, behind each gate.
+        foreach (RoomData room in level.rooms)
+        {
+            string side = Portal.SideFor(level, room.id);
+            if (side == null || LevelLoader.Load(level.number + 1) == null) continue;
+            Vector3 outward = Out(side), along = Along(side);
+            Vector3 face = WorldBuilder.Center(room) + outward * (Inner(room, side) + WallThickness);
+            Reserve(face - along * 5f, face + outward * Portal.Reach + along * 5f);
+        }
+
         PlaceDoors(level);
 
         // Special straight stretches first, so routed passages keep clear of them.

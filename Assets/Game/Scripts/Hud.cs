@@ -221,6 +221,13 @@ public class Hud : MonoBehaviour
         Fill(new Rect(Screen.width * 0.3f, band.y + 6 * scale, Screen.width * 0.4f, 2), gold);
         Fill(new Rect(Screen.width * 0.3f, band.yMax - 8 * scale, Screen.width * 0.4f, 2), gold);
         Outlined(band, "<b>" + game.BannerText.ToUpperInvariant() + "</b>", style);
+        if (!string.IsNullOrEmpty(game.BannerSub))
+        {
+            Fill(new Rect(Screen.width * 0.3f, band.yMax, Screen.width * 0.4f, 40 * scale), new Color(0, 0, 0, 0.45f * alpha));
+            GUIStyle under = new GUIStyle(center) { fontSize = Mathf.RoundToInt(24 * scale) };
+            under.normal.textColor = new Color(1f, 0.95f, 0.85f, alpha);
+            Outlined(new Rect(0, band.yMax, Screen.width, 40 * scale), game.BannerSub, under);
+        }
     }
 
     // Health bars over wounded or hunting enemies nearby.

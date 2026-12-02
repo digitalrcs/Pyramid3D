@@ -608,13 +608,14 @@ public class PlayerController : MonoBehaviour
         float damage = weapon.damage * (heavy ? weapon.heavyFactor : 1f);
         bool hitSomething = false;
         // A normal blow strikes the single nearest enemy; a heavy blow at most two.
+        System.Collections.Generic.List<Breakable> struckThings = new System.Collections.Generic.List<Breakable>();
         System.Collections.Generic.List<Mummy> targets = new System.Collections.Generic.List<Mummy>();
         foreach (Collider other in Physics.OverlapSphere(strikePoint, weapon.radius, ~0, QueryTriggerInteraction.Ignore))
         {
             HiddenWall wall = other.GetComponentInParent<HiddenWall>();
             if (wall != null && weapon.id != "fists") { wall.Open(); continue; }
-            Breakable jar = other.GetComponentInParent<Breakable>();
-            if (jar != null) { jar.Break(transform.position); hitSomething = true; continue; }
+            Breakable thing = other.GetComponentInParent<Breakable>();
+            if (thing != null && !struckThings.Contains(thing)) { struckThings.Add(thing); thing.Hit(transform.position); hitSomething = true; continue; }
             Mummy enemy = other.GetComponentInParent<Mummy>();
             if (enemy != null && !enemy.IsDead && !targets.Contains(enemy)) targets.Add(enemy);
         }
@@ -651,7 +652,7 @@ public class PlayerController : MonoBehaviour
         Mummy enemy = hit.collider.GetComponentInParent<Mummy>();
         Breakable jar = hit.collider.GetComponentInParent<Breakable>();
         if (enemy != null && !enemy.IsDead) enemy.TakeHit(weapon.damage, transform.position, false, "pistol");
-        else if (jar != null) jar.Break(transform.position);
+        else if (jar != null) jar.Hit(transform.position);
         else Sound.PlayAt("arrow_hit", hit.point, 0.5f, 0.2f);
         // A small spark where the bullet strikes.
         GameObject spark = Shapes.Part(PrimitiveType.Sphere, "Spark", null, hit.point, Vector3.one * 0.08f, Art.Glow(new Color(1f, 0.8f, 0.5f), 8f));

@@ -81,6 +81,8 @@ public class Projectile : MonoBehaviour
             Destroy(gameObject);
             return;
         }
+        Breakable thing = hit.collider.GetComponentInParent<Breakable>();
+        if (fromPlayer && thing != null) thing.Hit(transform.position);
         if (fromPlayer && enemy != null && !enemy.IsDead)
         {
             enemy.TakeHit(damage, transform.position - velocity.normalized, false, "bow");
@@ -126,6 +128,8 @@ public class FireBurst : MonoBehaviour
         {
             Mummy enemy = other.GetComponentInParent<Mummy>();
             if (enemy != null && !enemy.IsDead) enemy.TakeHit(damage, position, true, fromPlayer ? "flask" : null);
+            Breakable thing = other.GetComponentInParent<Breakable>();
+            if (thing != null) { thing.Hit(position); thing.Hit(position); }
         }
         PlayerController player = GameController.Instance != null ? GameController.Instance.Player : null;
         if (player != null && Vector3.Distance(player.transform.position, position) < radius * 0.8f)

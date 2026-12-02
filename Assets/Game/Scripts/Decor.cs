@@ -67,6 +67,7 @@ public static class Decor
         BoxCollider collider = root.AddComponent<BoxCollider>();
         collider.center = bounds.center - position;
         collider.size = bounds.size;
+        Breakable.Make(root, false);        // Statues, chests and urns break when struck or shot.
     }
 
     static void AddTorch(Vector3 position, float yaw, Transform parent)

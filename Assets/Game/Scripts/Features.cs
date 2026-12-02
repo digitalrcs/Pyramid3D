@@ -60,7 +60,7 @@ public class FoundEffect : MonoBehaviour
         bool coin = item.StartsWith("gold coin") || item.EndsWith("deben");
         bool weapon = Weapons.FromItem(item) != null || item == "shield";
         Sound.Play(important ? "find_important" : coin ? "find_coin" : weapon ? "find_weapon" : "find_small", important ? 1f : 0.8f, 0.03f);
-        if (important) GameController.Instance.Banner(WorldBuilder.Capitalise(item));
+        if (important && (level == null || System.Array.IndexOf(level.relics, item) < 0)) GameController.Instance.Banner(WorldBuilder.Capitalise(item));
 
         GameObject copy = Instantiate(source, source.transform.position, source.transform.rotation);
         foreach (Collider part in copy.GetComponentsInChildren<Collider>()) Destroy(part);
@@ -104,34 +104,88 @@ public class FoundEffect : MonoBehaviour
     }
 }
 
-// ----- Clay jars -----
+// ----- Breakable things -----
+// Jars, statues, chests, urns, braziers and coffins shatter when struck or shot.
+// Small things break at once; big ones take a few blows. Only jars hold treasure.
 
 public class Breakable : MonoBehaviour
 {
+    public int toughness = 1;     // Blows needed to break it.
+    public bool jar = true;       // Clay jars may spill treasure (see Collectibles.cs).
     bool broken;
+    float shakeTime;
+    Vector3 rest;
+
+    // Adds breakability to a furnishing; toughness from its size.
+    public static void Make(GameObject target, bool jar)
+    {
+        if (target == null) return;
+        Breakable breakable = target.AddComponent<Breakable>();
+        breakable.jar = jar;
+        Bounds bounds = new Bounds(target.transform.position, Vector3.zero);
+        foreach (Renderer part in target.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(part.bounds);
+        float size = bounds.size.x * bounds.size.y * bounds.size.z;
+        breakable.toughness = jar ? 1 : size > 6f ? 4 : size > 1.5f ? 3 : size > 0.3f ? 2 : 1;
+    }
+
+    // A blow or a bullet. Returns true when it breaks.
+    public bool Hit(Vector3 from)
+    {
+        if (broken) return false;
+        toughness--;
+        if (toughness > 0)
+        {
+            Sound.PlayAt("jar_break", transform.position + Vector3.up * 0.6f, 0.45f, 0.25f);
+            if (shakeTime <= 0f) rest = transform.position;
+            shakeTime = 0.25f;
+            return false;
+        }
+        Break(from);
+        return true;
+    }
+
+    void Update()
+    {
+        if (shakeTime <= 0f) return;
+        shakeTime -= Time.deltaTime;
+        transform.position = rest + (shakeTime > 0f ? Random.insideUnitSphere * 0.03f : Vector3.zero);
+    }
 
     public void Break(Vector3 from)
     {
         if (broken) return;
         broken = true;
-        Vector3 at = transform.position;
-        Sound.PlayAt("jar_break", at + Vector3.up * 0.5f, 0.9f, 0.1f);
-        Material clay = Art.Named("clay");
-        for (int i = 0; i < 8; i++)
+        Vector3 at = shakeTime > 0f ? rest : transform.position;
+        Bounds bounds = new Bounds(at + Vector3.up * 0.5f, Vector3.one * 0.5f);
+        List<Material> looks = new List<Material>();
+        foreach (Renderer part in GetComponentsInChildren<Renderer>())
         {
-            GameObject shard = Shapes.Part(PrimitiveType.Cube, "Shard", null, at + new Vector3(Random.Range(-0.2f, 0.2f), Random.Range(0.2f, 0.8f), Random.Range(-0.2f, 0.2f)),
-                new Vector3(Random.Range(0.06f, 0.16f), 0.03f, Random.Range(0.06f, 0.14f)), clay, true);
+            bounds.Encapsulate(part.bounds);
+            if (part.sharedMaterial != null && looks.Count < 4 && !looks.Contains(part.sharedMaterial)) looks.Add(part.sharedMaterial);
+        }
+        if (looks.Count == 0) looks.Add(Art.Named("clay"));
+        float size = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
+        Sound.PlayAt("jar_break", bounds.center, Mathf.Clamp(0.6f + size * 0.2f, 0.6f, 1f), 0.1f);
+        if (size > 1.5f) Sound.PlayAt("door_grind", bounds.center, 0.5f, 0.2f);
+        int count = Mathf.Clamp(Mathf.RoundToInt(6 + size * 6), 6, 22);
+        float piece = Mathf.Clamp(size * 0.12f, 0.05f, 0.35f);
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 spot = new Vector3(Random.Range(bounds.min.x, bounds.max.x), Random.Range(bounds.min.y, bounds.max.y), Random.Range(bounds.min.z, bounds.max.z));
+            GameObject shard = Shapes.Part(PrimitiveType.Cube, "Shard", null, spot,
+                new Vector3(Random.Range(0.5f, 1.2f), Random.Range(0.3f, 0.8f), Random.Range(0.5f, 1.2f)) * piece, looks[i % looks.Count], true);
             Rigidbody body = shard.AddComponent<Rigidbody>();
-            body.mass = 0.2f;
+            body.mass = 0.3f;
             Vector3 away = (shard.transform.position - from).normalized;
             body.linearVelocity = (away + Vector3.up) * Random.Range(1.5f, 3.5f);
             body.angularVelocity = Random.insideUnitSphere * 10f;
-            Destroy(shard, 6f);
+            Destroy(shard, 7f);
         }
-        Collectibles.SpillFrom(at);
+        GameController.Instance?.Shake(Mathf.Clamp(size * 0.05f, 0.02f, 0.2f));
+        if (jar) Collectibles.SpillFrom(at);
+        else if (Random.value < 0.2f) Collectibles.SpillFrom(at);      // Now and then a chest or statue hides something too.
         Destroy(gameObject);
     }
-
 }
 
 // ----- Shrines of Ra -----

@@ -50,6 +50,7 @@ public static class Secrets
             {
                 if (Layout.DoorsOn(room.id, side).Count > 0) continue;
                 if (room.id == "gate" && side == "north" && niches) continue;
+                if (Portal.SideFor(level, room.id) == side) continue;      // The stair to the portal goes here.
                 if (room.lit) continue;
                 candidates.Add(new SecretPlan { room = room.id, side = side });
             }

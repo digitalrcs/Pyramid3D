@@ -87,7 +87,23 @@ public class PlayTest : MonoBehaviour
             if (!game.State.won) fail("invoking the gods failed");
             yield break;
         }
-        if (!game.LevelFinished) fail("the gate did not open");
+        if (!game.LevelFinished) { fail("the gate did not open"); yield break; }
+        if (Portal.Current == null) { fail("no portal behind the gate"); yield break; }
+        yield return new WaitForSeconds(3.5f);    // The gate leaves slide apart.
+        // Nothing may block the way from the gate room up the stair to the portal.
+        Vector3 foot = Portal.Current.Foot, portal = Portal.Current.Centre;
+        Vector3 ahead = Portal.Current.StairBottom - foot; ahead.y = 0;
+        Vector3[] path = { foot - ahead.normalized * 3f, foot, Portal.Current.StairBottom, Portal.Current.StairTop, portal };
+        for (int i = 0; i + 1 < path.Length; i++)
+        {
+            Vector3 from = path[i], to = path[i + 1];
+            Vector3 step = to - from; step.y = 0;
+            float rise = Mathf.Max(0f, to.y - from.y);
+            if (Physics.CapsuleCast(from + Vector3.up * (0.6f + rise), from + Vector3.up * (1.8f + rise), 0.3f, step.normalized, out RaycastHit hit, step.magnitude, ~0, QueryTriggerInteraction.Ignore)
+                && hit.collider.GetComponentInParent<Breakable>() == null && hit.collider.GetComponentInParent<Mummy>() == null)
+            { fail("the stair to the portal is blocked by '" + hit.collider.name + "'"); yield break; }
+        }
+        game.Player.TeleportTo(portal + Vector3.up * 0.2f);
     }
 
     static Interactable FindHotspot(string id)

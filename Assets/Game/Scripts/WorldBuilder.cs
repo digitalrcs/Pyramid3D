@@ -208,8 +208,10 @@ public static class WorldBuilder
         else Box("Ceiling", r, new Vector3(0, h + 0.25f, 0), new Vector3(w + 2, 0.5f, d + 2), Art.Ceiling(new Vector2(w / 4f, d / 4f)));
 
         // Walls, with their doorways (several per wall where passages lead different ways).
+        string portalSide = LevelLoader.Load(level.number + 1) != null ? Portal.SideFor(level, room.id) : null;
         foreach (string side in new[] { "north", "south", "east", "west" })
-            BuildWall(room, r, side, Layout.DoorsOn(room.id, side), Secrets.Find(secrets, room.id, side));
+            BuildWall(room, r, side, Layout.DoorsOn(room.id, side), Secrets.Find(secrets, room.id, side), side == portalSide);
+        if (portalSide != null) Portal.Build(room, portalSide, parent);
 
         // Pillars in the larger halls, jars in empty corners.
         if (w >= 14f)
@@ -245,7 +247,7 @@ public static class WorldBuilder
     }
 
     // One wall, split around its doorways and any hidden opening, with the gold frieze on its inner face.
-    static void BuildWall(RoomData room, Transform r, string side, List<Door> doors, SecretPlan secret = null)
+    static void BuildWall(RoomData room, Transform r, string side, List<Door> doors, SecretPlan secret = null, bool portal = false)
     {
         float w = room.width, d = room.depth, h = room.height;
         Vector3 outward = Direction(side);
@@ -260,6 +262,7 @@ public static class WorldBuilder
         List<(float offset, float width, float height, bool door)> openings = new List<(float, float, float, bool)>();
         foreach (Door door in doors) openings.Add((door.offset, DoorWidth, DoorHeight, true));
         if (secret != null && !secret.inCorridor) openings.Add((secret.offset, secret.Width, secret.Height, false));
+        if (portal) openings.Add((0f, Portal.OpeningWidth, Portal.OpeningHeight, false));     // Behind the gate: the stair to the portal.
         openings.Sort((p, q) => p.offset.CompareTo(q.offset));
 
         float cursor = -length / 2f;
@@ -683,13 +686,14 @@ public static class WorldBuilder
 
             case "gate":
                 // Light beyond the gate, hidden until the leaves slide apart.
-                Shapes.Part(PrimitiveType.Cube, "Light beyond", t, new Vector3(0, 2.8f, -1.75f), new Vector3(3.8f, 5.4f, 0.1f), Art.Glow(new Color(1f, 0.85f, 0.55f), 3f));
+                if (LevelLoader.Load(level.number + 1) == null)
+                    Shapes.Part(PrimitiveType.Cube, "Light beyond", t, new Vector3(0, 2.8f, -1.75f), new Vector3(3.8f, 5.4f, 0.1f), Art.Glow(new Color(1f, 0.85f, 0.55f), 3f));
                 view.gateLeft = GateLeaf("Gate left", t, new Vector3(-1f, 0, -1.5f), room.art);
                 view.gateRight = GateLeaf("Gate right", t, new Vector3(1f, 0, -1.5f), room.art);
                 Shapes.Part(PrimitiveType.Cube, "Gate lintel", t, new Vector3(0, 5.85f, -1.5f), new Vector3(4.8f, 0.5f, 0.6f), Art.Gold());
                 for (int i = 0; i < 3; i++)
                 {
-                    Vector3 spot = new Vector3(-1.6f + i * 1.6f, 0, 1.2f);
+                    Vector3 spot = i == 1 ? new Vector3(0, 0, 4.5f) : new Vector3(i == 0 ? -3.6f : 3.6f, 0, 0.8f);   // Kept clear of the way through the gate.
                     Shapes.Part(PrimitiveType.Cylinder, "Hollow " + i, t, spot + new Vector3(0, 0.45f, 0), new Vector3(0.6f, 0.45f, 0.6f), Art.Stone(), true);
                     GameObject glow = Shapes.Part(PrimitiveType.Sphere, "Hollow light " + i, t, spot + new Vector3(0, 1f, 0), new Vector3(0.3f, 0.3f, 0.3f), Art.Glow(new Color(1f, 0.75f, 0.3f), 4f));
                     glow.SetActive(false);

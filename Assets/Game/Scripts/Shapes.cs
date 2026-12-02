@@ -177,7 +177,7 @@ public static class Shapes
             collider.radius = 0.3f * size;
             collider.height = size;
             collider.center = new Vector3(0, size / 2f, 0);
-            root.AddComponent<Breakable>();
+            Breakable.Make(root, true);
             return;
         }
         Part(PrimitiveType.Sphere, "Body", root.transform, new Vector3(0, size * 0.45f, 0), new Vector3(size * 0.6f, size * 0.8f, size * 0.6f), Art.Stone(), true);
@@ -195,6 +195,7 @@ public static class Shapes
             BoxCollider collider = root.AddComponent<BoxCollider>();
             collider.center = new Vector3(0, 0.5f, 0);
             collider.size = new Vector3(1.05f, 1f, 2.3f);
+            Breakable.Make(root, false);
             return;
         }
         Part(PrimitiveType.Cube, "Box", t, new Vector3(0, 0.45f, 0), new Vector3(0.9f, 0.9f, 2.2f), Art.Basalt(), true);
@@ -211,6 +212,7 @@ public static class Shapes
         if (brazier != null)
         {
             root.AddComponent<CapsuleCollider>().center = new Vector3(0, 0.6f, 0);
+            Breakable.Make(root, false);
             foreach (Renderer part in brazier.GetComponentsInChildren<Renderer>()) part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
         else

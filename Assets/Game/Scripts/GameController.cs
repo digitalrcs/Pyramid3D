@@ -333,7 +333,14 @@ public class GameController : MonoBehaviour
                 Say(readable.text, true);
                 if (!State.journal.Contains(readable.text)) State.journal.Add(readable.text);
             }
-        if (IsRelic(item)) { Say("A relic of this level. Lay it on the threshold altar.", true); State.score += 10; }
+        if (IsRelic(item))
+        {
+            int carried = 0;
+            foreach (string relic in Level.relics) if (State.Has(relic) || State.banked.Contains(relic)) carried++;
+            Say("A relic! Take the " + item + " back to the relic altar in the " + Level.rooms[0].name.ToLowerInvariant() + ", where you started, and lay it there. Relics found: " + carried + " of " + Level.relics.Length + ".", true);
+            Banner(item, "Return it to the altar in the " + Level.rooms[0].name.ToLowerInvariant());
+            State.score += 10;
+        }
         return true;
     }
 
@@ -480,9 +487,36 @@ public class GameController : MonoBehaviour
         State.score += 100;
         gateOpenTimer = 0f;
         Sound.Play("gate_open", 1f, 0f);
-        Say("LEVEL " + State.level + " COMPLETE. The gate grinds open onto light.", true);
-        advanceTimer = LevelLoader.Load(State.level + 1) != null ? 5f : -1f;
-        if (advanceTimer < 0f) Say("You have completed every level built so far. More chambers lie above.", true);
+        Say("LEVEL " + State.level + " COMPLETE. The gate grinds open.", true);
+        if (Portal.Current != null)
+        {
+            Portal.Current.Open();
+            Say("Beyond the gate a stair climbs to a glowing portal. Walk through it to rise to the next level.", true);
+            Banner("The way is open", "Climb the stair to the portal");
+        }
+        else
+        {
+            advanceTimer = LevelLoader.Load(State.level + 1) != null ? 5f : -1f;
+            if (advanceTimer < 0f) Say("You have completed every level built so far. More chambers lie above.", true);
+        }
+    }
+
+    // Developer console: opens the gate without solving the level.
+    public void ForceOpenGate()
+    {
+        LevelFinished = true;
+        gateOpenTimer = 0f;
+        Sound.Play("gate_open", 1f, 0f);
+        if (Portal.Current != null) Portal.Current.Open();
+    }
+
+    // Walking through the portal behind the gate.
+    public void EnterPortal()
+    {
+        if (!LevelFinished) return;
+        Sound.Play("find_important", 0.9f, 0f);
+        HurtFlash = 0f;
+        AdvanceLevel();
     }
 
     // Tools stay behind; the lamp and the khopesh travel with the explorer.
@@ -883,9 +917,12 @@ public class GameController : MonoBehaviour
     // A tiny pause on a solid hit makes blows feel weighty.
     public void SlowMotion(float seconds) => slowUntil = Mathf.Max(slowUntil, Time.unscaledTime + seconds);
 
-    public void Banner(string text)
+    public string BannerSub;          // A smaller line under the banner title.
+
+    public void Banner(string text, string sub = "")
     {
         BannerText = text;
+        BannerSub = sub;
         BannerTime = Time.unscaledTime;
     }
 
