@@ -5,6 +5,10 @@
 // bats, spectral mist from wraiths, embers from fire priests. Hits leave marks
 // on the floor that stay for a while, and on High the dead break apart.
 //
+// Creatures with blood (bats, cobras, Anubis; dark dried blood from Mummies;
+// green ichor from scarabs and scorpions) spray droplets that splash where
+// they land, carry wound marks, and leave spreading pools (see Blood.cs).
+//
 // Settings > Gameplay > Carnage: Off, Normal or High.
 
 using System.Collections.Generic;
@@ -32,6 +36,19 @@ public static class Carnage
         }
     }
 
+    // The fluid each creature bleeds (alpha 0: none, such as bone, mist and embers).
+    static Color FluidFor(EnemyKind kind)
+    {
+        switch (kind)
+        {
+            case EnemyKind.Skeleton: case EnemyKind.Wraith: case EnemyKind.Priest: return Color.clear;
+            case EnemyKind.Scarab: case EnemyKind.Scorpion: return new Color(0.32f, 0.42f, 0.05f, 1f);   // Green-yellow ichor.
+            case EnemyKind.Mummy: case EnemyKind.Guardian: return new Color(0.3f, 0.07f, 0.03f, 1f);    // Old, dark, dried blood.
+            case EnemyKind.Boss: return new Color(0.38f, 0.02f, 0.02f, 1f);
+            default: return new Color(0.5f, 0.02f, 0.02f, 1f);                                         // Fresh red blood.
+        }
+    }
+
     static readonly Dictionary<Color, Material> materials = new Dictionary<Color, Material>();
     static Material Paint(Color colour, bool glow)
     {
@@ -51,8 +68,19 @@ public static class Carnage
         away.y = 0;
         away = away.sqrMagnitude > 0.01f ? away.normalized : Vector3.forward;
         int count = (Level == 2 ? 12 : 6) + Mathf.Min(8, Mathf.RoundToInt(damage / 15f));
-        Burst(at, away, count, look, 1f);
-        if (enemy.kind != EnemyKind.Wraith) Mark(enemy.transform.position + away * Random.Range(0.3f, 1.2f), look, Level == 2 ? 0.7f : 0.45f);
+        Color fluid = FluidFor(enemy.kind);
+        if (fluid.a > 0f)
+        {
+            // Blood: a spray that splashes floor and walls, and a wound mark on the body.
+            Blood.Spray(at, away, fluid, (Level == 2 ? 26 : 14) + Mathf.Min(20, Mathf.RoundToInt(damage / 6f)), 1f);
+            Blood.Wound(enemy, from, fluid);
+            Burst(at, away, count / 3, look, 1f);      // A few bits of linen, chitin or scale as well.
+        }
+        else
+        {
+            Burst(at, away, count, look, 1f);
+            if (enemy.kind != EnemyKind.Wraith) Mark(enemy.transform.position + away * Random.Range(0.3f, 1.2f), look, Level == 2 ? 0.7f : 0.45f);
+        }
     }
 
     // The end: on High the body breaks into pieces; on Normal a larger burst and pool.
@@ -62,7 +90,13 @@ public static class Carnage
         Look look = LookFor(enemy.kind);
         Vector3 at = enemy.transform.position + Vector3.up * (enemy.Flying ? 1.7f : enemy.Height * 0.5f);
         Burst(at, Vector3.up, Level == 2 ? 24 : 12, look, 1.5f);
-        if (enemy.kind != EnemyKind.Wraith && !enemy.Flying) Mark(enemy.transform.position, look, Level == 2 ? 1.6f : 1f);
+        Color fluid = FluidFor(enemy.kind);
+        if (fluid.a > 0f)
+        {
+            Blood.Spray(at, Vector3.up, fluid, Level == 2 ? 50 : 26, 1.2f);
+            Blood.Pool(enemy.transform.position, fluid, (Level == 2 ? 2.4f : 1.6f) * Mathf.Clamp(enemy.Height, 0.5f, 2.6f) / 1.9f);
+        }
+        else if (enemy.kind != EnemyKind.Wraith && !enemy.Flying) Mark(enemy.transform.position, look, Level == 2 ? 1.6f : 1f);
         if (Level == 2 && enemy.kind != EnemyKind.Boss) BreakApart(enemy);
     }
 

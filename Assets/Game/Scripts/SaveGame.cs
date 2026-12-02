@@ -28,7 +28,7 @@ public static class SaveGame
         public List<string> treasures;
     }
 
-    static string FilePath => Path.Combine(Application.persistentDataPath, "save.json");
+    static string FilePath => Path.Combine(Profiles.Folder, "save.json");     // Each explorer has their own (see Profiles.cs).
 
     public static bool Exists => File.Exists(FilePath);
 

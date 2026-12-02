@@ -189,6 +189,16 @@ public class DevConsole : MonoBehaviour
             case "prop": GoToProp(rest); break;
             case "gore": { int g = System.Array.IndexOf(new[] { "off", "normal", "high" }, rest.ToLowerInvariant()); if (g >= 0) { Settings.Current.gore = g; Print("Carnage " + Carnage.Levels[g] + "."); } break; }
             case "say": Voice.Speak(rest); break;
+            case "explorers": ProfileScreen.Show(); Close(); break;
+            case "bleed":
+            {
+                Vector3 front = game.Player.transform.position + game.Player.transform.forward * 2f + Vector3.up * 1.2f;
+                Blood.Spray(front, game.Player.transform.forward, new Color(0.5f, 0.02f, 0.02f, 1f), 40, 1.2f);
+                Blood.Pool(front, new Color(0.5f, 0.02f, 0.02f, 1f), 1.6f);
+                if (Physics.Raycast(game.Player.transform.position + Vector3.up * 1.5f, game.Player.transform.forward, out RaycastHit wall, 12f))
+                    Blood.Stain(wall.point, wall.normal, new Color(0.5f, 0.02f, 0.02f, 1f), 1.2f, "blood_drips");
+                break;
+            }
             case "opengate": game.ForceOpenGate(); Print("The gate opens."); break;
             case "portal": if (Portal.Current != null) { Vector3 f = Portal.Current.Foot; Vector3 dir = Portal.Current.StairBottom - f; dir.y = 0; game.Player.TeleportTo(f - dir.normalized * 4f + Vector3.up * 0.2f); game.Player.transform.rotation = Quaternion.LookRotation(dir); Print("Facing the gate and the stair."); } break;
             case "stairs": if (Portal.Current != null) { Vector3 b = Portal.Current.StairBottom; Vector3 dir = Portal.Current.StairTop - b; dir.y = 0; game.Player.TeleportTo((rest == "top" ? Portal.Current.StairTop : b) + Vector3.up * 0.3f); game.Player.transform.rotation = Quaternion.LookRotation(dir); } break;

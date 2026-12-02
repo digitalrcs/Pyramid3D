@@ -49,7 +49,9 @@ Voices: the sacred ibis, the stone serpent, Anubis, the voice of the gate and Ra
 
 Music: each level has its own playlist of three CC0 pieces that crossfade as you explore, a fight loop that blends in when enemies hunt you, and a battle theme for Anubis. Even-numbered levels are built from a second stone (Poly Haven CC0 textures, with the hieroglyphs carved into it).
 
-Carnage (Settings > Gameplay): Off, Normal or High. Hits throw out bits suited to each enemy (linen and dust, bone, ichor and chitin, scales, embers, mist) and leave marks on the floor; on High the dead break apart.
+Carnage (Settings > Gameplay): Off, Normal or High. Creatures that bleed spray droplets that splash and run on floors and walls, carry wound marks where they were struck, and leave pools that spread beneath them (Mummies bleed old dark blood, scarabs and scorpions green ichor); skeletons, wraiths and priests throw out bone, mist and embers. On High the dead break apart and stains last longer. The blood textures are painted in code by `ArtSource/make_blood.py`.
+
+Explorers and high scores (title screen): several people can play on one PC, each with their own saved expedition and settings. The high-score table lists the best expeditions of every explorer on the PC.
 
 Finishing a level: when the gate opens, a stair behind it climbs to a carved portal gateway; walk through the portal to rise to the next level. Picking up a relic shows a banner and a message saying to take it back to the relic altar in the first room.
 
@@ -121,6 +123,8 @@ The scene holds one object, `Game`, with `GameController`. Everything else is bu
 | `GameController.cs` | The rules: pickups, puzzles, altar, tablet, gate word, damage, healing, hints, level advance. |
 | `PlayerController.cs` | First-person movement, looking, using, striking and the lamp. |
 | `DevConsole.cs` | The hidden developer console and its commands. |
+| `Blood.cs` | Blood and ichor: droplet sprays, stains (HDRP decals), pools and wound marks. |
+| `Profiles.cs`, `ProfileScreen.cs` | Explorer profiles, their save folders, and the high-score table. |
 | `Voice.cs` | Spoken lines and subtitles. |
 | `Carnage.cs` | Hit bursts, floor marks and breaking the dead apart. |
 | `Portal.cs` | The stair hall behind each gate and the portal to the next level. |

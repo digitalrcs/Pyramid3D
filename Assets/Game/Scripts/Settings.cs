@@ -61,7 +61,7 @@ public static class Settings
 {
     public static SettingsData Current = new SettingsData();
     public static readonly string[] Presets = { "Low", "Medium", "High", "Ultra", "Custom" };
-    static string FilePath => Path.Combine(Application.persistentDataPath, "settings.json");
+    static string FilePath => Path.Combine(Profiles.Folder, "settings.json"); // Each explorer has their own (see Profiles.cs).
 
     // ----- Loading and saving -----
 
@@ -72,6 +72,7 @@ public static class Settings
             if (File.Exists(FilePath)) Current = JsonUtility.FromJson<SettingsData>(File.ReadAllText(FilePath)) ?? new SettingsData();
         }
         catch (Exception problem) { Debug.LogWarning("Could not read settings: " + problem.Message); Current = new SettingsData(); }
+        if (!File.Exists(FilePath)) Current = new SettingsData();     // A new explorer starts from the defaults.
         string[] args = Environment.GetCommandLineArgs();
         for (int i = 0; i < args.Length - 1; i++)
             if (args[i] == "-preset") { int chosen = Array.IndexOf(new[] { "low", "medium", "high", "ultra" }, args[i + 1].ToLowerInvariant()); if (chosen >= 0) SetPreset(chosen); }
@@ -171,6 +172,7 @@ public static class Settings
         Feature(FrameSettingsField.Volumetrics, s.volumetricFog);
         Feature(FrameSettingsField.ShadowMaps, s.shadows > 0);
         Feature(FrameSettingsField.ContactShadows, s.shadows >= 3);
+        Feature(FrameSettingsField.Decals, true);                // Blood and ichor stains (Blood.cs).
         if (camera.GetComponentInParent<PlayerController>() != null) camera.fieldOfView = s.fieldOfView;
     }
 

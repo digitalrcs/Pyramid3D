@@ -571,13 +571,14 @@ public class Hud : MonoBehaviour
     {
         Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.01f, 0.01f, 0.015f, 0.94f));
         if (logo == null) logo = Resources.Load<Texture2D>("Branding/DigitalRCS-logo");
-        float w = Mathf.Min(Screen.width * 0.42f, 760 * scale);
+        float w = Mathf.Min(Screen.width * 0.3f, 540 * scale);
         if (logo != null)
         {
             float h = w * logo.height / logo.width;
             GUI.DrawTexture(new Rect(Screen.width / 2f - w / 2f, Screen.height * 0.06f, w, h), logo, ScaleMode.ScaleToFit);
         }
-        float y = Screen.height * 0.5f;
+        float y = Screen.height * 0.4f;
+        Outlined(new Rect(0, y - 44 * scale, Screen.width, 36 * scale), "Explorer: <color=#E0B04A>" + Profiles.Current + "</color>", new GUIStyle(text) { alignment = TextAnchor.MiddleCenter });
         Outlined(new Rect(0, y, Screen.width, 80 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(72 * scale) });
         Outlined(new Rect(0, y + 80 * scale, Screen.width, 36 * scale), "Six chambers beneath the sands. Recover the relics. Beware the Mummies.", new GUIStyle(text) { alignment = TextAnchor.MiddleCenter });
         float bx = Screen.width / 2f - 160 * scale;
@@ -614,6 +615,8 @@ public class Hud : MonoBehaviour
         by += 66 * scale;
         if (DrawUpdateButton(new Rect(bx, by, 320 * scale, 56 * scale))) by += 66 * scale;
         if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Settings", button)) SettingsScreen.Show();
+        by += 66 * scale;
+        if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Explorers and high scores", button)) ProfileScreen.Show();
         by += 66 * scale;
         if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Quit", button)) game.QuitGame();
         Outlined(new Rect(0, Screen.height - 50 * scale, Screen.width, 30 * scale),

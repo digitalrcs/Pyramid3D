@@ -38,7 +38,7 @@ public class GameController : MonoBehaviour
     public float HurtFlash;           // Red screen tint after taking a blow (seconds left).
     public float ArmourFlash;         // Blue shimmer when the magic armour absorbs a blow.
     public float DeathTimer;          // Counts down while the player is fallen.
-    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || InventoryOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
+    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || InventoryOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
 
     public struct Message { public string text; public float time; public bool important; }
 
@@ -62,6 +62,7 @@ public class GameController : MonoBehaviour
         Settings.Load();
         gameObject.AddComponent<Hud>();
         gameObject.AddComponent<SettingsScreen>();
+        gameObject.AddComponent<ProfileScreen>();
         gameObject.AddComponent<Music>();
         gameObject.AddComponent<Updater>();
         gameObject.AddComponent<DevConsole>();
@@ -139,7 +140,7 @@ public class GameController : MonoBehaviour
         Checkpoint = View.playerStart;
         RefreshWorld();
         Sound.StartAmbience(Player.transform);
-        if (!IsAutomatedRun()) { SaveGame.Save(State); if (number > 1) Sound.Play("save_chime", 0.5f, 0f); }
+        if (!IsAutomatedRun()) { SaveGame.Save(State); Profiles.Record(State); if (number > 1) Sound.Play("save_chime", 0.5f, 0f); }
         Settings.Apply();
         Say("LEVEL " + number + ": " + Level.name.ToUpperInvariant(), true);
         Say(Level.objective);
@@ -233,7 +234,7 @@ public class GameController : MonoBehaviour
 
     void UpdateCursor()
     {
-        bool free = TitleOpen || ConsoleOpen || SettingsScreen.Open || InventoryOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
+        bool free = TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || InventoryOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
         Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = free;
     }
@@ -663,6 +664,7 @@ public class GameController : MonoBehaviour
         State.won = true;
         LevelFinished = true;
         State.score += 250;
+        Profiles.Record(State);
         if (State.coins >= Secrets.TotalCoins && State.idols >= Secrets.IdolLevels)
         {
             State.score += 2000;
@@ -957,7 +959,7 @@ public class GameController : MonoBehaviour
         return null;
     }
 
-    static bool IsAutomatedRun()
+    public static bool IsAutomatedRun()
     {
         foreach (string arg in System.Environment.GetCommandLineArgs())
             if (arg == "-playtest" || arg == "-capture" || arg == "-captureintro" || arg == "-run") return true;
@@ -975,6 +977,7 @@ public class GameController : MonoBehaviour
 
     public void QuitGame()
     {
+        Profiles.Record(State);
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #else

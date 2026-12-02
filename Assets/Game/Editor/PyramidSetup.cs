@@ -111,6 +111,21 @@ public static class PyramidSetup
         if (unlit == null) { unlit = new Material(Shader.Find("HDRP/Unlit")); AssetDatabase.CreateAsset(unlit, unlitPath); }
         else { unlit.shader = Shader.Find("HDRP/Unlit"); EditorUtility.SetDirty(unlit); }
         HDMaterial.ValidateMaterial(unlit);
+
+        // A decal material for blood and ichor splashes (Carnage.cs tints copies of it).
+        // It colours the surface and makes it look wet, without changing its bumps.
+        const string decalPath = "Assets/Resources/Materials/BaseDecal.mat";
+        Material decal = AssetDatabase.LoadAssetAtPath<Material>(decalPath);
+        if (decal == null) { decal = new Material(Shader.Find("HDRP/Decal")); AssetDatabase.CreateAsset(decal, decalPath); }
+        else decal.shader = Shader.Find("HDRP/Decal");
+        decal.SetTexture("_BaseColorMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Textures/blood_splat_1.png"));
+        if (decal.HasProperty("_AffectAlbedo")) decal.SetFloat("_AffectAlbedo", 1f);
+        if (decal.HasProperty("_AffectNormal")) decal.SetFloat("_AffectNormal", 0f);
+        if (decal.HasProperty("_AffectSmoothness")) decal.SetFloat("_AffectSmoothness", 1f);
+        if (decal.HasProperty("_SmoothnessRemapMax")) decal.SetFloat("_SmoothnessRemapMax", 0.85f);
+        if (decal.HasProperty("_SmoothnessRemapMin")) decal.SetFloat("_SmoothnessRemapMin", 0.6f);
+        HDMaterial.ValidateMaterial(decal);
+        EditorUtility.SetDirty(decal);
     }
 
     static void CreateScene()
