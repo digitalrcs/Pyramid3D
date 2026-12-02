@@ -31,6 +31,7 @@ public static class Secrets
     public const int CoinRoomsPerLevel = 2;
     public const int CoinsPerRoom = 5;
     public const int IdolLevels = 5;                       // Levels 1 to 5 each have an idol.
+    public const int ShotgunLevel = 2;                     // Version 2.6: the hidden armoury with the shotgun.
     public const int TotalCoins = 6 * CoinRoomsPerLevel * CoinsPerRoom;   // 60 coins in all.
     public const float OpeningWidth = 2f, OpeningHeight = 2.6f, Depth = 5f;
 
@@ -84,7 +85,9 @@ public static class Secrets
                 float reach = kind == "dungeon" ? 30f : kind == "water" ? 33f : Depth + 1.5f;
                 float half = kind == "dungeon" ? 9f : kind == "water" ? 6f : 3.5f;
                 Vector3 cornerA = face - along * half, cornerB = face + outward * reach + along * half;
-                if (!Layout.Free(cornerA, cornerB)) continue;
+                // The first metre beyond the wall is this room's own margin (always taken),
+                // so the rock is checked from just past it.
+                if (!Layout.Free(cornerA + outward * 1.1f, cornerB)) continue;
                 Layout.Reserve(cornerA, cornerB);
                 used.Add(candidate.room + ":" + candidate.side);
                 plan.Add(new SecretPlan
@@ -94,6 +97,10 @@ public static class Secrets
                 });
                 break;
             }
+        // Report what was placed, so a crowded level that loses a chamber is noticed.
+        List<string> placed = new List<string>();
+        foreach (SecretPlan secret in plan) placed.Add(secret.kind + (secret.inCorridor ? " (passage)" : " in " + secret.room));
+        Debug.Log("[Secrets] Level " + level.number + ": wanted " + string.Join(", ", kinds) + "; placed " + string.Join(", ", placed));
         return plan;
     }
 
@@ -156,6 +163,18 @@ public static class Secrets
             GameObject pedestal = Shapes.Part(PrimitiveType.Cube, "Pedestal", root, c + new Vector3(0, 0.45f, 1f), new Vector3(0.8f, 0.9f, 0.8f), Art.Basalt(), true);
             GameObject idol = WorldBuilder.PlaceItemAt("golden idol", world(c + new Vector3(0, 0.9f, 1f)), parent);
             idol.transform.rotation = Quaternion.LookRotation(-outward);
+            // Version 2.6: on Level 2 the idol shares its shrine with a hidden armoury:
+            // a shotgun on a weapon rack against the left wall.
+            if (GameController.Instance != null && GameController.Instance.Level != null && GameController.Instance.Level.number == ShotgunLevel)
+            {
+                Vector3 rack = c + new Vector3(-width / 2f + 0.35f, 0, 0.2f);
+                Shapes.Part(PrimitiveType.Cube, "Rack", root, rack + new Vector3(0, 1.1f, 0), new Vector3(0.12f, 1.6f, 1.4f), Art.Wood(), true);
+                Shapes.Part(PrimitiveType.Cube, "Rack shelf", root, rack + new Vector3(0.25f, 0.45f, 0), new Vector3(0.5f, 0.08f, 1.4f), Art.Wood(), true);
+                GameObject gun = WorldBuilder.PlaceItemAt("shotgun", world(rack + new Vector3(0.3f, 0.5f, 0)), parent, false);
+                gun.transform.rotation = Quaternion.LookRotation(root.TransformDirection(Vector3.forward), Vector3.up);
+                GameObject gunGlow = Shapes.Root("Armoury glow", root, rack + new Vector3(0.8f, 1.6f, 0));
+                Atmosphere.PointLight(gunGlow, new Color(0.7f, 0.85f, 1f), 4f, 3f, false);
+            }
         }
         else
         {

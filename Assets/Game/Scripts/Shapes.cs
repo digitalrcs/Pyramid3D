@@ -125,6 +125,21 @@ public static class Shapes
                 Part(PrimitiveType.Cube, "Bit", t, new Vector3(0.05f, 0.04f, 0.14f), new Vector3(0.08f, 0.03f, 0.05f), Art.Bronze());
                 Part(PrimitiveType.Cube, "Bit 2", t, new Vector3(0.05f, 0.04f, 0.06f), new Vector3(0.06f, 0.03f, 0.04f), Art.Bronze());
                 break;
+            case "shotgun":      // Version 2.6: double-barrelled, walnut stock, blued steel.
+            {
+                Material steel = Art.Plain("gunmetal", new Color(0.42f, 0.44f, 0.48f), 1f, 0.75f);
+                Material walnut = Art.Plain("walnut", new Color(0.55f, 0.3f, 0.14f), 0f, 0.5f);
+                Part(PrimitiveType.Cylinder, "Barrel left", t, new Vector3(-0.022f, 0.06f, 0.33f), new Vector3(0.042f, 0.3f, 0.042f), steel, false, new Vector3(90, 0, 0));
+                Part(PrimitiveType.Cylinder, "Barrel right", t, new Vector3(0.022f, 0.06f, 0.33f), new Vector3(0.042f, 0.3f, 0.042f), steel, false, new Vector3(90, 0, 0));
+                Part(PrimitiveType.Cube, "Rib", t, new Vector3(0, 0.085f, 0.33f), new Vector3(0.012f, 0.012f, 0.6f), steel);
+                Part(PrimitiveType.Cube, "Fore-end", t, new Vector3(0, 0.03f, 0.2f), new Vector3(0.07f, 0.045f, 0.22f), walnut);
+                Part(PrimitiveType.Cube, "Action", t, new Vector3(0, 0.05f, 0.0f), new Vector3(0.08f, 0.08f, 0.13f), steel);
+                Part(PrimitiveType.Cube, "Trigger guard", t, new Vector3(0, 0.0f, -0.03f), new Vector3(0.02f, 0.04f, 0.08f), steel);
+                Part(PrimitiveType.Cube, "Grip", t, new Vector3(0, 0.02f, -0.12f), new Vector3(0.06f, 0.08f, 0.12f), walnut, false, new Vector3(-12, 0, 0));
+                Part(PrimitiveType.Cube, "Stock", t, new Vector3(0, -0.01f, -0.3f), new Vector3(0.07f, 0.12f, 0.26f), walnut, false, new Vector3(-8, 0, 0));
+                Part(PrimitiveType.Cube, "Butt plate", t, new Vector3(0, -0.03f, -0.435f), new Vector3(0.075f, 0.13f, 0.015f), Art.Black(), false, new Vector3(-8, 0, 0));
+                break;
+            }
             case "stone weight": // Version 2.4: for the pressure plate.
                 Part(PrimitiveType.Cube, "Block", t, new Vector3(0, 0.17f, 0), new Vector3(0.34f, 0.34f, 0.34f), Art.Basalt());
                 Part(PrimitiveType.Cylinder, "Ring", t, new Vector3(0, 0.36f, 0), new Vector3(0.14f, 0.02f, 0.14f), Art.Bronze());

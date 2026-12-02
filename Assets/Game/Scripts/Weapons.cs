@@ -34,6 +34,9 @@ public static class Weapons
         new WeaponInfo { id = "spear", display = "Spear", model = "weapon_spear", damage = 26, heavyFactor = 2.2f, reach = 2.4f, radius = 0.7f, cooldown = 0.65f, stamina = 14 },
         new WeaponInfo { id = "axe", display = "War axe", model = "weapon_axe", damage = 44, heavyFactor = 2.2f, reach = 1.5f, radius = 1.1f, cooldown = 0.95f, stamina = 22 },
         new WeaponInfo { id = "bow", display = "Bow", model = "weapon_bow", damage = 45, heavyFactor = 1f, reach = 0f, radius = 0f, cooldown = 0.6f, stamina = 10, ranged = true },
+        // Version 2.6: found in the hidden armoury on Level 2. Twice the pistol's damage,
+        // a wider blast, a slower reload, and like the pistol it never runs out.
+        new WeaponInfo { id = "shotgun", display = "Shotgun", model = "", damage = 48, heavyFactor = 1f, reach = 0f, radius = 0f, cooldown = 0.85f, stamina = 0, ranged = true },
         new WeaponInfo { id = "flask", display = "Fire flask", model = "weapon_flask", damage = 70, heavyFactor = 1f, reach = 0f, radius = 3f, cooldown = 0.9f, stamina = 8, ranged = true },
     };
 
@@ -55,6 +58,7 @@ public static class Weapons
             case "khopesh": return kind == EnemyKind.Mummy || kind == EnemyKind.Priest ? 1.5f : kind == EnemyKind.Cobra ? 1.3f : 1f;
             case "spear": return kind == EnemyKind.Cobra || kind == EnemyKind.Bat ? 1.7f : kind == EnemyKind.Scarab ? 1.4f : 1f;
             case "axe": return kind == EnemyKind.Skeleton ? 1.8f : kind == EnemyKind.Guardian || kind == EnemyKind.Scorpion ? 1.6f : 1f;
+            case "shotgun": return kind == EnemyKind.Bat || kind == EnemyKind.Scarab ? 1.8f : kind == EnemyKind.Wraith ? 0.4f : kind == EnemyKind.Boss ? 0.6f : 1f;
             case "bow": return kind == EnemyKind.Bat ? 2f : kind == EnemyKind.Priest ? 1.4f : 1f;
             case "flask": return kind == EnemyKind.Mummy || kind == EnemyKind.Wraith ? 2f : kind == EnemyKind.Scarab ? 2f : 1f;
             default: return 1f;
@@ -70,6 +74,7 @@ public static class Weapons
             case "spear": return "spear";
             case "war axe": return "axe";
             case "bow": return "bow";
+            case "shotgun": return "shotgun";
             default: return null;
         }
     }

@@ -110,13 +110,14 @@ public class PlayerController : MonoBehaviour
         player.weaponPivot = Shapes.Root("Weapon pivot", cameraObject.transform, new Vector3(0.42f, -0.52f, 0.7f)).transform;
         foreach (WeaponInfo weapon in Weapons.All)
         {
-            if (string.IsNullOrEmpty(weapon.model)) continue;
-            GameObject held = weapon.id == "khopesh" ? Shapes.ItemModel("bronze khopesh", player.weaponPivot) : Models.Spawn(weapon.model, player.weaponPivot, Vector3.zero);
+            if (string.IsNullOrEmpty(weapon.model) && weapon.id != "shotgun") continue;
+            GameObject held = weapon.id == "shotgun" ? Shapes.ItemModel("shotgun", player.weaponPivot) : weapon.id == "khopesh" ? Shapes.ItemModel("bronze khopesh", player.weaponPivot) : Models.Spawn(weapon.model, player.weaponPivot, Vector3.zero);
             if (held == null) held = Shapes.ItemModel("bronze khopesh", player.weaponPivot);
             held.transform.localEulerAngles = new Vector3(-15, -20, 0);
             if (weapon.id == "spear") { held.transform.localPosition = new Vector3(0, -0.6f, 0.1f); held.transform.localEulerAngles = new Vector3(75, -5, 0); }
             if (weapon.id == "bow") { held.transform.localPosition = new Vector3(-0.3f, 0.15f, 0.2f); held.transform.localEulerAngles = new Vector3(0, 0, -15); held.transform.localScale = Vector3.one * 0.7f; }
             if (weapon.id == "flask") held.transform.localScale = Vector3.one * 1.2f;
+            if (weapon.id == "shotgun") { held.transform.localPosition = new Vector3(0, 0.05f, 0.1f); held.transform.localEulerAngles = Vector3.zero; held.transform.localScale = Vector3.one; }
             if (weapon.id == "pistol") { held.transform.localPosition = new Vector3(0, 0.08f, 0.05f); held.transform.localEulerAngles = Vector3.zero; held.transform.localScale = Vector3.one * 1.3f; }
             held.SetActive(false);
             player.weaponModels[weapon.id] = held;
@@ -553,7 +554,7 @@ public class PlayerController : MonoBehaviour
 
         if (strikePending && Time.time >= strikeAt) { strikePending = false; Strike(state, weapon, heavySwing); }
 
-        if (weapon.id == "pistol")
+        if (weapon.id == "pistol" || weapon.id == "shotgun")
         {
             // The explorer's service revolver: one shot per click, and it never runs dry.
             bool pressed = AttackHeld() && !triggerDown;
@@ -663,10 +664,13 @@ public class PlayerController : MonoBehaviour
     void FirePistol(WeaponInfo weapon)
     {
         attackCooldown = weapon.cooldown;
-        swingTimer = swingLength = 0.15f;
-        Sound.Play("pistol_shot", 0.9f, 0.06f);
-        Shake(0.06f);
+        bool shotgun = weapon.id == "shotgun";
+        swingTimer = swingLength = shotgun ? 0.3f : 0.15f;
+        Sound.Play("pistol_shot", shotgun ? 1f : 0.9f, 0.06f);
+        if (shotgun) Sound.Play("heavy_hit", 0.5f, 0.1f);     // A deeper boom under the crack.
+        Shake(shotgun ? 0.18f : 0.06f);
         AimFrom(out Vector3 from, out Vector3 direction);
+        if (shotgun) { FireShotgun(weapon, from, direction); return; }
         GameObject flash = new GameObject("Muzzle flash");
         flash.transform.position = from;
         Atmosphere.PointLight(flash, new Color(1f, 0.75f, 0.4f), 8f, 25f, false);
@@ -674,12 +678,37 @@ public class PlayerController : MonoBehaviour
         if (!ShotCast(from, direction, 80f, out RaycastHit hit)) return;
         Mummy enemy = hit.collider.GetComponentInParent<Mummy>();
         Breakable jar = hit.collider.GetComponentInParent<Breakable>();
-        if (enemy != null && !enemy.IsDead) enemy.TakeHit(weapon.damage, transform.position, false, "pistol");
+        if (enemy != null && !enemy.IsDead) enemy.TakeHit(weapon.damage, transform.position, false, weapon.id);
         else if (jar != null) jar.Hit(transform.position);
         else Sound.PlayAt("arrow_hit", hit.point, 0.5f, 0.2f);
         // A small spark where the bullet strikes.
         GameObject spark = Shapes.Part(PrimitiveType.Sphere, "Spark", null, hit.point, Vector3.one * 0.08f, Art.Glow(new Color(1f, 0.8f, 0.5f), 8f));
         Destroy(spark, 0.08f);
+    }
+
+    // The shotgun: the main charge (full damage) goes where the dot points, and four
+    // pellets spread a little around it, each doing a sixth as much to whatever they hit.
+    // So one enemy in the middle takes at least twice a pistol shot.
+    void FireShotgun(WeaponInfo weapon, Vector3 from, Vector3 direction)
+    {
+        GameObject flash = new GameObject("Muzzle flash");
+        flash.transform.position = from;
+        Atmosphere.PointLight(flash, new Color(1f, 0.75f, 0.4f), 10f, 40f, false);
+        Destroy(flash, 0.08f);
+        Vector3 right = Vector3.Cross(Vector3.up, direction).normalized, up = Vector3.Cross(direction, right).normalized;
+        for (int i = 0; i < 5; i++)
+        {
+            Vector3 aim = i == 0 ? direction : (direction + (right * Mathf.Cos(i * 1.57f) + up * Mathf.Sin(i * 1.57f)) * 0.06f).normalized;
+            if (!ShotCast(from, aim, i == 0 ? 60f : 30f, out RaycastHit hit)) continue;
+            float damage = i == 0 ? weapon.damage : weapon.damage / 6f;
+            Mummy enemy = hit.collider.GetComponentInParent<Mummy>();
+            Breakable thing = hit.collider.GetComponentInParent<Breakable>();
+            if (enemy != null && !enemy.IsDead) enemy.TakeHit(damage, transform.position, i == 0, "shotgun");
+            else if (thing != null) thing.Hit(transform.position);
+            else if (i == 0) Sound.PlayAt("arrow_hit", hit.point, 0.6f, 0.2f);
+            GameObject spark = Shapes.Part(PrimitiveType.Sphere, "Spark", null, hit.point, Vector3.one * 0.07f, Art.Glow(new Color(1f, 0.8f, 0.5f), 8f));
+            Destroy(spark, 0.08f);
+        }
     }
 
     void ShootArrow(GameState state, float draw)
@@ -765,7 +794,7 @@ public class PlayerController : MonoBehaviour
             weaponPivot.localEulerAngles = Blocking ? new Vector3(-10, -60, -70) : new Vector3(swing * 70f * power, -swing * 40f, -swing * 30f * power);
         }
         if (state.weapon == "bow") weaponPivot.localPosition = rest + new Vector3(-0.25f, 0.25f, -0.1f * BowDraw);
-        if (state.weapon == "pistol")
+        if (state.weapon == "pistol" || state.weapon == "shotgun")
         {
             weaponPivot.localPosition = new Vector3(0.3f, -0.32f, 0.62f) + Vector3.back * swing * 0.06f;
             weaponPivot.localEulerAngles = new Vector3(-swing * 18f, 0, 0);

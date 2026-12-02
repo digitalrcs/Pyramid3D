@@ -961,6 +961,11 @@ public class GameController : MonoBehaviour
             if (weapon == "bow") State.arrows += 10;
             Say(isNew ? "You take up the " + Weapons.Get(weapon).display.ToLowerInvariant() + ". Press " + (State.weapons.IndexOf(weapon) + 1) + " to wield it." : "Another " + item + ".", true);
             if (weapon == "khopesh") Sound.Play("sword_draw", 0.8f, 0f);
+            if (weapon == "shotgun" && isNew)
+            {
+                Banner("HIDDEN ARMOURY", "A double-barrelled shotgun: twice the pistol's punch, and it never runs dry");
+                Say("A shotgun left behind by an earlier expedition. It does twice the pistol's damage with a wide blast, and its cartridges never run out.", true);
+            }
             return;
         }
         if (item.StartsWith("gold coin"))

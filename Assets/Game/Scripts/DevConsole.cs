@@ -222,6 +222,7 @@ public class DevConsole : MonoBehaviour
             case "settings": SettingsScreen.Show(); break;
             case "passage": GoToPassage(rest); break;
             case "secret": GoToSecret(rest); break;
+            case "idol": GoToIdol(); break;
             case "enemy": GoToEnemy(rest); break;
             case "console": game.ConsoleOpen = true; break;
             case "shot": ScreenCapture.CaptureScreenshot(rest.Length > 0 ? rest : "pyramid-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png"); Print("Screenshot saved."); break;
@@ -396,6 +397,23 @@ public class DevConsole : MonoBehaviour
         game.Player.TeleportTo(wall.transform.position - into * 2.5f + Vector3.up * 0.2f);
         game.Player.transform.rotation = Quaternion.LookRotation(new Vector3(into.x, 0, into.z));
         Print("Facing hidden wall " + (System.Array.IndexOf(walls, wall) + 1) + " of " + walls.Length + ".");
+    }
+
+    // Opens this level's idol shrine (on Level 2 also the hidden armoury) and stands in its doorway.
+    void GoToIdol()
+    {
+        foreach (HiddenWall wall in FindObjectsByType<HiddenWall>())
+        {
+            if (!wall.idol) continue;
+            Vector3 into = wall.transform.forward;
+            Vector3 at = wall.transform.position;
+            wall.Open();
+            game.Player.TeleportTo(at - into * 1.5f + Vector3.up * 0.2f);
+            game.Player.transform.rotation = Quaternion.LookRotation(new Vector3(into.x, 0, into.z));
+            Print("Opened the idol shrine.");
+            return;
+        }
+        Print("No closed idol shrine on this level (" + FindObjectsByType<HiddenWall>().Length + " hidden walls).");
     }
 
     void Look(string degrees)

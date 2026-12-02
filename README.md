@@ -37,6 +37,8 @@ A short, skippable intro film opens each new expedition. The explorer is Oklahom
 
 Hidden chambers: each level hides two coin chambers (five gold coins struck with hieroglyphs) and, on Levels 1 to 5, a golden idol shrine, behind false walls (in rooms and now in passages too). The false wall is the same stone as the rest; its hairline cracks only show when you are within a few steps. Push a suspicious wall (E) or strike it to open it. Coins restore health; an idol restores more and reveals the next level's whole map once. Hidden chambers never show on the map. Finding all 60 coins and 5 idols earns a 2000-point bonus at the end.
 
+Hidden armoury (2.6): on Level 2 the golden idol's hidden shrine also holds a double-barrelled shotgun on a weapon rack. It does twice the pistol's damage (more against scarab swarms and bats), its blast spreads a little, and like the pistol it never runs out of ammunition. Once taken it stays with you for the rest of the expedition and is kept in your saved game.
+
 Dungeons and flooded grottos: Levels 2, 4 and 6 each have an open archway with stairs down to a torch-lit dungeon guarded by skeletons. On its far wall stands a set of magic armour: the first set absorbs the next three enemy blows, the second two, the third one. Levels 1, 3 and 5 each have a flooded grotto: dive into the pool, swim through the underwater tunnel (watch the breath bar) and take the Crystal of Thoth, which reveals the answer to the level's gate question and writes it in your journal. Both are optional.
 
 Fair fights: an enemy hurts you only when its blow lands in front of it and within reach, not just by standing close. Each blow hits one enemy (a heavy blow at most two), so scarabs in a swarm must each be killed.
