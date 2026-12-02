@@ -187,6 +187,8 @@ public class DevConsole : MonoBehaviour
             case "pos": Print("Position " + game.Player.transform.position.ToString("F1") + ", room " + game.State.room + "."); break;
             case "look": Look(rest); break;
             case "prop": GoToProp(rest); break;
+            case "menu": game.MenuOpen = !game.MenuOpen; Close(); break;
+            case "title": game.TitleOpen = true; Close(); break;
             case "inventory": game.InventoryOpen = !game.InventoryOpen; break;
             case "smash":
             {

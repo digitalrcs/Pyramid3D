@@ -59,7 +59,7 @@ public class SettingsScreen : MonoBehaviour
         heading.normal.textColor = new Color(0.88f, 0.69f, 0.29f);
         small = new GUIStyle(label) { fontSize = Mathf.RoundToInt(16 * scale), wordWrap = true };
         small.normal.textColor = new Color(0.8f, 0.76f, 0.66f);
-        button = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(20 * scale) };
+        button = UiStyle.Button(scale, 20);
     }
 
     void OnGUI()
@@ -80,8 +80,8 @@ public class SettingsScreen : MonoBehaviour
         for (int i = 0; i < Pages.Length; i++)
         {
             GUIStyle style = new GUIStyle(button);
-            if (i == page) style.normal.textColor = new Color(0.95f, 0.78f, 0.38f);
-            if (GUI.Button(new Rect(area.x + i * tab + 4, area.y + 70 * scale, tab - 8, 44 * scale), (i == page ? "> " : "") + Pages[i], style)) { page = i; waitingFor = null; }
+            if (i == page) { style.normal.background = style.hover.background; style.normal.textColor = style.hover.textColor; }   // The open page looks pressed.
+            if (UiStyle.Button(new Rect(area.x + i * tab + 4, area.y + 70 * scale, tab - 8, 44 * scale), Pages[i], style)) { page = i; waitingFor = null; }
         }
 
         Rect body = new Rect(area.x, area.y + 130 * scale, area.width, area.height - 210 * scale);
@@ -99,7 +99,7 @@ public class SettingsScreen : MonoBehaviour
         GUILayout.EndArea();
 
         GUI.Label(new Rect(area.x, area.yMax - 76 * scale, area.width, 26 * scale), notice, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
-        if (GUI.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.yMax - 46 * scale, 300 * scale, 46 * scale), "Done", button)) Close();
+        if (UiStyle.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.yMax - 46 * scale, 300 * scale, 46 * scale), "Done", button)) Close();
     }
 
     // ----- Row helpers -----
@@ -110,9 +110,9 @@ public class SettingsScreen : MonoBehaviour
     {
         GUILayout.BeginHorizontal(GUILayout.Height(RowHeight));
         GUILayout.Label(name, label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
-        if (GUILayout.Button("<", button, GUILayout.Width(50 * scale), GUILayout.Height(RowHeight * 0.85f))) current = (current - 1 + options.Length) % options.Length;
+        if (UiStyle.LayoutButton("<", button, GUILayout.Width(50 * scale), GUILayout.Height(RowHeight * 0.85f))) current = (current - 1 + options.Length) % options.Length;
         GUILayout.Label(options[Mathf.Clamp(current, 0, options.Length - 1)], value, GUILayout.Width(300 * scale), GUILayout.Height(RowHeight));
-        if (GUILayout.Button(">", button, GUILayout.Width(50 * scale), GUILayout.Height(RowHeight * 0.85f))) current = (current + 1) % options.Length;
+        if (UiStyle.LayoutButton(">", button, GUILayout.Width(50 * scale), GUILayout.Height(RowHeight * 0.85f))) current = (current + 1) % options.Length;
         if (help != null) GUILayout.Label(help, small, GUILayout.Height(RowHeight));
         GUILayout.EndHorizontal();
         return current;
@@ -187,7 +187,7 @@ public class SettingsScreen : MonoBehaviour
         s.windowMode = Choice("Window", s.windowMode, new[] { "Borderless full screen", "Exclusive full screen", "Window" });
         GUILayout.BeginHorizontal();
         GUILayout.Space(360 * scale);
-        if (GUILayout.Button("Apply resolution and window", button, GUILayout.Width(400 * scale), GUILayout.Height(RowHeight * 0.9f)))
+        if (UiStyle.LayoutButton("Apply resolution and window", button, GUILayout.Width(400 * scale), GUILayout.Height(RowHeight * 0.9f)))
         {
             Settings.ApplyDisplay();
             notice = "Display changed.";
@@ -222,13 +222,13 @@ public class SettingsScreen : MonoBehaviour
             GUILayout.BeginHorizontal(GUILayout.Height(RowHeight));
             GUILayout.Label(action, label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
             string shown = waitingFor == action ? "Press a key..." : Controls.Name(action);
-            if (GUILayout.Button(shown, button, GUILayout.Width(300 * scale), GUILayout.Height(RowHeight * 0.85f))) waitingFor = action;
+            if (UiStyle.LayoutButton(shown, button, GUILayout.Width(300 * scale), GUILayout.Height(RowHeight * 0.85f))) waitingFor = action;
             GUILayout.EndHorizontal();
         }
         GUILayout.Space(10 * scale);
         GUILayout.BeginHorizontal();
         GUILayout.Space(360 * scale);
-        if (GUILayout.Button("Reset to defaults", button, GUILayout.Width(300 * scale), GUILayout.Height(RowHeight * 0.85f))) { Controls.ResetAll(); Settings.Save(); }
+        if (UiStyle.LayoutButton("Reset to defaults", button, GUILayout.Width(300 * scale), GUILayout.Height(RowHeight * 0.85f))) { Controls.ResetAll(); Settings.Save(); }
         GUILayout.EndHorizontal();
     }
 

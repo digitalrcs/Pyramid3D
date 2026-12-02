@@ -30,9 +30,7 @@ public class Hud : MonoBehaviour
         title = new GUIStyle(text) { fontSize = Mathf.RoundToInt(30 * scale), fontStyle = FontStyle.Bold };
         title.normal.textColor = Gold;
         center = new GUIStyle(text) { alignment = TextAnchor.MiddleCenter };
-        button = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(22 * scale) };
-        button.normal.textColor = Gold;
-        button.hover.textColor = Color.white;
+        button = UiStyle.Button(scale);
         field = new GUIStyle(GUI.skin.textField) { fontSize = Mathf.RoundToInt(26 * scale), alignment = TextAnchor.MiddleCenter };
     }
 
@@ -502,7 +500,7 @@ public class Hud : MonoBehaviour
         if (!focusField) { GUI.FocusControl("answer"); focusField = true; }
 
         bool enter = Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
-        if (GUI.Button(new Rect(area.x + area.width / 2f - 100 * scale, area.y + 140 * scale, 200 * scale, 50 * scale), "Speak", button) || enter)
+        if (UiStyle.Button(new Rect(area.x + area.width / 2f - 100 * scale, area.y + 140 * scale, 200 * scale, 50 * scale), "Speak", button) || enter)
         {
             game.SubmitWord(answer);
             answer = "";
@@ -523,10 +521,10 @@ public class Hud : MonoBehaviour
         float x = area.x + 30 * scale;
         for (int i = 0; i < count; i++)
         {
-            if (GUI.Button(new Rect(x + i * 170 * scale, area.y + 100 * scale, 160 * scale, 56 * scale), (i + 1) + "  " + game.ChoiceOptions[i], button))
+            if (UiStyle.Button(new Rect(x + i * 170 * scale, area.y + 100 * scale, 160 * scale, 56 * scale), (i + 1) + "  " + game.ChoiceOptions[i], button))
                 game.Choose(i);
         }
-        if (GUI.Button(new Rect(area.x + area.width / 2f - 80 * scale, area.y + 175 * scale, 160 * scale, 44 * scale), "Step back", button))
+        if (UiStyle.Button(new Rect(area.x + area.width / 2f - 80 * scale, area.y + 175 * scale, 160 * scale, 44 * scale), "Step back", button))
             game.CloseChoice();
     }
 
@@ -541,8 +539,8 @@ public class Hud : MonoBehaviour
             + "\nHidden gold: " + state.coins + " of " + Secrets.TotalCoins + " coins, " + state.idols + " of " + Secrets.IdolLevels + " idols"
             + (state.coins >= Secrets.TotalCoins && state.idols >= Secrets.IdolLevels ? "   KEEPER OF HIDDEN GOLD +2000" : ""),
             new GUIStyle(text) { alignment = TextAnchor.UpperCenter });
-        if (GUI.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 300 * scale, 300 * scale, 54 * scale), "New expedition", button)) game.NewGame();
-        if (GUI.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 362 * scale, 300 * scale, 54 * scale), "Quit", button)) game.QuitGame();
+        if (UiStyle.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 300 * scale, 300 * scale, 54 * scale), "New expedition", button)) game.NewGame();
+        if (UiStyle.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 362 * scale, 300 * scale, 54 * scale), "Quit", button)) game.QuitGame();
     }
 
     Texture2D logo;
@@ -565,7 +563,7 @@ public class Hud : MonoBehaviour
         float by = y + 140 * scale;
         if (SaveGame.Exists)
         {
-            if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Continue the expedition", button)) { game.TitleOpen = false; game.ContinueGame(); }
+            if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Continue the expedition", button)) { game.TitleOpen = false; game.ContinueGame(); }
             by += 66 * scale;
         }
         if (choosingDifficulty)
@@ -576,7 +574,7 @@ public class Hud : MonoBehaviour
             for (int i = 0; i < 3; i++)
             {
                 Rect row = new Rect(Screen.width / 2f - wide / 2f, by, wide, 70 * scale);
-                if (GUI.Button(row, "", button))
+                if (UiStyle.Button(row, "", button))
                 {
                     choosingDifficulty = false;
                     game.TitleOpen = false;
@@ -587,16 +585,16 @@ public class Hud : MonoBehaviour
                 Outlined(new Rect(row.x + 20 * scale, row.y + 36 * scale, row.width - 40 * scale, 30 * scale), Difficulty.Descriptions[i], small);
                 by += 80 * scale;
             }
-            if (GUI.Button(new Rect(bx, by + 10 * scale, 320 * scale, 50 * scale), "Back", button)) choosingDifficulty = false;
+            if (UiStyle.Button(new Rect(bx, by + 10 * scale, 320 * scale, 50 * scale), "Back", button)) choosingDifficulty = false;
             return;
         }
-        if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), SaveGame.Exists ? "New expedition" : "Begin the expedition", button))
+        if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), SaveGame.Exists ? "New expedition" : "Begin the expedition", button))
             choosingDifficulty = true;
         by += 66 * scale;
         if (DrawUpdateButton(new Rect(bx, by, 320 * scale, 56 * scale))) by += 66 * scale;
-        if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Settings", button)) SettingsScreen.Show();
+        if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Settings", button)) SettingsScreen.Show();
         by += 66 * scale;
-        if (GUI.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Quit", button)) game.QuitGame();
+        if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Quit", button)) game.QuitGame();
         Outlined(new Rect(0, Screen.height - 50 * scale, Screen.width, 30 * scale),
             "Version " + Application.version + "  ·  © DigitalRCS  ·  digitalrcs.com", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
         if (!string.IsNullOrEmpty(Updater.Status))
@@ -608,28 +606,47 @@ public class Hud : MonoBehaviour
     {
         if (Updater.AvailableVersion == null) return false;
         string label = Updater.Busy ? "Updating..." : "Update to version " + Updater.AvailableVersion;
-        if (GUI.Button(area, label, button)) Updater.Begin(game);
+        if (UiStyle.Button(area, label, button)) Updater.Begin(game);
         return true;
     }
 
+    // The pause menu: everything inside one box, buttons stacked down the middle.
     void DrawMenu()
     {
-        Rect area = new Rect(Screen.width / 2f - 260 * scale, Screen.height / 2f - 270 * scale, 520 * scale, 560 * scale);
+        bool update = Updater.AvailableVersion != null;
+        float height = (update ? 760 : 700) * scale;
+        Rect area = new Rect(Screen.width / 2f - 270 * scale, Screen.height / 2f - height / 2f, 540 * scale, height);
         Frame(area);
-        Fill(area, new Color(0, 0, 0, 0.4f));
-        Outlined(new Rect(area.x, area.y + 20 * scale, area.width, 50 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(44 * scale) });
-        Outlined(new Rect(area.x + 30 * scale, area.y + 80 * scale, area.width - 60 * scale, 170 * scale),
-            Controls.Name("Forward") + " " + Controls.Name("Left") + " " + Controls.Name("Back") + " " + Controls.Name("Right") + ": walk (" + Controls.Name("Run") + " to run)   Mouse: look\n" + Controls.Name("Use") + ": take or use   Click: strike (hold: heavy)\nRight click: block   " + Controls.Name("Dodge / swim up") + ": dodge   " + Controls.Name("Potion") + ": potion\n" + Controls.Name("View") + ": first / third person   " + Controls.Name("Map") + ": map\n" + Controls.Name("Lamp") + ": lamp   " + Controls.Name("Journal") + ": journal   " + Controls.Name("Hint") + ": hint", new GUIStyle(small) { alignment = TextAnchor.UpperCenter });
-        float bx = area.x + area.width / 2f - 140 * scale;
-        if (GUI.Button(new Rect(bx, area.y + 270 * scale, 280 * scale, 50 * scale), "Resume", button)) game.MenuOpen = false;
-        if (GUI.Button(new Rect(bx, area.y + 330 * scale, 280 * scale, 50 * scale), "New expedition", button)) { game.MenuOpen = false; game.NewGame(); }
-        if (GUI.Button(new Rect(bx, area.y + 390 * scale, 280 * scale, 50 * scale), "Settings", button)) SettingsScreen.Show();
-        if (GUI.Button(new Rect(area.x + area.width + 20 * scale, area.y + 390 * scale, 200 * scale, 50 * scale), "Quit", button)) game.QuitGame();
-        Outlined(new Rect(area.x + 40 * scale, area.y + 455 * scale, 160 * scale, 30 * scale), "Music", text);
-        float volume = GUI.HorizontalSlider(new Rect(area.x + 160 * scale, area.y + 465 * scale, area.width - 200 * scale, 20 * scale), Music.Volume, 0f, 1f);
+        Fill(area, new Color(0.02f, 0.015f, 0.01f, 0.88f));
+        float y = area.y + 18 * scale;
+        Outlined(new Rect(area.x, y, area.width, 50 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(44 * scale) });
+        y += 62 * scale;
+        Outlined(new Rect(area.x + 30 * scale, y, area.width - 60 * scale, 150 * scale),
+            Controls.Name("Forward") + " " + Controls.Name("Left") + " " + Controls.Name("Back") + " " + Controls.Name("Right") + ": walk (" + Controls.Name("Run") + " to run)   Mouse: look\n" + Controls.Name("Use") + ": take or use   Click: strike (hold: heavy)\nRight click: block   " + Controls.Name("Dodge / swim up") + ": dodge   " + Controls.Name("Potion") + ": potion\n" + Controls.Name("View") + ": first / third person   " + Controls.Name("Map") + ": map\n" + Controls.Name("Lamp") + ": lamp   " + Controls.Name("Journal") + ": journal   " + Controls.Name("Inventory") + ": inventory   " + Controls.Name("Hint") + ": hint", new GUIStyle(small) { alignment = TextAnchor.UpperCenter });
+        y += 160 * scale;
+
+        float bw = 300 * scale, bh = 50 * scale, gap = 62 * scale;
+        float bx = area.x + (area.width - bw) / 2f;
+        if (UiStyle.Button(new Rect(bx, y, bw, bh), "Resume", button)) game.MenuOpen = false;
+        y += gap;
+        if (UiStyle.Button(new Rect(bx, y, bw, bh), "Settings", button)) SettingsScreen.Show();
+        y += gap;
+        if (UiStyle.Button(new Rect(bx, y, bw, bh), "New expedition", button)) { game.MenuOpen = false; game.NewGame(); }
+        y += gap;
+        if (update)
+        {
+            DrawUpdateButton(new Rect(bx, y, bw, bh));
+            y += gap;
+        }
+        if (UiStyle.Button(new Rect(bx, y, bw, bh), "Quit", button)) game.QuitGame();
+        y += gap + 10 * scale;
+
+        Outlined(new Rect(area.x + 40 * scale, y, 120 * scale, 30 * scale), "Music", text);
+        float volume = GUI.HorizontalSlider(new Rect(area.x + 160 * scale, y + 10 * scale, area.width - 200 * scale, 20 * scale), Music.Volume, 0f, 1f);
         if (!Mathf.Approximately(volume, Music.Volume)) { Music.SetVolume(volume); Settings.Current.music = volume; }
-        Outlined(new Rect(area.x, area.y + 500 * scale, area.width, 30 * scale), "Pyramid 3D " + Application.version + "  ·  DigitalRCS  ·  digitalrcs.com", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
-        if (DrawUpdateButton(new Rect(area.x + area.width + 20 * scale, area.y + 270 * scale, 300 * scale, 50 * scale)) && !string.IsNullOrEmpty(Updater.Status))
-            Outlined(new Rect(area.x + area.width + 20 * scale, area.y + 330 * scale, 300 * scale, 60 * scale), Updater.Status, small);
+        y += 40 * scale;
+        if (!string.IsNullOrEmpty(Updater.Status))
+            Outlined(new Rect(area.x + 20 * scale, y, area.width - 40 * scale, 30 * scale), Updater.Status, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.yMax - 40 * scale, area.width, 30 * scale), "Pyramid 3D " + Application.version + "  ·  DigitalRCS  ·  digitalrcs.com", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
     }
 }
