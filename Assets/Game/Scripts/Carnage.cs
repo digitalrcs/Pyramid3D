@@ -74,11 +74,11 @@ public static class Carnage
             // Blood: a spray that splashes floor and walls, and a wound mark on the body.
             Blood.Spray(at, away, fluid, (Level == 2 ? 26 : 14) + Mathf.Min(20, Mathf.RoundToInt(damage / 6f)), 1f);
             Blood.Wound(enemy, from, fluid);
-            Burst(at, away, count / 3, look, 1f);      // A few bits of linen, chitin or scale as well.
+            Burst(at, away, count / 3, look, 1f, enemy.kind);      // A few bits of linen, chitin or scale as well.
         }
         else
         {
-            Burst(at, away, count, look, 1f);
+            Burst(at, away, count, look, 1f, enemy.kind);
             if (enemy.kind != EnemyKind.Wraith) Mark(enemy.transform.position + away * Random.Range(0.3f, 1.2f), look, Level == 2 ? 0.7f : 0.45f);
         }
     }
@@ -89,7 +89,14 @@ public static class Carnage
         if (Level == 0 || enemy == null) return;
         Look look = LookFor(enemy.kind);
         Vector3 at = enemy.transform.position + Vector3.up * (enemy.Flying ? 1.7f : enemy.Height * 0.5f);
-        Burst(at, Vector3.up, Level == 2 ? 24 : 12, look, 1.5f);
+        Burst(at, Vector3.up, Level == 2 ? 24 : 12, look, 1.5f, enemy.kind);
+        // Version 2.5: on Normal, a few larger pieces of the creature as well (bones from a
+        // skeleton, shell from a scarab, wrappings from a Mummy). High breaks it apart below.
+        if (Level == 1 && enemy.kind != EnemyKind.Boss)
+        {
+            Bounds body = new Bounds(at, new Vector3(0.6f, enemy.Height * 0.6f, 0.6f));
+            Debris.Scatter(PiecesOf(enemy.kind)[0].Item1, body, at + Vector3.down, 6, Mathf.Clamp(enemy.Height, 0.4f, 2f), new List<Material> { Paint(LookFor(enemy.kind).chunk, false) }, 1f, 8f);
+        }
         Color fluid = FluidFor(enemy.kind);
         if (fluid.a > 0f)
         {
@@ -100,15 +107,24 @@ public static class Carnage
         if (Level == 2 && enemy.kind != EnemyKind.Boss) BreakApart(enemy);
     }
 
-    static void Burst(Vector3 at, Vector3 away, int count, Look look, float force)
+    static void Burst(Vector3 at, Vector3 away, int count, Look look, float force, EnemyKind kind)
     {
+        (Stuff, float)[] stuffs = PiecesOf(kind);
         for (int i = 0; i < count; i++)
         {
             bool splash = i % 3 != 0;
             Color colour = splash ? look.splash : look.chunk;
             float size = look.size * Random.Range(0.5f, 1.4f) * (splash ? 0.6f : 1f);
-            GameObject bit = Shapes.Part(splash ? PrimitiveType.Sphere : PrimitiveType.Cube, "Bit", null,
-                at + Random.insideUnitSphere * 0.2f, new Vector3(size, size * (splash ? 1f : 0.35f), size * (splash ? 1f : 2.2f)), Paint(colour, look.glow), true);
+            GameObject bit;
+            if (splash)
+                bit = Shapes.Part(PrimitiveType.Sphere, "Bit", null, at + Random.insideUnitSphere * 0.2f, Vector3.one * size, Paint(colour, look.glow), true);
+            else
+            {
+                // A small piece of what the creature is made of (bone, shell, linen...).
+                bit = Debris.Piece(stuffs[(i / 3) % stuffs.Length].Item1, Mathf.Max(0.3f, look.size * 5f), Paint(colour, look.glow));
+                bit.transform.position = at + Random.insideUnitSphere * 0.2f;
+                bit.transform.rotation = Random.rotation;
+            }
             bit.layer = 2;
             Rigidbody body = bit.AddComponent<Rigidbody>();
             body.mass = 0.05f;
@@ -128,7 +144,21 @@ public static class Carnage
         Object.Destroy(stain, Level == 2 ? 180f : 45f);
     }
 
-    // Shatters the body into chunks of its own materials, which tumble away.
+    // What each creature breaks into, and in what share.
+    static (Stuff, float)[] PiecesOf(EnemyKind kind)
+    {
+        switch (kind)
+        {
+            case EnemyKind.Skeleton: return new[] { (Stuff.Bone, 1f) };
+            case EnemyKind.Scarab: case EnemyKind.Scorpion: return new[] { (Stuff.Chitin, 0.8f), (Stuff.Bone, 0.2f) };
+            case EnemyKind.Guardian: return new[] { (Stuff.Stone, 0.6f), (Stuff.Metal, 0.4f) };
+            case EnemyKind.Cobra: case EnemyKind.Bat: return new[] { (Stuff.Chitin, 0.5f), (Stuff.Bone, 0.5f) };
+            case EnemyKind.Priest: return new[] { (Stuff.Linen, 0.6f), (Stuff.Bone, 0.4f) };
+            default: return new[] { (Stuff.Linen, 0.6f), (Stuff.Bone, 0.4f) };   // Mummies and wraiths: wrappings and bones.
+        }
+    }
+
+    // Shatters the body into pieces of its own materials, which tumble away.
     static void BreakApart(Mummy enemy)
     {
         Bounds bounds = new Bounds(enemy.transform.position + Vector3.up * enemy.Height * 0.5f, Vector3.one * 0.3f);
@@ -142,17 +172,10 @@ public static class Carnage
         if (looks.Count == 0) return;
         float size = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
         int count = Mathf.Clamp(Mathf.RoundToInt(size * 12), 10, 26);
-        for (int i = 0; i < count; i++)
-        {
-            Vector3 spot = new Vector3(Random.Range(bounds.min.x, bounds.max.x), Random.Range(bounds.min.y, bounds.max.y), Random.Range(bounds.min.z, bounds.max.z));
-            float piece = size * Random.Range(0.04f, 0.09f);
-            GameObject chunk = Shapes.Part(PrimitiveType.Cube, "Remains", null, spot, new Vector3(piece, piece * Random.Range(0.6f, 1.6f), piece), looks[i % looks.Count], true);
-            chunk.layer = 2;
-            Rigidbody body = chunk.AddComponent<Rigidbody>();
-            body.mass = 0.5f;
-            body.linearVelocity = (spot - bounds.center).normalized * Random.Range(2f, 4.5f) + Vector3.up * Random.Range(1.5f, 3f);
-            body.angularVelocity = Random.insideUnitSphere * 8f;
-            Object.Destroy(chunk, 10f);
-        }
+        // Version 2.5: the body breaks into pieces of what the creature is made of.
+        Vector3 from = bounds.center + Vector3.down * 0.2f;
+        foreach ((Stuff stuff, float share) in PiecesOf(enemy.kind))
+            Debris.Scatter(stuff, bounds, from, Mathf.Max(2, Mathf.RoundToInt(count * share)), size,
+                stuff == Stuff.Bone && enemy.kind != EnemyKind.Skeleton ? new List<Material> { Art.Ivory() } : looks, 1.2f, 10f);
     }
 }

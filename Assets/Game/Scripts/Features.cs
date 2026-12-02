@@ -169,20 +169,11 @@ public class Breakable : MonoBehaviour
         float size = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
         Sound.PlayAt("jar_break", bounds.center, Mathf.Clamp(0.6f + size * 0.2f, 0.6f, 1f), 0.1f);
         if (size > 1.5f) Sound.PlayAt("door_grind", bounds.center, 0.5f, 0.2f);
+        // Version 2.5: it falls apart into pieces of what it was (see Debris.cs):
+        // clay shards for jars, splinters for chests, chunks for statues and so on.
+        Stuff stuff = Debris.StuffOf(gameObject.name);
         int count = Mathf.Clamp(Mathf.RoundToInt(6 + size * 6), 6, 22);
-        float piece = Mathf.Clamp(size * 0.12f, 0.05f, 0.35f);
-        for (int i = 0; i < count; i++)
-        {
-            Vector3 spot = new Vector3(Random.Range(bounds.min.x, bounds.max.x), Random.Range(bounds.min.y, bounds.max.y), Random.Range(bounds.min.z, bounds.max.z));
-            GameObject shard = Shapes.Part(PrimitiveType.Cube, "Shard", null, spot,
-                new Vector3(Random.Range(0.5f, 1.2f), Random.Range(0.3f, 0.8f), Random.Range(0.5f, 1.2f)) * piece, looks[i % looks.Count], true);
-            Rigidbody body = shard.AddComponent<Rigidbody>();
-            body.mass = 0.3f;
-            Vector3 away = (shard.transform.position - from).normalized;
-            body.linearVelocity = (away + Vector3.up) * Random.Range(1.5f, 3.5f);
-            body.angularVelocity = Random.insideUnitSphere * 10f;
-            Destroy(shard, 7f);
-        }
+        Debris.Scatter(stuff, bounds, from, count, Mathf.Clamp(size, 0.4f, 2.5f) * (stuff == Stuff.Clay ? 0.8f : 1f), looks);
         GameController.Instance?.Shake(Mathf.Clamp(size * 0.05f, 0.02f, 0.2f));
         if (fromPartner) { }                                             // Whatever it held went to the other explorer.
         else if (jar) Collectibles.SpillFrom(at);

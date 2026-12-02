@@ -41,7 +41,7 @@ public class Mummy : MonoBehaviour
         {
             case EnemyKind.Guardian: return new Stats { health = 220, damage = 22, speed = 1.6f, wake = 11, range = 2.2f, windUp = 0.75f, rest = 1.6f, height = 2.1f, radius = 0.45f, scale = 1f, model = "enemy_guardian" };
             case EnemyKind.Skeleton: return new Stats { health = 70, damage = 14, speed = 2.7f, wake = 11, range = 1.9f, windUp = 0.45f, rest = 1.1f, height = 1.8f, radius = 0.35f, scale = 1f, model = "enemy_skeleton" };
-            case EnemyKind.Scarab: return new Stats { health = 22, damage = 5, speed = 4.6f, wake = 9, range = 1.0f, windUp = 0.4f, rest = 0.8f, height = 0.4f, radius = 0.22f, scale = 1.2f, model = "enemy_scarab" };
+            case EnemyKind.Scarab: return new Stats { health = 22, damage = 2, speed = 4.6f, wake = 9, range = 1.0f, windUp = 0.4f, rest = 0.8f, height = 0.4f, radius = 0.22f, scale = 1.2f, model = "enemy_scarab" };
             case EnemyKind.Cobra: return new Stats { health = 60, damage = 10, speed = 3.0f, wake = 10, range = 2.1f, windUp = 0.5f, rest = 1.2f, height = 1.0f, radius = 0.4f, scale = 1f, model = "enemy_cobra" };
             case EnemyKind.Bat: return new Stats { health = 30, damage = 7, speed = 4.6f, wake = 12, range = 1.5f, windUp = 0.4f, rest = 1.0f, height = 0.6f, radius = 0.35f, scale = 1f, model = "enemy_bat" };
             case EnemyKind.Scorpion: return new Stats { health = 180, damage = 18, speed = 2.3f, wake = 10, range = 2.4f, windUp = 0.7f, rest = 1.5f, height = 0.9f, radius = 0.6f, scale = 1.3f, model = "enemy_scorpion" };

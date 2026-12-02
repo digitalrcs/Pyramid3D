@@ -63,7 +63,9 @@ Finishing a level: when the gate opens, a stair behind it climbs to a carved por
 
 More rooms and challenges (2.4): every level now has 16 rooms. Six of them guard their doors in new ways: a store room crowded with jars to smash for coins; a hall of three bronze levers that must be pulled in the order its scratched verse gives (this opens a treasury holding one of the level's puzzle tools); a guard post whose tomb guardian carries the bronze key to the vault next door; and a sealed chamber opened from the gallery, by a stone weight on a pressure plate (odd levels) or by turning a sun mirror the way the chamber door's words say (even levels). Puzzle tools are hidden farther from the doors they open, and in co-op enemy drops (the key included) appear for both explorers. The room texts are in `ArtSource/extra_rooms.json`, and `ArtSource/apply_layouts.py` places the rooms.
 
-Breakable things: clay jars, statues, chests, urns, braziers and coffins all shatter when struck or shot (big pieces take a few blows).
+Breakable things: clay jars, statues, chests, urns, braziers and coffins all shatter when struck or shot (big pieces take a few blows). They fall apart into pieces of what they were, made in code by `Debris.cs`: curved clay shards from jars, splinters from chests, rough chunks from statues and bent plates from braziers. Creatures do too: skeletons into bones, scarabs and scorpions into shell, Mummies into wrappings and bones.
+
+Healing over time: health creeps back on its own when you have not been hurt for 5 seconds, a little faster the longer you stay unhurt (up to 2 points a second after half a minute). Scarabs bite for much less than before.
 
 Clay jars: break them (strike or shoot) and about two in three hold something (four in ten hold coins): copper or silver deben (the weights Egyptians priced goods in), a scarab, Eye of Horus or Isis knot amulet, an ushabti figurine, a gold signet ring, a broad collar, healing herbs or arrows. Spilled items are gathered by walking over them. The inventory (I or Tab) lists the satchel, weapons, supplies, hidden gold and every treasure with what it is.
 

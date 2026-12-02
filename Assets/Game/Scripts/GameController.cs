@@ -925,16 +925,20 @@ public class GameController : MonoBehaviour
         }
     }
 
-    // Health creeps back on its own after a quiet spell: half a point a second,
-    // starting 8 seconds after the last blow (a potion gives 60 at once).
+    // Health creeps back on its own while you explore (version 2.5: sooner and faster).
+    // It starts 5 seconds after the last blow at half a point a second and grows the
+    // longer you stay unhurt, to 2 points a second after half a minute. Potions,
+    // ankhs, herbs and shrines still heal at once. Difficulty scales the rate.
     float lastHurt;
-    const float NaturalHealing = 0.5f;
+    const float NaturalHealing = 0.5f, NaturalHealingMax = 2f;
 
     void RecoverSlowly()
     {
         if (Paused || DeathTimer > 0f || State == null || State.health >= State.maxHealth) return;
-        if (Time.time - lastHurt < 8f) return;
-        State.health = Mathf.Min(State.maxHealth, State.health + NaturalHealing * Difficulty.Healing * Time.deltaTime);
+        float quiet = Time.time - lastHurt;
+        if (quiet < 5f) return;
+        float rate = Mathf.Lerp(NaturalHealing, NaturalHealingMax, Mathf.Clamp01((quiet - 5f) / 25f));
+        State.health = Mathf.Min(State.maxHealth, State.health + rate * Difficulty.Healing * Time.deltaTime);
     }
 
     // ----- Weapons, supplies and combat feedback -----
