@@ -243,6 +243,8 @@ public class SettingsScreen : MonoBehaviour
         if (fov != s.fieldOfView) { s.fieldOfView = fov; Settings.Apply(); }
         s.cameraShake = Toggle("Camera shake", s.cameraShake);
         s.damageNumbers = Toggle("Damage numbers over enemies", s.damageNumbers);
+        s.crosshairSize = Choice("Aiming dot size", s.crosshairSize, new[] { "Small", "Medium", "Large" });
+        s.crosshairColour = Choice("Aiming dot colour", s.crosshairColour, Hud.CrosshairColourNames, "Always drawn with a dark outline so it shows on any wall");
         s.gore = Choice("Carnage when fighting", s.gore, Carnage.Levels, "Bits, splashes and marks; High breaks the dead apart");
     }
 }

@@ -60,7 +60,8 @@ public class Projectile : MonoBehaviour
         velocity += Vector3.down * gravity * Time.deltaTime;
         Vector3 step = velocity * Time.deltaTime;
 
-        if (Physics.Raycast(transform.position, step.normalized, out RaycastHit hit, step.magnitude + 0.05f, ~0, QueryTriggerInteraction.Ignore))
+        if (Physics.Raycast(transform.position, step.normalized, out RaycastHit hit, step.magnitude + 0.05f, ~0, QueryTriggerInteraction.Ignore)
+            && !PlayerController.IsPickup(hit.collider))   // Pickups on the floor never stop a shot.
         {
             Impact(hit);
             return;

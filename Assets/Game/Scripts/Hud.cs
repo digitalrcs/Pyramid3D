@@ -305,19 +305,45 @@ public class Hud : MonoBehaviour
         }
     }
 
+    public static readonly string[] CrosshairColourNames = { "White", "Gold", "Green", "Cyan", "Magenta" };
+    static readonly Color[] CrosshairColours = { Color.white, new Color(1f, 0.8f, 0.3f), new Color(0.3f, 1f, 0.4f), new Color(0.3f, 0.95f, 1f), new Color(1f, 0.35f, 0.95f) };
+
+    // Version 2.4.1: a larger aiming dot, in a bright colour with a black outline, so it
+    // shows against any wall, dark or lit. Size and colour are in Settings > Gameplay.
+    void DrawAimDot(float cx, float cy)
+    {
+        SettingsData s = Settings.Current;
+        float dot = Mathf.Round(new[] { 6f, 9f, 13f }[Mathf.Clamp(s.crosshairSize, 0, 2)] * Mathf.Max(1f, scale));
+        float edge = Mathf.Max(2f, Mathf.Round(dot / 3f));
+        Color colour = CrosshairColours[Mathf.Clamp(s.crosshairColour, 0, CrosshairColours.Length - 1)];
+        Fill(new Rect(cx - dot / 2f - edge, cy - dot / 2f - edge, dot + edge * 2f, dot + edge * 2f), new Color(0f, 0f, 0f, 0.85f));
+        Fill(new Rect(cx - dot / 2f, cy - dot / 2f, dot, dot), colour);
+        // Four short ticks around the dot, also outlined, help find it at a glance.
+        float gap = dot * 1.4f, tick = dot * 1.1f, width = Mathf.Max(2f, Mathf.Round(dot / 3f));
+        foreach (Vector2 d in new[] { Vector2.up, Vector2.down, Vector2.left, Vector2.right })
+        {
+            Vector2 start = new Vector2(cx, cy) + d * gap;
+            Rect r = d.x != 0 ? new Rect(d.x > 0 ? start.x : start.x - tick, start.y - width / 2f, tick, width)
+                              : new Rect(start.x - width / 2f, d.y > 0 ? start.y : start.y - tick, width, tick);
+            Fill(new Rect(r.x - 1, r.y - 1, r.width + 2, r.height + 2), new Color(0f, 0f, 0f, 0.85f));
+            Fill(r, colour);
+        }
+    }
+
     void DrawCrosshair()
     {
         if (game.Paused) return;
         float cx = Screen.width / 2f, cy = Screen.height / 2f;
-        Fill(new Rect(cx - 2, cy - 2, 4, 4), Gold);
+        DrawAimDot(cx, cy);
         Interactable target = game.Player != null ? game.Player.Target : null;
         if (target == null) return;
         string prompt = "[E]  " + game.PromptFor(target);
         Vector2 size = center.CalcSize(new GUIContent(prompt));
         Fill(new Rect(cx - size.x / 2f - 14 * scale, cy + 26 * scale, size.x + 28 * scale, 36 * scale), new Color(0, 0, 0, 0.8f));
         // A gold ring around the dot shows something is in reach.
-        Fill(new Rect(cx - 9, cy - 9, 18, 2), Gold); Fill(new Rect(cx - 9, cy + 7, 18, 2), Gold);
-        Fill(new Rect(cx - 9, cy - 9, 2, 18), Gold); Fill(new Rect(cx + 7, cy - 9, 2, 18), Gold);
+        float ring = Mathf.Round(new[] { 26f, 34f, 46f }[Mathf.Clamp(Settings.Current.crosshairSize, 0, 2)] * Mathf.Max(1f, scale)) + 12f;
+        Fill(new Rect(cx - ring / 2f, cy - ring / 2f, ring, 2), Gold); Fill(new Rect(cx - ring / 2f, cy + ring / 2f - 2, ring, 2), Gold);
+        Fill(new Rect(cx - ring / 2f, cy - ring / 2f, 2, ring), Gold); Fill(new Rect(cx + ring / 2f - 2, cy - ring / 2f, 2, ring), Gold);
         Outlined(new Rect(cx - 400 * scale, cy + 24 * scale, 800 * scale, 40 * scale), "<color=#E0B04A>" + prompt + "</color>", center);
     }
 

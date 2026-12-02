@@ -224,11 +224,34 @@ public class PlayerController : MonoBehaviour
 
     float ViewReach => ReachDistance + (ThirdPerson ? 3f : 0f);
 
+    // Version 2.4.1: things lying on the floor to pick up (coins, relics, potions, ankhs)
+    // never stop a shot. Bullets, arrows and flasks pass over them to what is behind.
+    public static bool IsPickup(Collider collider)
+    {
+        Interactable thing = collider.GetComponentInParent<Interactable>();
+        return thing != null && (thing.kind == InteractKind.Item || thing.kind == InteractKind.Ankh);
+    }
+
+    // Like Physics.Raycast, but passes through pickups and the explorer himself.
+    public static bool ShotCast(Vector3 from, Vector3 direction, float distance, out RaycastHit result)
+    {
+        result = default;
+        RaycastHit[] hits = Physics.RaycastAll(from, direction, distance, ~0, QueryTriggerInteraction.Ignore);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        foreach (RaycastHit hit in hits)
+        {
+            if (IsPickup(hit.collider) || hit.collider.GetComponentInParent<PlayerController>() != null) continue;
+            result = hit;
+            return true;
+        }
+        return false;
+    }
+
     // Where projectiles start, and the direction toward whatever the centre dot is on.
     void AimFrom(out Vector3 origin, out Vector3 direction)
     {
         origin = ThirdPerson ? transform.position + Vector3.up * 1.5f + transform.forward * 0.7f : view.transform.position + view.transform.forward * 0.5f;
-        Vector3 target = CastFromView(80f, out RaycastHit hit) ? hit.point : view.transform.position + view.transform.forward * 80f;
+        Vector3 target = ShotCast(view.transform.position, view.transform.forward, 80f, out RaycastHit hit) ? hit.point : view.transform.position + view.transform.forward * 80f;
         direction = (target - origin).normalized;
     }
 
@@ -648,7 +671,7 @@ public class PlayerController : MonoBehaviour
         flash.transform.position = from;
         Atmosphere.PointLight(flash, new Color(1f, 0.75f, 0.4f), 8f, 25f, false);
         Destroy(flash, 0.06f);
-        if (!Physics.Raycast(from, direction, out RaycastHit hit, 80f, ~0, QueryTriggerInteraction.Ignore)) return;
+        if (!ShotCast(from, direction, 80f, out RaycastHit hit)) return;
         Mummy enemy = hit.collider.GetComponentInParent<Mummy>();
         Breakable jar = hit.collider.GetComponentInParent<Breakable>();
         if (enemy != null && !enemy.IsDead) enemy.TakeHit(weapon.damage, transform.position, false, "pistol");

@@ -52,6 +52,8 @@ public class SettingsData
     public float fieldOfView = 70f;
     public bool cameraShake = true;
     public bool damageNumbers = true;
+    public int crosshairSize = 1;       // Aiming dot: 0 small, 1 medium, 2 large.
+    public int crosshairColour = 0;     // 0 white, 1 gold, 2 green, 3 cyan, 4 magenta (always with a dark outline).
     public int gore = 1;
     public int coopPort = Coop.DefaultPort;   // Co-op: the TCP port the host listens on.                 // Carnage when fighting: 0 off, 1 normal, 2 high.
     public List<string> actions = new List<string>();   // Key bindings, as pairs: action and key.
