@@ -7,10 +7,13 @@
 //   Bow: hold left click to draw, release to shoot.  Fire flask: click to throw.
 //   Right click (hold): block.  Blocking just before a blow lands is a parry,
 //   which stuns the attacker.  Space: dodge (a quick dash; blows miss you).
-//   1-6 or mouse wheel: change weapon.  R: drink a healing potion.
+//   1-9, 0, - and = (slots 10 to 12), mouse wheel, Q / Z: change weapon; hold G or the
+//   middle mouse button for the weapon wheel.  R: drink a healing potion.
 //   V: switch between first person and third person (see Oklahoma Smith).
-// Gamepad: left stick move, right stick look, A use, RT attack (hold for heavy),
-//   LT block, B dodge, Y lamp, LB/RB change weapon, X potion, Start menu.
+// Gamepad (Xbox, PlayStation or other; see PadInput.cs for the whole layout): left stick
+//   move, right stick look, A use, RT attack (hold for heavy), LT block, B dodge, Y lamp,
+//   LB/RB change weapon, D-pad up (hold) weapon wheel, X potion, Start menu.
+//   Aim assist and vibration are in the settings (Gameplay).
 //
 // Running, attacking, blocking and dodging use stamina, which recovers quickly
 // when you stop.
@@ -277,7 +280,11 @@ public class PlayerController : MonoBehaviour
         body.enabled = true;
     }
 
-    public void Shake(float amount) { if (Settings.Current.cameraShake) shake = Mathf.Max(shake, amount); }
+    public void Shake(float amount)
+    {
+        if (Settings.Current.cameraShake) shake = Mathf.Max(shake, amount);
+        PadInput.Rumble(amount * 0.7f, amount, 0.12f + amount * 0.3f);     // The controller feels it too.
+    }
 
     void Update()
     {
@@ -285,9 +292,10 @@ public class PlayerController : MonoBehaviour
         UpdateHands(game.State);
         UpdateShake();
         if (game.Paused) return;
+        if (Time.frameCount == game.MenuClosedFrame) return;    // B just closed a screen: not a dodge.
         GameState state = game.State;
 
-        if (LookEnabled) Look();
+        if (LookEnabled && !WheelOpen) Look();
         if (ViewPressed()) ToggleView();
         UpdateStamina(state);
         Dodge(state);
@@ -296,8 +304,11 @@ public class PlayerController : MonoBehaviour
         if (UsePressed() && Target != null) { game.Interact(Target); Act("use"); }
         else if (UsePressed()) PushWall();
         SwitchWeapons(state);
-        Block(state);
-        Attack(state);
+        if (!WheelOpen)
+        {
+            Block(state);
+            Attack(state);
+        }
         if (PotionPressed()) game.DrinkPotion();
         if (LampPressed()) game.ToggleLamp();
         RememberSafeSpot(game);
@@ -340,9 +351,54 @@ public class PlayerController : MonoBehaviour
         Vector2 turn = Vector2.zero;
         if (Pointer != null) turn += Pointer.delta.ReadValue() * Settings.Current.mouseSensitivity;
         if (Settings.Current.invertY) turn.y = -turn.y;
-        if (Pad != null) turn += Pad.rightStick.ReadValue() * StickSensitivity * Time.deltaTime;
+        if (Pad != null)
+        {
+            Vector2 stick = Pad.rightStick.ReadValue();
+            stick = stick.normalized * Mathf.Pow(stick.magnitude, 1.6f);      // Fine control near the middle.
+            if (Settings.Current.invertStickY) stick.y = -stick.y;
+            float speed = Settings.Current.stickSensitivity;
+            if (PadInput.Active && AimAssist(out Vector2 pull, out bool onTarget))
+            {
+                if (onTarget) speed *= Settings.Current.aimAssist == 2 ? 0.5f : 0.7f;   // Aim slows over an enemy.
+                if (stick.magnitude > 0.05f || MoveInput().magnitude > 0.1f) turn += pull;
+            }
+            turn += stick * speed * Time.deltaTime;
+        }
         transform.Rotate(0f, turn.x, 0f);
         pitch = Mathf.Clamp(pitch - turn.y, -80f, 80f);
+    }
+
+    // Aim assist for controllers (Settings: Off, Light, Strong): finds the living enemy
+    // nearest the middle of the view, within a few degrees and 30 m, and gives the turn
+    // needed to drift onto its chest this frame. onTarget is true when the aim is close.
+    bool AimAssist(out Vector2 pull, out bool onTarget)
+    {
+        pull = Vector2.zero;
+        onTarget = false;
+        int level = Settings.Current.aimAssist;
+        if (level == 0 || view == null) return false;
+        float cone = level == 2 ? 12f : 8f;
+        Transform eye = view.transform;
+        Mummy best = null;
+        float bestAngle = cone;
+        foreach (Mummy enemy in Mummy.All)
+        {
+            if (enemy == null || enemy.IsDead) continue;
+            Vector3 to = enemy.transform.position + Vector3.up * enemy.Height * 0.6f - eye.position;
+            if (to.magnitude > 30f) continue;
+            float angle = Vector3.Angle(eye.forward, to);
+            if (angle < bestAngle) { bestAngle = angle; best = enemy; }
+        }
+        if (best == null) return false;
+        Vector3 aim = best.transform.position + Vector3.up * best.Height * 0.6f - eye.position;
+        if (Physics.Linecast(eye.position, eye.position + aim * 0.9f, out RaycastHit hit) && hit.collider.GetComponentInParent<Mummy>() == null) return false;   // A wall in the way.
+        Vector3 flat = Vector3.ProjectOnPlane(aim, Vector3.up);
+        float yaw = Vector3.SignedAngle(Vector3.ProjectOnPlane(eye.forward, Vector3.up), flat, Vector3.up);
+        float wantPitch = -Mathf.Atan2(aim.y, flat.magnitude) * Mathf.Rad2Deg;
+        float strength = (level == 2 ? 6f : 3f) * Time.deltaTime;
+        pull = new Vector2(yaw * strength, (pitch - wantPitch) * strength);
+        onTarget = bestAngle < cone * 0.5f;
+        return true;
     }
 
     public bool Swimming { get; private set; }
@@ -529,21 +585,74 @@ public class PlayerController : MonoBehaviour
 
     // ----- Fighting -----
 
+    // The keys for weapon slots 1 to 12: the number row 1 to 9, then 0, minus and equals.
+    static readonly Key[] SlotKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0, Key.Minus, Key.Equals };
+    static readonly string[] SlotNames = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" };
+
+    // What is shown beside a weapon slot on the screen ("" past the twelfth: use the wheel).
+    public static string SlotLabel(int slot) => slot < SlotNames.Length ? SlotNames[slot] : "";
+
+    // The weapon wheel (version 2.9.1): while its key (G) or the middle mouse button is held,
+    // every weapon is shown in a ring; moving the mouse (or the right stick) points at one,
+    // and letting go takes it up. Looking around stops while the wheel is open.
+    public bool WheelOpen { get; private set; }
+    public int WheelChoice { get; private set; } = -1;
+    Vector2 wheelAim;
+
+    public static bool ForceWheel;     // Developer console "wheel": hold the wheel open.
+    static bool WheelHeld() => ForceWheel || Controls.Held("Weapon wheel (hold)") || (Pointer != null && Pointer.middleButton.isPressed)
+                               || (Pad != null && Pad.dpad.up.isPressed);
+
+    // Which slot of the ring the aim points at, or -1 near the middle. Slot 0 is at the top
+    // and the rest follow clockwise.
+    public static int WheelSlot(Vector2 aim, int count)
+    {
+        if (count == 0 || aim.magnitude < 40f) return -1;
+        float angle = Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg;      // 90 is straight up.
+        float step = 360f / count;
+        return ((Mathf.RoundToInt((90f - angle) / step) % count) + count) % count;
+    }
+
+    void UpdateWheel(GameState state)
+    {
+        bool held = WheelHeld();
+        if (held && !WheelOpen) { WheelOpen = true; wheelAim = Vector2.zero; WheelChoice = -1; }
+        if (!WheelOpen) return;
+        if (held)
+        {
+            if (Pointer != null) wheelAim += Pointer.delta.ReadValue();
+            if (Pad != null && Pad.rightStick.ReadValue().magnitude > 0.5f) wheelAim = Pad.rightStick.ReadValue() * 200f;
+            wheelAim = Vector2.ClampMagnitude(wheelAim, 200f);
+            WheelChoice = WheelSlot(wheelAim, state.weapons.Count);
+            return;
+        }
+        WheelOpen = false;            // Let go: take up the weapon pointed at.
+        if (WheelChoice >= 0) Wield(state, WheelChoice);
+    }
+
     void SwitchWeapons(GameState state)
     {
+        UpdateWheel(state);
+        if (WheelOpen) return;
         int chosen = -1;
         if (Keys != null)
-            for (int i = 0; i < 9; i++)
-                if (Keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) chosen = i;
+            for (int i = 0; i < SlotKeys.Length; i++)
+                if (Keys[SlotKeys[i]].wasPressedThisFrame) chosen = i;
         int step = 0;
         if (Pointer != null) { float wheel = Pointer.scroll.ReadValue().y; step = wheel > 0.1f ? -1 : wheel < -0.1f ? 1 : 0; }
         if (Pad != null) { if (Pad.rightShoulder.wasPressedThisFrame) step = 1; if (Pad.leftShoulder.wasPressedThisFrame) step = -1; }
+        if (Controls.Pressed("Next weapon")) step = 1;
+        if (Controls.Pressed("Previous weapon")) step = -1;
         if (chosen < 0 && step == 0) return;
 
         int current = state.weapons.IndexOf(state.weapon);
-        int next = chosen >= 0 ? chosen : (current + step + state.weapons.Count) % state.weapons.Count;
-        if (next < 0 || next >= state.weapons.Count || state.weapons[next] == state.weapon) return;
-        state.weapon = state.weapons[next];
+        Wield(state, chosen >= 0 ? chosen : (current + step + state.weapons.Count) % state.weapons.Count);
+    }
+
+    void Wield(GameState state, int slot)
+    {
+        if (slot < 0 || slot >= state.weapons.Count || state.weapons[slot] == state.weapon) return;
+        state.weapon = state.weapons[slot];
         BowDraw = 0f;
         holding = false;
         Sound.Play("weapon_pickup", 0.4f, 0.1f);

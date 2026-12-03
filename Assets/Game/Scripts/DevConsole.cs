@@ -183,6 +183,8 @@ public class DevConsole : MonoBehaviour
             case "kill": KillAll(); break;
             case "answer": case "word": Print("The gate answer for " + game.Level.name + " is " + game.Level.word.ToUpperInvariant() + "."); break;
             case "gods": case "order": GodOrder(); break;
+            case "pad": PadInput.Forced = !PadInput.Forced; Print(PadInput.Forced ? "Acting as if a controller is in use." : "Controller view off."); break;
+            case "wheel": PlayerController.ForceWheel = !PlayerController.ForceWheel; Close(); break;
             case "rooms": ListRooms(); break;
             case "tp": case "room": Teleport(rest); break;
             case "pos": Print("Position " + game.Player.transform.position.ToString("F1") + ", room " + game.State.room + "."); break;
@@ -272,6 +274,7 @@ public class DevConsole : MonoBehaviour
         Print("  give ITEM    for example: give bow, give magic armor, give healing potion");
         Print("  answer       show this level's gate answer");
         Print("  gods         show the order of the gods for the final chamber (shuffled each game)");
+        Print("  pad          show prompts and menus as with a controller    wheel    hold the weapon wheel open");
         Print("<b>Console</b>   clear, close (or ~ / Esc), shot FILE (screenshot), look N (turn to face N degrees, 0 = north).");
         Print("  Up and Down recall earlier commands. Start-up: Pyramid3D.exe -dev -run \"level 2; god; map\"");
     }

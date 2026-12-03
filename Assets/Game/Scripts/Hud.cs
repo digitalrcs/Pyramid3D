@@ -138,12 +138,16 @@ public class Hud : MonoBehaviour
         Outlined(new Rect(right.x + 12 * scale, right.y + 96 * scale, bar, 28 * scale), lamp, small);
 
         DrawWeapons(state);
+        DrawWeaponWheel(state);
         DrawBoss();
 
         // Bottom right: controls reminder.
         Outlined(new Rect(Screen.width - 1240 * scale, Screen.height - 34 * scale, 1220 * scale, 30 * scale),
-            "Click attack (hold: heavy) · Right click block · " + Controls.Name("Dodge / swim up") + " dodge · 1-7 weapons · " + Controls.Name("Potion") + " potion · " + Controls.Name("Use") + " use · "
-            + Controls.Name("View") + " view · " + Controls.Name("Map") + " map · " + Controls.Name("Lamp") + " lamp · " + Controls.Name("Journal") + " journal · Esc menu",
+            PadInput.Active
+            ? PadInput.Label("Attack") + " attack (hold: heavy) · " + PadInput.Label("Block") + " block · " + Controls.Name("Dodge / swim up") + " dodge · " + PadInput.Label("Previous weapon") + "/" + PadInput.Label("Next weapon") + " weapons · D-pad up (hold) wheel · " + Controls.Name("Potion") + " potion · " + Controls.Name("Use") + " use · "
+              + Controls.Name("Lamp") + " lamp · " + Controls.Name("Map") + " map · " + PadInput.Label("Menu") + " menu"
+            : "Click attack (hold: heavy) · Right click block · " + Controls.Name("Dodge / swim up") + " dodge · 1-0 weapons (" + Controls.Name("Weapon wheel (hold)") + " wheel) · " + Controls.Name("Potion") + " potion · " + Controls.Name("Use") + " use · "
+              + Controls.Name("View") + " view · " + Controls.Name("Map") + " map · " + Controls.Name("Lamp") + " lamp · " + Controls.Name("Journal") + " journal · Esc menu",
             new GUIStyle(small) { alignment = TextAnchor.MiddleRight });
     }
 
@@ -158,7 +162,7 @@ public class Hud : MonoBehaviour
             Rect slot = new Rect(x, y + i * 36 * scale, 210 * scale, 32 * scale);
             Fill(slot, current ? new Color(0.35f, 0.25f, 0.05f, 0.85f) : new Color(0, 0, 0, 0.6f));
             if (current) Fill(new Rect(slot.x, slot.y, 4, slot.height), Gold);
-            string label = (i + 1) + "  " + weapon.display;
+            string label = PlayerController.SlotLabel(i) + "  " + weapon.display;
             if (weapon.id == "bow") label += "  (" + state.arrows + ")";
             if (weapon.id == "flask") label += "  (" + state.flasks + ")";
             if (weapon.id == "dynamite") label += "  (" + state.dynamite + ")";
@@ -173,6 +177,36 @@ public class Hud : MonoBehaviour
             float cx = Screen.width / 2f, cy = Screen.height / 2f;
             Fill(new Rect(cx - 40 * scale, cy + 70 * scale, 80 * scale * game.Player.BowDraw, 6 * scale), Gold);
         }
+    }
+
+    // The weapon wheel (held G or middle mouse): every weapon in a ring around the aim,
+    // the one pointed at lit in gold, with its name in the middle.
+    void DrawWeaponWheel(GameState state)
+    {
+        PlayerController player = game.Player;
+        if (player == null || !player.WheelOpen || state.weapons.Count == 0) return;
+        Vector2 centre = new Vector2(Screen.width / 2f, Screen.height / 2f);
+        float radius = Mathf.Max(230f, state.weapons.Count * 30f) * scale;     // Wider for many weapons.
+        Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, 0.35f));
+        int count = state.weapons.Count;
+        for (int i = 0; i < count; i++)
+        {
+            float angle = (90f - i * 360f / count) * Mathf.Deg2Rad;
+            Vector2 at = centre + new Vector2(Mathf.Cos(angle) * radius * 1.3f, -Mathf.Sin(angle) * radius * 0.85f);   // An oval ring: the screen is wide.
+            Rect box = new Rect(at.x - 85 * scale, at.y - 30 * scale, 170 * scale, 60 * scale);
+            bool lit = i == player.WheelChoice;
+            bool held = state.weapons[i] == state.weapon;
+            Fill(box, lit ? new Color(0.86f, 0.6f, 0.2f, 0.95f) : new Color(0.05f, 0.035f, 0.02f, 0.85f));
+            if (held && !lit) Fill(new Rect(box.x, box.yMax - 4, box.width, 4), Gold);
+            WeaponInfo weapon = Weapons.Get(state.weapons[i]);
+            string slot = PlayerController.SlotLabel(i);
+            GUIStyle look = new GUIStyle(text) { alignment = TextAnchor.MiddleCenter };
+            if (lit) look.normal.textColor = UiStyle.Ink;
+            GUI.Label(box, (slot != "" ? "<size=" + Mathf.RoundToInt(14 * scale) + ">" + slot + "</size>  " : "") + weapon.display, look);
+        }
+        string middle = player.WheelChoice >= 0 ? Weapons.Get(state.weapons[player.WheelChoice]).display : PadInput.Active ? "Point the right stick" : "Move the mouse to point";
+        Outlined(new Rect(centre.x - 200 * scale, centre.y - 20 * scale, 400 * scale, 40 * scale), middle, new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(22 * scale), wordWrap = false });
+        Outlined(new Rect(centre.x - 200 * scale, centre.y + 20 * scale, 400 * scale, 30 * scale), "Let go to take it up", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
     }
 
     // A health bar across the top while the level's boss is fighting.
@@ -339,7 +373,7 @@ public class Hud : MonoBehaviour
         DrawAimDot(cx, cy);
         Interactable target = game.Player != null ? game.Player.Target : null;
         if (target == null) return;
-        string prompt = "[E]  " + game.PromptFor(target);
+        string prompt = "[" + Controls.Name("Use") + "]  " + game.PromptFor(target);
         Vector2 size = center.CalcSize(new GUIContent(prompt));
         Fill(new Rect(cx - size.x / 2f - 14 * scale, cy + 26 * scale, size.x + 28 * scale, 36 * scale), new Color(0, 0, 0, 0.8f));
         // A gold ring around the dot shows something is in reach.
@@ -517,7 +551,7 @@ public class Hud : MonoBehaviour
         GUILayout.EndScrollView();
         GUILayout.EndArea();
 
-        Outlined(new Rect(area.x, area.yMax - 40 * scale, area.width, 30 * scale), "Press " + Controls.Name("Inventory") + " or Esc to close.", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.yMax - 40 * scale, area.width, 30 * scale), "Press " + Controls.Name("Inventory") + " or " + (PadInput.Active ? PadInput.Label("Back to game") : "Esc") + " to close.", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
     }
 
     Vector2 inventoryScroll;
@@ -547,7 +581,7 @@ public class Hud : MonoBehaviour
             else GUI.Label(buy, "<color=#9A8F80>" + why + "</color>", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
         }
         Outlined(new Rect(area.x, area.yMax - 44 * scale, area.width, 30 * scale),
-                 "Coins: copper deben 1, silver deben 3, gold coin 10, a chest in each hidden chamber 60.   Number keys or click to buy.   " + Controls.Name("Use") + " or Esc to leave.",
+                 "Coins: copper deben 1, silver deben 3, gold coin 10, a chest in each hidden chamber 60.   " + (PadInput.Active ? "A to buy.   " + PadInput.Label("Back to game") + " to leave." : "Number keys or click to buy.   " + Controls.Name("Use") + " or Esc to leave."),
                  new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
     }
 
@@ -567,14 +601,44 @@ public class Hud : MonoBehaviour
         GUILayout.Space(10 * scale);
         GUILayout.Label("<color=#E0B04A>Relics on the altar</color>  " + (state.banked.Count == 0 ? "none" : string.Join(", ", state.banked)), text);
         GUILayout.FlexibleSpace();
-        GUILayout.Label("Press J or Esc to close.", small);
+        GUILayout.Label("Press " + Controls.Name("Journal") + " or " + (PadInput.Active ? PadInput.Label("Back to game") : "Esc") + " to close.", small);
         GUILayout.EndArea();
     }
 
+    // The controls in the pause menu while a controller is in use.
+    static string PadControls()
+    {
+        string L(string a) => PadInput.Label(a);
+        string n = ((char)10).ToString();     // A new line.
+        return "Left stick: walk (click to run)   Right stick: look" + n
+             + L("Use") + ": take or use   " + L("Attack") + ": strike (hold: heavy)   " + L("Block") + ": block" + n
+             + L("Dodge / swim up") + ": dodge   " + L("Potion") + ": potion   " + L("Lamp") + ": lamp   " + L("View") + ": view" + n
+             + L("Previous weapon") + " / " + L("Next weapon") + ": weapons   D-pad up (hold): weapon wheel   " + L("Map") + ": map" + n
+             + "D-pad left: journal   D-pad right: inventory   D-pad down: hint";
+    }
+
+    // The letters for typing an answer with a controller.
+    static readonly string[] Letters = { "ABCDEFGHI", "JKLMNOPQR", "STUVWXYZ" };
+
     void DrawWordPrompt()
     {
-        Rect area = new Rect(Screen.width / 2f - 320 * scale, Screen.height / 2f - 110 * scale, 640 * scale, 220 * scale);
+        bool pad = PadInput.Active;
+        float tall = pad ? 420 : 220;
+        Rect area = new Rect(Screen.width / 2f - 320 * scale, Screen.height / 2f - 110 * scale, 640 * scale, tall * scale);
         Frame(area);
+        if (pad)
+        {
+            // A letter board under the answer: pick letters with the D-pad and A.
+            float key = 56 * scale;
+            for (int row = 0; row < Letters.Length; row++)
+                for (int col = 0; col < Letters[row].Length; col++)
+                {
+                    Rect cell = new Rect(area.x + 64 * scale + col * key, area.y + 210 * scale + row * key, key - 6 * scale, key - 6 * scale);
+                    if (UiStyle.Button(cell, Letters[row][col].ToString(), button) && answer.Length < 30) answer += Letters[row][col];
+                }
+            if (UiStyle.Button(new Rect(area.x + 64 * scale + 8 * key, area.y + 210 * scale + 2 * key, key - 6 * scale, key - 6 * scale), "<", button) && answer.Length > 0)
+                answer = answer.Substring(0, answer.Length - 1);
+        }
         Outlined(new Rect(area.x, area.y + 14 * scale, area.width, 40 * scale), "Speak your answer", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
         GUI.SetNextControlName("answer");
         answer = GUI.TextField(new Rect(area.x + 60 * scale, area.y + 70 * scale, area.width - 120 * scale, 50 * scale), answer, 30, field);
@@ -736,7 +800,7 @@ public class Hud : MonoBehaviour
         float y = area.y + 34 * scale;
         Say(new Rect(area.x, y, area.width, 50 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(44 * scale) }, UiStyle.Ink);
         y += 60 * scale;
-        Say(new Rect(area.x + 50 * scale, y, area.width - 100 * scale, 150 * scale),
+        Say(new Rect(area.x + 50 * scale, y, area.width - 100 * scale, 150 * scale), PadInput.Active ? PadControls() :
             Controls.Name("Forward") + " " + Controls.Name("Left") + " " + Controls.Name("Back") + " " + Controls.Name("Right") + ": walk (" + Controls.Name("Run") + " to run)   Mouse: look\n" + Controls.Name("Use") + ": take or use   Click: strike (hold: heavy)\nRight click: block   " + Controls.Name("Dodge / swim up") + ": dodge   " + Controls.Name("Potion") + ": potion\n" + Controls.Name("View") + ": first / third person   " + Controls.Name("Map") + ": map\n" + Controls.Name("Lamp") + ": lamp   " + Controls.Name("Journal") + ": journal   " + Controls.Name("Inventory") + ": inventory   " + Controls.Name("Hint") + ": hint",
             new GUIStyle(small) { alignment = TextAnchor.UpperCenter }, UiStyle.InkSoft);
         y += 160 * scale;
@@ -760,7 +824,7 @@ public class Hud : MonoBehaviour
         y += gap + 10 * scale;
 
         Say(new Rect(area.x + 60 * scale, y, 120 * scale, 30 * scale), "Music", text, UiStyle.Ink);
-        float volume = GUI.HorizontalSlider(new Rect(area.x + 170 * scale, y + 10 * scale, area.width - 230 * scale, 20 * scale), Music.Volume, 0f, 1f);
+        float volume = UiStyle.Slider(new Rect(area.x + 170 * scale, y + 10 * scale, area.width - 230 * scale, 20 * scale), Music.Volume, 0f, 1f);
         if (!Mathf.Approximately(volume, Music.Volume)) { Music.SetVolume(volume); Settings.Current.music = volume; }
         y += 40 * scale;
         if (!string.IsNullOrEmpty(Updater.Status))

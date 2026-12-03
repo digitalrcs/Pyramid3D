@@ -25,6 +25,7 @@ public class GameController : MonoBehaviour
     public bool InventoryOpen;      // The inventory screen (I).        // The developer console (DevConsole.cs) is open.
     public bool ShopOpen;           // The trader's stall (version 2.8, see Shop.cs).
     int shopOpened;                 // The frame it opened on (so the same key press does not close it).
+    public int MenuClosedFrame = -1;  // The frame B closed a screen (so the explorer does not also dodge).
     public bool MapOpen;            // The map (M) is drawn over the game; play continues.
     public readonly List<Vector3> Trail = new List<Vector3>();   // Where the player has walked on this level.
 
@@ -176,6 +177,7 @@ public class GameController : MonoBehaviour
 
     void Update()
     {
+        PadInput.Tick(Paused);
         UpdateMenus();
         UpdateCursor();
         Time.timeScale = Time.unscaledTime < hitStopUntil ? 0.05f : Time.unscaledTime < slowUntil ? 0.3f : 1f;
@@ -212,7 +214,11 @@ public class GameController : MonoBehaviour
         Keyboard keys = Keyboard.current;
         Gamepad pad = Gamepad.current;
         bool escape = (keys != null && keys.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame);
-        if (TitleOpen || ConsoleOpen || SettingsScreen.Open) return;
+        if (TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open) return;
+        // B (Circle) closes whatever is open; in play it is the dodge button, so it is only
+        // taken here while a screen is open, and the explorer ignores it that frame.
+        bool overlay = InventoryOpen || ShopOpen || WordPromptOpen || ChoiceOpen || JournalOpen || MenuOpen;
+        if (overlay && PadInput.Back()) { escape = true; MenuClosedFrame = Time.frameCount; }
         if (escape)
         {
             if (InventoryOpen) InventoryOpen = false;
@@ -222,30 +228,36 @@ public class GameController : MonoBehaviour
             else if (JournalOpen) JournalOpen = false;
             else MenuOpen = !MenuOpen;
         }
-        if (ChoiceOpen && keys != null)
+        if (ChoiceOpen)
         {
+            if (keys == null) return;
             // Number keys pick a choice.
             for (int i = 0; i < ChoiceOptions.Length && i < 9; i++)
                 if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) Choose(i);
             return;
         }
-        if (ShopOpen && keys != null)
+        if (ShopOpen)
         {
+            if (keys == null) return;
             // Number keys buy; E or the inventory key closes the stall.
             for (int i = 0; i < Shop.Goods.Length && i < 9; i++)
                 if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) Shop.Buy(this, Shop.Goods[i].id);
             if ((Controls.Pressed("Use") || Controls.Pressed("Inventory")) && Time.frameCount > shopOpened) ShopOpen = false;
             return;
         }
-        if (WordPromptOpen || MenuOpen || keys == null) return;
-        if (Controls.Pressed("Journal")) { JournalOpen = !JournalOpen; InventoryOpen = false; }
-        if (Controls.Pressed("Inventory") || keys.tabKey.wasPressedThisFrame) { InventoryOpen = !InventoryOpen; JournalOpen = false; }
-        if (Controls.Pressed("Map"))
+        if (WordPromptOpen || MenuOpen) return;
+        bool padJournal = pad != null && pad.dpad.left.wasPressedThisFrame;
+        bool padInventory = pad != null && pad.dpad.right.wasPressedThisFrame;
+        bool padMap = pad != null && pad.selectButton.wasPressedThisFrame;
+        bool padHint = pad != null && pad.dpad.down.wasPressedThisFrame;
+        if (Controls.Pressed("Journal") || padJournal) { JournalOpen = !JournalOpen; InventoryOpen = false; }
+        if (Controls.Pressed("Inventory") || (keys != null && keys.tabKey.wasPressedThisFrame) || padInventory) { InventoryOpen = !InventoryOpen; JournalOpen = false; }
+        if (Controls.Pressed("Map") || padMap)
         {
             if (MapOpen && State.peekLevel == State.level) State.peekUsed = true;   // The idol's vision fades.
             MapOpen = !MapOpen;
         }
-        if (Controls.Pressed("Hint") && !JournalOpen) GiveHint();
+        if ((Controls.Pressed("Hint") || padHint) && !JournalOpen) GiveHint();
     }
 
     void UpdateCursor()

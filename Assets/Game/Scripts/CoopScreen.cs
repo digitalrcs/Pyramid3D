@@ -22,7 +22,7 @@ public class CoopScreen : MonoBehaviour
 
     void Update()
     {
-        if (Open && UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame) Open = false;
+        if (Open && ((UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame) || PadInput.Back())) Open = false;
     }
 
     void OnGUI()

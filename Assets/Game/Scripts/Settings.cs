@@ -49,6 +49,10 @@ public class SettingsData
     // Gameplay and controls.
     public float mouseSensitivity = 0.1f;
     public bool invertY;
+    public float stickSensitivity = 140f;   // Controller look: degrees a second at full stick.
+    public bool invertStickY;
+    public bool vibration = true;           // Controller vibration on hits, shots and blasts.
+    public int aimAssist = 1;               // Controller only: 0 off, 1 light, 2 strong.
     public float fieldOfView = 70f;
     public bool cameraShake = true;
     public bool damageNumbers = true;
@@ -209,8 +213,8 @@ public static class Settings
 // Keyboard bindings for the actions that can be changed in the settings.
 public static class Controls
 {
-    public static readonly string[] Actions = { "Forward", "Back", "Left", "Right", "Run", "Use", "Dodge / swim up", "Swim down", "Potion", "Lamp", "View", "Map", "Journal", "Hint", "Inventory" };
-    static readonly Key[] Defaults = { Key.W, Key.S, Key.A, Key.D, Key.LeftShift, Key.E, Key.Space, Key.C, Key.R, Key.L, Key.V, Key.M, Key.J, Key.H, Key.I };
+    public static readonly string[] Actions = { "Forward", "Back", "Left", "Right", "Run", "Use", "Dodge / swim up", "Swim down", "Potion", "Lamp", "View", "Map", "Journal", "Hint", "Inventory", "Next weapon", "Previous weapon", "Weapon wheel (hold)" };
+    static readonly Key[] Defaults = { Key.W, Key.S, Key.A, Key.D, Key.LeftShift, Key.E, Key.Space, Key.C, Key.R, Key.L, Key.V, Key.M, Key.J, Key.H, Key.I, Key.Q, Key.Z, Key.G };
     static readonly Dictionary<string, Key> bound = new Dictionary<string, Key>();
 
     public static Key KeyFor(string action) => bound.TryGetValue(action, out Key key) ? key : Defaults[Mathf.Max(0, Array.IndexOf(Actions, action))];
@@ -231,7 +235,9 @@ public static class Controls
         return keys != null && keys[KeyFor(action)].wasPressedThisFrame;
     }
 
-    public static string Name(string action) => KeyFor(action).ToString();
+    // What to press for an action, for prompts: the key, or the pad button while a
+    // controller is in use (PadInput.Active).
+    public static string Name(string action) => PadInput.Active ? PadInput.Label(action) : KeyFor(action).ToString();
 
     public static void Load(SettingsData data)
     {

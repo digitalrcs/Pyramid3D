@@ -27,7 +27,7 @@ public class SettingsScreen : MonoBehaviour
     {
         if (!Open) return;
         Keyboard keys = Keyboard.current;
-        if (keys == null) return;
+        if (keys == null) { if (PadInput.Back()) Close(); return; }
         if (waitingFor != null)
         {
             foreach (KeyControl key in keys.allKeys)
@@ -39,7 +39,7 @@ public class SettingsScreen : MonoBehaviour
                 }
             return;
         }
-        if (keys.escapeKey.wasPressedThisFrame) Close();
+        if (keys.escapeKey.wasPressedThisFrame || PadInput.Back()) Close();
     }
 
     void Close()
@@ -126,7 +126,7 @@ public class SettingsScreen : MonoBehaviour
         GUILayout.Label(name, label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
         GUILayout.BeginVertical();
         GUILayout.Space(RowHeight * 0.4f);
-        current = GUILayout.HorizontalSlider(current, min, max, GUILayout.Width(400 * scale));
+        current = UiStyle.LayoutSlider(current, min, max, GUILayout.Width(400 * scale));
         GUILayout.EndVertical();
         GUILayout.Label(shown, value, GUILayout.Width(120 * scale), GUILayout.Height(RowHeight));
         GUILayout.EndHorizontal();
@@ -218,12 +218,12 @@ public class SettingsScreen : MonoBehaviour
 
     void ControlsPage()
     {
-        GUILayout.Label("Click an action, then press the new key (Esc cancels). Mouse: click to strike, right click to block. A gamepad also works.", small);
+        GUILayout.Label("Click an action, then press the new key (Esc cancels). Mouse: click to strike, right click to block. Controller buttons are fixed: see the Gameplay page and the player guide.", small);
         foreach (string action in Controls.Actions)
         {
             GUILayout.BeginHorizontal(GUILayout.Height(RowHeight));
             GUILayout.Label(action, label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
-            string shown = waitingFor == action ? "Press a key..." : Controls.Name(action);
+            string shown = waitingFor == action ? "Press a key..." : Controls.KeyFor(action).ToString();
             if (UiStyle.LayoutButton(shown, button, GUILayout.Width(300 * scale), GUILayout.Height(RowHeight * 0.85f))) waitingFor = action;
             GUILayout.EndHorizontal();
         }
@@ -239,6 +239,11 @@ public class SettingsScreen : MonoBehaviour
         SettingsData s = Settings.Current;
         s.mouseSensitivity = Slider("Mouse sensitivity", s.mouseSensitivity, 0.02f, 0.4f, (s.mouseSensitivity * 10f).ToString("0.0"));
         s.invertY = Toggle("Invert mouse up and down", s.invertY);
+        s.stickSensitivity = Mathf.Round(Slider("Controller look speed", s.stickSensitivity, 60f, 300f, Mathf.RoundToInt(s.stickSensitivity) + "°/s") / 5f) * 5f;
+        s.invertStickY = Toggle("Invert controller up and down", s.invertStickY);
+        s.aimAssist = Choice("Aim assist (controller)", s.aimAssist, new[] { "Off", "Light", "Strong" }, "Slows and nudges your aim onto a nearby enemy");
+        bool vibration = Toggle("Controller vibration", s.vibration);
+        if (vibration != s.vibration) { s.vibration = vibration; if (vibration) PadInput.Rumble(0.4f, 0.6f, 0.25f); }
         float fov = Mathf.Round(Slider("Field of view", s.fieldOfView, 55f, 100f, Mathf.RoundToInt(s.fieldOfView) + "°"));
         if (fov != s.fieldOfView) { s.fieldOfView = fov; Settings.Apply(); }
         s.cameraShake = Toggle("Camera shake", s.cameraShake);
