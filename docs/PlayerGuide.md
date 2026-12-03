@@ -1,6 +1,6 @@
 # Pyramid 3D — Player Guide
 
-**Version 2.12.2** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Version 2.13.0** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide explains how to play without giving away puzzle answers. Solutions, hidden places and the developer console are in the separate **Secrets and Cheats** addendum.
 
@@ -12,10 +12,20 @@ You are **Oklahoma Smith**, a 1930s desert archaeologist, exploring a buried pyr
 
 1. **Find the level's three relics** and lay them on the **relic altar** in the first room.
 2. **Read the scribe's tablet** in the level's study (it is copied into your journal).
-3. **Defeat Anubis**, who guards every level's gate.
+3. **Defeat Anubis** in the great hall of the gate.
 4. **Speak the answer to the level's riddle** at the gate.
 
 When the gate opens, a stair behind it climbs to a glowing portal. Walk through it to rise to the next level. On the last level, the Chamber of the Gods, you must also place five gods in the order the five tablets describe and invoke them at the throne.
+
+### The hall of Anubis (version 2.13)
+
+Each level's gate stands at the head of a great columned hall, far larger and taller than the other rooms, with colossal jackal shrines, carved walls and fallen stones. **Anubis sleeps beneath the dais** until you are ready: once all three relics rest on the altar and the scribe's riddle is in your journal, he rises the moment you step into the hall. On level 6 he rises when every offering is on the altar and you have spoken the final word at the throne.
+
+Use the hall: the columns, low walls, column drums, sarcophagi and tumbled blocks stop his charge, and **while he cannot see you he slows to search for you**.
+
+### The ending
+
+Invoke the five gods in the right order and the pyramid lets you go: a short film follows Oklahoma Smith down the pyramid at dawn, back to his camp, and home across the Atlantic. Any key skips it; the victory screen follows.
 
 | Level | Name | What to expect |
 | --- | --- | --- |
@@ -238,7 +248,7 @@ The rifle and dynamite cost more than two levels of jar coins, or about one leve
 | Giant scorpion | Level 4 | Armoured. Use the war axe. |
 | Sand wraith | Level 5 | Vanishes and reappears beside you. Bullets pass through; use fire. |
 | Fire priest | Level 6 | Hurls fireballs. Close in with the khopesh. |
-| **Anubis** | Every gate | The level boss. Must be defeated before the gate will open. |
+| **Anubis** | Every gate | The level boss. Sleeps beneath the dais of the gate's great hall until the relics are on the altar and the riddle is read, then rises. Must be defeated before the gate will open. Hide behind the columns and stones: out of sight, he slows. |
 
 Wounded enemies show a health bar, darken as they are hurt, and stay hurt if you run and come back.
 

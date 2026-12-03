@@ -82,8 +82,11 @@ public class DevConsole : MonoBehaviour
         }
     }
 
+    float frameTime = 1f / 60f;     // Smoothed time per frame, for the "fps" command.
+
     void Update()
     {
+        frameTime = Mathf.Lerp(frameTime, Time.unscaledDeltaTime, 0.05f);
         if (!Unlocked || game.ConsoleOpen || game.TitleOpen || IntroFilm.Playing) return;
         if (Keyboard.current != null && Keyboard.current.backquoteKey.wasPressedThisFrame)
         {
@@ -227,6 +230,15 @@ public class DevConsole : MonoBehaviour
                 break;
             }
             case "opengate": game.ForceOpenGate(); Print("The gate opens."); break;
+            // Version 2.13: the finale, for checking it without playing through.
+            case "hall": Print(game.DevGoToHall() != null ? "At the foot of the great hall. Anubis waits sealed under the dais." : "This level has no great hall."); break;
+            case "anubis": game.DevReadyForAnubis(); Print(game.DevGoToHall() != null ? "Relics on the altar, riddle read: Anubis rises." : "This level has no great hall."); Close(); break;
+            case "finale": game.JumpToLevel(6); game.DevReadyForAnubis(); game.DevGoToHall(); Print("Level 6, the hall of the throne, ready for Anubis. Then: kill, gods, and invoke at the throne (or type win)."); Close(); break;
+            case "win": game.DevWin(); Print("The pyramid is won. The ending film plays in a moment (any key skips it)."); Close(); break;
+            case "ending": Close(); IntroFilm.PlayEnding(game.gameObject, null); break;
+            case "victory": game.State.won = true; Close(); break;
+            case "view": View(rest); break;
+            case "fps": Print("About " + Mathf.RoundToInt(1f / frameTime) + " frames a second (" + (frameTime * 1000f).ToString("F1") + " ms), preset " + Settings.Presets[Settings.Current.preset] + ", " + SystemInfo.graphicsDeviceType + "."); break;
             case "portal": if (Portal.Current != null) { Vector3 f = Portal.Current.Foot; Vector3 dir = Portal.Current.StairBottom - f; dir.y = 0; game.Player.TeleportTo(f - dir.normalized * 4f + Vector3.up * 0.2f); game.Player.transform.rotation = Quaternion.LookRotation(dir); Print("Facing the gate and the stair."); } break;
             case "stairs": if (Portal.Current != null) { Vector3 b = Portal.Current.StairBottom; Vector3 dir = Portal.Current.StairTop - b; dir.y = 0; game.Player.TeleportTo((rest == "top" ? Portal.Current.StairTop : b) + Vector3.up * 0.3f); game.Player.transform.rotation = Quaternion.LookRotation(dir); } break;
             case "menu": game.MenuOpen = !game.MenuOpen; Close(); break;
@@ -287,6 +299,12 @@ public class DevConsole : MonoBehaviour
         Print("<b>Staying alive</b>");
         Print("  god          nothing can hurt you                 heal     full health, stamina and breath");
         Print("  kill         defeat every enemy on this level");
+        Print("<b>The finale</b>");
+        Print("  hall         stand at the foot of this level's great hall (Anubis still sealed)");
+        Print("  anubis       put every relic on the altar, read the riddle and enter the hall: Anubis rises");
+        Print("  finale       go to level 6 and do the same in the hall of the throne");
+        Print("  win          win the game now: the ending film, then the victory screen");
+        Print("  ending       play only the ending film          victory  show the victory screen");
         Print("<b>Finding things</b>");
         Print("  map          full map: every room, secret place, treasure (gold), item (blue) and enemy (red)");
         Print("  reveal       open every hidden wall and turn on the full map");
@@ -303,6 +321,22 @@ public class DevConsole : MonoBehaviour
         Print("<b>Screenshots</b>   photo  hide the HUD, freeze enemies and fly (again to end)    hud  hide or show the HUD (also F10)    F12 saves a picture");
         Print("<b>Console</b>   clear, close (or ~ / Esc), shot FILE (screenshot), look N (turn to face N degrees, 0 = north).");
         Print("  Up and Down recall earlier commands. Start-up: Pyramid3D.exe -dev -run \"level 2; god; map\"");
+    }
+
+    // "view X Y Z YAW PITCH": fly mode on, and stand at that spot measured from the centre
+    // of the room you are in, looking that way (for screenshots; version 2.13).
+    void View(string numbers)
+    {
+        string[] parts = numbers.Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
+        float[] v = new float[5];
+        for (int i = 0; i < 5 && i < parts.Length; i++) float.TryParse(parts[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v[i]);
+        RoomData room = game.CurrentRoom;
+        if (room == null) { Print("Stand in a room first."); return; }
+        Fly = true;
+        game.Player.TeleportTo(WorldBuilder.Center(room) + new Vector3(v[0], v[1], v[2]));
+        game.Player.transform.rotation = Quaternion.Euler(0, v[3], 0);
+        game.Player.Pitch = v[4];
+        Print("Viewing from " + (WorldBuilder.Center(room) + new Vector3(v[0], v[1], v[2])).ToString("F1") + ".");
     }
 
     void GoToLevel(string number)

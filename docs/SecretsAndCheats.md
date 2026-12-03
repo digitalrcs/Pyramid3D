@@ -1,6 +1,6 @@
 # Pyramid 3D — Secrets and Cheats
 
-**Addendum to the Player Guide · Version 2.12.2** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Addendum to the Player Guide · Version 2.13.0** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -208,6 +208,15 @@ Then press **`~`** (the key left of **1**) to open or close the console. Type `h
 | `answer` (or `word`) | Show the level's gate answer |
 | `gods` (or `order`) | Show the order of the gods for the final chamber's niches, 1 to 5 from left to right (it is shuffled for each new game) |
 | `opengate` | Open the gate without solving the level |
+| `hall` | Stand at the foot of this level's great hall, looking up it (Anubis still sealed under the dais) |
+| `anubis` | Put every relic on the altar, read the riddle (level 6: speak the final word) and enter the hall: Anubis rises |
+| `finale` | Go to level 6 and do the same in the hall of the throne: the last fight. Then `kill`, `gods` and invoke at the throne, or type `win` |
+| `win` | Win the game now: the ending film plays, then the victory screen |
+| `ending` | Play only the ending film (any key skips it) |
+| `victory` | Show the victory screen |
+| `level N` | Also the way to the start of any level (1 to 6) |
+| `view X Y Z YAW PITCH` | Fly mode, standing at that spot measured from the centre of your room, looking that way (for screenshots) |
+| `fps` | Show the frame rate, the graphics preset and DirectX version |
 | `rooms`, `tp ROOM` | List the level's rooms; go to one (by id or part of its name) |
 | `secret [N]`, `idol` | Stand before a hidden wall; go to the idol shrine |
 | `passage [N]`, `enemy [KIND]` | Go to a passage; stand facing an enemy |
@@ -228,7 +237,11 @@ Then press **`~`** (the key left of **1**) to open or close the console. Type `h
 | `-level N` | Start a new expedition at level N with the lamp and a sword |
 | `-preset low/medium/high/ultra` | Start with a graphics preset |
 
+| `-captureending FOLDER` | With `-run "ending"`: save two pictures from every shot of the ending film, then quit |
+
 Example: `Pyramid3D.exe -dev -run "level 4; god; reveal"`
+
+Seeing the finale quickly: `Pyramid3D.exe -dev -run "finale; god"` (the last fight), `Pyramid3D.exe -dev -run "ending"` (the ending film), `Pyramid3D.exe -dev -run "anubis"` (Anubis rising on level 1).
 
 ### Fair play note
 

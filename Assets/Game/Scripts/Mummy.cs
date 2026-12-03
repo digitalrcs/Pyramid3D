@@ -86,6 +86,51 @@ public class Mummy : MonoBehaviour
 
     public bool IsDead => state == State.Dead;
 
+    // ----- Version 2.13: Anubis waits sealed in his hall -----
+    // A sealed enemy is not drawn, cannot be hit and does nothing. GameController.CheckAnubis
+    // calls Emerge when every relic rests on the altar, the riddle is in the journal (level 6:
+    // the final word is spoken) and an explorer stands in the hall. He then rises out of the
+    // dais in a burst of golden light. In co-op the host decides; the joining PC sees the
+    // enemy's state change and calls Emerge too (ApplyNetState).
+    public bool Sealed;
+    float riseTimer;                // Counts down while he rises out of the floor.
+    Vector3 riseEnd;
+    Light riseLight;
+    const float RiseTime = 2.2f, RiseDepth = 3.2f;
+
+    public void Seal()
+    {
+        Sealed = true;
+        foreach (Renderer part in GetComponentsInChildren<Renderer>(true)) part.enabled = false;
+        if (body != null) body.enabled = false;
+    }
+
+    public void Emerge()
+    {
+        if (!Sealed) return;
+        Sealed = false;
+        foreach (Renderer part in GetComponentsInChildren<Renderer>(true)) part.enabled = true;
+        riseEnd = transform.position;
+        transform.position = riseEnd - Vector3.up * RiseDepth;
+        riseTimer = RiseTime;
+        GameObject flash = Shapes.Root("Rising light", transform.parent, riseEnd + Vector3.up * 1.5f);
+        riseLight = Atmosphere.PointLight(flash, new Color(1f, 0.75f, 0.35f), 16f, 12f, false);
+        Destroy(flash, RiseTime + 1.5f);
+        if (GameController.Instance != null) GameController.Instance.OnAnubisEmerges(this);
+        Wake();
+    }
+
+    // Lifts him out of the dais; the light fades as he arrives.
+    void UpdateRise()
+    {
+        riseTimer -= Time.deltaTime;
+        float t = 1f - Mathf.Clamp01(riseTimer / RiseTime);
+        transform.position = riseEnd - Vector3.up * RiseDepth * (1f - Mathf.SmoothStep(0f, 1f, t));
+        if (riseLight != null) riseLight.intensity = Atmosphere.Brightness(12f * (1f - t * 0.8f));
+        Animate(false, 0f);
+        if (riseTimer <= 0f) { transform.position = riseEnd; if (body != null && !(Coop.IsClient && Coop.Active)) body.enabled = true; }
+    }
+
     // ----- Co-op (see Coop.cs) -----
     public bool carriesKey;                         // Version 2.4: the guard post's guardian drops the bronze key.
     public int netId;                               // The same number on both PCs (0: only on this PC).
@@ -109,6 +154,7 @@ public class Mummy : MonoBehaviour
         health = hp;
         ShowWear();
         State wanted = (State)netState;
+        if (Sealed && wanted != State.Dormant) Emerge();       // The host's Anubis has risen.
         if (wanted == State.Dead && state != State.Dead) { Die(); return; }
         if (state == State.Dead) return;
         if (wanted != State.Dormant && state == State.Dormant) Wake();
@@ -255,6 +301,8 @@ public class Mummy : MonoBehaviour
     void Update()
     {
         if (state == State.Dead) { UpdateDeath(); return; }
+        if (Sealed) return;
+        if (riseTimer > 0f) { UpdateRise(); return; }
         if (Frozen) return;      // Developer console "freeze": every enemy stands still (for close-up checks).
         GameController game = GameController.Instance;
         if (game == null || game.Player == null || (game.Paused && !Coop.Active)) return;
@@ -304,6 +352,8 @@ public class Mummy : MonoBehaviour
         FaceToward(toPlayer, kind == EnemyKind.Scarab || kind == EnemyKind.Bat ? 10f : 4f);
         Vector3 move = knockback;
         float pace = stats.speed * (1f + (strength - 1f) * 0.4f);
+        if (IsBoss && !SeesHunted()) pace *= 0.6f;      // Version 2.13: hidden from Anubis, he slows to search.
+        if (sidestepTimer > 0f) { sidestepTimer -= Time.deltaTime; move += Vector3.Cross(Vector3.up, toPlayer.normalized) * circleSide * pace; }
         bool engaged = IsBoss || CanEngage(distance);
         bool keepAway = kind == EnemyKind.Priest && distance < 6f && distance > stats.range;   // Priests prefer to throw.
         float wanted = engaged ? stats.range * 0.75f : 5.5f;
@@ -319,6 +369,7 @@ public class Mummy : MonoBehaviour
         if (kind == EnemyKind.Scarab) move += Spread();
         lastWalking = walking;
         Walk(move);
+        CheckStuck(move);
         strikeTimer -= Time.deltaTime;
         Animate(walking, strikeTimer > 0f ? Mathf.Clamp01(strikeTimer / 0.3f) : 0f);
         Voice();
@@ -359,6 +410,35 @@ public class Mummy : MonoBehaviour
             if (kind == EnemyKind.Scorpion) Sound.PlayAt("scorpion_click", transform.position + Vector3.up, 0.9f, 0.1f);
             if (kind == EnemyKind.Bat) Sound.PlayAt("bat_screech", transform.position + Vector3.up * 1.7f, 0.8f, 0.15f);
         }
+    }
+
+    // ----- Version 2.13: cover in the great halls -----
+    float sightTimer, stuckTime, sidestepTimer;
+    bool seesHunted = true;
+
+    // True when nothing solid stands between this enemy and the explorer it hunts (checked a
+    // few times a second).
+    bool SeesHunted()
+    {
+        sightTimer -= Time.deltaTime;
+        if (sightTimer > 0f) return seesHunted;
+        sightTimer = 0.3f;
+        Vector3 eye = transform.position + Vector3.up * stats.height * 0.85f;
+        Vector3 aim = hunted.position + Vector3.up * 1.2f;
+        seesHunted = !Physics.Raycast(eye, aim - eye, out RaycastHit hit, (aim - eye).magnitude, ~0, QueryTriggerInteraction.Ignore) || hit.collider.transform.root == hunted.root;
+        return seesHunted;
+    }
+
+    // An enemy walking into a column or wall barely moves: after a moment it steps sideways
+    // (the way it circles) until it is round the obstacle.
+    void CheckStuck(Vector3 move)
+    {
+        if (Flying || !body.enabled) return;
+        Vector3 wanted = new Vector3(move.x, 0, move.z), moved = body.velocity;
+        moved.y = 0;
+        if (wanted.magnitude > 0.5f && moved.magnitude < wanted.magnitude * 0.25f) stuckTime += Time.deltaTime;
+        else stuckTime = 0f;
+        if (stuckTime > 0.4f) { stuckTime = 0f; sidestepTimer = 1.1f; if (Random.value < 0.3f) circleSide = -circleSide; }
     }
 
     // Moves on the ground with gravity, or (bats) flies at a steady height.
@@ -668,7 +748,7 @@ public class Mummy : MonoBehaviour
     // "weapon" is the weapon's id, for how well it works against this enemy.
     public void TakeHit(float damage, Vector3 attackerPosition, bool heavy, string weapon = null, bool fromNetwork = false)
     {
-        if (state == State.Dead || hiddenTimer > 0f) return;
+        if (state == State.Dead || hiddenTimer > 0f || Sealed || riseTimer > 0f) return;
         if (Coop.IsClient && Coop.Active && netId != 0 && !fromNetwork)
         {
             // The host decides the damage; show the blow here straight away.

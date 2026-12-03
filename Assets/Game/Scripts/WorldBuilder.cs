@@ -88,7 +88,14 @@ public static class WorldBuilder
             if (spawn.kind == "mummy") PlaceMummy(room, view.root, level.mummyStrength);
             if (spawn.kind == "keyguard") Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Guardian).carriesKey = true;
             if (spawn.kind == "guardian") Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Guardian);
-            if (spawn.kind == "boss") Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Boss);
+            // Version 2.13: Anubis waits unseen on the dais of his hall until the explorers are ready.
+            if (spawn.kind == "boss")
+            {
+                bool hall = GrandHall.Is(level, room);
+                Mummy boss = Mummy.Spawn(hall ? GrandHall.BossSpot(level, room) : NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Boss);
+                if (hall) boss.transform.rotation = Quaternion.LookRotation(Vector3.back);    // Facing down the hall.
+                boss.Seal();
+            }
             if (spawn.kind == "skeletons" && !MummiesIn(level, room.id))
                 for (int i = 0; i < (Difficulty.MaxAttackers > 1 ? 2 : 1); i++)
                     Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Skeleton);
@@ -222,12 +229,26 @@ public static class WorldBuilder
             BuildWall(room, r, side, Layout.DoorsOn(room.id, side), Secrets.Find(secrets, room.id, side), side == portalSide);
         if (portalSide != null) Portal.Build(room, portalSide, parent);
 
+        // Version 2.13: the gate's room (and level 6's throne room) is the great hall of Anubis.
+        bool grand = GrandHall.Is(level, room);
+        if (grand)
+        {
+            List<(string side, float offset)> openings = new List<(string, float)>();
+            foreach (string side in new[] { "north", "south", "east", "west" })
+            {
+                foreach (Door door in Layout.DoorsOn(room.id, side)) openings.Add((side, door.offset));
+                SecretPlan secret = Secrets.Find(secrets, room.id, side);
+                if (secret != null && !secret.inCorridor) openings.Add((side, secret.offset));
+            }
+            GrandHall.Build(level, room, r, openings, Taken(room.id));
+        }
+
         // Pillars in the larger halls, jars in empty corners.
-        if (w >= 14f)
+        if (w >= 14f && !grand)
             foreach (Vector3 corner in new[] { new Vector3(1, 0, 1), new Vector3(-1, 0, 1), new Vector3(1, 0, -1), new Vector3(-1, 0, -1) })
                 Shapes.Pillar(r, new Vector3(corner.x * w * 0.3f, 0, corner.z * d * 0.3f), h);
         // Large halls are split into aisles by carved screen walls, with gaps to walk through.
-        if (w >= 14f)
+        if (w >= 14f && !grand)
             foreach (float sideX in new[] { -1f, 1f })
                 foreach (float sideZ in new[] { -1f, 1f })
                 {

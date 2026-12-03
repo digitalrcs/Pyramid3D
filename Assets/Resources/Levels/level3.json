@@ -176,14 +176,18 @@
       "art": "room30",
       "gridX": 0,
       "gridZ": 4,
-      "width": 14,
-      "depth": 12,
-      "height": 9,
+      "width": 28,
+      "depth": 24,
+      "height": 16,
       "lit": false,
       "items": [],
       "offsetX": 0,
       "offsetZ": -8,
-      "floor": 0
+      "floor": 0,
+      "hallBase": [
+        0,
+        -8
+      ]
     },
     {
       "id": "x-store",

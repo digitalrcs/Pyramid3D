@@ -383,7 +383,7 @@ public class PlayerController : MonoBehaviour
         float bestAngle = cone;
         foreach (Mummy enemy in Mummy.All)
         {
-            if (enemy == null || enemy.IsDead) continue;
+            if (enemy == null || enemy.IsDead || enemy.Sealed) continue;
             Vector3 to = enemy.transform.position + Vector3.up * enemy.Height * 0.6f - eye.position;
             if (to.magnitude > 30f) continue;
             float angle = Vector3.Angle(eye.forward, to);

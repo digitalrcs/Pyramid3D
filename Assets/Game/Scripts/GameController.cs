@@ -136,6 +136,7 @@ public class GameController : MonoBehaviour
         Trail.Clear();
         LevelFinished = false;
         gateOpenTimer = -1f;
+        anubisToldToWait = false;
 
         SetAtmosphere();
         Art.TextureSet = number % 2 == 0 ? 1 : 0;      // Even levels are built from a different stone.
@@ -210,6 +211,98 @@ public class GameController : MonoBehaviour
             advanceTimer -= Time.deltaTime;
             if (advanceTimer <= 0f) AdvanceLevel();
         }
+        CheckAnubis();
+    }
+
+    // ----- Version 2.13: Anubis rises when the explorers are ready -----
+    // He waits sealed in his hall (Mummy.Seal) until every relic rests on the altar and the
+    // riddle is in the journal (on level 6: the final word has been spoken at the throne).
+    // Then, as soon as an explorer stands in the hall, he rises out of the dais. In co-op the
+    // host decides; the joining PC follows the host's enemy state.
+    float anubisCheck;
+    bool anubisToldToWait;
+
+    void CheckAnubis()
+    {
+        if (Level == null || Player == null || LevelFinished || Time.time < anubisCheck) return;
+        anubisCheck = Time.time + 0.25f;
+        if (Coop.IsClient && Coop.Active) return;
+        Mummy boss = SealedBoss();
+        if (boss == null) return;
+        RoomData hall = LevelLoader.FindRoom(Level, boss.roomId);
+        bool explorerInside = InsideRoom(hall, Player.transform.position) || (Coop.Active && Coop.Partner != null && InsideRoom(hall, Coop.Partner.transform.position));
+        if (!explorerInside) return;
+        if (ReadyForAnubis()) { boss.Emerge(); return; }
+        if (!anubisToldToWait && InsideRoom(hall, Player.transform.position))
+        {
+            anubisToldToWait = true;
+            Say(FindHotspotKind("throne") != ""
+                ? "The great hall is silent. Its guardian sleeps beneath the dais until every offering rests at the threshold and the final word is spoken at the throne."
+                : "The hall of Anubis is silent. Its guardian sleeps beneath the dais until every relic rests on the altar and the scribe's riddle is in your journal.", true);
+        }
+    }
+
+    public Mummy SealedBoss()
+    {
+        foreach (Mummy enemy in Mummy.All)
+            if (enemy.IsBoss && enemy.Sealed && !enemy.IsDead) return enemy;
+        return null;
+    }
+
+    public bool ReadyForAnubis()
+    {
+        foreach (string relic in Level.relics) if (!State.banked.Contains(relic)) return false;
+        if (FindHotspotKind("throne") != "") return State.flags.Contains("word");
+        return State.journal.Contains(TabletText(State.level));
+    }
+
+    static bool InsideRoom(RoomData room, Vector3 position)
+    {
+        if (room == null) return false;
+        Vector3 offset = position - WorldBuilder.Center(room);
+        return Mathf.Abs(offset.x) < room.width / 2f && Mathf.Abs(offset.z) < room.depth / 2f && offset.y > -1f && offset.y < room.height;
+    }
+
+    // Developer console (version 2.13): makes this level ready for Anubis, as if every relic
+    // were on the altar and the riddle read (level 6: the final word spoken).
+    public void DevReadyForAnubis()
+    {
+        foreach (string relic in Level.relics)
+            if (!State.banked.Contains(relic)) { State.inventory.Remove(relic); State.banked.Add(relic); Coop.Send("BANK", relic); }
+        if (FindHotspotKind("throne") != "") { if (!State.flags.Contains("word")) { State.flags.Add("word"); Coop.Send("FLAG", "word"); } }
+        else if (!State.journal.Contains(TabletText(State.level))) State.journal.Add(TabletText(State.level));
+        RefreshWorld();
+    }
+
+    // Developer console: stands at the foot of the great hall, looking up it toward the gate.
+    public RoomData DevGoToHall()
+    {
+        string id = FindHotspotKind("throne") != "" ? FindHotspotKind("throne") : FindHotspotKind("gate");
+        RoomData hall = LevelLoader.FindRoom(Level, id);
+        if (hall == null) return null;
+        Player.TeleportTo(WorldBuilder.Center(hall) + new Vector3(0, 0.2f, -hall.depth / 2f + 3f));
+        Player.transform.rotation = Quaternion.LookRotation(Vector3.forward);
+        Player.Pitch = -8f;
+        EnterRoom(hall.id);
+        return hall;
+    }
+
+    // Developer console: wins the game at once and plays the ending film.
+    public void DevWin()
+    {
+        if (State.won) { IntroFilm.PlayEnding(gameObject, null); return; }
+        State.won = true;
+        LevelFinished = true;
+        StartCoroutine(EndingSoon());
+    }
+
+    // Called by Mummy.Emerge on both PCs: the ground shakes and the hall announces him.
+    public void OnAnubisEmerges(Mummy boss)
+    {
+        Shake(0.8f);
+        Sound.Play("door_grind", 1f, 0f);
+        Banner("Anubis rises", "The guardian of the gate stands before you");
+        Say("The dais cracks open and ANUBIS RISES in a blaze of gold. Use the columns and fallen stones for cover: while he cannot see you, he slows to search.", true);
     }
 
     // Version 2.10, for Steam screenshots: F10 hides the HUD (press again to show it), and
@@ -573,7 +666,7 @@ public class GameController : MonoBehaviour
         int missingRelics = 0;
         foreach (string relic in Level.relics) if (!State.banked.Contains(relic)) missingRelics++;
         if (missingRelics > 0) needed.Add(missingRelics + " more relic" + (missingRelics == 1 ? "" : "s") + " on the threshold altar");
-        if (BossAlive()) needed.Add("the defeat of its guardian, Anubis"); 
+        if (BossAlive()) needed.Add("the defeat of its guardian, Anubis");
         if (!State.journal.Contains(TabletText(State.level))) needed.Add("the scribe's tablet in your journal");
         if (needed.Count > 0) { Voice.Speak("gate_need"); Say("The gate requires " + string.Join(" and ", needed) + "."); return; }
 
@@ -652,6 +745,7 @@ public class GameController : MonoBehaviour
         LevelFinished = true;
         State.score += 250;
         Profiles.Record(State);
+        StartCoroutine(EndingSoon());
     }
 
     // Developer console: opens the gate without solving the level.
@@ -822,6 +916,16 @@ public class GameController : MonoBehaviour
         }
         Sound.Play("gate_open", 1f, 0f);
         Say("THE FIVE NAMES BECOME ONE. Stone gives way to morning. You have returned every offering, restored the divine order, and won the pyramid.", true);
+        StartCoroutine(EndingSoon());
+    }
+
+    // Version 2.13: a few seconds after the win, the ending film plays (any key skips it);
+    // the victory screen follows. The automatic playtest goes straight on.
+    System.Collections.IEnumerator EndingSoon()
+    {
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-playtest") >= 0) yield break;
+        yield return new WaitForSeconds(4f);
+        IntroFilm.PlayEnding(gameObject, null);
     }
 
     // ----- Hints -----

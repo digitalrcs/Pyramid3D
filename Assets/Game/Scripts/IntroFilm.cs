@@ -24,6 +24,17 @@
 //   -recordintro <folder>    saves every frame at a steady 60 a second (-fps N to change),
 //                            then quits; Tools/record-intro.ps1 makes the video from them
 //   -nocaptions              no captions and no "Press any key to skip" (clean footage)
+//
+// Version 2.13: the same set also plays the ending film, after the five gods are invoked
+// (PlayEnding). Five shots, about a minute:
+//   1. Dawn: Oklahoma Smith steps out of the pyramid's entrance into the first light.
+//   2. He climbs down the broken steps of the north face to the sand.
+//   3. Evening at the camp: he walks back to his tent.
+//   4. The flight home: a little aeroplane crosses an old chart from Cairo to Oklahoma,
+//      leaving a dotted trail (the chart is drawn by ArtSource/make_ending_map.py).
+//   5. The pyramid at sunrise, and THE END. Then the victory screen.
+//   -captureending <folder>  saves two stills from every shot of the ending (run it with
+//                            -run "ending"), then quits
 
 using System;
 using System.Collections;
@@ -68,6 +79,19 @@ public class IntroFilm : MonoBehaviour
         film.StartCoroutine(film.Run());
     }
 
+    // Version 2.13: the ending film.
+    public static void PlayEnding(GameObject host, Action onFinished)
+    {
+        if (Playing) return;
+        IntroFilm film = host.AddComponent<IntroFilm>();
+        film.ending = true;
+        film.finished = onFinished;
+        film.StartCoroutine(film.Run());
+    }
+
+    bool ending;
+    string titleText = "PYRAMID", subtitleText = "The Chamber of the Gods";
+
     float started;
 
     IEnumerator Run()
@@ -79,7 +103,7 @@ public class IntroFilm : MonoBehaviour
         for (int i = 0; i < args.Length; i++)
         {
             string next = i + 1 < args.Length ? args[i + 1] : null;
-            if (args[i] == "-captureintro" && next != null) captureFolder = next;
+            if (args[i] == (ending ? "-captureending" : "-captureintro") && next != null) captureFolder = next;
             if (args[i] == "-recordintro" && next != null) recordFolder = next;
             if (args[i] == "-fps" && next != null) int.TryParse(next, out fps);
             if (args[i] == "-nocaptions") noCaptions = true;
@@ -110,15 +134,27 @@ public class IntroFilm : MonoBehaviour
         music.volume = Mathf.Clamp(Music.Volume * 1.4f, 0.5f, 1f);
         if (music.clip != null) { music.clip.LoadAudioData(); music.Play(); }
 
-        yield return Shot1Desert();
-        if (!skipped) yield return Shot2Camp();
-        if (!skipped) yield return Shot3Entrance();
-        if (!skipped) yield return Shot4Treasure();
-        if (!skipped) yield return Shot5Title();
+        if (ending)
+        {
+            yield return EndShot1Dawn();
+            if (!skipped) yield return EndShot2Descent();
+            if (!skipped) yield return EndShot3Camp();
+            if (!skipped) yield return EndShot4Flight();
+            if (!skipped) yield return EndShot5TheEnd();
+        }
+        else
+        {
+            yield return Shot1Desert();
+            if (!skipped) yield return Shot2Camp();
+            if (!skipped) yield return Shot3Entrance();
+            if (!skipped) yield return Shot4Treasure();
+            if (!skipped) yield return Shot5Title();
+        }
 
         if (captureFolder != null || recordFolder != null)
         {
             Debug.Log("[Intro] finished; frames saved " + recordedFrames);
+            yield return null;      // Let the last still be saved.
             Time.captureFramerate = 0;
             Application.Quit();
             yield break;
@@ -159,7 +195,10 @@ public class IntroFilm : MonoBehaviour
             Shapes.Part(PrimitiveType.Cube, "Sand", set, new Vector3(0, -0.5f, 0), new Vector3(600, 1, 600), Art.Sand(new Vector2(60, 60)), true);
 
         // The dunes leave a flat site for the pyramid 150 m away, its entrance facing the camp.
-        Models.Spawn("intro_pyramid", set, new Vector3(0, 0, -150), 1f, 0f);
+        GameObject pyramid = Models.Spawn("intro_pyramid", set, new Vector3(0, 0, -150), 1f, 0f);
+        if (ending && pyramid != null)          // The ending walks the explorer down its steps.
+            foreach (MeshFilter part in pyramid.GetComponentsInChildren<MeshFilter>())
+                part.gameObject.AddComponent<MeshCollider>().sharedMesh = part.sharedMesh;
         Place("intro_camp", new Vector3(0, 0, 0), 0f);
         Models.Spawn("intro_treasure", set, new Vector3(0, -60, -150), 1f, 0f);   // Underground, in its own dark chamber.
         BuildTreasureRoom(new Vector3(0, -60, -150));
@@ -479,6 +518,238 @@ public class IntroFilm : MonoBehaviour
         });
     }
 
+    // ----- Version 2.13: the ending -----
+
+    // The explorer, animated, standing at a point of the set facing along a direction.
+    GameObject Explorer(Vector3 local, float yaw, string clip)
+    {
+        GameObject smith = Models.Spawn("anim_oklahoma", set, local, 1f, yaw) ?? Models.Spawn("player_oklahoma", set, local, 1f, yaw);
+        CharacterAnimation.Attach(smith)?.Loop(clip);
+        return smith;
+    }
+
+    // The height of the first solid surface below a point (the pyramid's steps, or the sand).
+    float SurfaceY(float x, float z, float from)
+    {
+        Vector3 world = set.TransformPoint(new Vector3(x, from, z));
+        return Physics.Raycast(world, Vector3.down, out RaycastHit hit, from + 50f) ? hit.point.y - set.position.y : GroundY(new Vector3(x, 0, z));
+    }
+
+    IEnumerator EndShot1Dawn()
+    {
+        // First light on the north face. The explorer steps out of the dark doorway onto the
+        // sill, 15 m up, and looks out over the desert toward his camp.
+        SetSun(7f, 235f);
+        exposure.fixedExposure.Override(13.8f);
+        FarBlur(0f, 0f);
+        Vector3 inside = new Vector3(0f, 15f, -93.2f), sill = new Vector3(0f, 15f, -89.9f);
+        GameObject smith = Explorer(inside, 0f, "walk");
+        CharacterAnimation acting = smith != null ? smith.GetComponent<CharacterAnimation>() : null;
+        Vector3[] path = { new Vector3(4.5f, 14.2f, -80f), new Vector3(3.2f, 15.2f, -82.5f), new Vector3(2.2f, 15.9f, -84.5f) };
+        Vector3[] looks = { new Vector3(0f, 16.4f, -92f), new Vector3(0f, 16.4f, -91f), new Vector3(0f, 16.6f, -90.2f) };
+        bool stopped = false;
+        yield return Fly(path, looks, 10f, 0.12f, "e1-dawn", t =>
+        {
+            if (smith != null) smith.transform.position = set.TransformPoint(Vector3.Lerp(inside, sill, Mathf.Clamp01(t / 4.5f)));
+            if (!stopped && t > 4.5f) { stopped = true; acting?.Loop("idle", 0.4f); }
+            Caption(t, 1f, 9.4f, "At dawn the five names became one, and the pyramid let its explorer go.");
+        });
+        Destroy(smith);
+    }
+
+    IEnumerator EndShot2Descent()
+    {
+        // A wide view across the face: a small figure climbs down the broken courses of the
+        // core, step by step, to the sand. His path follows the stone (found by looking down).
+        SetSun(11f, 235f);
+        exposure.fixedExposure.Override(14.1f);
+        FarBlur(0f, 0f);
+        const int samples = 40;
+        Vector3[] route = new Vector3[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            float k = i / (samples - 1f);
+            float x = Mathf.Lerp(-3f, -5f, k), z = Mathf.Lerp(-88.4f, -75f, k);
+            route[i] = new Vector3(x, SurfaceY(x, z, 14.5f), z);
+        }
+        Debug.Log("[Intro] descent from " + route[0] + " through " + route[samples / 4] + ", " + route[samples / 2] + " to " + route[samples - 1]);
+        GameObject smith = Explorer(route[0], 0f, "walk");
+        float seconds = 14f;
+        Vector3[] path = { new Vector3(9f, 10f, -64f), new Vector3(7f, 7.5f, -65f), new Vector3(5f, 5f, -66f) };
+        Vector3[] looks = { route[0] + Vector3.up, route[samples / 2] + Vector3.up, route[samples - 1] + Vector3.up };
+        float shownY = route[0].y;
+        bool climbing = false;
+        CharacterAnimation acting = smith != null ? smith.GetComponent<CharacterAnimation>() : null;
+        yield return Fly(path, looks, seconds, 0.18f, "e2-descent", t =>
+        {
+            if (smith == null) return;
+            float f = Mathf.Clamp01((t - 0.6f) / (seconds - 1.6f)) * (samples - 1);
+            int i = Mathf.Min((int)f, samples - 2);
+            Vector3 here = Vector3.Lerp(route[i], route[i + 1], f - i);
+            // On each course he turns to face the stone and lowers himself to the next one;
+            // on the sand he turns round and walks on.
+            bool lowering = shownY - here.y > 0.12f;
+            shownY = Mathf.MoveTowards(shownY, here.y, Time.deltaTime * 1.7f);
+            smith.transform.position = set.TransformPoint(new Vector3(here.x, shownY, here.z));
+            Vector3 heading = route[i + 1] - route[i];
+            heading.y = 0;
+            if (lowering) heading = -heading;
+            if (lowering != climbing) { climbing = lowering; acting?.Loop(climbing ? (acting.Has("use") ? "use" : "idle") : "walk", 0.2f); }
+            if (heading.sqrMagnitude > 0.001f)
+                smith.transform.rotation = Quaternion.Slerp(smith.transform.rotation, set.rotation * Quaternion.LookRotation(heading), Time.deltaTime * 6f);
+            Caption(t, 1f, 13f, "He climbed down the broken courses of the north face, with nothing in his pack but the dust of three thousand years.");
+        });
+        Destroy(smith);
+    }
+
+    IEnumerator EndShot3Camp()
+    {
+        // Golden evening light at the camp. He walks in past the palms and back to his tent.
+        SetSun(2.4f, 300f);
+        exposure.fixedExposure.Override(11.4f);
+        FarBlur(16f, 80f);
+        Vector3 from = Above(9f, 13f, 0f), to = Above(-1.8f, -1.2f, 0f);
+        Vector3 heading = to - from;
+        heading.y = 0;
+        GameObject smith = Explorer(from, Quaternion.LookRotation(heading).eulerAngles.y, "walk");
+        GameObject fire = Shapes.Root("Campfire light", set, Above(-2.5f, 3f, 0.8f));
+        Atmosphere.PointLight(fire, new Color(1f, 0.55f, 0.25f), 18f, 250f, true);
+        fire.AddComponent<Flicker>();
+        float seconds = 12f;
+        Vector3[] path = { Above(15f, 6f, 2.2f), Above(12f, 3f, 2f), Above(8f, 1.5f, 1.8f) };
+        Vector3[] looks = { from + Vector3.up * 1.4f, Vector3.Lerp(from, to, 0.5f) + Vector3.up * 1.4f, to + Vector3.up * 1.2f };
+        yield return Fly(path, looks, seconds, 0.2f, "e3-camp", t =>
+        {
+            float k = Mathf.Clamp01(t / (seconds - 1.5f));
+            if (smith != null)
+            {
+                Vector3 here = Vector3.Lerp(from, to, k);
+                here.y = GroundY(here);
+                smith.transform.position = set.TransformPoint(here);
+            }
+            Caption(t, 1f, 11f, "By evening he was back at his camp. The lamp was lit, the tent was where he had left it, and the gold still lay where it belonged.");
+        });
+        Destroy(smith);
+        Destroy(fire);
+    }
+
+    // The old chart lies flat, far below the set, out of the sun (it is drawn unlit).
+    static readonly Vector3 MapCentre = new Vector3(0f, -300f, 0f);
+    const float MapWidth = 32f, MapHeight = 16f;
+
+    // A place on the chart from its longitude and latitude (the chart covers -115..45, 5..65).
+    static Vector3 MapPoint(float longitude, float latitude) =>
+        MapCentre + new Vector3(((longitude + 115f) / 160f - 0.5f) * MapWidth, 0f, ((latitude - 5f) / 60f - 0.5f) * MapHeight);
+
+    static Material Unlit(Color colour, Texture2D picture = null)
+    {
+        Material source = Resources.Load<Material>("Materials/BaseUnlit");
+        Material material = source != null ? new Material(source) : new Material(Shader.Find("HDRP/Unlit"));
+        material.SetColor("_UnlitColor", colour);
+        if (picture != null) material.SetTexture("_UnlitColorMap", picture);
+        return material;
+    }
+
+    IEnumerator EndShot4Flight()
+    {
+        // The flight home across the old chart: Cairo, Gibraltar, the Azores, Bermuda and on to
+        // Oklahoma, a dotted line drawn behind the little aeroplane.
+        sun.enabled = false;
+        clouds.enable.Override(false);
+        fog.enabled.Override(false);
+        exposure.fixedExposure.Override(0f);
+        FarBlur(0f, 0f);
+        Transform chart = Shapes.Root("Old chart", set, MapCentre).transform;
+        Shapes.Part(PrimitiveType.Quad, "Chart", chart, Vector3.zero, new Vector3(MapWidth, MapHeight, 1f), Unlit(Color.white, Resources.Load<Texture2D>("Textures/ending_map")), false, new Vector3(90, 0, 0));
+        Shapes.Part(PrimitiveType.Quad, "Table", chart, new Vector3(0, -0.05f, 0), new Vector3(MapWidth * 3f, MapHeight * 4f, 1f), Unlit(new Color(0.09f, 0.05f, 0.03f)), false, new Vector3(90, 0, 0));
+
+        // The way home (longitude, latitude), with a curve through every stop.
+        Vector2[] stops = { new Vector2(31.2f, 30.05f), new Vector2(24f, 33.6f), new Vector2(14.5f, 36f), new Vector2(3f, 37.4f), new Vector2(-5.4f, 36.1f),
+                            new Vector2(-16f, 37.4f), new Vector2(-25.7f, 37.8f), new Vector2(-45f, 36f), new Vector2(-64.7f, 32.4f),
+                            new Vector2(-79.9f, 32.8f), new Vector2(-89f, 34.6f), new Vector2(-97.5f, 35.5f) };
+        Vector3[] route = new Vector3[stops.Length];
+        for (int i = 0; i < stops.Length; i++) route[i] = MapPoint(stops[i].x, stops[i].y);
+
+        // The trail: ink dots, each shown once the aeroplane has passed it.
+        Material ink = Unlit(new Color(0.55f, 0.1f, 0.06f));
+        const int dotCount = 150;
+        GameObject[] dots = new GameObject[dotCount];
+        for (int i = 0; i < dotCount; i++)
+        {
+            dots[i] = Shapes.Part(PrimitiveType.Cylinder, "Trail", set, Curve(route, i / (dotCount - 1f)) + Vector3.up * 0.01f, new Vector3(0.09f, 0.004f, 0.09f), ink);
+            dots[i].SetActive(false);
+        }
+        Transform plane = Aeroplane();
+        float seconds = 15f;
+        float Progress(float t) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 1f) / (seconds - 2.5f)));
+
+        bool stillA = false, stillB = false;
+        for (float t = 0; t < seconds && !skipped; t += Time.deltaTime)
+        {
+            float k = Progress(t);
+            Vector3 at = Curve(route, k), ahead = Curve(route, Mathf.Min(1f, k + 0.01f));
+            Vector3 heading = ahead - at;
+            if (heading.sqrMagnitude < 0.0001f) heading = Vector3.left;
+            float bank = Mathf.Clamp(Vector3.SignedAngle(heading, Curve(route, Mathf.Min(1f, k + 0.03f)) - at, Vector3.up) * 2f, -25f, 25f);
+            plane.position = set.TransformPoint(at + Vector3.up * (0.35f + 0.25f * Mathf.Sin(k * Mathf.PI)));
+            plane.rotation = set.rotation * Quaternion.LookRotation(heading) * Quaternion.Euler(0, 0, -bank);
+            for (int i = 0; i < dotCount; i++) if (!dots[i].activeSelf && i / (dotCount - 1f) < k - 0.008f) dots[i].SetActive(true);
+
+            // The camera starts over the whole chart, then follows the aeroplane, looking down.
+            float near = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 3.5f)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - seconds + 3.5f) / 3f)) * 0.5f);
+            Vector3 overview = MapCentre + new Vector3(0, 17f, -9f);
+            Vector3 follow = at + new Vector3(0, 7f, -4.5f);
+            filmCamera.transform.position = set.TransformPoint(Vector3.Lerp(overview, follow, near));
+            Vector3 lookAt = Vector3.Lerp(MapCentre, at, near);
+            filmCamera.transform.rotation = Quaternion.LookRotation(set.TransformPoint(lookAt) - filmCamera.transform.position);
+            fade = Mathf.Clamp01(1f - Mathf.Min(t, seconds - t) / 0.9f);
+            Caption(t, 1f, 14f, "Then home: by Gibraltar, the Azores and Bermuda, to Oklahoma. Eleven years of searching, and one long flight.");
+            if (!stillA && t > seconds * 0.3f) { stillA = true; stillRequest = "e4-flight-a"; }
+            if (!stillB && t > seconds * 0.75f) { stillB = true; stillRequest = "e4-flight-b"; }
+            yield return null;
+        }
+        Destroy(chart.gameObject);
+        Destroy(plane.gameObject);
+        foreach (GameObject dot in dots) Destroy(dot);
+    }
+
+    // A small 1930s biplane made of simple shapes, nose along +Z (about 1 m across on the chart).
+    Transform Aeroplane()
+    {
+        Transform plane = Shapes.Root("Aeroplane", set, MapCentre).transform;
+        Material body = Unlit(new Color(0.75f, 0.12f, 0.08f)), wing = Unlit(new Color(0.92f, 0.86f, 0.7f)), dark = Unlit(new Color(0.15f, 0.12f, 0.1f));
+        Shapes.Part(PrimitiveType.Capsule, "Fuselage", plane, Vector3.zero, new Vector3(0.16f, 0.42f, 0.16f), body, false, new Vector3(90, 0, 0));
+        Shapes.Part(PrimitiveType.Cube, "Upper wing", plane, new Vector3(0, 0.12f, 0.12f), new Vector3(1.05f, 0.025f, 0.2f), wing);
+        Shapes.Part(PrimitiveType.Cube, "Lower wing", plane, new Vector3(0, -0.05f, 0.12f), new Vector3(0.95f, 0.025f, 0.18f), wing);
+        Shapes.Part(PrimitiveType.Cube, "Tailplane", plane, new Vector3(0, 0.02f, -0.36f), new Vector3(0.38f, 0.02f, 0.1f), wing);
+        Shapes.Part(PrimitiveType.Cube, "Fin", plane, new Vector3(0, 0.1f, -0.37f), new Vector3(0.02f, 0.16f, 0.1f), body);
+        Shapes.Part(PrimitiveType.Cylinder, "Propeller", plane, new Vector3(0, 0, 0.44f), new Vector3(0.28f, 0.005f, 0.28f), dark, false, new Vector3(90, 0, 0));
+        foreach (float side in new[] { -0.3f, 0.3f })
+            Shapes.Part(PrimitiveType.Cube, "Strut", plane, new Vector3(side, 0.035f, 0.12f), new Vector3(0.015f, 0.17f, 0.015f), dark);
+        return plane;
+    }
+
+    IEnumerator EndShot5TheEnd()
+    {
+        // The pyramid again, at sunrise, quiet under the sky. THE END.
+        caption = "";
+        sun.enabled = true;
+        SetSun(3f, 235f);
+        exposure.fixedExposure.Override(11.5f);
+        clouds.enable.Override(Settings.Current.preset != 0);
+        fog.enabled.Override(true);
+        FarBlur(0f, 0f);
+        titleText = "THE END";
+        subtitleText = "The pyramid sleeps again. Oklahoma Smith will return.";
+        Vector3[] path = { Above(70, 120, 3f), Above(62, 100, 5f) };
+        Vector3[] looks = { new Vector3(0, 34, -150), new Vector3(0, 36, -150) };
+        yield return Fly(path, looks, 10f, 0.08f, "e5-end", t =>
+        {
+            titleAlpha = Mathf.Clamp01(Mathf.Min(t - 1.5f, 9.5f - t) / 1.2f);
+            dim = titleAlpha * 0.35f;
+        });
+    }
+
     // Testing and trailer aids: saves stills (-captureintro) or every frame (-recordintro)
     // once the frame is fully drawn.
     IEnumerator SaveFrames()
@@ -528,9 +799,9 @@ public class IntroFilm : MonoBehaviour
             GUI.color = Color.white;
             GUIStyle title = new GUIStyle(style) { fontSize = Mathf.RoundToInt(110 * scale), fontStyle = FontStyle.Bold };
             title.normal.textColor = new Color(0.95f, 0.72f, 0.3f, titleAlpha);
-            GUI.Label(new Rect(0, Screen.height * 0.32f, Screen.width, 140 * scale), "PYRAMID", title);
+            GUI.Label(new Rect(0, Screen.height * 0.32f, Screen.width, 140 * scale), titleText, title);
             style.normal.textColor = new Color(1f, 0.92f, 0.75f, titleAlpha);
-            GUI.Label(new Rect(0, Screen.height * 0.32f + 140 * scale, Screen.width, 60 * scale), "The Chamber of the Gods", style);
+            GUI.Label(new Rect(0, Screen.height * 0.32f + 140 * scale, Screen.width, 60 * scale), subtitleText, style);
         }
         if (noCaptions || recordFolder != null) return;
         GUIStyle hint = new GUIStyle(style) { fontSize = Mathf.RoundToInt(18 * scale), fontStyle = FontStyle.Normal, alignment = TextAnchor.LowerRight };

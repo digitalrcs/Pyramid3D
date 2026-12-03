@@ -10,3 +10,7 @@ All textures are CC0 (public domain) from Poly Haven.
 | linen | [Rough Linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers | CC0 |
 | wall2 | [Old Sandstone 02](https://polyhaven.com/a/old_sandstone_02) | Dimitrios Savva | CC0 |
 | floor2 | [Red Sandstone Pavement](https://polyhaven.com/a/red_sandstone_pavement) | Amal Kumar | CC0 |
+
+## ending_map.png (version 2.13)
+
+Drawn by ArtSource/make_ending_map.py from hand-written coastlines (our own). Lettering: DejaVu Serif (Bitstream Vera licence with public domain additions, shipped with matplotlib); only rasterised letters are used.

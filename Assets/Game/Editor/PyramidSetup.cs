@@ -333,7 +333,7 @@ public class ModelImporterSettings : AssetPostprocessor
             importer.animationCompression = ModelImporterAnimationCompression.KeyframeReduction;
         }
         importer.addCollider = false;
-        importer.isReadable = System.IO.Path.GetFileName(assetPath).StartsWith("intro_dunes");   // The intro walks on the dunes.
+        importer.isReadable = System.IO.Path.GetFileName(assetPath).StartsWith("intro_dunes") || System.IO.Path.GetFileName(assetPath).StartsWith("intro_pyramid");   // The intro walks on the dunes; the ending climbs down the pyramid.
         importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
     }
 }

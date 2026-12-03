@@ -11,6 +11,7 @@
 import os
 import subprocess
 import tempfile
+import time
 
 import markdown
 
@@ -46,9 +47,16 @@ def make(name, pdf_name):
         f.write(page)
     pdf = os.path.abspath(os.path.join(DOCS, pdf_name))
     profile = os.path.join(tempfile.gettempdir(), "pyramid-doc-edge")     # Its own profile, so an open Edge does not interfere.
-    subprocess.run([EDGE, "--headless", "--disable-gpu", "--no-pdf-header-footer", "--user-data-dir=" + profile,
-                    "--print-to-pdf=" + pdf, "file:///" + html.replace("\\", "/")], check=True)
-    print("wrote", pdf)
+    before = os.path.getmtime(pdf) if os.path.exists(pdf) else 0
+    for attempt in range(3):      # Edge sometimes hands the job to a copy still closing, and nothing is written.
+        subprocess.run([EDGE, "--headless", "--disable-gpu", "--no-pdf-header-footer", "--user-data-dir=" + profile,
+                        "--print-to-pdf=" + pdf, "file:///" + html.replace("\\", "/")], check=True)
+        for wait in range(20):
+            if os.path.exists(pdf) and os.path.getmtime(pdf) != before:
+                print("wrote", pdf)
+                return
+            time.sleep(0.5)
+    print("NOT written:", pdf)
 
 
 if __name__ == "__main__":

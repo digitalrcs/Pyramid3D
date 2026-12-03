@@ -99,6 +99,10 @@ public class PlayTest : MonoBehaviour
         Debug.Log("PLAYTEST level " + level.number + ": " + level.rooms.Length + " rooms, " + level.puzzles.Length + " puzzles solved, score " + game.State.score);
 
         // Defeat the gate's guardian (the test does not fight, it just settles the matter).
+        // Version 2.13: he waits sealed under the dais, so first he rises (that takes a moment).
+        foreach (Mummy enemy in FindObjectsByType<Mummy>())
+            if (enemy.IsBoss) enemy.Emerge();
+        yield return new WaitForSeconds(2.6f);
         foreach (Mummy enemy in FindObjectsByType<Mummy>())
             if (enemy.IsBoss) enemy.TakeHit(100000f, enemy.transform.position + Vector3.forward, true);
         yield return new WaitForSeconds(0.2f);

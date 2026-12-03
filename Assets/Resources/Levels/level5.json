@@ -177,14 +177,18 @@
       "art": "room50",
       "gridX": 0,
       "gridZ": 4,
-      "width": 14,
-      "depth": 12,
-      "height": 9,
+      "width": 28,
+      "depth": 24,
+      "height": 16,
       "lit": false,
       "items": [],
-      "offsetX": -4,
-      "offsetZ": -4,
-      "floor": 0
+      "offsetX": 2,
+      "offsetZ": 2,
+      "floor": 0,
+      "hallBase": [
+        -4,
+        -4
+      ]
     },
     {
       "id": "x-store",

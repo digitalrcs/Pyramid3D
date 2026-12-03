@@ -60,7 +60,8 @@ public class Portal : MonoBehaviour
         Block("Landing front", new Vector3(HalfWidth, top, stairEnd - 0.5f), new Vector3(Hall + 1f, Ceiling, stairEnd), carved);
         Block("Back wall", new Vector3(-Hall - 1f, -0.5f, back), new Vector3(Hall + 1f, Ceiling + 0.5f, back + 1f), dark);
         Block("Ceiling", new Vector3(-Hall - 1f, Ceiling, 0f), new Vector3(Hall + 1f, Ceiling + 0.5f, back), ceiling);
-        Block("Over the gate", new Vector3(-HalfWidth - 1f, room.height, 0f), new Vector3(HalfWidth + 1f, Ceiling, start), stone);
+        if (room.height < Ceiling)      // The great halls (version 2.13) are taller than the stair: nothing to fill.
+            Block("Over the gate", new Vector3(-HalfWidth - 1f, room.height, 0f), new Vector3(HalfWidth + 1f, Ceiling, start), stone);
         // Gold trim along the stair walls, rising with the steps.
         for (int i = 0; i < Steps; i += 4)
             foreach (float x in new[] { -HalfWidth + 0.03f, HalfWidth - 0.03f })
