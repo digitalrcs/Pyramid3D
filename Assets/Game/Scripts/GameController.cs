@@ -82,8 +82,10 @@ public class GameController : MonoBehaviour
     void Start()
     {
         NewGame();
-        // Testing aid: "-captureintro <folder>" plays the opening film straight away.
-        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-captureintro") >= 0)
+        // Testing aid: "-captureintro <folder>" (a few stills) or "-recordintro <folder>" (every
+        // frame, for the Steam trailer) plays the opening film straight away.
+        string[] startArgs = System.Environment.GetCommandLineArgs();
+        if (System.Array.IndexOf(startArgs, "-captureintro") >= 0 || System.Array.IndexOf(startArgs, "-recordintro") >= 0)
         {
             TitleOpen = false;
             IntroFilm.Play(gameObject, null);
@@ -178,6 +180,7 @@ public class GameController : MonoBehaviour
     void Update()
     {
         PadInput.Tick(Paused);
+        PhotoKeys();
         UpdateMenus();
         UpdateCursor();
         Time.timeScale = Time.unscaledTime < hitStopUntil ? 0.05f : Time.unscaledTime < slowUntil ? 0.3f : 1f;
@@ -207,6 +210,30 @@ public class GameController : MonoBehaviour
             advanceTimer -= Time.deltaTime;
             if (advanceTimer <= 0f) AdvanceLevel();
         }
+    }
+
+    // Version 2.10, for Steam screenshots: F10 hides the HUD (press again to show it), and
+    // F12 saves a picture of the screen to Pictures\Pyramid 3D. The developer console's
+    // "photo" command also stops the enemies and lets the camera fly.
+    void PhotoKeys()
+    {
+        Keyboard keys = Keyboard.current;
+        if (keys == null || ConsoleOpen || IntroFilm.Playing) return;
+        if (keys.f10Key.wasPressedThisFrame) Hud.Hidden = !Hud.Hidden;
+        if (keys.f12Key.wasPressedThisFrame) StartCoroutine(SavePhoto());
+    }
+
+    System.Collections.IEnumerator SavePhoto()
+    {
+        yield return new WaitForEndOfFrame();                 // The frame is fully drawn.
+        string folder = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyPictures), "Pyramid 3D");
+        System.IO.Directory.CreateDirectory(folder);
+        string file = System.IO.Path.Combine(folder, "Pyramid3D-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".png");
+        Texture2D picture = ScreenCapture.CaptureScreenshotAsTexture();
+        System.IO.File.WriteAllBytes(file, picture.EncodeToPNG());
+        Destroy(picture);
+        Debug.Log("[Photo] saved " + file);
+        if (!Hud.Hidden) Say("Picture saved to your Pictures folder, in Pyramid 3D.");
     }
 
     void UpdateMenus()
@@ -1110,7 +1137,7 @@ public class GameController : MonoBehaviour
     public static bool IsAutomatedRun()
     {
         foreach (string arg in System.Environment.GetCommandLineArgs())
-            if (arg == "-playtest" || arg == "-capture" || arg == "-captureintro" || arg == "-run") return true;
+            if (arg == "-playtest" || arg == "-capture" || arg == "-captureintro" || arg == "-recordintro" || arg == "-run") return true;
         return false;
     }
 

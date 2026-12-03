@@ -63,9 +63,12 @@ public class Hud : MonoBehaviour
         GUI.Label(area, content, style);
     }
 
+    public static bool Hidden;      // Version 2.10: the HUD is hidden for screenshots (F10).
+
     void OnGUI()
     {
         if (game == null || game.State == null || game.Level == null || IntroFilm.Playing) return;
+        if (Hidden && !game.Paused) return;      // F10 or the console's "photo": a clean picture for screenshots.
         MakeStyles();
         GameState state = game.State;
 

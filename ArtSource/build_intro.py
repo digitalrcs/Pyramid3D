@@ -243,15 +243,14 @@ def build_core_courses():
 
 
 def drift_height(x, y):
-    """Height of the sand piled against the pyramid (and the ramp burying the entrance)."""
+    """Height of the sand piled against the pyramid."""
     d = max(abs(x), abs(y)) - PYR_HALF
     p = Vector((x * 0.04, y * 0.04, 0.5))
     amount = 4.0 + 2.5 * noise.noise(p)
     ring = amount * math.exp(-max(d, 0.0) / 11.0) - 0.4
-    # The great drift on the north face, rising to just above the door sill.
-    along = max(-58.0 - y, 0.0)
-    ramp = (DOOR_Z + 1.0) * math.exp(-(x / 15.0) ** 2) * math.exp(-(along / 24.0) ** 1.6) - 0.4
-    h = max(ring, ramp if y < -40 else -1)
+    # Version 2.10: the great drift is gone ("then the dunes shifted"): only a thin sheet of
+    # it poked out of the casing, and the film shows the entrance free of the sand.
+    h = ring
     h += 0.35 * noise.noise(Vector((x * 0.15, y * 0.15, 2.0)))
     h += 0.06 * math.sin((x * 0.9 + y * 0.4) * 1.6 + 2 * noise.noise(Vector((x * 0.05, y * 0.05, 3))))
     # Sink the outer edge below the desert floor.

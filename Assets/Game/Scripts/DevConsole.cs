@@ -238,6 +238,8 @@ public class DevConsole : MonoBehaviour
             case "face": GoToFace(rest); break;
             case "wield": if (!game.State.weapons.Contains(rest)) game.GiveWeapon(rest); game.State.weapon = rest; Print("Holding " + Weapons.Get(rest).display + "."); break;
             case "console": game.ConsoleOpen = true; break;
+            case "hud": Hud.Hidden = !Hud.Hidden; Print("HUD " + (Hud.Hidden ? "hidden (F10 or hud shows it again)." : "shown.")); break;
+            case "photo": Hud.Hidden = !Hud.Hidden; Fly = Hud.Hidden; Mummy.Frozen = Hud.Hidden; Print(Hud.Hidden ? "Photo mode: HUD hidden, enemies frozen, fly with W A S D. F12 saves a picture. Type photo again to end." : "Photo mode off."); if (Hud.Hidden) Close(); break;
             case "shot": ScreenCapture.CaptureScreenshot(rest.Length > 0 ? rest : "pyramid-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png"); Print("Screenshot saved."); break;
             case "quit": Application.Quit(); break;
             case "clear": lines.Clear(); break;
@@ -275,6 +277,7 @@ public class DevConsole : MonoBehaviour
         Print("  answer       show this level's gate answer");
         Print("  gods         show the order of the gods for the final chamber (shuffled each game)");
         Print("  pad          show prompts and menus as with a controller    wheel    hold the weapon wheel open");
+        Print("<b>Screenshots</b>   photo  hide the HUD, freeze enemies and fly (again to end)    hud  hide or show the HUD (also F10)    F12 saves a picture");
         Print("<b>Console</b>   clear, close (or ~ / Esc), shot FILE (screenshot), look N (turn to face N degrees, 0 = north).");
         Print("  Up and Down recall earlier commands. Start-up: Pyramid3D.exe -dev -run \"level 2; god; map\"");
     }

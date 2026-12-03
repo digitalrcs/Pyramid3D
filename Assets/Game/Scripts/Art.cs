@@ -104,7 +104,7 @@ public static class Art
             case "canvas": return Plain("canvas", new Color(0.56f, 0.50f, 0.36f), 0f, 0.05f);
             case "felt": return Plain("felt", new Color(0.78f, 0.68f, 0.50f), 0f, 0.05f);
             case "dune_sand": return Sand(new Vector2(1, 1));
-            case "casing_limestone": return Plain("casing_limestone", new Color(0.74f, 0.66f, 0.54f), 0f, 0.3f);
+            case "casing_limestone": return Textured("casing", SandstoneTexture, new Vector2(1, 1), 0.2f, "limestone");   // Version 2.10: weathered casing blocks (ArtSource/make_limestone.py).
             case "palm_leaf": return Plain("palm_leaf", new Color(0.30f, 0.42f, 0.16f), 0f, 0.3f);
             case "palm_trunk": return Plain("palm_trunk", new Color(0.42f, 0.31f, 0.20f), 0f, 0.1f);
             case "tent_canvas": return Plain("tent_canvas", new Color(0.78f, 0.71f, 0.55f), 0f, 0.05f);
