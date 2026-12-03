@@ -44,6 +44,15 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
 RestartApplications=no
+; Code signing: build-installer.ps1 passes /DUseCodeSigning and defines the
+; "pyramid" sign tool with /S when Installer\signing.json is set up. Inno Setup
+; then signs Setup.exe and the uninstaller it embeds.
+#ifdef UseCodeSigning
+SignTool=pyramid
+SignedUninstaller=yes
+SignToolRetryCount=3
+SignToolRetryDelay=2000
+#endif
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

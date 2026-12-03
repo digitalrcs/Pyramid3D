@@ -15,3 +15,6 @@
 __pycache__/
 ArtSource/VoiceModels/
 ArtSource/menu_build/
+
+# Local code-signing settings (Installer\signing.example.json is the template)
+/Installer/signing.json
