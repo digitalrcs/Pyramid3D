@@ -46,6 +46,7 @@ public class DevConsole : MonoBehaviour
     // Runs start-up commands once the first level is ready. "wait N" pauses N seconds.
     System.Collections.IEnumerator RunScript(string script)
     {
+        Application.runInBackground = true;     // Keep going without focus (two copies on one PC for co-op tests).
         yield return new WaitForSeconds(2f);
         game.TitleOpen = false;
         foreach (string part in script.Split(';'))
@@ -178,6 +179,15 @@ public class DevConsole : MonoBehaviour
             case "treasure": Collect(item => item.StartsWith("gold coin") || item == "golden idol" || item == "magic armor" || item == "crystal of thoth", "treasure"); break;
             case "relics": Collect(item => System.Array.IndexOf(game.Level.relics, item) >= 0, "relics"); break;
             case "collect": Collect(item => true, "items"); break;
+            case "items": CountItems(); break;
+            case "trade": PartnerTrade.Show(); break;
+            case "offer": PartnerTrade.Give(game, rest); Print(PartnerTrade.Status); break;
+            case "ask": PartnerTrade.Ask(rest); Print(PartnerTrade.Status); break;
+            case "reply":
+                if (PartnerTrade.Asked.Count == 0) { Print("No requests waiting."); break; }
+                if (rest == "no") PartnerTrade.Refuse(PartnerTrade.Asked[0]); else PartnerTrade.Give(game, PartnerTrade.Asked[0]);
+                Print(PartnerTrade.Status);
+                break;
             case "give": Give(rest.ToLowerInvariant()); break;
             case "heal": Heal(); break;
             case "kill": KillAll(); break;
@@ -272,6 +282,8 @@ public class DevConsole : MonoBehaviour
         Print("  reveal       open every hidden wall and turn on the full map");
         Print("  treasure     collect this level's coins, idol, armour and crystal");
         Print("  relics       collect this level's relics           collect  collect every item on this level");
+        Print("  items        count the items left (basic gear and shared)");
+        Print("  trade        open the co-op trade screen     offer KEY / ask KEY / reply yes|no  (KEY: item:lamp, coins, potion...)");
         Print("  give all     every weapon, arrows, flasks, potions, shield and armour");
         Print("  give ITEM    for example: give bow, give magic armor, give healing potion");
         Print("  answer       show this level's gate answer");
@@ -308,6 +320,18 @@ public class DevConsole : MonoBehaviour
             taken++;
         }
         Print(taken == 0 ? "No " + what + " left on this level." : "Collected " + taken + " " + what + ".");
+    }
+
+    // How many items are left on this level: basic gear (each co-op explorer has their own) and shared.
+    void CountItems()
+    {
+        int personal = 0, shared = 0;
+        foreach (Interactable thing in FindObjectsByType<Interactable>())
+        {
+            if (thing == null || (thing.kind != InteractKind.Item && thing.kind != InteractKind.Ankh)) continue;
+            if (thing.kind == InteractKind.Ankh || Weapons.IsPersonal(thing.itemName)) personal++; else shared++;
+        }
+        Print("Items left: " + personal + " basic gear, " + shared + " shared. Lamp " + (game.State.Has("lamp") ? "carried" : "not carried") + ", weapon " + game.State.weapon + ", purse " + game.State.purse + ", potions " + game.State.potions + ", satchel: " + string.Join(", ", game.State.inventory) + ".");
     }
 
     void Give(string item)

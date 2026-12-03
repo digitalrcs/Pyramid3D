@@ -109,6 +109,7 @@ public class Hud : MonoBehaviour
         if (game.JournalOpen) DrawJournal(state);
         if (game.InventoryOpen) DrawInventoryScreen(state);
         if (game.ShopOpen) DrawShop(state);
+        if (PartnerTrade.Open) DrawTrade(state);
         if (game.WordPromptOpen) DrawWordPrompt();
         if (game.ChoiceOpen) DrawChoice();
         if (game.MenuOpen) DrawMenu();
@@ -586,6 +587,62 @@ public class Hud : MonoBehaviour
         Outlined(new Rect(area.x, area.yMax - 44 * scale, area.width, 30 * scale),
                  "Coins: copper deben 1, silver deben 3, gold coin 10, a chest in each hidden chamber 60.   " + (PadInput.Active ? "A to buy.   " + PadInput.Label("Back to game") + " to leave." : "Number keys or click to buy.   " + Controls.Name("Use") + " or Esc to leave."),
                  new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+    }
+
+    // Version 2.12: the co-op trade screen (PartnerTrade.cs). Requests at the top, then what
+    // you can give on the left and what your partner carries on the right.
+    void DrawTrade(GameState state)
+    {
+        Rect area = new Rect(Screen.width * 0.14f, Screen.height * 0.08f, Screen.width * 0.72f, Screen.height * 0.82f);
+        Frame(area);
+        Fill(area, new Color(0, 0, 0, 0.88f));
+        string partner = Coop.PartnerName.Length > 0 ? Coop.PartnerName : "your partner";
+        Outlined(new Rect(area.x, area.y + 12 * scale, area.width, 44 * scale), "TRADE WITH " + partner.ToUpperInvariant(), new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.y + 56 * scale, area.width, 30 * scale), PartnerTrade.Status, new GUIStyle(text) { alignment = TextAnchor.MiddleCenter });
+        float row = 38 * scale;
+        float y = area.y + 96 * scale;
+        // Requests from the partner: give it or keep it.
+        foreach (string key in new List<string>(PartnerTrade.Asked))
+        {
+            Rect line = new Rect(area.x + 24 * scale, y, area.width - 48 * scale, row - 4 * scale);
+            Fill(line, new Color(1f, 0.85f, 0.5f, 0.1f));
+            GUI.Label(new Rect(line.x + 8 * scale, line.y, line.width - 330 * scale, line.height), partner + " asks for <color=#E0B04A><b>" + PartnerTrade.Label(key, state) + "</b></color>", text);
+            if (UiStyle.Button(new Rect(line.xMax - 320 * scale, line.y, 150 * scale, line.height), "Give it", button)) PartnerTrade.Give(game, key);
+            if (UiStyle.Button(new Rect(line.xMax - 160 * scale, line.y, 150 * scale, line.height), "Keep it", button)) PartnerTrade.Refuse(key);
+            y += row;
+        }
+        if (PartnerTrade.Asked.Count > 0) y += 10 * scale;
+        float half = (area.width - 72 * scale) / 2f;
+        float left = area.x + 24 * scale, right = left + half + 24 * scale;
+        Outlined(new Rect(left, y, half, 30 * scale), "<color=#E0B04A><b>Give</b></color>", text);
+        Outlined(new Rect(right, y, half, 30 * scale), "<color=#E0B04A><b>Ask " + partner + " for</b></color>", text);
+        y += 34 * scale;
+        int fits = Mathf.Max(1, Mathf.FloorToInt((area.yMax - 60 * scale - y) / row));
+        List<string> mine = PartnerTrade.Offer(state);
+        if (mine.Count == 0) GUI.Label(new Rect(left, y, half, row), "You carry nothing to give.", small);
+        int pick = TradeList(mine, left, y, half, row, fits, state);
+        if (pick >= 0) PartnerTrade.Give(game, mine[pick]);
+        if (PartnerTrade.PartnerHas.Count == 0) GUI.Label(new Rect(right, y, half, row), PartnerTrade.Status.StartsWith("Asking") ? "" : partner + " carries nothing to give.", small);
+        pick = TradeList(PartnerTrade.PartnerHas, right, y, half, row, fits, null);
+        if (pick >= 0) PartnerTrade.Ask(PartnerTrade.PartnerHas[pick]);
+        Outlined(new Rect(area.x, area.yMax - 44 * scale, area.width, 30 * scale),
+                 "Giving hands it over at once. Asking sends a request: " + partner + " chooses to give it or keep it.   " + (PadInput.Active ? PadInput.Label("Back to game") + " to close." : Controls.Name("Use") + " or Esc to close."),
+                 new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+    }
+
+    // One side of the trade screen: a column of buttons, or two narrower columns when the
+    // list is long. Returns the number of the button pressed, or -1.
+    int TradeList(List<string> keys, float x, float y, float width, float row, int fits, GameState state)
+    {
+        int columns = keys.Count > fits ? 2 : 1;
+        float cell = (width - (columns - 1) * 8 * scale) / columns;
+        int pressed = -1;
+        for (int i = 0; i < keys.Count && i < fits * columns; i++)
+        {
+            Rect place = new Rect(x + (i / fits) * (cell + 8 * scale), y + (i % fits) * row, cell, row - 4 * scale);
+            if (UiStyle.Button(place, PartnerTrade.Label(keys[i], state), button)) pressed = i;
+        }
+        return pressed;
     }
 
     void DrawJournal(GameState state)

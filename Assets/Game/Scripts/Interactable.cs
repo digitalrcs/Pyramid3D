@@ -4,7 +4,7 @@
 
 using UnityEngine;
 
-public enum InteractKind { Item, Ankh, Hotspot, Sealed, Shrine, Shop }   // Shop: the trader's stall (version 2.8).
+public enum InteractKind { Item, Ankh, Hotspot, Sealed, Shrine, Shop, Partner }   // Shop: the trader's stall (version 2.8). Partner: the other co-op explorer (2.12).
 
 public class Interactable : MonoBehaviour
 {

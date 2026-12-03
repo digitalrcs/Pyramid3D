@@ -17,6 +17,9 @@
 //   - Anything that changes the shared world (a puzzle solved, an item taken,
 //     relics laid on the altar, a hidden wall opened, a jar broken, the gate
 //     opened, the portal entered) is sent to the other PC, which does the same.
+//   - Basic gear is each explorer's own (lamp, weapons, arrows, flasks, potions,
+//     shields, armour and healing ankhs; see Weapons.IsPersonal): taking it does not
+//     take it from the other explorer, so nobody is left in the dark or unarmed.
 //
 // Messages are lines of text: TYPE|field|field...
 
@@ -275,9 +278,11 @@ public class Coop : MonoBehaviour
                 case "GATE": game.ApplyRemoteGate(); break;
                 case "PORTAL": game.ApplyRemotePortal(I(f[1])); break;
                 case "WIN": game.ApplyRemoteWin(); break;
+                case "INVQ": case "INV": case "GIVE": case "ASK": case "KEEP": PartnerTrade.Handle(game, f); break;   // Trading (PartnerTrade.cs).
                 case "SAY": game.Say("<color=#9FD8FF>" + PartnerName + ":</color> " + f[1], true); break;
                 case "BYE":
                     if (!connected && Mode == CoopMode.Off) break;
+                    PartnerTrade.Reset();
                     game.Say((PartnerName.Length > 0 ? PartnerName : "The other explorer") + " has left the expedition.", true);
                     bool wasHost = IsHost;
                     int port = Settings.Current.coopPort;

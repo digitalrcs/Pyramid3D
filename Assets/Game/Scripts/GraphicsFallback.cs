@@ -4,7 +4,8 @@
 // those chips the game restarts itself on DirectX 11, which they handle well.
 //
 // What happens before the first scene loads:
-//   - Every start writes a small marker file, starting.txt, next to the settings. Once the
+//   - Every start writes a small marker file, starting.txt, next to the settings, holding
+//     the game's process number (a marker from a copy still running is not a failure). Once the
 //     game has drawn frames for a few seconds the marker is removed again.
 //   - The game restarts itself with "-force-d3d11" when it is running on DirectX 12 and
 //       * the graphics chip is Intel's built-in graphics (not an Intel Arc card), or
@@ -42,7 +43,8 @@ public static class GraphicsFallback
     static void CheckAtStart()
     {
         if (Application.isEditor) return;
-        bool failedLastTime = File.Exists(MarkerPath);
+        if (!SingleCopy.Claim()) { Application.Quit(); return; }      // Already running on this PC.
+        bool failedLastTime = File.Exists(MarkerPath) && !MarkerOwnerRunning();
         bool onDirectX12 = SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D12;
         Debug.Log("[Graphics] " + SystemInfo.graphicsDeviceName + " on " + SystemInfo.graphicsDeviceType + (failedLastTime ? ", last start did not finish" : ""));
 
@@ -53,7 +55,7 @@ public static class GraphicsFallback
         }
 
         // Leave the marker until the game has been drawing for a while.
-        try { Directory.CreateDirectory(Application.persistentDataPath); File.WriteAllText(MarkerPath, DateTime.Now.ToString("u")); }
+        try { Directory.CreateDirectory(Application.persistentDataPath); File.WriteAllText(MarkerPath, Process.GetCurrentProcess().Id.ToString()); }
         catch (Exception problem) { Debug.LogWarning("[Graphics] Could not write the start marker: " + problem.Message); }
         var watcher = new GameObject("GraphicsFallback");
         UnityEngine.Object.DontDestroyOnLoad(watcher);
@@ -67,10 +69,12 @@ public static class GraphicsFallback
         try
         {
             string exe = Process.GetCurrentProcess().MainModule.FileName;
-            var args = Environment.GetCommandLineArgs().Skip(1).Where(a => a != "-testfallback").Select(Quote).ToList();
+            var args = Environment.GetCommandLineArgs().Skip(1).Where(a => a != "-testfallback" && a != "-restarted").Select(Quote).ToList();
             args.Add("-force-d3d11");
+            args.Add("-restarted");                       // The new copy waits for this one's lock (SingleCopy.cs).
             if (lightest && !args.Contains("-preset")) { args.Add("-preset"); args.Add("low"); }
             if (lightest) File.Delete(MarkerPath);       // A fresh chance on DirectX 11.
+            SingleCopy.Release();
             Process.Start(new ProcessStartInfo(exe, string.Join(" ", args)) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) });
             return true;
         }
@@ -79,6 +83,18 @@ public static class GraphicsFallback
             Debug.LogWarning("[Graphics] Could not restart on DirectX 11: " + problem.Message);
             return false;
         }
+    }
+
+    // The marker holds the number of the process that wrote it. If that copy of the game is
+    // still running (two copies on one PC, as when testing co-op), it is not a failed start.
+    static bool MarkerOwnerRunning()
+    {
+        try
+        {
+            int id = int.Parse(File.ReadAllText(MarkerPath).Trim());
+            return Process.GetProcessById(id).ProcessName == Process.GetCurrentProcess().ProcessName;
+        }
+        catch (Exception) { return false; }     // Not running, or an old marker without a number.
     }
 
     static string Quote(string arg) => arg.Contains(" ") ? "\"" + arg + "\"" : arg;

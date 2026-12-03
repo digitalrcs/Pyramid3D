@@ -1,6 +1,6 @@
 # Pyramid 3D — Player Guide
 
-**Version 2.11.0** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Version 2.12.0** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide explains how to play without giving away puzzle answers. Solutions, hidden places and the developer console are in the separate **Secrets and Cheats** addendum.
 
@@ -348,7 +348,22 @@ Two explorers can share one pyramid over the network. One PC **hosts** (it is th
 
 ### What is shared
 
-Both explorers see each other and share the enemies (which hunt whichever explorer is nearer), puzzles, relics, doors, hidden walls, jars and the gate, and rise through the portal together. Enemy drops, including the vault key, appear for both.
+Both explorers see each other and share the enemies (which hunt whichever explorer is nearer), puzzles, relics, doors, hidden walls, jars and the gate, and rise through the portal together. Enemy drops, including the vault key, appear for both. Relics, keys, tablets and treasure are taken by whoever reaches them first.
+
+### Your own gear
+
+Each explorer finds their own basic gear: the lamp, weapons, arrows, fire flasks, healing potions, the shield, magic armour and healing ankhs. When your partner picks one up, yours is still there, so nobody is left in the dark or unarmed.
+
+### Giving and asking
+
+Look at your partner and press **E** (**A** on a controller) to open the trade screen.
+
+| Side | What it does |
+| --- | --- |
+| **Give** | Hands over an item from your satchel, a weapon, ten coins, ten arrows, a potion, a flask, a stick of dynamite or your shield, at once. |
+| **Ask for** | Lists what your partner carries. Picking one sends a request; your partner sees it as a message and on their own trade screen, and chooses **Give it** or **Keep it**. Nothing is taken without their say. |
+
+Every explorer keeps their fists and pistol. An item cannot be given to a full satchel; it goes back to the giver.
 
 ---
 
@@ -366,6 +381,8 @@ When a newer version is published, the title screen and pause menu show an **Upd
 | Screen tearing | Settings > Display: turn on vertical sync. |
 | Mouse too fast or slow | Settings > Gameplay: mouse sensitivity. |
 | Cannot see the aiming dot | Settings > Gameplay: larger size or another colour. |
+| Pink or black screen on a laptop | Update to 2.11.2 or later. Laptops with Intel graphics start on DirectX 11 automatically; the Start menu also has a **Pyramid 3D (safe mode)** shortcut. |
+| Starting the game again just shows the open window | Only one copy of Pyramid 3D runs on a PC at a time; the second brings the first to the front. |
 | Friend cannot join over the internet | Forward TCP 47515 to the host PC, check the Windows firewall prompt was allowed, and give the friend the internet address shown on the host's co-op screen. |
 | Stuck on a puzzle | Press H for a hint, read your journal (J), or see the Secrets and Cheats addendum. |
 

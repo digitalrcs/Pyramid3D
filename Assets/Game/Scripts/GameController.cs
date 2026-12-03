@@ -41,7 +41,7 @@ public class GameController : MonoBehaviour
     public float HurtFlash;           // Red screen tint after taking a blow (seconds left).
     public float ArmourFlash;         // Blue shimmer when the magic armour absorbs a blow.
     public float DeathTimer;          // Counts down while the player is fallen.
-    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || ShopOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
+    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || ShopOpen || PartnerTrade.Open || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
 
     public struct Message { public string text; public float time; public bool important; }
 
@@ -244,12 +244,13 @@ public class GameController : MonoBehaviour
         if (TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open) return;
         // B (Circle) closes whatever is open; in play it is the dodge button, so it is only
         // taken here while a screen is open, and the explorer ignores it that frame.
-        bool overlay = InventoryOpen || ShopOpen || WordPromptOpen || ChoiceOpen || JournalOpen || MenuOpen;
+        bool overlay = InventoryOpen || ShopOpen || PartnerTrade.Open || WordPromptOpen || ChoiceOpen || JournalOpen || MenuOpen;
         if (overlay && PadInput.Back()) { escape = true; MenuClosedFrame = Time.frameCount; }
         if (escape)
         {
             if (InventoryOpen) InventoryOpen = false;
             else if (ShopOpen) ShopOpen = false;
+            else if (PartnerTrade.Open) PartnerTrade.Close();
             else if (WordPromptOpen) WordPromptOpen = false;
             else if (ChoiceOpen) CloseChoice();
             else if (JournalOpen) JournalOpen = false;
@@ -272,6 +273,13 @@ public class GameController : MonoBehaviour
             if ((Controls.Pressed("Use") || Controls.Pressed("Inventory")) && Time.frameCount > shopOpened) ShopOpen = false;
             return;
         }
+        if (PartnerTrade.Open)
+        {
+            // E or the inventory key closes the trade screen; giving and asking are buttons.
+            if ((Controls.Pressed("Use") || Controls.Pressed("Inventory")) && Time.frameCount > PartnerTrade.OpenedFrame) PartnerTrade.Close();
+            if (!Coop.Active) PartnerTrade.Close();
+            return;
+        }
         if (WordPromptOpen || MenuOpen) return;
         bool padJournal = pad != null && pad.dpad.left.wasPressedThisFrame;
         bool padInventory = pad != null && pad.dpad.right.wasPressedThisFrame;
@@ -289,7 +297,7 @@ public class GameController : MonoBehaviour
 
     void UpdateCursor()
     {
-        bool free = TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || ShopOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
+        bool free = TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || ShopOpen || PartnerTrade.Open || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
         Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = free;
     }
@@ -336,6 +344,7 @@ public class GameController : MonoBehaviour
             case InteractKind.Sealed: return "Examine " + target.label.ToLowerInvariant();
             case InteractKind.Shrine: return target.GetComponent<Shrine>() != null && target.GetComponent<Shrine>().lit ? "Rest at the shrine of Ra" : "Light the shrine of Ra";
             case InteractKind.Shop: return "Trade at the stall (" + State.purse + " coins)";
+            case InteractKind.Partner: return "Trade with " + target.label + (PartnerTrade.Asked.Count > 0 ? " (they ask for something)" : "");
         }
         HotspotData hotspot = FindHotspot(target.hotspotId);
         if (hotspot == null) return target.label;
@@ -365,6 +374,7 @@ public class GameController : MonoBehaviour
             case InteractKind.Shrine: target.GetComponent<Shrine>().Light(); break;
             case InteractKind.Hotspot: UseHotspot(target.hotspotId); break;
             case InteractKind.Shop: ShopOpen = true; shopOpened = Time.frameCount; Sound.Play("weapon_pickup", 0.5f, 0.1f); break;
+            case InteractKind.Partner: PartnerTrade.Show(); break;
         }
     }
 
@@ -373,7 +383,7 @@ public class GameController : MonoBehaviour
         if (TakeItem(target.itemName))
         {
             int id = NetIds.IdOf(target.gameObject);
-            if (id != 0) { NetIds.Taken.Add(id); Coop.Send("TAKE", id); }      // Gone for the other explorer too.
+            if (id != 0 && !Weapons.IsPersonal(target.itemName)) { NetIds.Taken.Add(id); Coop.Send("TAKE", id); }      // Gone for the other explorer too (basic gear stays for them).
             FoundEffect.Play(target.gameObject, target.itemName, Level);
             Destroy(target.gameObject);
         }
@@ -418,8 +428,7 @@ public class GameController : MonoBehaviour
             return;
         }
         State.health = Mathf.Min(State.maxHealth, State.health + AnkhHealing);
-        int id = NetIds.IdOf(target.gameObject);
-        if (id != 0) { NetIds.Taken.Add(id); Coop.Send("TAKE", id); }      // Gone for the other explorer too.
+        // In co-op each explorer has their own ankhs, so the other one's stays where it is.
         Destroy(target.gameObject);
         Sound.Play("ankh_heal", 0.8f, 0f);
         Say("The ankh warms in your hand. Life returns to you.");

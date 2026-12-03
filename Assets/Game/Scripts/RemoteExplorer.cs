@@ -21,6 +21,10 @@ public class RemoteExplorer : MonoBehaviour
         GameObject root = new GameObject("Second explorer");
         RemoteExplorer remote = root.AddComponent<RemoteExplorer>();
         remote.explorerName = name;
+        // Looking at them and pressing E opens the trade screen (PartnerTrade.cs).
+        Interactable trade = root.AddComponent<Interactable>();
+        trade.kind = InteractKind.Partner;
+        trade.label = name;
         GameObject model = Models.Spawn("anim_oklahoma", root.transform, Vector3.zero);
         remote.acting = CharacterAnimation.Attach(model);
         if (model != null) model.transform.localScale = new Vector3(-1f, 1f, 1f);    // As for the local explorer.

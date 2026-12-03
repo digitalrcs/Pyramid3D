@@ -92,6 +92,13 @@ public static class Weapons
         }
     }
 
+    // Basic gear each co-op explorer gets for themselves: when one picks it up, the other
+    // still finds their own copy there. Everything else (relics, keys, tablets, treasure)
+    // is shared, and is gone for both once one explorer takes it.
+    public static bool IsPersonal(string item) =>
+        item == "lamp" || FromItem(item) != null || item == "arrows" || item == "fire flasks"
+        || item == "healing potion" || item == "shield" || item == "magic armor";
+
     // Items that are counted rather than carried in the satchel.
     public static bool IsSupply(string item) =>
         item == "arrows" || item == "fire flasks" || item == "healing potion" || item == "shield" || FromItem(item) != null
