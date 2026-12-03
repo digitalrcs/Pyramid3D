@@ -6,7 +6,8 @@
 //   tries to open it on the router automatically (UPnP, see Upnp.cs); if the
 //   router does not allow that, forward TCP 47515 to the host PC by hand.
 //   Games on the same home network can be found without typing an address
-//   (a UDP broadcast on port 47516).
+//   (UDP port 47516): the searching PC asks on every network it is on, and a
+//   host also announces itself every second (version 2.12.2).
 //
 // How the two games stay together:
 //   - Both build the same level from the same layout seed, so every item,
@@ -311,8 +312,27 @@ public class Coop : MonoBehaviour
     {
         try
         {
-            discovery = new UdpClient(DiscoveryPort) { EnableBroadcast = true };
+            discovery = new UdpClient();
+            discovery.ExclusiveAddressUse = false;
+            discovery.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            discovery.Client.Bind(new IPEndPoint(IPAddress.Any, DiscoveryPort));
+            discovery.EnableBroadcast = true;
             string name = Profiles.CurrentSafe;
+            string hostId = Guid.NewGuid().ToString("N").Substring(0, 8);    // Tells one host's answers on several networks apart from another host.
+            // Version 2.12.2: the host also announces itself every second on every network,
+            // so a searching PC hears it even if its own question went out the wrong way.
+            UdpClient announcer = discovery;
+            new Thread(() =>
+            {
+                byte[] beacon = Encoding.UTF8.GetBytes("PYRAMID3D!|" + port + "|" + name + "|" + hostId);
+                while (!stopping && discovery == announcer)
+                {
+                    if (!connected)
+                        foreach (IPAddress target in BroadcastAddresses())
+                            try { announcer.Send(beacon, beacon.Length, new IPEndPoint(target, DiscoveryPort)); } catch (Exception) { }
+                    Thread.Sleep(1000);
+                }
+            }) { IsBackground = true }.Start();
             new Thread(() =>
             {
                 try
@@ -323,7 +343,7 @@ public class Coop : MonoBehaviour
                         byte[] data = discovery.Receive(ref from);
                         if (Encoding.UTF8.GetString(data) == "PYRAMID3D?" && !connected)
                         {
-                            byte[] reply = Encoding.UTF8.GetBytes("PYRAMID3D!|" + port + "|" + name);
+                            byte[] reply = Encoding.UTF8.GetBytes("PYRAMID3D!|" + port + "|" + name + "|" + hostId);
                             discovery.Send(reply, reply.Length, from);
                         }
                     }
@@ -334,35 +354,101 @@ public class Coop : MonoBehaviour
         catch (Exception problem) { Debug.LogWarning("[Coop] LAN discovery unavailable: " + problem.Message); }
     }
 
-    public struct Found { public string address, name; public int port; }
+    public struct Found { public string address, name, id; public int port; }
 
     // Asks the home network for hosted games; answers arrive within about a second.
     public static List<Found> Search()
     {
         List<Found> found = new List<Found>();
+        // Also listen for hosts announcing themselves (port shared with a host on this PC).
+        UdpClient hear = null;
+        try
+        {
+            hear = new UdpClient();
+            hear.ExclusiveAddressUse = false;
+            hear.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            hear.Client.Bind(new IPEndPoint(IPAddress.Any, DiscoveryPort));
+            hear.Client.ReceiveTimeout = 200;
+        }
+        catch (Exception problem) { Debug.LogWarning("[Coop] Cannot hear announcements: " + problem.Message); hear = null; }
         try
         {
             using (UdpClient ask = new UdpClient { EnableBroadcast = true })
             {
                 byte[] question = Encoding.UTF8.GetBytes("PYRAMID3D?");
-                ask.Send(question, question.Length, new IPEndPoint(IPAddress.Broadcast, DiscoveryPort));
-                ask.Client.ReceiveTimeout = 400;
-                DateTime until = DateTime.Now.AddMilliseconds(1200);
+                // Version 2.12.2: ask on every network, not only Windows's first one. A PC with
+                // virtual adapters (Hyper-V, WSL, VPNs, VMware) can send 255.255.255.255 out of
+                // one of those instead of the home Wi-Fi, so each network's own broadcast address
+                // (for example 192.168.5.255) is asked too.
+                foreach (IPAddress target in BroadcastAddresses())
+                    try { ask.Send(question, question.Length, new IPEndPoint(target, DiscoveryPort)); }
+                    catch (SocketException) { }
+                ask.Client.ReceiveTimeout = 200;
+                string home = LocalAddress();
+                DateTime until = DateTime.Now.AddMilliseconds(2200);     // Long enough to hear two announcements.
                 while (DateTime.Now < until)
                 {
-                    try
+                    foreach (UdpClient socket in new[] { ask, hear })
                     {
-                        IPEndPoint from = new IPEndPoint(IPAddress.Any, 0);
-                        string[] reply = Encoding.UTF8.GetString(ask.Receive(ref from)).Split('|');
-                        if (reply[0] == "PYRAMID3D!" && !found.Exists(g => g.address == from.Address.ToString()))
-                            found.Add(new Found { address = from.Address.ToString(), port = int.Parse(reply[1]), name = reply.Length > 2 ? reply[2] : "Explorer" });
+                        if (socket == null) continue;
+                        try
+                        {
+                            IPEndPoint from = new IPEndPoint(IPAddress.Any, 0);
+                            string[] reply = Encoding.UTF8.GetString(socket.Receive(ref from)).Split('|');
+                            if (reply[0] != "PYRAMID3D!" || IsThisPc(from.Address)) continue;
+                            Found game = new Found { address = from.Address.ToString(), port = int.Parse(reply[1]), name = reply.Length > 2 ? reply[2] : "Explorer", id = reply.Length > 3 ? reply[3] : from.Address.ToString() };
+                            int same = found.FindIndex(g => g.id == game.id);
+                            // One host heard on several networks: keep the address on this PC's home network.
+                            if (same < 0) found.Add(game);
+                            else if (SameNetwork(game.address, home) && !SameNetwork(found[same].address, home)) found[same] = game;
+                        }
+                        catch (SocketException) { }
                     }
-                    catch (SocketException) { }
                 }
             }
         }
         catch (Exception problem) { Debug.LogWarning("[Coop] Search failed: " + problem.Message); }
+        try { hear?.Close(); } catch (Exception) { }
+        Debug.Log("[Coop] Search found " + found.Count + " game(s)" + (found.Count > 0 ? ": " + string.Join(", ", found.ConvertAll(g => g.address)) : ""));
         return found;
+    }
+
+    // True when two addresses share the first three numbers (the same home network).
+    static bool SameNetwork(string a, string b) => a.Substring(0, Math.Max(0, a.LastIndexOf('.'))) == b.Substring(0, Math.Max(0, b.LastIndexOf('.')));
+
+    // A game hosted on this same PC is not one to join (its announcements are heard too),
+    // unless this copy was started with -allowmultiple for testing.
+    static bool IsThisPc(IPAddress address)
+    {
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-allowmultiple") >= 0) return false;
+        if (IPAddress.IsLoopback(address)) return true;
+        try { return Array.Exists(Dns.GetHostAddresses(Dns.GetHostName()), a => a.Equals(address)); }
+        catch (Exception) { return false; }
+    }
+
+    // 255.255.255.255 and the broadcast address of every working IPv4 network on this PC.
+    static List<IPAddress> BroadcastAddresses()
+    {
+        List<IPAddress> all = new List<IPAddress> { IPAddress.Broadcast };
+        try
+        {
+            foreach (System.Net.NetworkInformation.NetworkInterface adapter in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (adapter.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                if (adapter.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
+                foreach (System.Net.NetworkInformation.UnicastIPAddressInformation info in adapter.GetIPProperties().UnicastAddresses)
+                {
+                    if (info.Address.AddressFamily != AddressFamily.InterNetwork || info.IPv4Mask == null) continue;
+                    byte[] address = info.Address.GetAddressBytes(), mask = info.IPv4Mask.GetAddressBytes();
+                    if (address[0] == 169 && address[1] == 254) continue;      // No network behind it (no DHCP answer).
+                    for (int i = 0; i < 4; i++) address[i] = (byte)(address[i] | ~mask[i]);
+                    IPAddress broadcast = new IPAddress(address);
+                    if (!all.Contains(broadcast)) all.Add(broadcast);
+                }
+            }
+        }
+        catch (Exception problem) { Debug.LogWarning("[Coop] Could not list the networks: " + problem.Message); }
+        return all;
     }
 
     // This PC's address on the home network (for the host to tell a friend nearby).

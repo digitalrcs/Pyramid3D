@@ -213,6 +213,8 @@ public class DevConsole : MonoBehaviour
             case "host": Coop.Instance.Host(Settings.Current.coopPort); Print(Coop.Status); break;
             case "join": Coop.Instance.Join(rest.Length > 0 ? rest : "127.0.0.1", Settings.Current.coopPort); Print(Coop.Status); break;
             case "partner": Print(Coop.Partner == null ? "No partner shown." : "Partner at " + Coop.Partner.transform.position.ToString("F1") + ", active " + Coop.Partner.gameObject.activeInHierarchy + ", renderers " + Coop.Partner.GetComponentsInChildren<Renderer>().Length + "; me at " + game.Player.transform.position.ToString("F1")); break;
+            case "coopscreen": CoopScreen.Show(); game.ConsoleOpen = false; break;
+            case "find": { var games = Coop.Search(); Print(games.Count == 0 ? "No games found on the home network." : "Found: " + string.Join(", ", games.ConvertAll(g => g.name + " at " + g.address + ":" + g.port))); break; }
             case "coop": Print("Co-op: " + Coop.Mode + ", " + (Coop.Active ? "connected to " + Coop.PartnerName : "not connected") + ". " + Coop.Status + " " + Upnp.Result); break;
             case "explorers": ProfileScreen.Show(); Close(); break;
             case "bleed":
@@ -291,6 +293,7 @@ public class DevConsole : MonoBehaviour
         Print("  treasure     collect this level's coins, idol, armour and crystal");
         Print("  relics       collect this level's relics           collect  collect every item on this level");
         Print("  items        count the items left (basic gear and shared)");
+        Print("  find         look for co-op games on the home network");
         Print("  trade        open the co-op trade screen     offer KEY [N] / ask KEY [N] / reply yes|no  (KEY: item:lamp, coins, potion...)");
         Print("  give all     every weapon, arrows, flasks, potions, shield and armour");
         Print("  give ITEM    for example: give bow, give magic armor, give healing potion");

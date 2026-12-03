@@ -1,6 +1,6 @@
 # Pyramid 3D — Player Guide
 
-**Version 2.12.1** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Version 2.12.2** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide explains how to play without giving away puzzle answers. Solutions, hidden places and the developer console are in the separate **Secrets and Cheats** addendum.
 
@@ -343,7 +343,8 @@ Two explorers can share one pyramid over the network. One PC **hosts** (it is th
 | Item | Value |
 | --- | --- |
 | Game port | **TCP 47515** (can be changed on the co-op screen) |
-| Home network discovery | UDP 47516 |
+| Home network discovery | UDP 47516. The joining PC asks on every network it is on, and a waiting host announces itself every second. |
+| Windows Firewall | The installer offers to allow the game in on home networks. The co-op screen also shows whether it is allowed, with an **Allow through the firewall** button (Windows asks for permission). |
 | Internet play | The host's game asks the router to open the port automatically (UPnP) and shows whether it worked. If not, forward TCP 47515 to the host PC in the router's settings. |
 
 ### What is shared
@@ -383,6 +384,7 @@ When a newer version is published, the title screen and pause menu show an **Upd
 | Cannot see the aiming dot | Settings > Gameplay: larger size or another colour. |
 | Pink or black screen on a laptop | Update to 2.11.2 or later. Laptops with Intel graphics start on DirectX 11 automatically; the Start menu also has a **Pyramid 3D (safe mode)** shortcut. |
 | Starting the game again just shows the open window | Only one copy of Pyramid 3D runs on a PC at a time; the second brings the first to the front. |
+| Find games on my home network shows nothing | Make sure the host is waiting on the co-op screen, both PCs are on a network set to **Private** in Windows, and the host shows "allowed" for the Windows Firewall on its co-op screen. Typing the host's address always works. |
 | Friend cannot join over the internet | Forward TCP 47515 to the host PC, check the Windows firewall prompt was allowed, and give the friend the internet address shown on the host's co-op screen. |
 | Stuck on a puzzle | Press H for a hint, read your journal (J), or see the Secrets and Cheats addendum. |
 

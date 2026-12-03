@@ -78,6 +78,8 @@ Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
+; Co-op: let the game through the Windows Firewall on home networks (Windows asks first).
+Filename: "{cmd}"; Parameters: "/c netsh advfirewall firewall delete rule name=all dir=in program=""{app}\{#AppExe}"" & netsh advfirewall firewall add rule name=""Pyramid 3D"" dir=in action=allow enable=yes profile=private,domain program=""{app}\{#AppExe}"""; Description: "Allow co-op play through Windows Firewall (Windows asks for permission)"; Verb: runas; Flags: postinstall shellexec runhidden waituntilterminated skipifsilent
 Filename: "{app}\{#AppExe}"; Description: "Play {#AppName} now"; Flags: nowait postinstall skipifsilent
 ; After an in-game update (a silent install) start the new version straight away.
 Filename: "{app}\{#AppExe}"; Flags: nowait; Check: WizardSilent

@@ -18,7 +18,7 @@ public class CoopScreen : MonoBehaviour
     bool searched;
     float scale;
 
-    public static void Show() { Open = true; }
+    public static void Show() { Open = true; Firewall.CheckAsync(); }
 
     void Update()
     {
@@ -101,7 +101,11 @@ public class CoopScreen : MonoBehaviour
             y += 60 * scale;
             if (UiStyle.Button(new Rect(right, y, column, 46 * scale), "Find games on my home network", button)) { found = Coop.Search(); searched = true; }
             y += 56 * scale;
-            if (searched && found.Count == 0) GUI.Label(new Rect(right, y, column, 50 * scale), "No games found. Is the host waiting, and on the same network?", small);
+            if (searched && found.Count == 0)
+            {
+                GUI.Label(new Rect(right, y, column, 96 * scale), "No games found. Check that the host is waiting on the co-op screen, that both PCs are on the same network set to Private in Windows, and that the host has allowed Pyramid 3D through the firewall (below). You can always type the host's address above.", small);
+                y += 100 * scale;
+            }
             foreach (Coop.Found game2 in found)
             {
                 if (UiStyle.Button(new Rect(right, y, column, 44 * scale), game2.name + "'s game  (" + game2.address + ":" + game2.port + ")", button))
@@ -111,6 +115,16 @@ public class CoopScreen : MonoBehaviour
             if (!string.IsNullOrEmpty(Coop.Status)) GUI.Label(new Rect(right, y + 10 * scale, column, 60 * scale), Coop.Status, small);
         }
         else if (Coop.Mode == CoopMode.Host) GUI.Label(new Rect(right, y, column, 60 * scale), "This PC is hosting.", small);
+
+        // Version 2.12.2: the Windows Firewall must let the host's game in (see Firewall.cs).
+        Rect wall = new Rect(area.x + 24 * scale, area.yMax - 112 * scale, area.width - 48 * scale, 50 * scale);
+        if (!Firewall.Checked) GUI.Label(wall, "Checking the Windows Firewall...", small);
+        else if (Firewall.Allowed) GUI.Label(wall, "<color=#9FE09F>Windows Firewall: Pyramid 3D is allowed in on home networks.</color>", small);
+        else
+        {
+            GUI.Label(new Rect(wall.x, wall.y, wall.width - 380 * scale, wall.height), "<color=#E0B04A>Windows Firewall may block co-op on this PC.</color> The host needs this; Windows asks for permission.", small);
+            if (UiStyle.Button(new Rect(wall.xMax - 370 * scale, wall.y, 370 * scale, 46 * scale), "Allow through the firewall", button)) Firewall.Allow();
+        }
 
         if (UiStyle.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.yMax - 50 * scale, 300 * scale, 48 * scale), game.TitleOpen ? "Back" : "Return to the game", button)) Open = false;
     }
