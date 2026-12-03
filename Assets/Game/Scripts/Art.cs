@@ -105,9 +105,15 @@ public static class Art
             case "felt": return Plain("felt", new Color(0.78f, 0.68f, 0.50f), 0f, 0.05f);
             case "dune_sand": return Sand(new Vector2(1, 1));
             case "casing_limestone": return Textured("casing", SandstoneTexture, new Vector2(1, 1), 0.2f, "limestone");   // Version 2.10: weathered casing blocks (ArtSource/make_limestone.py).
-            case "palm_leaf": return Plain("palm_leaf", new Color(0.30f, 0.42f, 0.16f), 0f, 0.3f);
-            case "palm_trunk": return Plain("palm_trunk", new Color(0.42f, 0.31f, 0.20f), 0f, 0.1f);
-            case "tent_canvas": return Plain("tent_canvas", new Color(0.78f, 0.71f, 0.55f), 0f, 0.05f);
+            // Version 2.11: the camp in the opening film (ArtSource/make_camp_textures.py).
+            case "palm_leaf": return Textured("palmleaf", SandstoneTexture, new Vector2(1, 1), 0.35f, "palm_leaf");
+            case "palm_dry": return Textured("palmdry", SandstoneTexture, new Vector2(1, 1), 0.1f, "palm_dry");
+            case "palm_trunk": return Textured("palmbark", SandstoneTexture, new Vector2(1, 1), 0.1f, "palm_bark");
+            case "tent_canvas": return Textured("tent", SandstoneTexture, new Vector2(1, 1), 0.08f, "canvas");
+            case "camp_wood": return Textured("campwood", SandstoneTexture, new Vector2(1, 1), 0.2f, "oldwood");
+            case "camp_rock": return Textured("camprock", SandstoneTexture, new Vector2(1, 1), 0.18f, "rock");
+            case "dates": return Plain("dates", new Color(0.48f, 0.2f, 0.06f), 0f, 0.6f);
+            case "flame_core": return Glow(new Color(1f, 0.5f, 0.16f), 9f);     // Bright enough to bloom softly.
             case "fire_glow": return Glow(new Color(1f, 0.45f, 0.12f), 6f);
             // Version 2.7: the weapons' textured surfaces (ArtSource/build_weapons.py).
             case "w_steel": return WeaponSurface(name, "metal", new Color(0.62f, 0.63f, 0.66f), 0.85f, 0.72f);

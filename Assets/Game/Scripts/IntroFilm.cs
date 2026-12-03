@@ -399,9 +399,14 @@ public class IntroFilm : MonoBehaviour
         Atmosphere.PointLight(lampGlow, new Color(1f, 0.75f, 0.45f), 8f, 60f, false);
         fire.AddComponent<Flicker>();
         Vector3[] path = { Above(10, 9, 2.6f), Above(7, 6.5f, 2.1f), Above(4.6f, 5.2f, 1.75f) };
-        Vector3[] looks = { new Vector3(1.2f, ground + 1.2f, 1.2f), new Vector3(1.2f, ground + 1.35f, 1.2f), new Vector3(0.6f, ground + 1.4f, 0.4f) };
+        // Start looking up into the palms, then come down to the explorer at his map.
+        Vector3[] looks = { new Vector3(2.5f, ground + 7.5f, 3f), new Vector3(1.4f, ground + 2.2f, 1.4f), new Vector3(0.6f, ground + 1.4f, 0.4f) };
         yield return Fly(path, looks, 10f, 0.25f, "2-camp", t =>
         {
+            // The palms are sharp while the camera looks up at them; the focus pulls in to the
+            // explorer as it comes down.
+            float pull = Mathf.SmoothStep(0f, 1f, (t - 2.5f) / 4f);
+            FarBlur(Mathf.Lerp(120f, 14f, pull), Mathf.Lerp(400f, 70f, pull));
             Caption(t, 1.2f, 9f, "Then the dunes shifted.");
         });
         Destroy(smith);

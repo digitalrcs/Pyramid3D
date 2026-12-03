@@ -7,7 +7,7 @@
 # Models:
 #   intro_pyramid  - a 140 m pyramid with fallen casing, a buried north entrance and sand drifts
 #   intro_dunes    - 600 x 600 m desert terrain; flat ground at the pyramid (0, 150) and the camp (0, 0)
-#   intro_camp     - Oklahoma Smith's camp: tent, table, map, lamp, tools, campfire and palm trees
+#   intro_camp     - Oklahoma Smith's camp: tent, table, map, lamp, tools, campfire, date palms and scrub
 #   intro_treasure - a 6 m treasure chamber set piece piled with gold
 #
 # Conventions match build_models.py: Blender Z is up, one unit is one metre,
@@ -37,6 +37,11 @@ build_models.COLOURS.update({
     "palm_trunk": (0.42, 0.31, 0.20),
     "tent_canvas": (0.78, 0.71, 0.55),
     "fire_glow": (1.0, 0.45, 0.12),
+    "palm_dry": (0.50, 0.42, 0.30),
+    "camp_wood": (0.45, 0.33, 0.22),
+    "camp_rock": (0.56, 0.47, 0.38),
+    "dates": (0.55, 0.25, 0.08),
+    "flame_core": (1.0, 0.75, 0.35),
 })
 # Names already used by the character script; added here only if missing so this script runs alone.
 for _name, _rgb in {"canvas": (0.56, 0.50, 0.36), "khaki": (0.71, 0.64, 0.47), "olive": (0.33, 0.36, 0.20),
@@ -371,77 +376,298 @@ def build_intro_dunes():
 
 
 # ----- Camp -----
+# Version 2.11 rebuilds the camp to match the realistic film: date palms with ringed trunks and
+# fronds of real leaflets, a sagging, creased canvas tent, a ring of rough stones with burning
+# logs and flames, textured wood and canvas (ArtSource/make_camp_textures.py), and desert scrub,
+# grass and stones scattered round. Every part gets its own texture coordinates (in metres, or
+# along the trunk and each leaflet) instead of an automatic unwrap, so textures keep their size.
 
-def tent_panel(bm, side, length, half_width, height, sag=0.05):
-    """One sloping canvas side of an A-frame tent, sagging between the poles."""
-    nu, nv = 12, 6
-    grid = []
+CAMP_TILE = 1.0        # metres per texture repeat on the camp's wood, canvas and stone
+
+
+def camp_uv(obj, tile=CAMP_TILE):
+    """Box-projected texture coordinates in metres, from the part's place in the world."""
+    bpy.context.view_layer.update()
+    world_uv(obj, tile)
+    return obj
+
+
+def join_keep_uv(name, objects):
+    """Like build_models.join(), but keeps each part's own texture coordinates."""
+    select_only(objects)
+    bpy.ops.object.join()
+    obj = bpy.context.view_layer.objects.active
+    obj.name = name
+    obj.data.name = name
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.context.scene.cursor.location = (0, 0, 0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    return obj
+
+
+class Sheet:
+    """A mesh built by hand with texture coordinates: add_strip() adds a grid of points."""
+
+    def __init__(self):
+        self.bm = bmesh.new()
+        self.uv = self.bm.loops.layers.uv.new("UVMap")
+
+    def quad(self, verts, uvs):
+        try:
+            face = self.bm.faces.new(verts)
+        except ValueError:
+            return
+        for loop, coord in zip(face.loops, uvs):
+            loop[self.uv].uv = coord
+
+    def add_grid(self, points, uvs, both_sides=False):
+        """points and uvs are rows of equal length; joins them into quads."""
+        rows = [[self.bm.verts.new(p) for p in row] for row in points]
+        for i in range(len(rows) - 1):
+            for j in range(len(rows[i]) - 1):
+                self.quad((rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]),
+                          (uvs[i][j], uvs[i + 1][j], uvs[i + 1][j + 1], uvs[i][j + 1]))
+        if both_sides:                                   # The underside, facing the other way.
+            back = [[self.bm.verts.new(p) for p in row] for row in points]
+            for i in range(len(back) - 1):
+                for j in range(len(back[i]) - 1):
+                    self.quad((back[i][j], back[i][j + 1], back[i + 1][j + 1], back[i + 1][j]),
+                              (uvs[i][j], uvs[i][j + 1], uvs[i + 1][j + 1], uvs[i + 1][j]))
+
+    def object(self, name, mat, smooth=True):
+        return finish(mesh_object(name, self.bm), mat, smooth)
+
+
+def frame_along(direction):
+    """Two directions square to "direction" (and to each other)."""
+    d = Vector(direction).normalized()
+    side = d.cross(Vector((0, 0, 1)))
+    if side.length < 0.01:
+        side = d.cross(Vector((1, 0, 0)))
+    side.normalize()
+    return side, side.cross(d).normalized()
+
+
+def tube_along(sheet, path, radii, sides=8, v_scale=1.0):
+    """A tube through the points of "path" (a list of Vectors) with a radius for each point.
+    Texture: once round (U), and along it one repeat every v_scale metres (V)."""
+    points, uvs, run = [], [], 0.0
+    for k, p in enumerate(path):
+        ahead = path[min(k + 1, len(path) - 1)] - path[max(k - 1, 0)]
+        side, up = frame_along(ahead)
+        if k > 0:
+            run += (p - path[k - 1]).length
+        ring, ring_uv = [], []
+        for s in range(sides + 1):
+            a = 2 * math.pi * s / sides
+            ring.append(p + (side * math.cos(a) + up * math.sin(a)) * radii[k])
+            ring_uv.append((s / sides, run / v_scale))
+        points.append(ring)
+        uvs.append(ring_uv)
+    sheet.add_grid(points, uvs)
+
+
+def bezier(p0, p1, p2, t):
+    return p0 * (1 - t) ** 2 + p1 * 2 * t * (1 - t) + p2 * t * t
+
+
+# ----- Date palms -----
+
+def leaflet(sheet, root, along, outward, length, width):
+    """One leaflet: a narrow blade folded along its midrib, both sides."""
+    along, outward = along.normalized(), outward.normalized()
+    normal = along.cross(outward).normalized()
+    rows, uvs = [], []
+    for k in range(3):
+        t = k / 2
+        centre = root + outward * length * t - normal * length * 0.18 * t * t     # Arches and droops.
+        half = width * (0.55 if k == 0 else 1.0 if k == 1 else 0.05)
+        rows.append([centre - along * half + normal * half * 0.25, centre + normal * half * 0.45, centre + along * half + normal * half * 0.25])
+        uvs.append([(0.0, t), (0.5, t), (1.0, t)])
+    sheet.add_grid(rows, uvs, both_sides=True)
+
+
+def frond(leaves, stems, base, direction, length, droop, leaflets=42, dry=False):
+    """A pinnate date palm frond: a tapering stem arching out and down, with stiff leaflets
+    in two rows either side, set in a V (one up, one down), longest in the middle."""
+    direction = Vector(direction).normalized()
+    side, _ = frame_along(direction)
+    steps = 10
+    spine = [Vector(base) + direction * length * (k / steps) + Vector((0, 0, -droop * length * (k / steps) ** 2)) for k in range(steps + 1)]
+    tube_along(stems, spine, [0.035 * (1 - 0.8 * k / steps) + 0.006 for k in range(steps + 1)], sides=5, v_scale=0.6)
+    for i in range(leaflets):
+        t = 0.18 + 0.8 * i / leaflets
+        f = t * steps
+        k = min(int(f), steps - 1)
+        point = spine[k].lerp(spine[k + 1], f - k)
+        tangent = (spine[k + 1] - spine[k]).normalized()
+        lift = Vector((0, 0, 1)) - tangent * tangent.z
+        lift.normalize()
+        size = math.sin(math.pi * (0.1 + 0.9 * t)) * (0.62 if not dry else 0.5) + 0.12
+        for sgn in (-1, 1):
+            vee = 0.55 if (i + (sgn > 0)) % 2 else -0.15         # Alternate leaflets up and level: the V.
+            twist = random.uniform(-0.12, 0.12)
+            out = side * sgn + tangent * 0.75 + lift * (vee + twist)
+            leaflet(leaves, point, tangent, out, size * length / 3.2, 0.04)
+
+
+def date_palm(name, base, lean, height, turn, fronds=22):
+    """A date palm: a gently curving trunk covered in old leaf bases, a skirt of dead fronds,
+    a crown of living fronds and hanging bunches of dates."""
+    bx, by = base
+    d = Vector((math.cos(turn), math.sin(turn), 0))
+    p0, p1, p2 = Vector((bx, by, -0.3)), Vector((bx, by, 0)) + d * lean * 0.15 + Vector((0, 0, height * 0.55)), Vector((bx, by, 0)) + d * lean + Vector((0, 0, height))
+
+    trunk = Sheet()
+    path = [bezier(p0, p1, p2, k / 40) for k in range(41)]
+    radii = [0.2 - 0.04 * k / 40 + 0.1 * math.exp(-k / 2.5) + 0.012 * math.sin(k * 2.1) for k in range(41)]
+    tube_along(trunk, path, radii, sides=18, v_scale=0.6)
+    parts = [trunk.object(name + "Trunk", "palm_trunk")]
+    top = path[-1]
+
+    # The cut-off leaf bases bunched under the crown.
+    boots = Sheet()
+    for k in range(14):
+        a = 2 * math.pi * k / 14 + random.uniform(-0.2, 0.2)
+        out = Vector((math.cos(a), math.sin(a), 0))
+        start = top + Vector((0, 0, -0.5 + random.uniform(-0.1, 0.1)))
+        tube_along(boots, [start, start + out * 0.18 + Vector((0, 0, 0.35))], [0.07, 0.04], sides=5, v_scale=0.6)
+    parts.append(boots.object(name + "Boots", "palm_trunk"))
+
+    leaves, stems, dry_leaves, dry_stems = Sheet(), Sheet(), Sheet(), Sheet()
+    golden = math.radians(137.5)
+    for k in range(fronds):
+        a = k * golden + turn
+        rise = 0.9 - 1.5 * (k / fronds) ** 1.3                 # The newest stand up; the oldest arch over.
+        direction = Vector((math.cos(a), math.sin(a), rise))
+        frond(leaves, stems, top + Vector((0, 0, 0.05 * (fronds - k) / fronds)), direction,
+              random.uniform(3.0, 3.8), 0.18 + 0.25 * (k / fronds) + random.uniform(0, 0.08))
+    for k in range(9):                                       # The skirt of dead fronds hanging down.
+        a = k * 2 * math.pi / 9 + random.uniform(-0.2, 0.2)
+        direction = Vector((0.35 * math.cos(a), 0.35 * math.sin(a), -1))
+        frond(dry_leaves, dry_stems, top + Vector((0, 0, -0.35)), direction, random.uniform(2.0, 2.6), 0.02, leaflets=22, dry=True)
+    parts += [leaves.object(name + "Fronds", "palm_leaf"), stems.object(name + "Stems", "palm_leaf"),
+              dry_leaves.object(name + "Dead", "palm_dry"), dry_stems.object(name + "DeadStems", "palm_dry")]
+
+    # Bunches of dates hanging on long orange stalks.
+    fruit = bmesh.new()
+    stalks = Sheet()
+    for k in range(3):
+        a = 2 * math.pi * k / 3 + 0.5
+        out = Vector((math.cos(a), math.sin(a), 0))
+        start = top + out * 0.25 + Vector((0, 0, -0.2))
+        hang = [start, start + out * 0.4 + Vector((0, 0, -0.15)), start + out * 0.55 + Vector((0, 0, -0.75))]
+        tube_along(stalks, hang, [0.025, 0.02, 0.015], sides=5)
+        for j in range(16):
+            strand_end = hang[2] + Vector((random.uniform(-0.18, 0.18), random.uniform(-0.18, 0.18), random.uniform(-0.45, 0)))
+            tube_along(stalks, [hang[1], strand_end], [0.006, 0.004], sides=3)
+            for m in range(5):
+                spot = hang[1].lerp(strand_end, 0.4 + 0.15 * m) + Vector((random.uniform(-0.03, 0.03), random.uniform(-0.03, 0.03), 0))
+                bmesh.ops.create_uvsphere(fruit, u_segments=8, v_segments=6, radius=1.0,
+                                          matrix=placement(spot, (random.uniform(0, 3), random.uniform(0, 3), 0), (0.018, 0.018, 0.028)))
+    parts += [stalks.object(name + "Stalks", "dates"), bm_object(name + "Dates", "dates", fruit, smooth=True)]
+    for part in parts:
+        if part.name.endswith("Dates"):
+            camp_uv(part, 0.1)
+    return parts
+
+
+# ----- Tent -----
+
+def canvas_panel(sheet, corners, nu, nv, sag, creases):
+    """A sheet of canvas between four corners (bottom-left, bottom-right, top-right, top-left),
+    sagging in the middle and creased by pulls toward the corners. Texture in metres."""
+    bl, br, tr, tl = (Vector(c) for c in corners)
+    normal = (br - bl).cross(tl - bl).normalized()
+    rows, uvs = [], []
+    width, height = (br - bl).length, (tl - bl).length
     for i in range(nu + 1):
-        u = -length / 2 + length * i / nu
-        row = []
+        u = i / nu
+        row, row_uv = [], []
         for j in range(nv + 1):
             v = j / nv
-            x = side * half_width * (1 - v)
-            z = height * v
-            dip = sag * math.sin(math.pi * i / nu) * math.sin(math.pi * v)
-            row.append(bm.verts.new((x - side * dip * 0.85, u, z - dip * 0.5)))
-        grid.append(row)
-    for i in range(nu):
-        for j in range(nv):
-            quad = (grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1])
-            bm.faces.new(quad if side < 0 else tuple(reversed(quad)))
+            p = bl.lerp(br, u).lerp(tl.lerp(tr, u), v)
+            dip = sag * math.sin(math.pi * u) * math.sin(math.pi * v)
+            # Diagonal creases from the pulled corners, and a little lumpiness.
+            crease = creases * math.sin((u + v) * 22) * math.sin(math.pi * u) * v ** 2
+            crease += creases * 0.6 * math.sin((u - v) * 17) * math.sin(math.pi * u) * (1 - v)
+            lump = 0.006 * noise.noise(p * 3.0)
+            row.append(p - normal * (dip + crease + lump))
+            row_uv.append((u * width, v * height))
+        rows.append(row)
+        uvs.append(row_uv)
+    sheet.add_grid(rows, uvs, both_sides=True)
 
 
 def build_tent(origin):
     ox, oy = origin
-    length, half_width, height = 3.2, 1.35, 2.1
-    bm = bmesh.new()
-    tent_panel(bm, -1, length, half_width, height)
-    tent_panel(bm, 1, length, half_width, height)
-    # Closed back wall and the two front flaps, tied back to show the dark inside.
-    back = [bm.verts.new(p) for p in ((-half_width, length / 2, 0), (half_width, length / 2, 0), (0, length / 2, height))]
-    bm.faces.new(back)
+    length, half_width, height = 3.4, 1.45, 2.15
+    canvas = Sheet()
+    for side in (-1, 1):
+        # One roof side, from the ground edge up to the ridge.
+        foot0, foot1 = (side * half_width, -length / 2, 0.02), (side * half_width, length / 2, 0.02)
+        ridge0, ridge1 = (0, -length / 2, height), (0, length / 2, height)
+        corners = (foot0, foot1, ridge1, ridge0) if side < 0 else (foot1, foot0, ridge0, ridge1)
+        canvas_panel(canvas, corners, 40, 18, 0.06, 0.008)
+        # A short wall skirt turned out along the ground.
+        canvas_panel(canvas, ((side * (half_width + 0.15), -length / 2, 0.0), (side * (half_width + 0.15), length / 2, 0.0),
+                              foot1, foot0) if side < 0 else
+                     ((side * (half_width + 0.15), length / 2, 0.0), (side * (half_width + 0.15), -length / 2, 0.0), foot0, foot1),
+                     30, 2, 0.01, 0.004)
+    # The closed back wall.
+    canvas_panel(canvas, ((half_width, length / 2, 0.02), (-half_width, length / 2, 0.02), (0, length / 2, height), (0, length / 2, height)),
+                 16, 10, 0.03, 0.006)
+    # The two front flaps, drawn back and tied to the side so the doorway stands open.
     for sign in (-1, 1):
-        flap = [bm.verts.new(p) for p in ((sign * half_width, -length / 2, 0), (sign * half_width * 1.25, -length / 2 - 0.35, 0.0),
-                                          (sign * 0.25, -length / 2 - 0.05, height * 0.85), (0, -length / 2, height))]
-        bm.faces.new(flap if sign > 0 else list(reversed(flap)))
-    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.012)
-    canvas = bm_object("TentCanvas", "tent_canvas", bm, smooth=True)
-    parts = [canvas]
-    parts.append(box("TentFloor", "canvas", (0, 0, 0.005), (2.5, 3.1, 0.01)))
-    parts.append(box("TentInside", "black", (0, length / 2 - 0.02, 0.6), (1.6, 0.01, 0.9)))
-    parts.append(cylinder("RidgePole", "wood", (0, -length / 2 - 0.15, height + 0.02), (0, length / 2 + 0.15, height + 0.02), 0.025, segments=8))
+        canvas_panel(canvas, ((sign * half_width, -length / 2, 0.02), (sign * half_width * 1.2, -length / 2 - 0.3, 0.02),
+                              (sign * 0.3, -length / 2 - 0.08, height * 0.85), (0, -length / 2, height)), 10, 14, 0.05, 0.012)
+    parts = [canvas.object("TentCanvas", "tent_canvas")]
+    # Rolled flap ties and a dark inside.
+    for sign in (-1, 1):
+        parts.append(camp_uv(cylinder("FlapRoll", "tent_canvas", (sign * 0.9, -length / 2 - 0.15, 0.35), (sign * 0.3, -length / 2 - 0.08, 1.75), 0.06, segments=12)))
+    parts.append(box("TentInside", "black", (0, length / 2 - 0.05, 0.6), (1.8, 0.01, 1.0)))
+    parts.append(camp_uv(box("TentFloor", "canvas", (0, 0, 0.01), (2.7, 3.3, 0.02))))
+    # Poles, ridge, guy ropes, wooden pegs.
+    parts.append(camp_uv(cylinder("RidgePole", "camp_wood", (0, -length / 2 - 0.15, height + 0.02), (0, length / 2 + 0.15, height + 0.02), 0.03, segments=10)))
     for y in (-length / 2 - 0.05, length / 2 + 0.05):
-        parts.append(cylinder("Pole", "wood", (0, y, 0), (0, y, height + 0.12), 0.025, segments=8))
+        parts.append(camp_uv(cylinder("Pole", "camp_wood", (0, y, 0), (0, y, height + 0.14), 0.032, segments=10)))
         dy = -1 if y < 0 else 1
-        stake = (0, y + dy * 1.6, 0)
-        parts.append(cylinder("GuyRope", "rope", (0, y, height + 0.08), stake, 0.006, segments=5))
-        parts.append(cylinder("Stake", "wood", (stake[0], stake[1], -0.05), (stake[0], stake[1] + dy * 0.05, 0.22), 0.018, segments=6))
+        stake = Vector((0, y + dy * 1.7, 0))
+        mid = Vector((0, y + dy * 0.85, (height + 0.1) / 2 - 0.05))           # Ropes sag a little.
+        sag_rope = Sheet()
+        tube_along(sag_rope, [Vector((0, y, height + 0.1)), mid, stake + Vector((0, 0, 0.18))], [0.007] * 3, sides=5)
+        parts.append(sag_rope.object("GuyRope", "rope"))
+        parts.append(camp_uv(cylinder("Stake", "camp_wood", (stake.x, stake.y, -0.05), (stake.x, stake.y + dy * 0.06, 0.25), 0.02, segments=6)))
     for sx in (-1, 1):
-        for sy in (-0.9, 0.9):
-            edge = (sx * half_width, sy, 0.04)
-            peg = (sx * (half_width + 0.35), sy, 0)
-            parts.append(cylinder("Peg", "wood", (peg[0], peg[1], -0.03), (peg[0], peg[1], 0.15), 0.015, segments=6))
-            parts.append(cylinder("Loop", "rope", edge, (peg[0], peg[1], 0.12), 0.005, segments=5))
-    # A bedroll and a rucksack inside the doorway.
-    parts.append(cylinder("Bedroll", "olive", (-0.55, -0.6, 0.14), (-0.55, 0.9, 0.14), 0.13, segments=16))
-    parts.append(cylinder("BedStrap", "leather", (-0.55, -0.2, 0.14), (-0.55, -0.17, 0.14), 0.135, segments=16))
-    parts.append(box("Rucksack", "khaki", (0.6, -0.9, 0.25), (0.4, 0.28, 0.5), 0.05))
-    parts.append(box("RuckFlap", "leather", (0.6, -1.05, 0.38), (0.36, 0.03, 0.2), 0.01))
+        for sy in (-1.2, -0.4, 0.4, 1.2):
+            edge = (sx * half_width, sy, 0.15)
+            peg = (sx * (half_width + 0.5), sy, 0)
+            parts.append(camp_uv(cylinder("Peg", "camp_wood", (peg[0], peg[1], -0.03), (peg[0] + sx * 0.03, peg[1], 0.16), 0.014, segments=6)))
+            parts.append(cylinder("Loop", "rope", edge, (peg[0], peg[1], 0.13), 0.005, segments=5))
+    # A camp cot, bedroll and rucksack inside the doorway.
+    parts.append(camp_uv(box("Cot", "tent_canvas", (-0.6, 0.3, 0.42), (0.7, 1.9, 0.04))))
+    for x in (-0.92, -0.28):
+        parts.append(camp_uv(cylinder("CotRail", "camp_wood", (x, -0.65, 0.42), (x, 1.25, 0.42), 0.02, segments=8)))
+        for y in (-0.6, 1.2):
+            parts.append(camp_uv(cylinder("CotLeg", "camp_wood", (x, y, 0), (x, y, 0.42), 0.018, segments=6)))
+    parts.append(camp_uv(cylinder("Bedroll", "olive", (-0.6, 0.5, 0.56), (-0.6, 1.2, 0.56), 0.11, segments=16)))
+    parts.append(camp_uv(box("Rucksack", "khaki", (0.65, -0.9, 0.26), (0.42, 0.3, 0.52), 0.05)))
+    parts.append(camp_uv(box("RuckFlap", "leather", (0.65, -1.06, 0.4), (0.38, 0.03, 0.22), 0.01)))
     for obj in parts:
         obj.location = Vector(obj.location) + Vector((ox, oy, 0))
     return parts
 
 
+# ----- Table, crates and tools -----
+
 def build_table(origin):
     ox, oy = origin
-    parts = [box("TableTop", "wood", (0, 0, 0.75), (1.3, 0.75, 0.04), 0.01)]
-    # Folding X legs at each end.
+    parts = [box("TableTop", "camp_wood", (0, 0, 0.75), (1.3, 0.75, 0.04), 0.01)]
     for x in (-0.55, 0.55):
-        parts.append(cylinder("LegA", "wood", (x, -0.33, 0.0), (x, 0.33, 0.73), 0.02, segments=8))
-        parts.append(cylinder("LegB", "wood", (x, 0.33, 0.0), (x, -0.33, 0.73), 0.02, segments=8))
+        parts.append(cylinder("LegA", "camp_wood", (x, -0.33, 0.0), (x, 0.33, 0.73), 0.02, segments=8))
+        parts.append(cylinder("LegB", "camp_wood", (x, 0.33, 0.0), (x, -0.33, 0.73), 0.02, segments=8))
         parts.append(cylinder("Pivot", "iron", (x - 0.03, 0, 0.365), (x + 0.03, 0, 0.365), 0.012, segments=8))
-    parts.append(cylinder("Brace", "wood", (-0.55, 0, 0.365), (0.55, 0, 0.365), 0.015, segments=8))
+    parts.append(cylinder("Brace", "camp_wood", (-0.55, 0, 0.365), (0.55, 0, 0.365), 0.015, segments=8))
     # A map held open by rolled ends, with a route and an X.
     parts.append(box("Map", "papyrus", (-0.15, 0.0, 0.775), (0.62, 0.46, 0.004)))
     for x in (-0.46, 0.16):
@@ -462,19 +688,19 @@ def build_table(origin):
     parts.append(torus("LampHandle", "iron", (lx, ly, lz + 0.27), 0.06, 0.004, rotation=(90, 0, 0), scale=(1, 0.8, 1), segments=16))
     parts.append(lathe("Mug", "white", [(0, 0), (0.04, 0), (0.042, 0.09), (0.038, 0.09), (0.036, 0.01), (0, 0.01)], 14, (0.3, -0.25, 0.77)))
     # A folding chair.
-    chair = [box("Seat", "canvas", (0, 0, 0.45), (0.45, 0.42, 0.02)),
-             box("Back", "canvas", (0, 0.22, 0.75), (0.45, 0.02, 0.3), (0.15, 0, 0))]
+    chair = [box("Seat", "tent_canvas", (0, 0, 0.45), (0.45, 0.42, 0.02)),
+             box("Back", "tent_canvas", (0, 0.22, 0.75), (0.45, 0.02, 0.3), (0.15, 0, 0))]
     for x in (-0.22, 0.22):
-        chair.append(cylinder("ChairLegA", "wood", (x, -0.22, 0), (x, 0.22, 0.45), 0.015, segments=6))
-        chair.append(cylinder("ChairLegB", "wood", (x, 0.22, 0), (x, -0.2, 0.45), 0.015, segments=6))
-        chair.append(cylinder("ChairPost", "wood", (x, 0.18, 0.45), (x, 0.25, 0.92), 0.015, segments=6))
-    # Turn the chair to face the table and set it in front of it.
+        chair.append(cylinder("ChairLegA", "camp_wood", (x, -0.22, 0), (x, 0.22, 0.45), 0.015, segments=6))
+        chair.append(cylinder("ChairLegB", "camp_wood", (x, 0.22, 0), (x, -0.2, 0.45), 0.015, segments=6))
+        chair.append(cylinder("ChairPost", "camp_wood", (x, 0.18, 0.45), (x, 0.25, 0.92), 0.015, segments=6))
     bpy.context.view_layer.update()
     for obj in chair:
         obj.matrix_world = Matrix.Translation((0.1, -0.75, 0)) @ Matrix.Rotation(math.pi, 4, "Z") @ obj.matrix_world
     parts += chair
     for obj in parts:
         obj.location = Vector(obj.location) + Vector((ox, oy, 0))
+        camp_uv(obj)
     return parts
 
 
@@ -484,148 +710,153 @@ def build_crates(origin):
     for (x, y, z, w, d, h, turn) in ((0, 0, 0, 0.85, 0.6, 0.6, 0.1), (0.05, 0.02, 0.6, 0.6, 0.45, 0.42, -0.25)):
         crate = bmesh.new()
         bm_box(crate, (0, 0, h / 2), (w - 0.04, d - 0.04, h - 0.02))
-        # Slats and corner battens standing proud of the box.
         for k in range(3):
-            zz = h * (0.18 + 0.32 * k)
-            bm_box(crate, (0, 0, zz), (w, d, h * 0.22))
+            bm_box(crate, (0, 0, h * (0.18 + 0.32 * k)), (w, d, h * 0.22))
         for sx in (-1, 1):
             for sy in (-1, 1):
                 bm_box(crate, (sx * (w / 2 - 0.03), sy * (d / 2 - 0.03), h / 2), (0.07, 0.07, h))
-        obj = bm_object("Crate", "wood", crate)
+        obj = bm_object("Crate", "camp_wood", crate)
         obj.location = (x, y, z)
         obj.rotation_euler = (0, 0, turn)
         parts.append(obj)
     parts.append(box("Stencil", "black", (0.0, -0.31, 0.3), (0.3, 0.005, 0.08), (0, 0, 0.1)))
-    # Shovel leaning against the crate.
     top, foot = Vector((0.55, -0.1, 0.95)), Vector((0.95, -0.45, 0.02))
-    parts.append(cylinder("ShovelShaft", "wood", foot + (top - foot) * 0.3, top, 0.018, segments=8))
-    parts.append(torus("ShovelGrip", "wood", top + (top - foot).normalized() * 0.08, 0.06, 0.012, rotation=(60, 0, 45), segments=16))
+    parts.append(cylinder("ShovelShaft", "camp_wood", foot + (top - foot) * 0.3, top, 0.018, segments=8))
+    parts.append(torus("ShovelGrip", "camp_wood", top + (top - foot).normalized() * 0.08, 0.06, 0.012, rotation=(60, 0, 45), segments=16))
     blade = lathe("ShovelBlade", "iron", [(0, 0), (0.06, 0.03), (0.12, 0.15), (0.11, 0.3), (0.03, 0.33), (0, 0.33)], 16)
     blade.scale = (1, 0.18, 1)
     blade.rotation_mode = "QUATERNION"
     blade.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(top - foot)
     blade.location = foot
     parts.append(blade)
-    # Pickaxe stuck in the ground.
     base, grip = Vector((-0.7, -0.4, 0.0)), Vector((-0.95, -0.7, 0.85))
     head_mid = base + (grip - base) * 0.12 + Vector((0, 0, 0.12))
-    parts.append(cylinder("PickShaft", "wood", head_mid, grip, 0.022, segments=8))
+    parts.append(cylinder("PickShaft", "camp_wood", head_mid, grip, 0.022, segments=8))
     parts.append(tube("PickHead", "iron", [head_mid + Vector((0.3, 0.25, -0.2)), head_mid + Vector((0.15, 0.1, 0.03)),
                                           head_mid, head_mid + Vector((-0.15, -0.1, 0.05)), head_mid + Vector((-0.32, -0.26, -0.08))],
                       0.03, [0.15, 0.8, 1.2, 0.8, 0.3]))
     for obj in parts:
         obj.location = Vector(obj.location) + Vector((ox, oy, 0))
+        camp_uv(obj)
     return parts
+
+
+# ----- Fire, stones, logs and scrub -----
+
+def rough_stone(bm, location, size, turn):
+    """A rounded, lumpy stone."""
+    stone = bmesh.new()
+    bmesh.ops.create_icosphere(stone, subdivisions=3, radius=1.0)
+    seed = Vector((random.uniform(0, 50), random.uniform(0, 50), random.uniform(0, 50)))
+    for v in stone.verts:
+        v.co *= 1 + 0.18 * noise.noise(v.co * 1.6 + seed) + 0.05 * noise.noise(v.co * 5 + seed)
+        v.co.z = max(v.co.z, -0.55)                       # A flat-ish underside, sitting in the sand.
+    bmesh.ops.transform(stone, matrix=placement(location, (0, 0, turn), size), verts=stone.verts[:])
+    mesh = bpy.data.meshes.new("tmp")
+    stone.to_mesh(mesh)
+    stone.free()
+    bm.from_mesh(mesh)
+    bpy.data.meshes.remove(mesh)
+
+
+def log(sheet, start, end, radius, bark_turns=1.0):
+    """A log: a slightly crooked, knobbly tube."""
+    start, end = Vector(start), Vector(end)
+    path, radii = [], []
+    for k in range(9):
+        t = k / 8
+        p = start.lerp(end, t) + Vector((0.02 * noise.noise(start * 3 + Vector((t * 2, 0, 0))), 0.02 * noise.noise(end * 3 + Vector((0, t * 2, 0))), 0))
+        path.append(p)
+        radii.append(radius * (1 + 0.08 * noise.noise(p * 7)))
+    tube_along(sheet, path, radii, sides=12, v_scale=0.8)
+
+
+def flame(bm, base, height, width, lean, turn):
+    """One tongue of flame: a twisted, tapering blade."""
+    rows = 8
+    verts = []
+    for k in range(rows + 1):
+        t = k / rows
+        centre = Vector(base) + Vector((lean * t * t * math.cos(turn), lean * t * t * math.sin(turn), height * t))
+        w = width * math.sin(math.pi * min(1.0, 0.15 + t)) * (1 - t) ** 0.6
+        a = turn + 2.2 * t
+        offset = Vector((math.cos(a), math.sin(a), 0)) * w
+        verts.append((bm.verts.new(centre - offset), bm.verts.new(centre + offset),
+                      bm.verts.new(centre - offset), bm.verts.new(centre + offset)))
+    for k in range(rows):
+        a0, b0, c0, d0 = verts[k]
+        a1, b1, c1, d1 = verts[k + 1]
+        bm.faces.new((a0, b0, b1, a1))
+        bm.faces.new((c1, d1, d0, c0))          # The back, so it shows from both sides.
 
 
 def build_campfire(origin):
     ox, oy = origin
     stones = bmesh.new()
-    for k in range(13):
-        a = 2 * math.pi * k / 13 + random.uniform(-0.08, 0.08)
-        r = 0.6
-        size = (random.uniform(0.11, 0.16), random.uniform(0.09, 0.13), random.uniform(0.07, 0.11))
-        bmesh.ops.create_icosphere(stones, subdivisions=2, radius=1.0,
-                                   matrix=placement((r * math.cos(a), r * math.sin(a), size[2] * 0.6), (random.uniform(-0.3, 0.3), 0, a), size))
-    parts = [bm_object("FireStones", "stone", stones, smooth=True)]
-    parts.append(lathe("Ash", "basalt", [(0, 0.06), (0.25, 0.05), (0.45, 0.01), (0.5, 0)], 24))
-    # Logs leaning into a low cone, charred at the inner end.
-    for k in range(5):
-        a = 2 * math.pi * k / 5 + 0.3
-        outer = Vector((0.55 * math.cos(a), 0.55 * math.sin(a), 0.05))
-        inner = Vector((0.06 * math.cos(a), 0.06 * math.sin(a), 0.32))
-        mid = outer.lerp(inner, 0.6)
-        parts.append(cylinder("Log%d" % k, "wood", outer, mid, 0.045, segments=10))
-        parts.append(cylinder("Char%d" % k, "black", mid, inner, 0.042, 0.03, segments=10))
-        parts.append(sphere("LogTip%d" % k, "fire_glow", inner.lerp(mid, 0.2), (0.035, 0.035, 0.035), 8, 6))
+    for k in range(14):
+        a = 2 * math.pi * k / 14 + random.uniform(-0.08, 0.08)
+        size = (random.uniform(0.13, 0.19), random.uniform(0.1, 0.15), random.uniform(0.08, 0.13))
+        rough_stone(stones, (0.62 * math.cos(a), 0.62 * math.sin(a), size[2] * 0.45), size, a)
+    parts = [camp_uv(bm_object("FireStones", "camp_rock", stones, smooth=True), 0.5)]
+    parts.append(lathe("Ash", "basalt", [(0, 0.06), (0.25, 0.05), (0.45, 0.01), (0.52, 0)], 24))
+    wood, char = Sheet(), Sheet()
+    for k in range(6):
+        a = 2 * math.pi * k / 6 + 0.3
+        outer = Vector((0.6 * math.cos(a), 0.6 * math.sin(a), 0.05))
+        inner = Vector((0.05 * math.cos(a), 0.05 * math.sin(a), 0.38))
+        mid = outer.lerp(inner, 0.55)
+        log(wood, outer, mid, 0.05)
+        log(char, mid, inner, 0.045)
+    parts += [wood.object("FireLogs", "camp_wood"), char.object("Charred", "black")]
     embers = bmesh.new()
-    for k in range(40):
-        a, r = random.uniform(0, 2 * math.pi), random.uniform(0, 0.32)
+    for k in range(50):
+        a, r = random.uniform(0, 2 * math.pi), random.uniform(0, 0.34)
         bm_gem(embers, (r * math.cos(a), r * math.sin(a), 0.06 - r * 0.08), (random.uniform(0.025, 0.05),) * 2 + (0.02,), (0, 0, a))
-    parts.append(bm_object("Embers", "fire_glow", embers))
-    # A kettle on a stone at the edge.
-    parts.append(lathe("Kettle", "copper", [(0, 0), (0.08, 0), (0.1, 0.06), (0.07, 0.13), (0.03, 0.15), (0, 0.15)], 16, (0.45, -0.45, 0.12)))
+    parts.append(bm_object("Embers", "ember_glow", embers))
+    flames = bmesh.new()
+    for k in range(9):
+        a = 2 * math.pi * k / 9 + random.uniform(-0.3, 0.3)
+        r = random.uniform(0.0, 0.16)
+        flame(flames, (r * math.cos(a), r * math.sin(a), 0.1), random.uniform(0.3, 0.6), random.uniform(0.04, 0.08), random.uniform(0.02, 0.1), a)
+    parts.append(bm_object("Flames", "flame_core", flames, smooth=True))
+    parts.append(lathe("Kettle", "copper", [(0, 0), (0.08, 0), (0.1, 0.06), (0.07, 0.13), (0.03, 0.15), (0, 0.15)], 16, (0.5, -0.5, 0.14)))
     for obj in parts:
         obj.location = Vector(obj.location) + Vector((ox, oy, 0))
     return parts
 
 
-def palm_frond(bm, base, direction, length, droop):
-    """Adds one palm frond: a curving spine with leaflets either side (double-sided)."""
-    direction = Vector(direction).normalized()
-    side = direction.cross(Vector((0, 0, 1)))
-    if side.length < 0.01:
-        side = Vector((1, 0, 0))
-    side.normalize()
-    steps = 12
-    for j in range(1, steps):
-        t = j / steps
-        spine = Vector(base) + direction * length * t + Vector((0, 0, length * (0.35 * t - droop * t * t)))
-        ahead = Vector(base) + direction * length * (t + 0.08) + Vector((0, 0, length * (0.35 * (t + 0.08) - droop * (t + 0.08) ** 2)))
-        along = (ahead - spine).normalized()
-        span = length * 0.32 * math.sin(math.pi * (0.15 + 0.85 * t)) * (1 - 0.4 * t)
-        for sgn in (-1, 1):
-            tip = spine + side * sgn * span + along * span * 0.5 + Vector((0, 0, -span * 0.45))
-            back = spine - along * 0.08
-            a, b, c = bm.verts.new(spine), bm.verts.new(back), bm.verts.new(tip)
-            w = bm.verts.new(spine.lerp(tip, 0.5) + along * 0.06)
-            bm.faces.new((a, w, c, b) if sgn > 0 else (b, c, w, a))
-            a2, b2, c2, w2 = (bm.verts.new(v.co) for v in (a, b, c, w))
-            bm.faces.new((b2, c2, w2, a2) if sgn > 0 else (a2, w2, c2, b2))
-    spine_pts = [Vector(base) + direction * length * t + Vector((0, 0, length * (0.35 * t - droop * t * t))) for t in (0, 0.5, 1)]
-    return spine_pts
-
-
-def build_palm(name, base, lean, height, turn):
-    """A palm: a curved trunk of flared segments and a crown of drooping fronds."""
-    bx, by = base
-    d = Vector((math.cos(turn), math.sin(turn), 0))
-    p0 = Vector((bx, by, 0))
-    p1 = p0 + d * lean * 0.2 + Vector((0, 0, height * 0.5))
-    p2 = p0 + d * lean + Vector((0, 0, height))
-    def curve(t):
-        return p0 * (1 - t) ** 2 + p1 * 2 * t * (1 - t) + p2 * t * t
-    parts = []
-    trunk = bmesh.new()
-    segments = 22
-    for k in range(segments):
-        a, b = curve(k / segments), curve((k + 1) / segments)
-        r = 0.22 - 0.07 * k / segments
-        rot = Vector((0, 0, 1)).rotation_difference(b - a)
-        # Each segment is a cone flaring outwards at its top: the stepped bark of a date palm.
-        bmesh.ops.create_cone(trunk, cap_ends=True, cap_tris=False, segments=12, radius1=r * 0.92, radius2=r * 1.1,
-                              depth=(b - a).length * 1.02, matrix=placement((a + b) / 2, rot))
-    root = curve(0)
-    bmesh.ops.create_cone(trunk, cap_ends=True, cap_tris=False, segments=12, radius1=0.34, radius2=0.22, depth=0.4,
-                          matrix=placement(root + Vector((0, 0, 0.15)), (0, 0, 0)))
-    parts.append(bm_object(name + "Trunk", "palm_trunk", trunk, smooth=True))
-    top = curve(1)
-    parts.append(sphere(name + "Crown", "palm_trunk", top, (0.28, 0.28, 0.35), 12, 8))
-    fronds = bmesh.new()
-    count = 16
-    for k in range(count):
-        a = 2 * math.pi * k / count + random.uniform(-0.15, 0.15)
-        tilt = random.uniform(-0.1, 0.4)
-        direction = Vector((math.cos(a), math.sin(a), tilt))
-        palm_frond(fronds, top + Vector((0, 0, 0.15)), direction, random.uniform(2.6, 3.6), random.uniform(0.55, 0.95))
-    # A few young fronds pointing up out of the crown.
-    for k in range(4):
-        a = 2 * math.pi * k / 4 + 0.4
-        palm_frond(fronds, top + Vector((0, 0, 0.2)), (0.4 * math.cos(a), 0.4 * math.sin(a), 1.4), 2.0, 0.15)
-    parts.append(bm_object(name + "Fronds", "palm_leaf", fronds, smooth=True))
-    dates = bmesh.new()
-    for k in range(18):
+def scrub(bm_twigs, location, size):
+    """A low desert bush: dry twigs branching out from the ground."""
+    centre = Vector(location)
+    for k in range(int(10 * size)):
         a = random.uniform(0, 2 * math.pi)
-        bmesh.ops.create_icosphere(dates, subdivisions=1, radius=0.05,
-                                   matrix=placement(top + Vector((0.25 * math.cos(a), 0.25 * math.sin(a), random.uniform(-0.35, -0.1)))))
-    parts.append(bm_object(name + "Dates", "amber", dates, smooth=True))
-    # Dead fronds hanging down the trunk.
-    dead = bmesh.new()
-    for k in range(5):
-        a = 2 * math.pi * k / 5
-        palm_frond(dead, top + Vector((0, 0, -0.1)), (math.cos(a), math.sin(a), -2.5), 1.6, 0.05)
-    parts.append(bm_object(name + "DeadFronds", "rope", dead, smooth=True))
-    return parts
+        out = Vector((math.cos(a), math.sin(a), random.uniform(0.6, 1.6))).normalized()
+        start = centre + Vector((random.uniform(-0.05, 0.05), random.uniform(-0.05, 0.05), 0))
+        mid = start + out * size * 0.35 + Vector((0, 0, 0.05))
+        end = mid + (out + Vector((random.uniform(-0.4, 0.4), random.uniform(-0.4, 0.4), 0.2))).normalized() * size * 0.3
+        tube_along(bm_twigs, [start, mid, end], [0.012 * size, 0.008 * size, 0.003], sides=4)
+        for j in range(3):                                 # Side twigs.
+            root = mid.lerp(end, j / 3)
+            tip = root + Vector((random.uniform(-1, 1), random.uniform(-1, 1), random.uniform(0, 1))).normalized() * size * 0.15
+            tube_along(bm_twigs, [root, tip], [0.004 * size, 0.0015], sides=3)
+
+
+def grass(sheet, location, blades):
+    """A tuft of dry desert grass: thin bent blades."""
+    centre = Vector(location)
+    for k in range(blades):
+        a = random.uniform(0, 2 * math.pi)
+        lean = Vector((math.cos(a), math.sin(a), 0)) * random.uniform(0.1, 0.35)
+        h = random.uniform(0.2, 0.45)
+        side = Vector((-math.sin(a), math.cos(a), 0)) * 0.006
+        rows, uvs = [], []
+        for j in range(4):
+            t = j / 3
+            p = centre + lean * t * t + Vector((0, 0, h * t))
+            w = 1 - t
+            rows.append([p - side * w, p + side * w])
+            uvs.append([(0.4, t), (0.6, t)])
+        sheet.add_grid(rows, uvs, both_sides=True)
 
 
 def build_intro_camp():
@@ -634,17 +865,39 @@ def build_intro_camp():
     parts += build_table((1.6, 0.4))
     parts += build_crates((3.6, 1.6))
     parts += build_campfire((0.0, -3.2))
-    parts += build_palm("PalmA", (-8.5, 6.5), 1.8, 10.5, math.radians(-30))
-    parts += build_palm("PalmB", (6.5, 7.0), 2.4, 8.5, math.radians(200))
-    parts += build_palm("PalmC", (9.0, 1.5), 1.2, 6.5, math.radians(160))
-    # Logs to sit on around the fire.
-    parts.append(cylinder("SeatLog", "wood", (-1.6, -4.4, 0.18), (-1.0, -5.0, 0.18), 0.18, segments=14))
-    parts.append(cylinder("SeatLog2", "wood", (1.3, -4.8, 0.16), (1.9, -4.1, 0.16), 0.16, segments=14))
+    parts += date_palm("PalmA", (-8.5, 6.5), 1.8, 10.5, math.radians(-30), 24)
+    parts += date_palm("PalmB", (6.5, 7.0), 2.4, 8.5, math.radians(200), 22)
+    parts += date_palm("PalmC", (9.0, 1.5), 1.2, 6.5, math.radians(160), 18)
+    parts += date_palm("PalmD", (-12.0, -2.0), 0.6, 3.2, math.radians(40), 14)     # A young palm.
+    # Logs to sit on around the fire, with their cut ends showing.
+    seats = Sheet()
+    log(seats, (-1.7, -4.4, 0.18), (-0.95, -5.1, 0.17), 0.18)
+    log(seats, (1.25, -4.85, 0.16), (1.95, -4.05, 0.17), 0.16)
+    parts.append(seats.object("SeatLogs", "camp_wood"))
+    for (a, b, r) in (((-1.7, -4.4, 0.18), (-0.95, -5.1, 0.17), 0.18), ((1.25, -4.85, 0.16), (1.95, -4.05, 0.17), 0.16)):
+        for end, other in ((a, b), (b, a)):
+            d = (Vector(end) - Vector(other)).normalized()
+            parts.append(camp_uv(cylinder("LogEnd", "camp_wood", Vector(end), Vector(end) + d * 0.01, r * 0.97, segments=12), 0.4))
     # A water barrel by the tent.
-    parts.append(lathe("Barrel", "wood", [(0, 0), (0.26, 0), (0.3, 0.4), (0.26, 0.8), (0, 0.8)], 20, (-1.9, 4.6, 0)))
+    parts.append(camp_uv(lathe("Barrel", "camp_wood", [(0, 0), (0.26, 0), (0.3, 0.4), (0.26, 0.8), (0, 0.8)], 20, (-1.9, 4.6, 0))))
     for z in (0.12, 0.68):
         parts.append(torus("Hoop", "iron", (-1.9, 4.6, z), 0.275, 0.015, segments=24))
-    camp = join("intro_camp", parts)
+    # Stones, scrub and dry grass scattered over the camp ground.
+    random.seed(77)
+    pebbles = bmesh.new()
+    for k in range(40):
+        a, r = random.uniform(0, 2 * math.pi), random.uniform(3, 16)
+        s = random.uniform(0.05, 0.22)
+        rough_stone(pebbles, (r * math.cos(a), r * math.sin(a), 0.0), (s, s * random.uniform(0.6, 1), s * 0.6), a)
+    parts.append(camp_uv(bm_object("Stones", "camp_rock", pebbles, smooth=True), 0.5))
+    twigs, tufts = Sheet(), Sheet()
+    for (x, y, s) in ((-7, -6, 1.0), (5, -7, 0.8), (11, -3, 1.2), (-10, 3, 0.9), (2, 9, 0.7), (-3, 10, 1.1), (13, 6, 1.0)):
+        scrub(twigs, (x, y, 0), s)
+    for k in range(30):
+        a, r = random.uniform(0, 2 * math.pi), random.uniform(4, 18)
+        grass(tufts, (r * math.cos(a), r * math.sin(a), 0), random.randint(8, 16))
+    parts += [twigs.object("Scrub", "palm_dry"), tufts.object("Grass", "palm_dry")]
+    camp = join_keep_uv("intro_camp", parts)
     export_counted("intro_camp", [camp])
 
 
