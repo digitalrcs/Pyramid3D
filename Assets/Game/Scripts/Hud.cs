@@ -626,36 +626,52 @@ public class Hud : MonoBehaviour
 
     Texture2D logo;
 
-    // Title screen: the DigitalRCS logo, the game name, and Begin / Update / Quit.
+    // The DigitalRCS logo, very small, in the lower right corner of the screen.
+    void DrawCornerLogo()
+    {
+        if (logo == null) logo = Resources.Load<Texture2D>("Branding/DigitalRCS-logo");
+        if (logo == null) return;
+        float w = 84 * scale, h = w * 530f / 870f;      // The logo art is 870 x 530.
+        GUI.DrawTexture(new Rect(Screen.width - w - 14 * scale, Screen.height - h - 10 * scale, w, h), logo, ScaleMode.StretchToFill);
+    }
+
+    // Title screen (version 2.9): an old carved ivory tablet with the game name, and
+    // Begin / Continue / Settings / Quit carved into it. The logo sits small in a corner.
     void DrawTitle()
     {
         Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.01f, 0.01f, 0.015f, 0.94f));
-        if (logo == null) logo = Resources.Load<Texture2D>("Branding/DigitalRCS-logo");
-        float w = Mathf.Min(Screen.width * 0.3f, 540 * scale);
-        if (logo != null)
+        float th = Screen.height * 0.9f;
+        float tw = Mathf.Min(th * 4f / 3f, Screen.width - 20 * scale);
+        Rect tablet = new Rect((Screen.width - tw) / 2f, Screen.height * 0.025f, tw, th);
+        bool carved = UiStyle.Tablet(tablet, true);
+        // Draws on the tablet in dark lettering, or outlined pale text if the art is missing.
+        void Say(Rect area, string content, GUIStyle style, Color ink)
         {
-            float h = w * logo.height / logo.width;
-            GUI.DrawTexture(new Rect(Screen.width / 2f - w / 2f, Screen.height * 0.06f, w, h), logo, ScaleMode.ScaleToFit);
+            if (carved) UiStyle.Carved(area, content, UiStyle.Inked(style, ink));
+            else Outlined(area, content, style);
         }
-        float y = Screen.height * 0.4f;
-        Outlined(new Rect(0, y - 44 * scale, Screen.width, 36 * scale), "Explorer: <color=#E0B04A>" + Profiles.Current + "</color>", new GUIStyle(text) { alignment = TextAnchor.MiddleCenter });
-        Outlined(new Rect(0, y, Screen.width, 80 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(72 * scale) });
-        Outlined(new Rect(0, y + 80 * scale, Screen.width, 36 * scale), "Six chambers beneath the sands. Recover the relics. Beware the Mummies.", new GUIStyle(text) { alignment = TextAnchor.MiddleCenter });
-        float bx = Screen.width / 2f - 160 * scale;
-        float by = y + 140 * scale;
-        if (SaveGame.Exists)
-        {
-            if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Continue the expedition", button)) { game.TitleOpen = false; game.ContinueGame(); }
-            by += 66 * scale;
-        }
+        string highlight = carved ? UiStyle.Ochre : "#E0B04A";
+
+        // The middle of the tablet, between the carved figures on either side.
+        Rect middle = new Rect(tablet.x + tablet.width * 0.27f, tablet.y, tablet.width * 0.46f, tablet.height);
+        float y = tablet.y + tablet.height * 0.15f;
+        Say(new Rect(middle.x, y, middle.width, 34 * scale), "Explorer: <color=" + highlight + ">" + Profiles.Current + "</color>", new GUIStyle(text) { alignment = TextAnchor.MiddleCenter }, UiStyle.InkSoft);
+        y += 36 * scale;
+        Say(new Rect(middle.x, y, middle.width, 80 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(72 * scale) }, UiStyle.Ink);
+        y += 82 * scale;
+        Say(new Rect(middle.x, y, middle.width, 56 * scale), "Six chambers beneath the sands. Recover the relics. Beware the Mummies.", new GUIStyle(text) { alignment = TextAnchor.UpperCenter }, UiStyle.InkSoft);
+        y += 72 * scale;
+
+        float bw = 320 * scale, bh = 52 * scale, gap = 62 * scale;
+        float bx = middle.center.x - bw / 2f;
+        float by = y;
         if (choosingDifficulty)
         {
             // Pick how hard the expedition is, then the opening film plays.
-            by = y + 130 * scale;
-            float wide = 560 * scale;
+            float wide = Mathf.Min(560 * scale, middle.width);
             for (int i = 0; i < 3; i++)
             {
-                Rect row = new Rect(Screen.width / 2f - wide / 2f, by, wide, 70 * scale);
+                Rect row = new Rect(middle.center.x - wide / 2f, by, wide, 70 * scale);
                 if (UiStyle.Button(row, "", button))
                 {
                     choosingDifficulty = false;
@@ -663,28 +679,36 @@ public class Hud : MonoBehaviour
                     game.NewGame(i);
                     IntroFilm.Play(game.gameObject, null);    // The opening film; any key skips it.
                 }
-                Outlined(new Rect(row.x + 20 * scale, row.y + 6 * scale, row.width - 40 * scale, 30 * scale), "<b>" + Difficulty.Names[i] + "</b>", text);
-                Outlined(new Rect(row.x + 20 * scale, row.y + 36 * scale, row.width - 40 * scale, 30 * scale), Difficulty.Descriptions[i], small);
+                Say(new Rect(row.x + 20 * scale, row.y + 6 * scale, row.width - 40 * scale, 30 * scale), "<b>" + Difficulty.Names[i] + "</b>", text, UiStyle.Ink);
+                Say(new Rect(row.x + 20 * scale, row.y + 36 * scale, row.width - 40 * scale, 30 * scale), Difficulty.Descriptions[i], small, UiStyle.InkSoft);
                 by += 80 * scale;
             }
-            if (UiStyle.Button(new Rect(bx, by + 10 * scale, 320 * scale, 50 * scale), "Back", button)) choosingDifficulty = false;
-            return;
+            if (UiStyle.Button(new Rect(bx, by + 10 * scale, bw, bh), "Back", button)) choosingDifficulty = false;
         }
-        if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), SaveGame.Exists ? "New expedition" : "Begin the expedition", button))
-            choosingDifficulty = true;
-        by += 66 * scale;
-        if (DrawUpdateButton(new Rect(bx, by, 320 * scale, 56 * scale))) by += 66 * scale;
-        if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Settings", button)) SettingsScreen.Show();
-        by += 66 * scale;
-        if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Explorers and high scores", button)) ProfileScreen.Show();
-        by += 66 * scale;
-        if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Play together (co-op)", button)) CoopScreen.Show();
-        by += 66 * scale;
-        if (UiStyle.Button(new Rect(bx, by, 320 * scale, 56 * scale), "Quit", button)) game.QuitGame();
-        Outlined(new Rect(0, Screen.height - 50 * scale, Screen.width, 30 * scale),
-            "Version " + Application.version + "  ·  © DigitalRCS  ·  digitalrcs.com", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        else
+        {
+            if (SaveGame.Exists)
+            {
+                if (UiStyle.Button(new Rect(bx, by, bw, bh), "Continue the expedition", button)) { game.TitleOpen = false; game.ContinueGame(); }
+                by += gap;
+            }
+            if (UiStyle.Button(new Rect(bx, by, bw, bh), SaveGame.Exists ? "New expedition" : "Begin the expedition", button))
+                choosingDifficulty = true;
+            by += gap;
+            if (DrawUpdateButton(new Rect(bx, by, bw, bh))) by += gap;
+            if (UiStyle.Button(new Rect(bx, by, bw, bh), "Settings", button)) SettingsScreen.Show();
+            by += gap;
+            if (UiStyle.Button(new Rect(bx, by, bw, bh), "Explorers and high scores", button)) ProfileScreen.Show();
+            by += gap;
+            if (UiStyle.Button(new Rect(bx, by, bw, bh), "Play together (co-op)", button)) CoopScreen.Show();
+            by += gap;
+            if (UiStyle.Button(new Rect(bx, by, bw, bh), "Quit", button)) game.QuitGame();
+        }
         if (!string.IsNullOrEmpty(Updater.Status))
-            Outlined(new Rect(0, Screen.height - 90 * scale, Screen.width, 30 * scale), Updater.Status, new GUIStyle(text) { alignment = TextAnchor.MiddleCenter });
+            Say(new Rect(middle.x, tablet.yMax - tablet.height * 0.14f, middle.width, 30 * scale), Updater.Status, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter }, UiStyle.Ink);
+        Outlined(new Rect(16 * scale, Screen.height - 34 * scale, Screen.width * 0.5f, 28 * scale),
+            "Version " + Application.version + "  ·  © DigitalRCS  ·  digitalrcs.com", new GUIStyle(small) { alignment = TextAnchor.MiddleLeft });
+        DrawCornerLogo();
     }
 
     // Offers a newer version when one is available. Returns true when the button was shown.
@@ -696,19 +720,25 @@ public class Hud : MonoBehaviour
         return true;
     }
 
-    // The pause menu: everything inside one box, buttons stacked down the middle.
+    // The pause menu: a tall carved ivory tablet with the controls and buttons cut into it.
     void DrawMenu()
     {
         bool update = Updater.AvailableVersion != null;
-        float height = (update ? 822 : 762) * scale;
-        Rect area = new Rect(Screen.width / 2f - 270 * scale, Screen.height / 2f - height / 2f, 540 * scale, height);
-        Frame(area);
-        Fill(area, new Color(0.02f, 0.015f, 0.01f, 0.88f));
-        float y = area.y + 18 * scale;
-        Outlined(new Rect(area.x, y, area.width, 50 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(44 * scale) });
-        y += 62 * scale;
-        Outlined(new Rect(area.x + 30 * scale, y, area.width - 60 * scale, 150 * scale),
-            Controls.Name("Forward") + " " + Controls.Name("Left") + " " + Controls.Name("Back") + " " + Controls.Name("Right") + ": walk (" + Controls.Name("Run") + " to run)   Mouse: look\n" + Controls.Name("Use") + ": take or use   Click: strike (hold: heavy)\nRight click: block   " + Controls.Name("Dodge / swim up") + ": dodge   " + Controls.Name("Potion") + ": potion\n" + Controls.Name("View") + ": first / third person   " + Controls.Name("Map") + ": map\n" + Controls.Name("Lamp") + ": lamp   " + Controls.Name("Journal") + ": journal   " + Controls.Name("Inventory") + ": inventory   " + Controls.Name("Hint") + ": hint", new GUIStyle(small) { alignment = TextAnchor.UpperCenter });
+        float height = (update ? 842 : 782) * scale;
+        Rect area = new Rect(Screen.width / 2f - 290 * scale, Screen.height / 2f - height / 2f, 580 * scale, height);
+        bool carved = UiStyle.Tablet(area, false);
+        if (!carved) { Frame(area); Fill(area, new Color(0.02f, 0.015f, 0.01f, 0.88f)); }
+        void Say(Rect where, string content, GUIStyle style, Color ink)
+        {
+            if (carved) UiStyle.Carved(where, content, UiStyle.Inked(style, ink));
+            else Outlined(where, content, style);
+        }
+        float y = area.y + 34 * scale;
+        Say(new Rect(area.x, y, area.width, 50 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(44 * scale) }, UiStyle.Ink);
+        y += 60 * scale;
+        Say(new Rect(area.x + 50 * scale, y, area.width - 100 * scale, 150 * scale),
+            Controls.Name("Forward") + " " + Controls.Name("Left") + " " + Controls.Name("Back") + " " + Controls.Name("Right") + ": walk (" + Controls.Name("Run") + " to run)   Mouse: look\n" + Controls.Name("Use") + ": take or use   Click: strike (hold: heavy)\nRight click: block   " + Controls.Name("Dodge / swim up") + ": dodge   " + Controls.Name("Potion") + ": potion\n" + Controls.Name("View") + ": first / third person   " + Controls.Name("Map") + ": map\n" + Controls.Name("Lamp") + ": lamp   " + Controls.Name("Journal") + ": journal   " + Controls.Name("Inventory") + ": inventory   " + Controls.Name("Hint") + ": hint",
+            new GUIStyle(small) { alignment = TextAnchor.UpperCenter }, UiStyle.InkSoft);
         y += 160 * scale;
 
         float bw = 300 * scale, bh = 50 * scale, gap = 62 * scale;
@@ -729,12 +759,13 @@ public class Hud : MonoBehaviour
         if (UiStyle.Button(new Rect(bx, y, bw, bh), "Quit", button)) game.QuitGame();
         y += gap + 10 * scale;
 
-        Outlined(new Rect(area.x + 40 * scale, y, 120 * scale, 30 * scale), "Music", text);
-        float volume = GUI.HorizontalSlider(new Rect(area.x + 160 * scale, y + 10 * scale, area.width - 200 * scale, 20 * scale), Music.Volume, 0f, 1f);
+        Say(new Rect(area.x + 60 * scale, y, 120 * scale, 30 * scale), "Music", text, UiStyle.Ink);
+        float volume = GUI.HorizontalSlider(new Rect(area.x + 170 * scale, y + 10 * scale, area.width - 230 * scale, 20 * scale), Music.Volume, 0f, 1f);
         if (!Mathf.Approximately(volume, Music.Volume)) { Music.SetVolume(volume); Settings.Current.music = volume; }
         y += 40 * scale;
         if (!string.IsNullOrEmpty(Updater.Status))
-            Outlined(new Rect(area.x + 20 * scale, y, area.width - 40 * scale, 30 * scale), Updater.Status, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
-        Outlined(new Rect(area.x, area.yMax - 40 * scale, area.width, 30 * scale), "Pyramid 3D " + Application.version + "  ·  DigitalRCS  ·  digitalrcs.com", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+            Say(new Rect(area.x + 40 * scale, y, area.width - 80 * scale, 30 * scale), Updater.Status, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter }, UiStyle.Ink);
+        Say(new Rect(area.x, area.yMax - 62 * scale, area.width, 30 * scale), "Pyramid 3D " + Application.version + "  ·  digitalrcs.com", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter }, UiStyle.InkSoft);
+        DrawCornerLogo();
     }
 }

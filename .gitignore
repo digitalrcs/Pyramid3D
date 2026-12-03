@@ -14,3 +14,4 @@
 # Python caches
 __pycache__/
 ArtSource/VoiceModels/
+ArtSource/menu_build/
