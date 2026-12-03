@@ -297,9 +297,10 @@ public static class PyramidSetup
         if (File.Exists("VERSION")) PlayerSettings.bundleVersion = File.ReadAllText("VERSION").Trim();
         Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Branding/icon-256.png");
         if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
-        // DirectX 12 (needed for ray tracing).
+        // DirectX 12 first (needed for ray tracing), DirectX 11 for PCs whose DirectX 12 fails
+        // (see GraphicsFallback.cs, which switches laptop graphics to DirectX 11).
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
-        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D12 });
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D12, UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 });
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.companyName = "DigitalRCS";
         PlayerSettings.productName = "Pyramid 3D";

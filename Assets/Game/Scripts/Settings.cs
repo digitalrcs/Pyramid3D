@@ -7,7 +7,8 @@
 //   Ultra  - ray tracing card with 10 GB or more (ray-traced reflections and shadows of light)
 //   High   - ray tracing card, or 7 GB or more
 //   Medium - 3.5 GB or more
-//   Low    - anything smaller (lower render scale, no volumetric fog, few shadows)
+//   Low    - anything smaller, or Intel graphics built into the processor
+//            (lower render scale, no volumetric fog, few shadows)
 // Changing any single graphics option turns the preset into "Custom".
 //
 // Testing aid: "-preset low" (or medium, high, ultra) on the command line.
@@ -103,6 +104,7 @@ public static class Settings
     public static int DetectPreset()
     {
         int memory = SystemInfo.graphicsMemorySize;
+        if (GraphicsFallback.IsBuiltInGraphics()) return 0;      // Laptop graphics built into the processor.
         if (SystemInfo.supportsRayTracing && memory >= 10000) return 3;
         if (SystemInfo.supportsRayTracing || memory >= 7000) return 2;
         if (memory >= 3500) return 1;

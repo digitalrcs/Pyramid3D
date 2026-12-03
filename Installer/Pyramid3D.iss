@@ -71,6 +71,7 @@ Type: filesandordirs; Name: "{app}\Pyramid3D_Data"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\{#AppName} (safe mode)"; Filename: "{app}\{#AppExe}"; Parameters: "-force-d3d11 -preset low"; Comment: "Starts on DirectX 11 with the lightest graphics"
 Name: "{group}\{#AppName} Player Guide"; Filename: "{app}\Pyramid3D-PlayerGuide.pdf"
 Name: "{group}\DigitalRCS website"; Filename: "https://digitalrcs.com"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
