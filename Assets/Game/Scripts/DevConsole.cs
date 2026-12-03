@@ -182,6 +182,7 @@ public class DevConsole : MonoBehaviour
             case "heal": Heal(); break;
             case "kill": KillAll(); break;
             case "answer": case "word": Print("The gate answer for " + game.Level.name + " is " + game.Level.word.ToUpperInvariant() + "."); break;
+            case "gods": case "order": GodOrder(); break;
             case "rooms": ListRooms(); break;
             case "tp": case "room": Teleport(rest); break;
             case "pos": Print("Position " + game.Player.transform.position.ToString("F1") + ", room " + game.State.room + "."); break;
@@ -270,6 +271,7 @@ public class DevConsole : MonoBehaviour
         Print("  give all     every weapon, arrows, flasks, potions, shield and armour");
         Print("  give ITEM    for example: give bow, give magic armor, give healing potion");
         Print("  answer       show this level's gate answer");
+        Print("  gods         show the order of the gods for the final chamber (shuffled each game)");
         Print("<b>Console</b>   clear, close (or ~ / Esc), shot FILE (screenshot), look N (turn to face N degrees, 0 = north).");
         Print("  Up and Down recall earlier commands. Start-up: Pyramid3D.exe -dev -run \"level 2; god; map\"");
     }
@@ -423,6 +425,17 @@ public class DevConsole : MonoBehaviour
             return;
         }
         Print("No such item lying in this level.");
+    }
+
+    // The order of the gods for the final chamber's five niches, left to right. It is
+    // shuffled for each new game and kept in the save, so this reads it from the game state.
+    void GodOrder()
+    {
+        string[] gods = game.State.gods;
+        string order = "";
+        for (int niche = 0; niche < gods.Length; niche++)
+            order += (niche > 0 ? ",  " : "") + (niche + 1) + " " + gods[niche];
+        Print("Order of the gods, niches 1 to 5 from left to right:  " + order + ".");
     }
 
     // Stands in front of the trader's stall, facing it (version 2.8).
