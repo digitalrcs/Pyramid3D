@@ -7,7 +7,12 @@ All six levels of the original campaign are playable in first person: the Buried
 
 Download `Pyramid3D-Setup-<version>.exe` from [Releases](https://github.com/digitalrcs/Pyramid3D/releases) and run it. It installs to its own folder, adds Start menu (and optional desktop) shortcuts and an uninstaller. When a newer release is published, the title screen and menu offer to update.
 
-To build the installer: `.\Installeruild-installer.ps1` (add `-Release` to publish a GitHub release for the version in `VERSION`).
+To build the installer: `.\Installer\build-installer.ps1` (add `-Release` to publish a GitHub release for the version in `VERSION`).
+
+## Documentation
+
+- [Player Guide](docs/PlayerGuide.md) (also `docs/Pyramid3D-PlayerGuide.pdf`, installed with the game and on the Start menu)
+- [Secrets and Cheats](docs/SecretsAndCheats.md) (spoilers: hidden chambers, puzzle answers, developer console)
 
 ## Play
 

@@ -1,0 +1,380 @@
+# Pyramid 3D — Player Guide
+
+**Version 2.11.0** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+
+> This guide explains how to play without giving away puzzle answers. Solutions, hidden places and the developer console are in the separate **Secrets and Cheats** addendum.
+
+---
+
+## 1. The expedition
+
+You are **Oklahoma Smith**, a 1930s desert archaeologist, exploring a buried pyramid of six levels. Each level is a set of sixteen rooms joined by passages and stairways cut through the rock. To climb to the next level you must:
+
+1. **Find the level's three relics** and lay them on the **relic altar** in the first room.
+2. **Read the scribe's tablet** in the level's study (it is copied into your journal).
+3. **Defeat Anubis**, who guards every level's gate.
+4. **Speak the answer to the level's riddle** at the gate.
+
+When the gate opens, a stair behind it climbs to a glowing portal. Walk through it to rise to the next level. On the last level, the Chamber of the Gods, you must also place five gods in the order the five tablets describe and invoke them at the throne.
+
+| Level | Name | What to expect |
+| --- | --- | --- |
+| 1 | The Buried Gate | Water, a sacred ibis, a rope over a shaft |
+| 2 | The Drowned Archive | Sluices, counterweights and a water wheel |
+| 3 | The Observatory | Mirrors, a star engine and a sun dial |
+| 4 | The Halls of Echoes | Bells, reeds and sound |
+| 5 | The Hall of Judgment | Scales, a veil and a stone serpent |
+| 6 | Chamber of the Gods | The scales of eternity and the five gods |
+
+Room positions, passages and where puzzle tools are hidden change with every new expedition, so no two games are laid out the same.
+
+---
+
+## 2. Getting started
+
+### Title screen
+
+| Button | What it does |
+| --- | --- |
+| **Continue the expedition** | Resumes your saved game at the start of the level you reached. |
+| **Begin / New expedition** | Starts over. You choose a difficulty first. |
+| **Update** | Appears only when a newer version is published. Downloads and installs it. |
+| **Settings** | Graphics, display, audio, controls and gameplay options. |
+| **Explorers and high scores** | Choose or create an explorer profile; see the high-score table. |
+| **Play together (co-op)** | Host or join a two-player game. |
+| **Quit** | Leaves the game. |
+
+A short intro film plays at the start of each new expedition. Press any key to skip it.
+
+### Difficulty
+
+| Difficulty | Effect |
+| --- | --- |
+| **Explorer** (easy) | About half the enemies, weaker blows, only one enemy attacks at a time, faster healing. |
+| **Adventurer** (normal) | A fair fight. At most two enemies attack at once. |
+| **Legend** (hard) | Every enemy, stronger blows, tougher enemies, up to three attackers at once, slower healing. |
+
+Enemies that are not attacking circle and wait their turn.
+
+### Saving
+
+The game saves automatically at the **start of each level**. Choose **Continue the expedition** to resume. The level itself starts fresh when you continue; your weapons, supplies, journal, score and hidden treasure count are kept.
+
+Each explorer profile has its own save and settings, stored in:
+`%USERPROFILE%\AppData\LocalLow\DigitalRCS\Pyramid 3D\profiles\<name>\`
+
+---
+
+## 3. Controls
+
+All keyboard keys below are defaults and can be changed in **Settings > Controls**. Xbox, PlayStation and most other controllers work too. As soon as you touch the controller, the prompts on screen name its buttons (PlayStation controllers show Cross, Circle, Square and Triangle).
+
+| Action | Keyboard and mouse | Gamepad |
+| --- | --- | --- |
+| Walk | W A S D (or arrow keys) | Left stick |
+| Run | Left Shift | Press left stick |
+| Look | Mouse | Right stick |
+| Use / take what the centre dot points at | E | A |
+| Push a suspicious wall | E (facing the wall) | A |
+| Quick attack | Left click | Right trigger (tap) |
+| Heavy attack | Hold left click, release | Right trigger (hold) |
+| Block (parry if just before a blow lands) | Hold right click | Hold left trigger |
+| Dodge | Space | B |
+| Swim up / swim down (in water) | Space / C or Ctrl | A / B |
+| Change weapon | 1–9, then 0, - and = for weapons 10 to 12; mouse wheel; Q / Z next / previous | LB / RB |
+| Weapon wheel: every weapon in a ring | Hold G or the middle mouse button, point with the mouse, let go | Hold D-pad up, point with the right stick, let go |
+| Drink a healing potion | R | X |
+| Lamp on or off | L | Y |
+| First / third person view | V | Press right stick |
+| Map | M | View (Share) |
+| Journal | J | D-pad left |
+| Hint | H | D-pad down |
+| Inventory | I or Tab | D-pad right |
+| Menu (pause) | Esc | Start |
+| Close a screen, go back | Esc | B |
+| Hide or show the HUD (for screenshots) | F10 | |
+| Save a picture of the screen (to Pictures\Pyramid 3D) | F12 | |
+
+When a choice is on screen (for example at a lever or a dial), the number keys **1–9** pick an option.
+
+**Menus with a controller.** The D-pad or left stick moves between buttons. The picked one glows gold. **A** presses it, **B** goes back, and left and right move a slider. At the gate, a letter board appears under your answer so you can spell it with the controller.
+
+**Controller settings** (Settings > Gameplay): look speed, invert up and down, **aim assist** (Off, Light or Strong: your aim slows over a nearby enemy and drifts onto it), and **vibration** (hits, shots and blasts).
+
+Running, attacking, blocking and dodging use **stamina**. It recovers quickly when you stop.
+
+---
+
+## 4. The screen
+
+- **Centre dot** — the aiming dot. Point it at something and its name and action appear. Its size and colour can be changed in Settings > Gameplay.
+- **Health, stamina and breath bars** — breath only shows under water.
+- **Messages** — what you find, what you hear and what to do next. Important lines stay longer.
+- **Banners** — a large title when you find a relic, an idol, armour, a crystal or meet a new kind of enemy.
+- **Damage numbers** — rise from every hit (can be turned off).
+- **Combo count** — three or more hits in a row without being hurt add to your score.
+
+### Map (M)
+
+The map draws the rooms you have visited and the path you walked. Hidden chambers never appear on it.
+
+### Journal (J)
+
+Holds every tablet, riddle and clue you have read. Read it when you are stuck. The tablets are needed at the gate and in the final chamber.
+
+### Inventory (I or Tab)
+
+Lists the **satchel** (puzzle tools and relics, up to **8 items**), weapons, supplies (arrows, fire flasks, potions, shield), hidden gold and every treasure you have collected, with a short description of each.
+
+### Hints (H)
+
+Press H in a room with an unsolved puzzle for a hint about it. Press again for a more direct hint.
+
+---
+
+## 5. Exploring
+
+- **Darkness.** Most rooms are pitch dark. The **lamp** waits at the threshold of Level 1. Press **L** to light it.
+- **Puzzle tools** (a bottle, grain, rope, cogs, weights, mirrors and so on) are hidden in rooms and passage alcoves. Each mechanism needs something found elsewhere. Carry tools between rooms in your satchel.
+- **Readables.** Stelae, tablets and scratched verses hold clues. They are copied into your journal.
+- **Clay jars.** Break them (strike or shoot). About two in three hold something: coins, amulets, figurines, rings, healing herbs or arrows. Walk over spilled items to gather them.
+- **Breakable things.** Statues, chests, urns, braziers and coffins also break. Big ones take a few blows.
+- **Passages** branch into alcoves and become stairways where rooms are higher or lower. Explore every branch.
+
+### Rooms that guard their doors
+
+Every level has six special rooms:
+
+| Room | How it works |
+| --- | --- |
+| **Store room** | Crowded with jars to smash for coins and supplies. |
+| **Hall of three levers** | Pull the levers in the order its scratched verse gives. This opens a treasury that holds one of the level's puzzle tools. |
+| **Guard post** | A tomb guardian carries the bronze key to the vault next door. Defeat it and take the key. |
+| **Vault** | Opened with the guard post's bronze key. |
+| **Sealed chamber** | Opened from the gallery: by a stone weight on a pressure plate (odd-numbered levels), or by turning a sun mirror the way the chamber door's words say (even-numbered levels). |
+
+### Traps
+
+Every trap gives a warning sound first, so a careful explorer can time a run past it or dodge.
+
+| Trap | Warning | How to pass |
+| --- | --- | --- |
+| Spike plate | A rattle | Spikes rise on a rhythm. Cross between bursts. |
+| Fire jet | A hiss | A cobra-headed vent roars, then falls quiet. Cross in the quiet. |
+| Dart corridor | A click | A pressure plate fires darts from the wall. Dodge, block or run. |
+| Rolling boulder | A rumble | Entering the long corridor sets it rolling. Run or step aside. |
+| Collapsing floor | A crack | Cracked tiles crumble a moment after you step on them. Keep moving. |
+
+Falling into a shaft costs 15 health and returns you to the last safe spot.
+
+### Swimming
+
+Space swims up, C or Ctrl swims down, and you swim where you look. You have **15 seconds of breath** under water; it refills quickly at the surface. When it runs out you lose health every second until you surface.
+
+---
+
+## 6. Combat
+
+### Weapons
+
+You start with your **fists** and Oklahoma Smith's **service pistol**. Other weapons are found in the pyramid and kept for the whole expedition (they do not take satchel space). Number keys follow the order you collected them; the game tells you which key to press when you pick one up.
+
+| Weapon | Style | Strong against | Weak against |
+| --- | --- | --- | --- |
+| Fists | Quick, weak | Scarabs | Guardians, scorpions, Anubis |
+| Pistol | Ranged, never runs out | Bats, cobras | Wraiths (bullets pass through), guardians, scorpions, Anubis |
+| Khopesh (curved sword) | Balanced | Mummies, fire priests, cobras | — |
+| Spear | Long reach | Cobras, bats, scarabs | — |
+| War axe | Slow, heavy, staggers | Skeletons, guardians, scorpions | — |
+| Bow | Hold to draw, release to shoot; needs arrows | Bats, fire priests | — |
+| Fire flask | Thrown; flames hurt everything nearby | Mummies, wraiths, scarabs | — |
+
+Hits show **"Effective!"** or **"Barely scratched"** so you learn which weapon to use. A hidden weapon exists too; see the addendum.
+
+### The trader's stall (coins and shopping)
+
+Every level's first room, the camp, has a **trader's stall** with a striped awning. Look at it and press **E** to trade. Your coins (the **purse**) show at the top right beside the score, and in the inventory.
+
+| Coin | Where | Worth |
+| --- | --- | --- |
+| Copper deben | Clay jars | 1 coin |
+| Silver deben | Clay jars | 3 coins |
+| Gold coin | Hidden chambers | 10 coins |
+| Chest of coins | One in every hidden chamber | 60 coins |
+
+A level's clay jars hold about **200 coins** if you break every one. Its hidden chambers hold about **280 more**, so finding them more than doubles what you can spend.
+
+| For sale | What one hit does | Price |
+| --- | --- | --- |
+| Healing potion | Heals 60 | 25 |
+| Ten arrows (needs the bow) | 45 each, fully drawn | 20 |
+| Three fire flasks | Burst of 70 across 3 m | 45 |
+| Hide shield | Blocks almost every blow | 60 |
+| Magic armour | Absorbs 3 blows | 120 |
+| **Bronze mace** | 40, heavy 92; a mummy falls in 3 hits. Strong against skeletons, fire priests, scarabs and scorpions | 90 |
+| **Hunting rifle** | 320; one shot fells almost any enemy. Slow to reload, never runs dry | 450 |
+| **Dynamite**, three sticks | Blast of 500 across 8 m; clears a whole room. Throw it well away: it hurts you within 4 m | 480 |
+
+The rifle and dynamite cost more than two levels of jar coins, or about one level with every hidden chamber found. Press the number key beside an item, or click **Buy**. Your purchases and purse are saved with your explorer; in co-op each explorer has their own purse.
+
+### Attacking, blocking and dodging
+
+- **Quick attack:** click. **Heavy attack:** hold and release. A heavy blow does about double damage and can hit two enemies.
+- **Block:** hold right click. Blocking just before a blow lands is a **parry**, which stuns the attacker.
+- **Shield:** once found, blocking stops almost every blow.
+- **Dodge:** Space makes a quick dash; blows miss you during it.
+- **Fair fights:** an enemy hurts you only when its blow lands in front of it and within reach. Each blow hits one enemy (a heavy blow at most two), so every scarab in a swarm must be killed.
+
+### Enemies
+
+| Enemy | First appears | Notes |
+| --- | --- | --- |
+| Mummy | Level 1 | Grows stronger on each level. Burns well. |
+| Skeleton warrior | Level 1 | Never in the same room as Mummies. Shattered by the axe. |
+| Scarab swarm | Level 1 | Many small enemies; each must be killed. |
+| Tomb guardian | Level 2 | Heavily armoured. One carries the vault key. |
+| Cobra | Level 2 | Spits venom from range. Use the spear. |
+| Tomb bat | Level 3 | Flies and swoops. Use the bow or pistol. |
+| Giant scorpion | Level 4 | Armoured. Use the war axe. |
+| Sand wraith | Level 5 | Vanishes and reappears beside you. Bullets pass through; use fire. |
+| Fire priest | Level 6 | Hurls fireballs. Close in with the khopesh. |
+| **Anubis** | Every gate | The level boss. Must be defeated before the gate will open. |
+
+Wounded enemies show a health bar, darken as they are hurt, and stay hurt if you run and come back.
+
+---
+
+## 7. Health and healing
+
+You have **100 health**.
+
+| Source | Effect |
+| --- | --- |
+| Resting | After 5 seconds without being hurt, health creeps back, faster the longer you stay unhurt (up to 2 points a second after half a minute). |
+| Healing potion (R) | +60 health. Found on the ground or dropped by enemies. |
+| Ankh | +40 health when taken. |
+| Healing herbs | +20 health. Found in clay jars. |
+| Gold coin | +12 health, and 10 coins for the trader's stall. |
+| Shrine of Ra | Light it to heal fully and restore stamina. If you fall, you wake there. |
+
+Difficulty changes how fast you heal over time.
+
+**If you fall** in battle, you wake beside the last shrine of Ra you lit, or at the level's first room. Your satchel stays with you.
+
+---
+
+## 8. Settings
+
+Open **Settings** from the title screen or the pause menu. Settings are saved per explorer in `settings.json`.
+
+### Graphics presets
+
+On first run the game picks a preset to suit the graphics card:
+
+| Preset | Chosen when | Render scale | Main differences |
+| --- | --- | --- | --- |
+| **Low** | Under 3.5 GB video memory | 67% | Half-resolution textures, few shadows, no fog, no ambient occlusion, FXAA |
+| **Medium** | 3.5 GB or more | 85% | Fog, reflections, ambient occlusion, SMAA |
+| **High** | Ray tracing card, or 7 GB or more | 100% | Full shadows, TAA |
+| **Ultra** | Ray tracing card with 10 GB or more | 100% | Ray-traced reflections and ambient occlusion |
+
+Changing any single option turns the preset into **Custom**.
+
+| Page | Options |
+| --- | --- |
+| **Graphics** | Preset, render scale, NVIDIA DLSS, ray tracing, reflections, shadows, volumetric fog, ambient occlusion, texture quality, anti-aliasing, bloom / film grain / vignette |
+| **Display** | Resolution, window mode (borderless, exclusive full screen, window), vertical sync, frame rate limit |
+| **Audio** | Master, music, sound effects, voices, subtitles |
+| **Controls** | Rebind every keyboard action; reset to defaults |
+| **Gameplay** | Mouse sensitivity, invert mouse, field of view, camera shake, damage numbers, aiming dot size and colour, carnage level |
+
+### Carnage (gore)
+
+**Settings > Gameplay > Carnage when fighting**: **Off**, **Normal** or **High**.
+
+- **Off** — no blood, splashes or marks.
+- **Normal** — creatures that bleed spray droplets, carry wound marks and leave pools. Mummies bleed old dark blood; scarabs and scorpions green ichor; skeletons, wraiths and priests throw out bone, mist and embers.
+- **High** — as Normal, and the dead break apart; stains last longer.
+
+---
+
+## 9. Explorers and high scores
+
+Several people can play on one PC, each as their own **explorer** with their own saved expedition and settings. Choose **Explorers and high scores** on the title screen to add or switch explorers. The high-score table lists the best expeditions of every explorer on the PC, with the level reached and difficulty.
+
+### Scoring
+
+| Event | Points |
+| --- | --- |
+| Enter a new room | 2 |
+| Find a relic | 10 |
+| Lay a relic on the altar | 20 each |
+| Solve a puzzle / speak the gate answer | 25 |
+| Gold coin | 25 |
+| Golden idol | 150 |
+| Open a level's gate | 100 |
+| Defeat Anubis | 200 |
+| Other enemies | 3 (scarab) to 40 (guardian) |
+| Combo of 3 or more hits | The combo count, per hit |
+| Win the pyramid | 250 |
+| Find every hidden coin and idol | 2000 bonus |
+
+---
+
+## 10. Play together (co-op)
+
+Two explorers can share one pyramid over the network. One PC **hosts** (it is the server) and the other **joins**.
+
+### Hosting
+
+1. Open **Play together (co-op)** from the title screen or pause menu.
+2. Choose **Host a new expedition** (any difficulty) or **Host my saved expedition**.
+3. The screen shows your address on the home network, and, if the router allowed it, the internet address to give a friend.
+4. If Windows asks whether Pyramid 3D may use the network, choose **Allow**.
+
+### Joining
+
+1. Open **Play together (co-op)**.
+2. Choose **Find games on my home network**, or type the host's address (for example `192.168.1.20` or an internet address).
+3. You arrive on the same level with the same layout as the host.
+
+### Network details
+
+| Item | Value |
+| --- | --- |
+| Game port | **TCP 47515** (can be changed on the co-op screen) |
+| Home network discovery | UDP 47516 |
+| Internet play | The host's game asks the router to open the port automatically (UPnP) and shows whether it worked. If not, forward TCP 47515 to the host PC in the router's settings. |
+
+### What is shared
+
+Both explorers see each other and share the enemies (which hunt whichever explorer is nearer), puzzles, relics, doors, hidden walls, jars and the gate, and rise through the portal together. Enemy drops, including the vault key, appear for both.
+
+---
+
+## 11. Updates
+
+When a newer version is published, the title screen and pause menu show an **Update** button. It downloads the new installer and restarts the game. Your saves and settings are kept.
+
+---
+
+## 12. Troubleshooting
+
+| Problem | What to try |
+| --- | --- |
+| Low frame rate | Settings > Graphics: choose a lower preset, lower render scale, or turn on DLSS (NVIDIA cards). |
+| Screen tearing | Settings > Display: turn on vertical sync. |
+| Mouse too fast or slow | Settings > Gameplay: mouse sensitivity. |
+| Cannot see the aiming dot | Settings > Gameplay: larger size or another colour. |
+| Friend cannot join over the internet | Forward TCP 47515 to the host PC, check the Windows firewall prompt was allowed, and give the friend the internet address shown on the host's co-op screen. |
+| Stuck on a puzzle | Press H for a hint, read your journal (J), or see the Secrets and Cheats addendum. |
+
+---
+
+## Credits and licence
+
+Pyramid 3D is © 2026 DigitalRCS. All rights reserved. Source-available; see `LICENSE.md`.
+
+Music, textures, sounds and voice models are from public-domain or CC0 sources; see the licence files in `ArtSource/`. All models and props are original.
+
+**DigitalRCS** · [digitalrcs.com](https://digitalrcs.com)

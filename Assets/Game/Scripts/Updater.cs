@@ -7,6 +7,11 @@
 //
 // Releases live at https://github.com/digitalrcs/Pyramid3D/releases.
 // Each release is tagged like "v1.2.0" and carries "Pyramid3D-Setup-1.2.0.exe".
+//
+// Steam builds: Steam installs and updates the game itself, and Valve does not
+// allow a game to download and run its own installer. A build made with the
+// STEAM_BUILD symbol (menu "Pyramid/Build Windows (Steam)") never checks
+// GitHub, so AvailableVersion stays null and the Hud shows no update button.
 
 using System;
 using System.Collections;
@@ -31,8 +36,8 @@ public class Updater : MonoBehaviour
 
     IEnumerator Start()
     {
-        // No update checks in the editor or during automated tests.
-        if (Application.isEditor) yield break;
+        // No update checks in Steam builds, in the editor or during automated tests.
+        if (IsSteamBuild || Application.isEditor) yield break;
         foreach (string arg in Environment.GetCommandLineArgs())
             if (arg == "-playtest" || arg == "-capture" || arg == "-noupdate") yield break;
 
@@ -59,6 +64,19 @@ public class Updater : MonoBehaviour
         }
     }
 
+    // True in builds made for Steam, where Steam handles updates.
+    public static bool IsSteamBuild
+    {
+        get
+        {
+#if STEAM_BUILD
+            return true;
+#else
+            return false;
+#endif
+        }
+    }
+
     // True when version "a" (such as 1.2.0) is higher than "b".
     public static bool IsNewer(string a, string b)
     {
@@ -75,7 +93,7 @@ public class Updater : MonoBehaviour
     // Called from the Hud when the player chooses to update.
     public static void Begin(MonoBehaviour host)
     {
-        if (Busy || AvailableVersion == null) return;
+        if (IsSteamBuild || Busy || AvailableVersion == null) return;
         host.StartCoroutine(DownloadAndInstall());
     }
 

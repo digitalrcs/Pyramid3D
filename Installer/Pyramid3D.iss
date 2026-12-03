@@ -53,6 +53,8 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 
 [Files]
 Source: "..\Builds\Windows\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*_BackUpThisFolder_ButDontShipItWithYourGame*,*_BurstDebugInformation_DoNotShip*"
+; The player guide (built from docs\PlayerGuide.md). The secrets addendum is not shipped.
+Source: "..\docs\Pyramid3D-PlayerGuide.pdf"; DestDir: "{app}"; Flags: ignoreversion
 
 [InstallDelete]
 ; Remove files from older versions before copying the new ones.
@@ -60,6 +62,7 @@ Type: filesandordirs; Name: "{app}\Pyramid3D_Data"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\{#AppName} Player Guide"; Filename: "{app}\Pyramid3D-PlayerGuide.pdf"
 Name: "{group}\DigitalRCS website"; Filename: "https://digitalrcs.com"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon

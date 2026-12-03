@@ -19,6 +19,7 @@ public static class PyramidSetup
     const string ScenePath = "Assets/Scenes/Pyramid.unity";
     const string MaterialPath = "Assets/Resources/Materials/BaseLit.mat";
     const string BuildPath = "Builds/Windows/Pyramid3D.exe";
+    const string SteamBuildPath = "Builds/Steam/Pyramid3D.exe";
 
     [MenuItem("Pyramid/Set Up Project")]
     public static void SetUp()
@@ -31,16 +32,35 @@ public static class PyramidSetup
         Debug.Log("Pyramid setup complete.");
     }
 
+    // The normal build: installer and GitHub self-updater.
     [MenuItem("Pyramid/Build Windows")]
     public static void BuildWindows()
+    {
+        Build(BuildPath, new string[0]);
+    }
+
+    // The Steam build: same game, but STEAM_BUILD turns off the self-updater
+    // (Steam installs and updates the game). Output goes to Builds/Steam,
+    // the folder the Steam depot uploads.
+    // Batch: Unity.exe -batchmode -quit -projectPath . -executeMethod PyramidSetup.BuildSteam
+    [MenuItem("Pyramid/Build Windows (Steam)")]
+    public static void BuildSteam()
+    {
+        Build(SteamBuildPath, new[] { "STEAM_BUILD" });
+    }
+
+    // Sets up the project and builds the Windows player to "path" with the
+    // given extra scripting symbols (used only for this build, not saved).
+    static void Build(string path, string[] defines)
     {
         SetUp();
         BuildPlayerOptions options = new BuildPlayerOptions
         {
             scenes = new[] { ScenePath },
-            locationPathName = BuildPath,
+            locationPathName = path,
             target = BuildTarget.StandaloneWindows64,
-            options = BuildOptions.None
+            options = BuildOptions.None,
+            extraScriptingDefines = defines
         };
         var report = BuildPipeline.BuildPlayer(options);
         Debug.Log("Build result: " + report.summary.result + " (" + report.summary.totalSize / (1024 * 1024) + " MB)");
