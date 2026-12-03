@@ -9,6 +9,11 @@
 //   War axe   - slow and heavy; staggers even guardians.
 //   Bow       - hold to draw, release to shoot; needs arrows.
 //   Fire flask - thrown; bursts into flame that hurts everything nearby.
+//
+// Version 2.8: three more, sold only at the trader's stall in the camp (Shop.cs):
+//   Bronze mace   - a heavy flanged club; smashes bone and shell.
+//   Hunting rifle - one huge, slow shot that fells almost anything; never runs dry.
+//   Dynamite      - thrown; the blast clears a whole room (sold three sticks at a time).
 
 public class WeaponInfo
 {
@@ -38,6 +43,9 @@ public static class Weapons
         // a wider blast, a slower reload, and like the pistol it never runs out.
         new WeaponInfo { id = "shotgun", display = "Shotgun", model = "", damage = 48, heavyFactor = 1f, reach = 0f, radius = 0f, cooldown = 0.85f, stamina = 0, ranged = true },
         new WeaponInfo { id = "flask", display = "Fire flask", model = "weapon_flask", damage = 70, heavyFactor = 1f, reach = 0f, radius = 3f, cooldown = 0.9f, stamina = 8, ranged = true },
+        new WeaponInfo { id = "mace", display = "Bronze mace", model = "weapon_mace", damage = 40, heavyFactor = 2.3f, reach = 1.4f, radius = 1.05f, cooldown = 0.7f, stamina = 16 },
+        new WeaponInfo { id = "rifle", display = "Hunting rifle", model = "weapon_rifle", damage = 320, heavyFactor = 1f, reach = 0f, radius = 0f, cooldown = 1.8f, stamina = 0, ranged = true },
+        new WeaponInfo { id = "dynamite", display = "Dynamite", model = "weapon_dynamite", damage = 500, heavyFactor = 1f, reach = 0f, radius = 8f, cooldown = 1.2f, stamina = 8, ranged = true },
     };
 
     public static WeaponInfo Get(string id)
@@ -61,6 +69,9 @@ public static class Weapons
             case "shotgun": return kind == EnemyKind.Bat || kind == EnemyKind.Scarab ? 1.8f : kind == EnemyKind.Wraith ? 0.4f : kind == EnemyKind.Boss ? 0.6f : 1f;
             case "bow": return kind == EnemyKind.Bat ? 2f : kind == EnemyKind.Priest ? 1.4f : 1f;
             case "flask": return kind == EnemyKind.Mummy || kind == EnemyKind.Wraith ? 2f : kind == EnemyKind.Scarab ? 2f : 1f;
+            case "mace": return kind == EnemyKind.Skeleton || kind == EnemyKind.Priest ? 1.7f : kind == EnemyKind.Scarab || kind == EnemyKind.Scorpion ? 1.5f : 1f;
+            case "rifle": return kind == EnemyKind.Wraith ? 0.6f : 1f;
+            case "dynamite": return 1f;
             default: return 1f;
         }
     }
@@ -75,6 +86,8 @@ public static class Weapons
             case "war axe": return "axe";
             case "bow": return "bow";
             case "shotgun": return "shotgun";
+            case "bronze mace": return "mace";
+            case "hunting rifle": return "rifle";
             default: return null;
         }
     }
@@ -82,5 +95,5 @@ public static class Weapons
     // Items that are counted rather than carried in the satchel.
     public static bool IsSupply(string item) =>
         item == "arrows" || item == "fire flasks" || item == "healing potion" || item == "shield" || FromItem(item) != null
-        || item.StartsWith("gold coin") || item == "golden idol" || item == "magic armor" || item == "crystal of thoth" || Collectibles.Is(item);
+        || item.StartsWith("gold coin") || item == "coin chest" || item == "golden idol" || item == "magic armor" || item == "crystal of thoth" || Collectibles.Is(item);
 }

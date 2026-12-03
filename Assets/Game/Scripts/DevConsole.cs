@@ -226,6 +226,13 @@ public class DevConsole : MonoBehaviour
             case "enemy": GoToEnemy(rest); break;
             case "decor": GoToDecor(rest); break;
             case "item": GoToItem(rest); break;
+            case "coins": int.TryParse(rest, out int extra); game.State.purse += extra != 0 ? extra : 100; Print("Purse: " + game.State.purse + " coins."); break;
+            case "shop": GoToShop(); if (rest == "open") { game.ShopOpen = true; } break;
+            case "economy": Economy(); break;
+            case "buy": Shop.Buy(game, rest.ToLowerInvariant()); break;
+            case "blast": Blast.Explode(game.Player.transform.position + game.Player.transform.forward * 6f, Weapons.Get("dynamite").damage); Print("Boom."); break;
+            case "freeze": Mummy.Frozen = !Mummy.Frozen; Print("Enemies " + (Mummy.Frozen ? "frozen." : "free to move.")); break;
+            case "face": GoToFace(rest); break;
             case "wield": if (!game.State.weapons.Contains(rest)) game.GiveWeapon(rest); game.State.weapon = rest; Print("Holding " + Weapons.Get(rest).display + "."); break;
             case "console": game.ConsoleOpen = true; break;
             case "shot": ScreenCapture.CaptureScreenshot(rest.Length > 0 ? rest : "pyramid-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png"); Print("Screenshot saved."); break;
@@ -246,6 +253,10 @@ public class DevConsole : MonoBehaviour
         Print("  decor NAME   stand facing a furnishing (stele, anubis, bastet, obelisk...)");
         Print("  wield ID     hold a weapon (pistol, shotgun, khopesh, spear, axe, bow, flask)");
         Print("  item NAME    stand by an item lying in the level (spear, bow, fire flasks...)");
+        Print("  freeze       stop or restart every enemy       face [KIND]  look an enemy in the face, close up");
+        Print("  coins [N]    add N coins to the purse (100)    shop     stand at the trader's stall");
+        Print("  economy      count the coins this level holds (jars, gold coins, chests)");
+        Print("  buy ID       buy from the stall (potion, arrows, flasks, shield, armour, mace, rifle, dynamite)   blast  dynamite 6 m ahead");
         Print("  enemy [KIND] stand facing an enemy (cobra, bat, scorpion, wraith, priest, mummy...)");
         Print("  fly          fly through walls (noclip)           pos      show where you are");
         Print("<b>Staying alive</b>");
@@ -299,6 +310,7 @@ public class DevConsole : MonoBehaviour
             foreach (WeaponInfo weapon in Weapons.All) if (weapon.id != "fists") game.GiveWeapon(weapon.id);
             game.State.arrows += 30;
             game.State.flasks += 10;
+            game.State.dynamite += 6;
             game.State.potions += 5;
             game.State.hasShield = true;
             if (item == "all") game.State.armorCharges += 3;
@@ -411,6 +423,64 @@ public class DevConsole : MonoBehaviour
             return;
         }
         Print("No such item lying in this level.");
+    }
+
+    // Stands in front of the trader's stall, facing it (version 2.8).
+    void GoToShop()
+    {
+        foreach (Interactable thing in FindObjectsByType<Interactable>())
+        {
+            if (thing.kind != InteractKind.Shop) continue;
+            Vector3 front = thing.transform.position + thing.transform.forward * 3.4f;
+            game.Player.TeleportTo(new Vector3(front.x, thing.transform.position.y + 0.2f, front.z));
+            game.Player.transform.rotation = Quaternion.LookRotation(-thing.transform.forward);
+            game.Player.Pitch = 8f;
+            Print("At the trader's stall.");
+            return;
+        }
+        Print("No stall on this level.");
+    }
+
+    // What this level holds for the purse: clay jars (about 1.8 coins each on average,
+    // from the odds in Collectibles.SpillFrom), and the hidden chambers' gold coins and chests.
+    void Economy()
+    {
+        int jars = 0, gold = 0, chests = 0;
+        foreach (Transform thing in FindObjectsByType<Transform>())
+        {
+            if (thing.name == "Jar" && thing.GetComponentInParent<Breakable>() != null) jars++;
+            if (thing.name.StartsWith("Item gold coin")) gold++;
+            if (thing.name == "Item coin chest") chests++;
+        }
+        const float perJar = 1.79f;     // 0.08 x 4 + 0.32 x 2.5 deben per jar, worth 1.6 coins each.
+        int fromJars = Mathf.RoundToInt(jars * perJar);
+        Print("Level " + game.State.level + ": " + jars + " jars (about " + fromJars + " coins), " + gold + " gold coins (" + gold * Shop.GoldCoin + "), "
+              + chests + " chests (" + chests * Shop.ChestCoins + "). Hidden: " + (gold * Shop.GoldCoin + chests * Shop.ChestCoins) + ".");
+        Debug.Log("ECONOMY level " + game.State.level + " jars " + jars + " jarcoins " + fromJars + " gold " + gold + " chests " + chests);
+    }
+
+    // Stands close in front of an enemy and looks at its face (version 2.8).
+    void GoToFace(string kind)
+    {
+        foreach (Mummy enemy in Mummy.All)
+        {
+            if (enemy.IsDead || (kind.Length > 0 && !enemy.kind.ToString().ToLowerInvariant().StartsWith(kind.ToLowerInvariant()))) continue;
+            Vector3 forward = enemy.transform.forward;
+            forward.y = 0;
+            forward.Normalize();
+            float near = Mathf.Clamp(enemy.Height * 0.5f, 0.8f, 1.4f);
+            Vector3 stand = enemy.transform.position + forward * near;
+            // The eye's height above the feet, measured before the move (the camera follows a frame later).
+            float eyeHeight = Camera.main != null ? Camera.main.transform.position.y - game.Player.transform.position.y : 1.6f;
+            game.Player.TeleportTo(new Vector3(stand.x, enemy.transform.position.y + 0.2f, stand.z));
+            game.Player.transform.rotation = Quaternion.LookRotation(-forward);
+            float face = enemy.transform.position.y + enemy.Height * 0.94f;
+            float drop = enemy.transform.position.y + 0.2f + eyeHeight - face;
+            game.Player.Pitch = Mathf.Atan2(drop, near) * Mathf.Rad2Deg;
+            Print("Face to face with a " + enemy.DisplayName.ToLowerInvariant() + ".");
+            return;
+        }
+        Print("No such enemy on this level.");
     }
 
     void GoToEnemy(string kind)

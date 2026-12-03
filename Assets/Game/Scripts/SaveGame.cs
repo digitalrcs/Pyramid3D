@@ -26,6 +26,8 @@ public static class SaveGame
         public bool peekUsed;
         public int difficulty = 1;
         public List<string> treasures;
+        public int purse, dynamite;      // Version 2.8: coins to spend, and sticks of dynamite.
+        public bool hasPurse;            // False in saves made before 2.8.
     }
 
     static string FilePath => Path.Combine(Profiles.Folder, "save.json");     // Each explorer has their own (see Profiles.cs).
@@ -46,6 +48,7 @@ public static class SaveGame
             coins = state.coins, idols = state.idols, peekLevel = state.peekLevel, peekUsed = state.peekUsed,
             armorFound = state.armorFound, armorCharges = state.armorCharges, difficulty = state.difficulty,
             treasures = new List<string>(state.treasures),
+            purse = state.purse, dynamite = state.dynamite, hasPurse = true,
         };
         try { File.WriteAllText(FilePath, JsonUtility.ToJson(data, true)); }
         catch (System.Exception problem) { Debug.LogWarning("Could not save: " + problem.Message); }
@@ -70,7 +73,10 @@ public static class SaveGame
                 coins = data.coins, idols = data.idols, peekLevel = data.peekLevel, peekUsed = data.peekUsed,
                 armorFound = data.armorFound, armorCharges = data.armorCharges, difficulty = data.difficulty,
                 treasures = data.treasures ?? new List<string>(),
+                purse = data.purse, dynamite = data.dynamite,
             };
+            // A save from before 2.8 has no purse: fill it with the coins already found.
+            if (!data.hasPurse) state.purse = Shop.CoinsFound(state);
             if (!state.weapons.Contains("pistol")) state.weapons.Insert(Mathf.Min(1, state.weapons.Count), "pistol");
             if (data.gods != null && data.gods.Length == 5) state.gods = data.gods;
             return state;

@@ -111,6 +111,9 @@ public static class WorldBuilder
             if (!string.IsNullOrEmpty(trap.room)) Taken(trap.room).Add(Center(LevelLoader.FindRoom(level, trap.room)));
         }
 
+        // Version 2.8: the trader's stall in the camp, where coins buy weapons and supplies.
+        Shop.BuildStall(level.rooms[0], view.root, Taken(level.rooms[0].id));
+
         // Furnishings go in last, so they keep clear of everything placed above.
         for (int i = 0; i < level.rooms.Length; i++)
         {

@@ -68,7 +68,7 @@ public static class Art
             case "clay": return Clay();
             case "lapis": return Lapis();
             case "bandage": return Bandage();
-            case "bandage_dark": return BandageDark();
+            case "bandage_dark": return CreatureSurface(name, "linen_dark", new Color(0.66f, 0.6f, 0.48f), 0.2f);   // Version 2.8: woven and resin-stained.
             case "eye_glow": return Glow(new Color(0.4f, 1f, 0.5f), 6f);
             case "flame_glow": return Glow(new Color(1f, 0.6f, 0.2f), 3f);
             case "ember_glow": return Glow(new Color(1f, 0.4f, 0.1f), 4f);
@@ -91,9 +91,10 @@ public static class Art
             case "water": return Water();
             case "mirror": return Plain("mirror", new Color(0.92f, 0.94f, 0.97f), 1f, 0.98f);
             case "teal_glow": return Glow(new Color(0.3f, 0.9f, 1f), 4f);
-            case "bone": return Plain("bone", new Color(0.80f, 0.74f, 0.60f), 0f, 0.35f);
+            case "bone": return CreatureSurface(name, "bone", new Color(0.8f, 0.74f, 0.64f), 0.45f);                 // Version 2.8: pores and hairline cracks.
             case "skin": return Plain("skin", new Color(0.72f, 0.52f, 0.38f), 0f, 0.35f);
-            case "mummy_skin": return Plain("mummy_skin", new Color(0.23f, 0.16f, 0.10f), 0f, 0.2f);
+            case "mummy_skin": return CreatureSurface(name, "mummy_skin", new Color(0.3f, 0.21f, 0.14f), 0.4f);     // Version 2.8: wrinkled, split, dried.
+            case "jackal": return CreatureSurface(name, "jackal", new Color(0.36f, 0.34f, 0.33f), 0.5f);              // Version 2.8: Anubis's short black fur.
             case "hair": return Plain("hair", new Color(0.09f, 0.06f, 0.04f), 0f, 0.3f);
             case "khaki": return Plain("khaki", new Color(0.71f, 0.64f, 0.47f), 0f, 0.1f);
             case "olive": return Plain("olive", new Color(0.33f, 0.36f, 0.20f), 0f, 0.1f);
@@ -120,6 +121,9 @@ public static class Art
             case "w_leather": return WeaponSurface(name, "leather", new Color(0.62f, 0.45f, 0.32f), 0f, 0.45f);
             case "w_cord": return WeaponSurface(name, "cord", new Color(0.68f, 0.56f, 0.4f), 0f, 0.15f);
             case "w_linen": return WeaponSurface(name, "linen", new Color(0.95f, 0.92f, 0.85f), 0f, 0.1f);
+            // Version 2.8: the trader's stall awning and the dynamite's waxed paper.
+            case "w_redlinen": return WeaponSurface(name, "linen", new Color(0.72f, 0.14f, 0.1f), 0f, 0.1f);
+            case "dyn_paper": return WeaponSurface(name, "linen", new Color(0.6f, 0.13f, 0.08f), 0f, 0.45f);
             default: return Stone();
         }
     }
@@ -222,6 +226,23 @@ public static class Art
     // normal and mask maps from ArtSource/make_weapon_textures.py). The tint colours
     // the pale metal texture as steel, bronze, brass or gold; the mask's smoothness is
     // spread between 40% and 100% of the given value, so scratches catch the light.
+    // Version 2.8: a copy of a material with its colour multiplied by a tint, keeping its
+    // texture maps and glow (used for the sand wraith and the fire priest).
+    public static Material Tinted(Material source, Color tint, string tag)
+    {
+        if (source == null) return null;
+        string key = "tinted " + tag + " " + source.name;
+        if (cache.TryGetValue(key, out Material found)) return found;
+        Material material = new Material(source) { name = source.name + " (" + tag + ")" };
+        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", source.GetColor("_BaseColor") * tint);
+        cache[key] = material;
+        return material;
+    }
+
+    // Version 2.8: the enemies' skin, bone, fur and dark wrappings use the same kind of
+    // material as the weapons: colour, normal and mask maps drawn by make_creature_textures.py.
+    static Material CreatureSurface(string name, string scan, Color tint, float smoothness) => WeaponSurface(name, scan, tint, 0f, smoothness);
+
     static Material WeaponSurface(string name, string scan, Color tint, float metallic, float smoothness)
     {
         string key = "weapon " + name;

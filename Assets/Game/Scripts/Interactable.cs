@@ -4,7 +4,7 @@
 
 using UnityEngine;
 
-public enum InteractKind { Item, Ankh, Hotspot, Sealed, Shrine }
+public enum InteractKind { Item, Ankh, Hotspot, Sealed, Shrine, Shop }   // Shop: the trader's stall (version 2.8).
 
 public class Interactable : MonoBehaviour
 {

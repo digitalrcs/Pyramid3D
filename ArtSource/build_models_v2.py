@@ -269,6 +269,37 @@ def build_enemy_scarab():
     ship("enemy_scarab", [join("Scarab", parts)])
 
 
+def guardian_face():
+    """Version 2.8: the tomb guardian wears a sculpted gold death mask in place of its old
+    round head: brow, nose, full lips and chin, lapis eyebrows, kohl-lined sockets with the
+    eyes glowing deep inside, and a braided false beard. The mask is worn, scratched gold."""
+    import build_characters as bc
+    hc = Vector((0, -0.01, 1.96))
+    k = 1.45                                           # The guardian's head is this much bigger than a man's.
+    face = bc.face_shape(gaunt=0.0, nose=1.0, chin=1.1, brow=1.2)
+
+    def mask(z, da, cp):
+        s = k * face(z / k, da, cp)
+        s -= 0.012 * bc.bump(z / k, 0.002, 0.014) * bc.bump(abs(da), 0.36, 0.11) * min(1.0, cp * 2.5)   # Deep eye sockets.
+        return s
+    surf = bc.head_surface(hc, 0.13, 0.15, 0.17, mask)
+    u_of = surf.u_of_z
+    parts = [bc.loft("Skull", "w_gold", surf, 48, 64, rough=0.0006, rough_scale=30)]
+    for n_, sx in enumerate((-1, 1)):
+        p, n = bc.surface_normal(surf, u_of(0.002 * k), bc.FRONT + sx * 0.36)
+        parts.append(bc.blob("Socket%d" % n_, "black", p - n * 0.004, (0.026, 0.008, 0.013)))
+        parts.append(bc.blob("Eye%d" % n_, "eye_glow", p - n * 0.002, (0.014, 0.006, 0.008), segments=12, rings=6))
+        # Kohl line round the eye and sweeping back to the temple, and a lapis eyebrow above.
+        parts.append(bc.strip_on("Kohl%d" % n_, "lapis", surf, u_of(0.006 * k), u_of(0.0), bc.FRONT + sx * 0.5, bc.FRONT + sx * 0.82, 0.008, 0.003, 0.001, wobble=0.0))
+        parts.append(bc.strip_on("BrowL%d" % n_, "lapis", surf, u_of(0.03 * k), u_of(0.027 * k), bc.FRONT + sx * 0.12, bc.FRONT + sx * 0.66, 0.011, 0.004, 0.001, wobble=0.0))
+    # Braided false beard below the chin: alternating gold and lapis bands, curling forward at the tip.
+    for i in range(9):
+        t = i / 8
+        centre = (0, hc.y - 0.12 - 0.035 * t * t, hc.z - 0.15 - 0.15 * t)
+        parts.append(bc.blob("Beard%d" % i, "gold" if i % 2 else "lapis", centre, (0.026 - 0.006 * t, 0.022, 0.012)))
+    return parts
+
+
 def build_guardian():
     random.seed(21)
     torso = lathe("TorsoBody", "bandage", [(0, 0.9), (0.2, 0.92), (0.245, 1.05), (0.235, 1.25), (0.3, 1.5),
@@ -297,22 +328,18 @@ def build_guardian():
         t.append(strip)
     torso_obj = join("Torso", t, (0, 0, 1.05))
 
-    head = [sphere("Skull", "bandage", (0, -0.01, 1.96), (0.15, 0.16, 0.18), 18, 10),
+    head = guardian_face() + [
             sphere("Cloth", "lapis", (0, 0.035, 2.0), (0.17, 0.165, 0.165), 18, 10),
             ltorus("Brow", "gold", (0, 0.01, 2.04), 0.163, 0.013, rotation=(-8, 0, 0), scale=(1, 1.03, 1), segments=20),
             ltorus("Stripe1", "gold", (0, 0.04, 2.1), 0.15, 0.01, rotation=(-14, 0, 0), segments=20),
             ltorus("Stripe2", "gold", (0, 0.05, 1.93), 0.168, 0.01, rotation=(10, 0, 0), segments=20),
             box("Tail", "lapis", (0, 0.17, 1.86), (0.12, 0.05, 0.22)),
-            box("Socket L", "black", (-0.055, -0.155, 1.97), (0.065, 0.02, 0.03)),
-            box("Socket R", "black", (0.055, -0.155, 1.97), (0.065, 0.02, 0.03)),
-            sphere("Eye L", "eye_glow", (-0.055, -0.168, 1.97), (0.022, 0.01, 0.014), 10, 6),
-            sphere("Eye R", "eye_glow", (0.055, -0.168, 1.97), (0.022, 0.01, 0.014), 10, 6),
             ltube("Uraeus", "gold", [(0, -0.16, 2.04), (0, -0.19, 2.08), (0, -0.18, 2.13)], 0.012, [1, 1, 0.7])]
     for side in (-1, 1):
         head.append(box("Lappet%d" % side, "lapis", (0.165 * side, -0.03, 1.82), (0.08, 0.05, 0.3)))
         for k in range(3):
             head.append(box("LapStripe%d%d" % (side, k), "gold", (0.165 * side, -0.057, 1.73 + k * 0.08), (0.084, 0.006, 0.02)))
-    head += light_wraps("HW", (0, -0.01, 1.83), (0, -0.01, 1.9), 0.13, 2)
+    head += light_wraps("HW", (0, -0.01, 1.76), (0, -0.01, 1.8), 0.1, 2)      # Neck wrappings, below the mask's chin (2.8).
     head_obj = join("Head", head, (0, 0, 1.8))
 
     limbs = []

@@ -123,7 +123,9 @@ public class PlayerController : MonoBehaviour
             held.transform.localEulerAngles = new Vector3(-15, -20, 0);
             if (weapon.id == "spear") { held.transform.localPosition = new Vector3(0, -0.6f, 0.1f); held.transform.localEulerAngles = new Vector3(75, -5, 0); }
             if (weapon.id == "bow") { held.transform.localPosition = new Vector3(-0.3f, 0.15f, 0.2f); held.transform.localEulerAngles = new Vector3(0, 0, -15); held.transform.localScale = Vector3.one * 0.7f; }
-            if (weapon.id == "flask") held.transform.localScale = Vector3.one * 1.2f;
+            // Version 2.8: thrown weapons sit higher, inside the view (the flask was held below it).
+            if (weapon.id == "flask" || weapon.id == "dynamite") { held.transform.localScale = Vector3.one * 1.2f; held.transform.localPosition = new Vector3(-0.06f, 0.24f, 0.02f); }
+            if (weapon.id == "rifle") { held.transform.localPosition = new Vector3(-0.02f, 0.04f, 0.02f); held.transform.localEulerAngles = Vector3.zero; held.transform.localScale = Vector3.one; }
             if (weapon.id == "shotgun") { held.transform.localPosition = new Vector3(0, 0.05f, 0.1f); held.transform.localEulerAngles = Vector3.zero; held.transform.localScale = Vector3.one; }
             if (weapon.id == "pistol") { held.transform.localPosition = new Vector3(0, 0.08f, 0.05f); held.transform.localEulerAngles = Vector3.zero; held.transform.localScale = Vector3.one * 1.3f; }
             held.SetActive(false);
@@ -563,7 +565,7 @@ public class PlayerController : MonoBehaviour
 
         if (strikePending && Time.time >= strikeAt) { strikePending = false; Strike(state, weapon, heavySwing); }
 
-        if (weapon.id == "pistol" || weapon.id == "shotgun")
+        if (weapon.id == "pistol" || weapon.id == "shotgun" || weapon.id == "rifle")
         {
             // The explorer's service revolver: one shot per click, and it never runs dry.
             bool pressed = AttackHeld() && !triggerDown;
@@ -605,6 +607,21 @@ public class PlayerController : MonoBehaviour
         float cost = weapon.stamina * (heavy ? 2f : 1f);
         if (state.stamina < cost * 0.5f) { Sound.Play("stamina_empty", 0.6f); return; }
         UseStamina(state, cost);
+
+        if (weapon.id == "dynamite")
+        {
+            // Version 2.8: a stick of dynamite, lit and thrown; the blast clears a room.
+            if (state.dynamite <= 0) { GameController.Instance.Say("No dynamite left."); return; }
+            state.dynamite--;
+            AimFrom(out Vector3 throwFrom, out Vector3 throwDirection);
+            Projectile.Launch(Projectile.Kind.Dynamite, throwFrom, throwDirection * 15f + Vector3.up * 3f, weapon.damage, true);
+            Sound.Play("flask_throw", 0.7f, 0.1f);
+            Act("throw");
+            attackCooldown = weapon.cooldown;
+            swingTimer = swingLength = 0.3f;
+            if (state.dynamite == 0) { state.weapons.Remove("dynamite"); state.weapon = state.weapons[state.weapons.Count - 1]; }
+            return;
+        }
 
         if (weapon.id == "flask")
         {
@@ -673,18 +690,18 @@ public class PlayerController : MonoBehaviour
     void FirePistol(WeaponInfo weapon)
     {
         attackCooldown = weapon.cooldown;
-        bool shotgun = weapon.id == "shotgun";
-        swingTimer = swingLength = shotgun ? 0.3f : 0.15f;
-        Sound.Play("pistol_shot", shotgun ? 1f : 0.9f, 0.06f);
-        if (shotgun) Sound.Play("heavy_hit", 0.5f, 0.1f);     // A deeper boom under the crack.
-        Shake(shotgun ? 0.18f : 0.06f);
+        bool shotgun = weapon.id == "shotgun", rifle = weapon.id == "rifle";
+        swingTimer = swingLength = shotgun || rifle ? 0.3f : 0.15f;
+        Sound.Play("pistol_shot", shotgun || rifle ? 1f : 0.9f, 0.06f);
+        if (shotgun || rifle) Sound.Play("heavy_hit", rifle ? 0.8f : 0.5f, 0.1f);     // A deeper boom under the crack.
+        Shake(rifle ? 0.3f : shotgun ? 0.18f : 0.06f);
         AimFrom(out Vector3 from, out Vector3 direction);
         if (shotgun) { FireShotgun(weapon, from, direction); return; }
         GameObject flash = new GameObject("Muzzle flash");
         flash.transform.position = from;
-        Atmosphere.PointLight(flash, new Color(1f, 0.75f, 0.4f), 8f, 25f, false);
-        Destroy(flash, 0.06f);
-        if (!ShotCast(from, direction, 80f, out RaycastHit hit)) return;
+        Atmosphere.PointLight(flash, new Color(1f, 0.75f, 0.4f), rifle ? 12f : 8f, rifle ? 45f : 25f, false);
+        Destroy(flash, rifle ? 0.09f : 0.06f);
+        if (!ShotCast(from, direction, rifle ? 150f : 80f, out RaycastHit hit)) return;
         Mummy enemy = hit.collider.GetComponentInParent<Mummy>();
         Breakable jar = hit.collider.GetComponentInParent<Breakable>();
         if (enemy != null && !enemy.IsDead) enemy.TakeHit(weapon.damage, transform.position, false, weapon.id);
@@ -804,7 +821,7 @@ public class PlayerController : MonoBehaviour
             weaponPivot.localEulerAngles = Blocking ? new Vector3(-10, -60, -70) : new Vector3(swing * 70f * power, -swing * 40f, -swing * 30f * power);
         }
         if (state.weapon == "bow") weaponPivot.localPosition = rest + new Vector3(-0.25f, 0.25f, -0.1f * BowDraw);
-        if (state.weapon == "pistol" || state.weapon == "shotgun")
+        if (state.weapon == "pistol" || state.weapon == "shotgun" || state.weapon == "rifle")
         {
             weaponPivot.localPosition = new Vector3(0.3f, -0.32f, 0.62f) + Vector3.back * swing * 0.06f;
             weaponPivot.localEulerAngles = new Vector3(-swing * 18f, 0, 0);

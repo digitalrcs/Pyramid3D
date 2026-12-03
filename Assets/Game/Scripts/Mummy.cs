@@ -71,6 +71,7 @@ public class Mummy : MonoBehaviour
     public static readonly System.Collections.Generic.List<Mummy> All = new System.Collections.Generic.List<Mummy>();
     public bool Flying => kind == EnemyKind.Bat;
     public float Height => stats.height;
+    public static bool Frozen;
     float rangedTimer = 3f;        // Cobras spit and priests throw fire every few seconds.
     float phaseTimer = 7f;         // Wraiths vanish and reappear.
     float hiddenTimer;
@@ -159,10 +160,22 @@ public class Mummy : MonoBehaviour
 
         Transform model, legLeft = null, legRight = null, armLeft = null, armRight = null;
         // Prefer the rigged, animated model (anim_*.fbx); fall back to the posed parts.
-        Material look = kind == EnemyKind.Wraith ? Art.Plain("wraith", new Color(0.26f, 0.48f, 0.44f), 0f, 0.1f) : kind == EnemyKind.Priest ? Art.Plain("priest", new Color(0.6f, 0.2f, 0.07f), 0f, 0.15f) : null;
-        GameObject blender = Models.Spawn(RiggedModel(kind), root.transform, Vector3.zero, stats.scale, 0f, look);
+        GameObject blender = Models.Spawn(RiggedModel(kind), root.transform, Vector3.zero, stats.scale, 0f);
         CharacterAnimation acting = CharacterAnimation.Attach(blender);
         if (blender != null && acting == null) { Object.Destroy(blender); blender = null; }
+        // Version 2.8: the sand wraith (a ghostly green mummy) and the fire priest (a scorched
+        // red skeleton) keep every texture and detail of the face, only tinted; they used to be
+        // painted over in one flat colour.
+        if (blender != null && (kind == EnemyKind.Wraith || kind == EnemyKind.Priest))
+        {
+            Color tint = kind == EnemyKind.Wraith ? new Color(0.5f, 0.95f, 0.85f) : new Color(1f, 0.42f, 0.26f);
+            foreach (Renderer part in blender.GetComponentsInChildren<Renderer>())
+            {
+                Material[] materials = part.sharedMaterials;
+                for (int m = 0; m < materials.Length; m++) materials[m] = Art.Tinted(materials[m], tint, kind.ToString());
+                part.sharedMaterials = materials;
+            }
+        }
         if (blender == null) blender = Models.Spawn(stats.model, root.transform, Vector3.zero, stats.scale);
         if (blender == null && kind != EnemyKind.Scarab && kind != EnemyKind.Bat && kind != EnemyKind.Cobra && kind != EnemyKind.Scorpion) blender = Models.Spawn("mummy", root.transform, Vector3.zero, stats.height / 1.9f);
         if (blender == null && kind == EnemyKind.Bat) blender = Shapes.Part(PrimitiveType.Sphere, "Bat", root.transform, Vector3.zero, new Vector3(0.5f, 0.3f, 0.4f), Art.Black());
@@ -242,6 +255,7 @@ public class Mummy : MonoBehaviour
     void Update()
     {
         if (state == State.Dead) { UpdateDeath(); return; }
+        if (Frozen) return;      // Developer console "freeze": every enemy stands still (for close-up checks).
         GameController game = GameController.Instance;
         if (game == null || game.Player == null || (game.Paused && !Coop.Active)) return;
         if (Coop.IsClient && Coop.Active && netId != 0) { Puppet(); return; }     // The host runs this enemy.

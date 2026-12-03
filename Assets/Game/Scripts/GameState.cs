@@ -40,6 +40,8 @@ public class GameState
     public List<string> treasures = new List<string>();   // Deben and amulets from broken jars (see Collectibles.cs).
     public int difficulty = 1;    // 0 Explorer (easy), 1 Adventurer (normal), 2 Legend (hard).
     public int score;
+    // Version 2.8: coins to spend at the trader's stall (see Shop.cs), and sticks of dynamite.
+    public int purse, dynamite;
 
     public const int SatchelSize = 8;  // Same limit as the text game.
 

@@ -23,6 +23,8 @@ public class GameController : MonoBehaviour
     public bool TitleOpen = true;   // The title screen shown when the game starts.
     public bool ConsoleOpen;
     public bool InventoryOpen;      // The inventory screen (I).        // The developer console (DevConsole.cs) is open.
+    public bool ShopOpen;           // The trader's stall (version 2.8, see Shop.cs).
+    int shopOpened;                 // The frame it opened on (so the same key press does not close it).
     public bool MapOpen;            // The map (M) is drawn over the game; play continues.
     public readonly List<Vector3> Trail = new List<Vector3>();   // Where the player has walked on this level.
 
@@ -38,7 +40,7 @@ public class GameController : MonoBehaviour
     public float HurtFlash;           // Red screen tint after taking a blow (seconds left).
     public float ArmourFlash;         // Blue shimmer when the magic armour absorbs a blow.
     public float DeathTimer;          // Counts down while the player is fallen.
-    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
+    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || ShopOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
 
     public struct Message { public string text; public float time; public bool important; }
 
@@ -214,6 +216,7 @@ public class GameController : MonoBehaviour
         if (escape)
         {
             if (InventoryOpen) InventoryOpen = false;
+            else if (ShopOpen) ShopOpen = false;
             else if (WordPromptOpen) WordPromptOpen = false;
             else if (ChoiceOpen) CloseChoice();
             else if (JournalOpen) JournalOpen = false;
@@ -224,6 +227,14 @@ public class GameController : MonoBehaviour
             // Number keys pick a choice.
             for (int i = 0; i < ChoiceOptions.Length && i < 9; i++)
                 if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) Choose(i);
+            return;
+        }
+        if (ShopOpen && keys != null)
+        {
+            // Number keys buy; E or the inventory key closes the stall.
+            for (int i = 0; i < Shop.Goods.Length && i < 9; i++)
+                if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) Shop.Buy(this, Shop.Goods[i].id);
+            if ((Controls.Pressed("Use") || Controls.Pressed("Inventory")) && Time.frameCount > shopOpened) ShopOpen = false;
             return;
         }
         if (WordPromptOpen || MenuOpen || keys == null) return;
@@ -239,7 +250,7 @@ public class GameController : MonoBehaviour
 
     void UpdateCursor()
     {
-        bool free = TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
+        bool free = TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || ShopOpen || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
         Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = free;
     }
@@ -285,6 +296,7 @@ public class GameController : MonoBehaviour
             case InteractKind.Ankh: return "Take healing ankh";
             case InteractKind.Sealed: return "Examine " + target.label.ToLowerInvariant();
             case InteractKind.Shrine: return target.GetComponent<Shrine>() != null && target.GetComponent<Shrine>().lit ? "Rest at the shrine of Ra" : "Light the shrine of Ra";
+            case InteractKind.Shop: return "Trade at the stall (" + State.purse + " coins)";
         }
         HotspotData hotspot = FindHotspot(target.hotspotId);
         if (hotspot == null) return target.label;
@@ -313,6 +325,7 @@ public class GameController : MonoBehaviour
             case InteractKind.Sealed: Say(target.message); break;
             case InteractKind.Shrine: target.GetComponent<Shrine>().Light(); break;
             case InteractKind.Hotspot: UseHotspot(target.hotspotId); break;
+            case InteractKind.Shop: ShopOpen = true; shopOpened = Time.frameCount; Sound.Play("weapon_pickup", 0.5f, 0.1f); break;
         }
     }
 
@@ -971,9 +984,20 @@ public class GameController : MonoBehaviour
             }
             return;
         }
+        if (item == "coin chest")
+        {
+            // Version 2.8: a chest of coins in every hidden chamber, to spend at the trader's stall.
+            State.purse += Shop.ChestCoins;
+            State.score += Shop.ChestCoins;
+            Sound.Play("relic", 0.8f, 0f);
+            Say("A chest of old coins! +" + Shop.ChestCoins + " coins to spend at the trader's stall in the camp. Purse: " + State.purse + ".", true);
+            Banner("HIDDEN TREASURE", "+" + Shop.ChestCoins + " coins for the trader's stall");
+            return;
+        }
         if (item.StartsWith("gold coin"))
         {
             State.coins++;
+            State.purse += Shop.GoldCoin;
             State.score += 25;
             State.health = Mathf.Min(State.maxHealth, State.health + 12f);
             Sound.Play("relic", 0.7f, 0.05f);

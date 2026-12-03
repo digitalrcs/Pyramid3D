@@ -56,6 +56,11 @@ public static class Shapes
             case "fire flasks": model = "weapon_flask"; scale = 1.5f; break;
             case "shield": model = "weapon_shield"; scale = 0.8f; break;
             case "shotgun": model = "weapon_shotgun"; break;    // Version 2.7: modelled in ArtSource/build_weapons.py.
+            // Version 2.8: the trader's wares (ArtSource/build_shop.py) and the hidden chambers' coin chests.
+            case "hunting rifle": model = "weapon_rifle"; break;
+            case "bronze mace": model = "weapon_mace"; break;
+            case "dynamite": model = "weapon_dynamite"; scale = 1.3f; break;
+            case "coin chest": model = "decor_chest"; scale = 0.55f; break;
             case "healing potion": model = "pickup_potion"; scale = 1.5f; break;
             case "golden idol": model = "golden_idol"; scale = 1.3f; break;
             case "magic armor": model = "magic_armor"; scale = 1f; break;

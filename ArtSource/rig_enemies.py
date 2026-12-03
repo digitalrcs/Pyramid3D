@@ -245,6 +245,7 @@ def build_mesh(builder, name):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     bpy.context.scene.cursor.location = (0, 0, 0)
     bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    build_characters.creature_uv(mesh)       # Version 2.8: skin, bone and fur textures in metres.
     print("  %s: %d vertices, %d triangles" % (name, len(mesh.data.vertices), build_characters.triangles([mesh])))
     return mesh
 

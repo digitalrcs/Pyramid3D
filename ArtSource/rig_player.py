@@ -1065,6 +1065,7 @@ def build_character(builder, tags, joints, mesh_name, actions, filename):
     rig = make_rig(joints)
     heat_parts(parts, rig)
     mesh = merge(parts, mesh_name)
+    bc.creature_uv(mesh)                     # Version 2.8: bone texture in metres (the skeleton).
     skin(mesh, rig, joints)
     ch = Char(rig, joints)
     actions(ch)

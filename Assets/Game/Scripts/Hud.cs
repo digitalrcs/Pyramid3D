@@ -105,6 +105,7 @@ public class Hud : MonoBehaviour
         if (game.MapOpen) DrawMap(state);
         if (game.JournalOpen) DrawJournal(state);
         if (game.InventoryOpen) DrawInventoryScreen(state);
+        if (game.ShopOpen) DrawShop(state);
         if (game.WordPromptOpen) DrawWordPrompt();
         if (game.ChoiceOpen) DrawChoice();
         if (game.MenuOpen) DrawMenu();
@@ -132,7 +133,7 @@ public class Hud : MonoBehaviour
         Fill(new Rect(stamina.x, stamina.y, bar * state.stamina / state.maxStamina, stamina.height), state.stamina < 20f ? new Color(0.8f, 0.4f, 0.1f) : new Color(0.85f, 0.75f, 0.25f));
         right.y += 30 * scale;
         Outlined(new Rect(right.x + 12 * scale, right.y + 44 * scale, bar, 28 * scale), "Relics on altar: " + state.banked.Count + " / " + game.Level.relics.Length, text);
-        Outlined(new Rect(right.x + 12 * scale, right.y + 70 * scale, bar, 28 * scale), "Score " + state.score + "   Mummies " + state.mummiesDefeated, text);
+        Outlined(new Rect(right.x + 12 * scale, right.y + 70 * scale, bar, 28 * scale), "Score " + state.score + "   Mummies " + state.mummiesDefeated + "   <color=#E0B04A>Coins " + state.purse + "</color>", text);
         string lamp = !state.Has("lamp") ? "No lamp" : state.lampOn ? "Lamp lit (L)" : "Lamp dark (L)";
         Outlined(new Rect(right.x + 12 * scale, right.y + 96 * scale, bar, 28 * scale), lamp, small);
 
@@ -160,6 +161,7 @@ public class Hud : MonoBehaviour
             string label = (i + 1) + "  " + weapon.display;
             if (weapon.id == "bow") label += "  (" + state.arrows + ")";
             if (weapon.id == "flask") label += "  (" + state.flasks + ")";
+            if (weapon.id == "dynamite") label += "  (" + state.dynamite + ")";
             Outlined(new Rect(slot.x + 10 * scale, slot.y, slot.width, slot.height), label, new GUIStyle(small) { alignment = TextAnchor.MiddleLeft });
         }
         float below = y + state.weapons.Count * 36 * scale + 6 * scale;
@@ -494,6 +496,9 @@ public class Hud : MonoBehaviour
         GUILayout.Space(14 * scale);
         GUILayout.Label("<color=#E0B04A>Hidden gold</color>", text);
         GUILayout.Label("Gold coins: " + state.coins + " of " + Secrets.TotalCoins + "    Golden idols: " + state.idols, small);
+        GUILayout.Space(14 * scale);
+        GUILayout.Label("<color=#E0B04A>Purse</color>", text);
+        GUILayout.Label(state.purse + " coins to spend at the trader's stall in the camp", small);
         GUILayout.EndArea();
 
         // Treasures from the jars, grouped, with what each one is.
@@ -516,6 +521,35 @@ public class Hud : MonoBehaviour
     }
 
     Vector2 inventoryScroll;
+
+    // Version 2.8: the trader's stall. One row for each item: its number key, name, what
+    // one hit does, a line about it, its price and a Buy button (or why it cannot be bought).
+    void DrawShop(GameState state)
+    {
+        Rect area = new Rect(Screen.width * 0.14f, Screen.height * 0.08f, Screen.width * 0.72f, Screen.height * 0.82f);
+        Frame(area);
+        Fill(area, new Color(0, 0, 0, 0.88f));
+        Outlined(new Rect(area.x, area.y + 12 * scale, area.width, 44 * scale), "THE TRADER'S STALL", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.y + 56 * scale, area.width, 30 * scale), "Your purse: <color=#E0B04A><b>" + state.purse + " coins</b></color>", new GUIStyle(text) { alignment = TextAnchor.MiddleCenter });
+        float rowHeight = (area.height - 150 * scale) / Shop.Goods.Length;
+        for (int i = 0; i < Shop.Goods.Length; i++)
+        {
+            ShopItem item = Shop.Goods[i];
+            Rect row = new Rect(area.x + 24 * scale, area.y + 96 * scale + i * rowHeight, area.width - 48 * scale, rowHeight - 4 * scale);
+            if (i % 2 == 0) Fill(row, new Color(1f, 0.85f, 0.5f, 0.05f));
+            string why = Shop.Unavailable(state, item);
+            GUI.Label(new Rect(row.x + 8 * scale, row.y + 2 * scale, row.width * 0.6f, rowHeight * 0.5f),
+                      (i + 1) + "   <b>" + item.display + "</b>   <color=#E0B04A>" + Shop.HitText(game, item.id) + "</color>", text);
+            GUI.Label(new Rect(row.x + 40 * scale, row.y + rowHeight * 0.48f, row.width * 0.62f, rowHeight * 0.5f), item.about, small);
+            GUI.Label(new Rect(row.xMax - 300 * scale, row.y, 130 * scale, row.height), "<color=#E0B04A><b>" + item.price + "</b></color> coins", new GUIStyle(text) { alignment = TextAnchor.MiddleRight });
+            Rect buy = new Rect(row.xMax - 150 * scale, row.y + (row.height - 40 * scale) / 2f, 150 * scale, 40 * scale);
+            if (why == "") { if (UiStyle.Button(buy, "Buy", button)) Shop.Buy(game, item.id); }
+            else GUI.Label(buy, "<color=#9A8F80>" + why + "</color>", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        }
+        Outlined(new Rect(area.x, area.yMax - 44 * scale, area.width, 30 * scale),
+                 "Coins: copper deben 1, silver deben 3, gold coin 10, a chest in each hidden chamber 60.   Number keys or click to buy.   " + Controls.Name("Use") + " or Esc to leave.",
+                 new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+    }
 
     void DrawJournal(GameState state)
     {

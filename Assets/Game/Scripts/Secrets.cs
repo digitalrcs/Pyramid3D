@@ -184,6 +184,11 @@ public static class Secrets
                 WorldBuilder.PlaceItemAt("gold coin " + (i + 1), world(c + new Vector3(a, 0, 0.6f + Mathf.Abs(i - 2) * 0.35f)), parent);
             }
         }
+        // Version 2.8: a chest of coins in every hidden chamber, to spend at the trader's stall.
+        GameObject chest = WorldBuilder.PlaceItemAt("coin chest", world(c + new Vector3(secret.idol ? 1.2f : 0f, 0, 2.1f)), parent, false);
+        chest.transform.rotation = Quaternion.LookRotation(root.TransformDirection(Vector3.back), Vector3.up);
+        Hover bob = chest.GetComponentInChildren<Hover>();
+        if (bob != null) Object.Destroy(bob);      // A chest sits still on the floor.
         Shapes.Jar(root, c + new Vector3(-1.5f, 0, 2f), 0.9f);
         Shapes.Jar(root, c + new Vector3(1.5f, 0, 2f), 0.8f);
 

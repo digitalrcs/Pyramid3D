@@ -3,11 +3,12 @@
 // path (with a little gravity) and checks what lies ahead. Arrows and darts
 // hurt what they hit; a fire flask bursts into flame on impact.
 
+using System.Collections.Generic;
 using UnityEngine;
 
 public class Projectile : MonoBehaviour
 {
-    public enum Kind { Arrow, Flask, Dart, Venom, Fireball }
+    public enum Kind { Arrow, Flask, Dart, Venom, Fireball, Dynamite }   // Dynamite: version 2.8.
 
     public Kind kind;
     public Vector3 velocity;
@@ -20,7 +21,7 @@ public class Projectile : MonoBehaviour
         GameObject root = new GameObject(kind.ToString());
         root.transform.position = position;
         root.transform.rotation = Quaternion.LookRotation(velocity);
-        string modelName = kind == Kind.Arrow ? "weapon_arrow" : kind == Kind.Flask ? "weapon_flask" : kind == Kind.Dart ? "weapon_arrow" : "";
+        string modelName = kind == Kind.Arrow ? "weapon_arrow" : kind == Kind.Flask ? "weapon_flask" : kind == Kind.Dart ? "weapon_arrow" : kind == Kind.Dynamite ? "weapon_dynamite" : "";
         GameObject model = Models.Spawn(modelName, root.transform, Vector3.zero, kind == Kind.Dart ? 0.6f : 1f);
         if (kind == Kind.Venom || kind == Kind.Fireball)
         {
@@ -32,7 +33,7 @@ public class Projectile : MonoBehaviour
         if (model != null)
         {
             // Arrows are modelled pointing forward; the flask tumbles.
-            if (kind == Kind.Flask) model.AddComponent<Hover>();
+            if (kind == Kind.Flask || kind == Kind.Dynamite) model.AddComponent<Hover>();
         }
         else
         {
@@ -40,6 +41,7 @@ public class Projectile : MonoBehaviour
             Shapes.Part(PrimitiveType.Cube, "Shaft", root.transform, Vector3.zero, kind == Kind.Flask ? Vector3.one * 0.15f : new Vector3(0.03f, 0.03f, 0.6f), look);
         }
         if (kind == Kind.Flask) WorldBuilder.AddGlow(root.transform, new Color(1f, 0.6f, 0.2f), 3f);
+        if (kind == Kind.Dynamite) WorldBuilder.AddGlow(root.transform, new Color(1f, 0.8f, 0.4f), 2f);   // The fizzing fuse.
 
         Projectile projectile = root.AddComponent<Projectile>();
         projectile.kind = kind;
@@ -56,7 +58,7 @@ public class Projectile : MonoBehaviour
         life -= Time.deltaTime;
         if (life <= 0f) { Destroy(gameObject); return; }
 
-        float gravity = kind == Kind.Flask ? 9.8f : kind == Kind.Arrow ? 2f : kind == Kind.Venom ? 3f : 0f;
+        float gravity = kind == Kind.Flask || kind == Kind.Dynamite ? 9.8f : kind == Kind.Arrow ? 2f : kind == Kind.Venom ? 3f : 0f;
         velocity += Vector3.down * gravity * Time.deltaTime;
         Vector3 step = velocity * Time.deltaTime;
 
@@ -76,6 +78,12 @@ public class Projectile : MonoBehaviour
         Mummy enemy = hit.collider.GetComponentInParent<Mummy>();
         PlayerController player = hit.collider.GetComponentInParent<PlayerController>();
 
+        if (kind == Kind.Dynamite)
+        {
+            Blast.Explode(hit.point, damage);
+            Destroy(gameObject);
+            return;
+        }
         if (kind == Kind.Flask || kind == Kind.Fireball)
         {
             FireBurst.Explode(hit.point, damage, fromPlayer);
@@ -144,6 +152,73 @@ public class FireBurst : MonoBehaviour
         float t = age / 0.8f;
         ball.localScale = Vector3.one * Mathf.Lerp(0.5f, 4.5f, Mathf.Sqrt(Mathf.Clamp01(t)));
         glow.intensity = Mathf.Lerp(Atmosphere.Brightness(40f), 0f, t);
+        if (t >= 1f) Destroy(gameObject);
+    }
+}
+
+// Version 2.8: a dynamite blast. Everything within eight metres is struck, hardest at the
+// middle (the full damage) and still at least 60 in 100 of it at the edge, which is
+// enough to fell every enemy in an ordinary room. Jars and statues in reach shatter.
+// The thrower is hurt too if they stand within four metres.
+public class Blast : MonoBehaviour
+{
+    public const float Radius = 8f;
+    float age;
+    Light glow;
+    readonly List<Transform> balls = new List<Transform>();
+    readonly List<Vector3> drift = new List<Vector3>();
+
+    public static void Explode(Vector3 position, float damage)
+    {
+        GameObject root = new GameObject("Dynamite blast");
+        root.transform.position = position + Vector3.up * 0.4f;
+        Blast blast = root.AddComponent<Blast>();
+        // A cluster of fireballs that billow outward, so the flash has a ragged shape.
+        for (int i = 0; i < 7; i++)
+        {
+            Vector3 way = i == 0 ? Vector3.zero : Random.onUnitSphere * 0.7f + Vector3.up * 0.3f;
+            Color heat = i == 0 ? new Color(1f, 0.7f, 0.3f) : new Color(1f, Random.Range(0.35f, 0.55f), 0.1f);
+            blast.balls.Add(Shapes.Part(PrimitiveType.Sphere, "Fireball", root.transform, way * 0.3f, Vector3.one * 0.6f, Art.Glow(heat, i == 0 ? 9f : 6f)).transform);
+            blast.drift.Add(way);
+        }
+        // Stone chips and grit thrown out across the room.
+        Bounds spot = new Bounds(position + Vector3.up * 0.3f, Vector3.one * 0.6f);
+        Debris.Scatter(Stuff.Stone, spot, position - Vector3.up, 26, 0.16f, new List<Material> { Art.Sandstone(new Vector2(1, 1)) }, 2.6f, 5f);
+        blast.glow = Atmosphere.PointLight(root, new Color(1f, 0.7f, 0.35f), 25f, 120f, false);
+        Sound.PlayAt("fire_burst", position, 1f, 0.05f);
+        Sound.PlayAt("heavy_hit", position, 1f, 0.05f);
+        Sound.Play("pistol_shot", 1f, 0.1f);
+
+        foreach (Collider other in Physics.OverlapSphere(position, Radius, ~0, QueryTriggerInteraction.Ignore))
+        {
+            Mummy enemy = other.GetComponentInParent<Mummy>();
+            if (enemy != null && !enemy.IsDead)
+            {
+                float share = 1f - 0.4f * Mathf.Clamp01(Vector3.Distance(enemy.transform.position, position) / Radius);
+                enemy.TakeHit(damage * share, position, true, "dynamite");
+            }
+            Breakable thing = other.GetComponentInParent<Breakable>();
+            if (thing != null) { thing.Hit(position); thing.Hit(position); thing.Hit(position); }
+        }
+        PlayerController player = GameController.Instance != null ? GameController.Instance.Player : null;
+        if (player != null && Vector3.Distance(player.transform.position, position) < Radius * 0.5f)
+            player.ReceiveHit(30f, position, true, null);
+        GameController.Instance?.Shake(0.9f);
+    }
+
+    void Update()
+    {
+        age += Time.deltaTime;
+        float t = age / 1.4f;
+        // The fireballs swell for a third of a second, then shrink away as they rise.
+        float swell = Mathf.Sqrt(Mathf.Clamp01(t * 3f)) * (1f - Mathf.Clamp01((t - 0.25f) / 0.35f));
+        for (int i = 0; i < balls.Count; i++)
+        {
+            balls[i].localScale = Vector3.one * Mathf.Max(0.01f, swell * (i == 0 ? 4.5f : 3f));
+            balls[i].localPosition = drift[i] * (0.3f + t * 3.5f) + Vector3.up * t * 1.2f;
+            balls[i].gameObject.SetActive(swell > 0.02f);
+        }
+        glow.intensity = Mathf.Lerp(Atmosphere.Brightness(120f), 0f, Mathf.Clamp01(t * 1.6f));
         if (t >= 1f) Destroy(gameObject);
     }
 }

@@ -38,6 +38,7 @@ build_models.COLOURS.update({
     "khaki": (0.71, 0.64, 0.47), "olive": (0.33, 0.36, 0.20), "tan_cloth": (0.66, 0.53, 0.36),
     "leather": (0.40, 0.24, 0.13), "red_cloth": (0.62, 0.10, 0.08), "canvas": (0.56, 0.50, 0.36),
     "felt": (0.78, 0.68, 0.50), "bone": (0.80, 0.74, 0.60),
+    "jackal": (0.06, 0.055, 0.05), "w_gold": (1.0, 0.78, 0.36),
 })
 
 
@@ -248,6 +249,7 @@ def loft(name, mat, surf, nu, na, u0=0.0, u1=1.0, caps=(True, True), subdiv=0, r
          mats=None, mat_fn=None, seed=0.0):
     """Skins a surface with a grid of nu x na quads. mat_fn(u, a) picks an index into [mat] + mats."""
     bm = bmesh.new()
+    keep = bm.faces.layers.int.new("keep_material")
     rows = []
     for i in range(nu + 1):
         u = u0 + (u1 - u0) * i / nu
@@ -256,7 +258,7 @@ def loft(name, mat, surf, nu, na, u0=0.0, u1=1.0, caps=(True, True), subdiv=0, r
         for j in range(na):
             f = bm.faces.new((rows[i][j], rows[i][(j + 1) % na], rows[i + 1][(j + 1) % na], rows[i + 1][j]))
             if mat_fn:
-                f.material_index = mat_fn(u0 + (u1 - u0) * (i + 0.5) / nu, TAU * (j + 0.5) / na)
+                f[keep] = mat_fn(u0 + (u1 - u0) * (i + 0.5) / nu, TAU * (j + 0.5) / na)
     if caps[0]:
         fan(bm, rows[0], surf(u0, 0)[1], mat_fn(u0, 0) if mat_fn else 0)
     if caps[1]:
@@ -266,6 +268,15 @@ def loft(name, mat, surf, nu, na, u0=0.0, u1=1.0, caps=(True, True), subdiv=0, r
     obj = finish(mesh_object(name, bm), mat)
     if mats:
         add_materials(obj, mats)
+    # Version 2.8: finish() clears the material list, which also reset every face to the first
+    # material, so the mummy's skin, the skull's dark sockets and Anubis's mouth were lost.
+    # The choice was kept in a face layer and is put back here.
+    chosen = obj.data.attributes.get("keep_material")
+    if chosen is not None:
+        if mat_fn:
+            for poly in obj.data.polygons:
+                poly.material_index = chosen.data[poly.index].value
+        obj.data.attributes.remove(chosen)
     if subdiv:
         subdivide(obj, subdiv)
     if rough:
@@ -512,6 +523,45 @@ def foot_surface(heel, toe, rx_rows, ry_rows, floor):
     return clamp_floor(tube_surface(sp, r), floor)
 
 
+# ----- Version 2.8: texture wrapping for skin, bone and fur -----
+
+# Metres covered by one repeat of each creature texture. Faces of other materials keep
+# the UVs they already have.
+CREATURE_TILE = {"bone": 0.16, "mummy_skin": 0.14, "jackal": 0.22, "bandage_dark": 0.14, "w_gold": 0.2}
+# Fur strands run down the body, so jackal's texture runs vertically; the others run across.
+UPRIGHT = {"jackal"}
+
+
+def creature_uv(obj):
+    """Projects each skin, bone or fur face from the side it faces most, in metres, so the
+    pores and wrinkles are the same size all over the body."""
+    bpy.context.view_layer.update()
+    matrix = obj.matrix_world.copy()
+    normal_matrix = matrix.inverted_safe().transposed().to_3x3()
+    names = [slot.material.name.split(".")[0] if slot.material else "" for slot in obj.material_slots]
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    layer = bm.loops.layers.uv.verify()
+    for face in bm.faces:
+        name = names[face.material_index] if face.material_index < len(names) else ""
+        if name not in CREATURE_TILE:
+            continue
+        n = normal_matrix @ face.normal
+        facing = max(range(3), key=lambda k: abs(n[k]))
+        plane = [k for k in range(3) if k != facing]
+        if name in UPRIGHT:
+            u_axis = 2 if 2 in plane else plane[0]
+        else:
+            u_axis = plane[0] if plane[0] != 2 else plane[1]
+        v_axis = plane[1] if u_axis == plane[0] else plane[0]
+        scale = 1.0 / CREATURE_TILE[name]
+        for loop in face.loops:
+            p = matrix @ loop.vert.co
+            loop[layer].uv = (p[u_axis] * scale, p[v_axis] * scale)
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
 # ----- Faces -----
 
 def face_shape(gaunt=0.0, nose=1.0, chin=1.0, brow=1.0):
@@ -676,16 +726,46 @@ def build_mummy():
 
     # Head: a gaunt wrapped face with glowing eyes under a tall striped headdress.
     hc = Vector((0, -0.065, 1.87))
-    head_surf = head_surface(hc, 0.08, 0.096, 0.115, face_shape(gaunt=1.0, nose=0.6, chin=0.8))
+    # Version 2.8: the face is sculpted further: lips drawn back from the teeth, a collapsed
+    # nose with open nostrils, shrunken eyelids over the glowing eyes, and a torn wrapping
+    # across the face. The skin and wrappings carry wrinkle and weave textures.
+    gaunt_face = face_shape(gaunt=1.0, nose=0.6, chin=0.8)
+
+    def mummy_face(z, da, cp):
+        s = gaunt_face(z, da, cp)
+        s -= 0.007 * bump(z, -0.069, 0.006) * bump(da, 0, 0.24) * min(1.0, cp * 2.5)          # Mouth drawn open.
+        s -= 0.004 * bump(z, -0.044, 0.006) * (bump(da, 0.09, 0.03) + bump(da, -0.09, 0.03))   # Nostril holes.
+        s += 0.003 * bump(z, 0.016, 0.004) * bump(abs(da), 0.36, 0.12)                         # Lid edge over each eye.
+        return s
+    head_surf = head_surface(hc, 0.08, 0.096, 0.115, mummy_face)
     u_of = head_surf.u_of_z
 
     def face_window(u, a):
         z = math.sin(-1.4 + 2.9 * u) * 0.115
-        return 1 if (abs(angle_diff(a, FRONT)) < 0.75 and -0.085 < z < 0.035) else 0
-    h = [loft("Skull", "bandage_dark", head_surf, 34, 36, mats=["mummy_skin"], mat_fn=face_window, rough=0.002, rough_scale=40)]
+        da = angle_diff(a, FRONT)
+        if abs(z + 0.069) < 0.008 and abs(da) < 0.22:
+            return 2                                   # The dark gap between the lips.
+        if abs(z + 0.044) < 0.008 and abs(abs(da) - 0.09) < 0.045:
+            return 2                                   # The nostrils.
+        return 1 if (abs(da) < 0.75 and -0.085 < z < 0.035) else 0
+    h = [loft("Skull", "bandage_dark", head_surf, 48, 64, mats=["mummy_skin", "black"], mat_fn=face_window, rough=0.0015, rough_scale=40)]
     for k, side in enumerate((-1, 1)):
         p, n = surface_normal(head_surf, u_of(0.002), FRONT + side * 0.36)
-        h.append(blob("Eye%d" % k, "eye_glow", p + n * 0.002, (0.011, 0.006, 0.0075), segments=12, rings=6))
+        h.append(blob("Eye%d" % k, "eye_glow", p - n * 0.001, (0.009, 0.005, 0.006), segments=12, rings=6))
+        # Shrunken lids: a heavy upper lid and a thin lower one, both of dried skin.
+        h.append(strip_on("LidUp%d" % k, "mummy_skin", head_surf, u_of(0.01), u_of(0.011), FRONT + side * 0.2, FRONT + side * 0.54, 0.008, 0.004, 0.0, wobble=0.1, seed=70 + k))
+        h.append(strip_on("LidLo%d" % k, "mummy_skin", head_surf, u_of(-0.009), u_of(-0.008), FRONT + side * 0.22, FRONT + side * 0.5, 0.005, 0.003, -0.0005, wobble=0.1, seed=72 + k))
+    # Teeth showing between the shrunken lips, some broken, two missing.
+    rnd = random.Random(617)
+    for k in range(10):
+        da = (k - 4.5) * 0.045
+        if k in (2, 7):
+            continue
+        p, n = surface_normal(head_surf, u_of(-0.069), FRONT + da)
+        tall = 0.007 * rnd.uniform(0.6, 1.0)
+        h.append(rounded_box("Tooth%d" % k, "ivory", p - n * 0.002, (0.0055, 0.004, tall), 0.0012, (0, 0, math.degrees(da))))
+    # A torn wrapping across the face, from the right brow down to the left jaw, clear of both eyes.
+    h.append(strip_on("FaceWrap", "bandage", head_surf, u_of(0.05), u_of(-0.1), FRONT + 0.5, FRONT - 0.95, 0.024, 0.004, 0.003, wobble=0.25, seed=88, per_turn=120))
     for i, z in enumerate((-0.03, 0.008)):
         h.append(strip_on("HE%d" % i, "bandage", head_surf, u_of(z - 0.006), u_of(z + 0.006), FRONT + 0.8, FRONT + TAU - 0.8, 0.032, 0.004, 0.003 + 0.002 * i, seed=80 + i))
     for i, z in enumerate((-0.09, -0.105)):
@@ -857,11 +937,17 @@ def build_skeleton():
     def skull_shape(z, da, cp):
         ad = abs(da)
         s = 0.008 * bump(z, 0.028, 0.012) * bump(da, 0, 0.6)                 # brow
-        s -= 0.03 * bump(z, 0.0, 0.017) * bump(ad, 0.37, 0.15)                # eye sockets
+        s -= 0.04 * bump(z, 0.0, 0.022) * bump(ad, 0.39, 0.19)                # eye sockets (2.8: larger and deeper)
         s -= 0.018 * bump(z, -0.035, 0.014) * bump(da, 0, 0.09)               # nasal cavity
-        s += 0.01 * bump(z, -0.025, 0.012) * bump(ad, 0.75, 0.2)              # cheekbones
+        s += 0.014 * bump(z, -0.027, 0.012) * bump(ad, 0.78, 0.22)            # cheekbones
         s -= 0.018 * bump(z, -0.06, 0.02) * bump(ad, 1.0, 0.35)               # hollow below them
         s += 0.016 * bump(ad, math.pi, 1.0) * bump(z, 0.03, 0.05)             # back of the skull
+        # Version 2.8: sharper bone: a rim round the top of each socket, the hollow of the
+        # temples, the ridge between the eyes, and the brow bulging over the forehead.
+        s += 0.007 * bump(z, 0.026, 0.006) * bump(ad, 0.39, 0.2)             # socket rims
+        s += 0.005 * bump(z, 0.0, 0.02) * bump(da, 0, 0.06)                   # bridge of the nose
+        s -= 0.009 * bump(z, 0.012, 0.02) * bump(ad, 1.3, 0.22)               # temples
+        s += 0.006 * bump(z, 0.06, 0.03) * bump(ad, 0.35, 0.4)                # forehead
         return s * min(1.0, cp * 2.5)
     skull = head_surface(hc, 0.074, 0.094, 0.095, skull_shape, phi0=-0.9)
     u_of = skull.u_of_z
@@ -869,18 +955,29 @@ def build_skeleton():
     def dark(u, a):
         z = math.sin(-0.9 + 2.4 * u) * 0.095
         da = angle_diff(a, FRONT)
-        return 1 if (abs(z) < 0.016 and abs(abs(da) - 0.37) < 0.16) or (abs(z + 0.035) < 0.012 and abs(da) < 0.07) else 0
-    h = [loft("Cranium", B, skull, 30, 40, mats=["black"], mat_fn=dark, rough=0.0012, rough_scale=30)]
+        return 1 if (abs(z) < 0.02 and abs(abs(da) - 0.39) < 0.19) or (abs(z + 0.035) < 0.013 and abs(da) < 0.08) else 0
+    h = [loft("Cranium", B, skull, 46, 64, mats=["black"], mat_fn=dark, rough=0.0008, rough_scale=30)]
     for k, sx in enumerate((-1, 1)):
         p, n = surface_normal(skull, u_of(0.0), FRONT + sx * 0.37)
         h.append(blob("Glow%d" % k, "eye_glow", p + n * 0.002, (0.005, 0.003, 0.005), segments=8, rings=4))
     jaw_pts = [(-0.062, 0.0, 1.69), (-0.06, -0.02, 1.645), (-0.04, -0.07, 1.632), (0, -0.088, 1.628), (0.04, -0.07, 1.632), (0.06, -0.02, 1.645), (0.062, 0.0, 1.69)]
-    h.append(bone("Jaw", B, jaw_pts, [(0, 0.01), (0.25, 0.012), (0.5, 0.014), (0.75, 0.012), (1, 0.01)], 8, 24, ref=(0, 0, 1)))
+    h.append(bone("Jaw", B, jaw_pts, [(0, 0.008), (0.25, 0.009), (0.5, 0.012), (0.75, 0.009), (1, 0.008)], 10, 32, ref=(0, 0, 1)))
+    h.append(blob("Chin", B, (0, hc.y - 0.083, 1.626), (0.02, 0.01, 0.012)))                 # The point of the chin.
+    for sx in (-1, 1):                                                                       # The jaw's upright back edge.
+        h.append(bone("Ramus%d" % sx, B, [(sx * 0.062, 0.0, 1.69), (sx * 0.063, -0.008, 1.665), (sx * 0.06, -0.022, 1.643)],
+                      [(0, 0.008), (0.5, 0.011), (1, 0.012)], 8, 8, ref=(1, 0, 0)))
+    # Teeth: each a little different in size and lean, a few lost or broken.
+    rnd = random.Random(789)
     for k in range(10):
         ang = FRONT + (k - 4.5) * 0.16
         for row, (zz, r) in enumerate(((1.668, 0.07), (1.652, 0.066))):
+            if (row, k) in ((0, 1), (1, 7), (0, 8)):
+                continue
             x, y = -math.cos(ang) * r * 0.78, -math.sin(ang) * r + hc.y + 0.005
-            h.append(rounded_box("Tooth%d_%d" % (row, k), "ivory", (x, y, zz), (0.008, 0.006, 0.013), 0.002, (0, 0, math.degrees(ang - FRONT))))
+            tall = 0.013 * (0.55 if (row, k) in ((0, 6), (1, 2)) else rnd.uniform(0.85, 1.05))
+            wide = 0.0075 if abs(k - 4.5) < 2 else 0.0085                                     # Front teeth narrower.
+            h.append(rounded_box("Tooth%d_%d" % (row, k), "ivory", (x, y, zz + (tall - 0.013) * (0.5 if row else -0.5)),
+                                 (wide, 0.006, tall), 0.002, (rnd.uniform(-4, 4), 0, math.degrees(ang - FRONT))))
     head = join("Head", h, neck)
 
     limbs, grips = [], {}
@@ -983,7 +1080,7 @@ def build_anubis():
         return r
 
     torso_surf = tube_surface(torso_sp, torso_r)
-    t = [loft("TorsoBody", "basalt", torso_surf, 50, 36, rough=0.002, rough_scale=12)]
+    t = [loft("TorsoBody", "jackal", torso_surf, 50, 36, rough=0.002, rough_scale=12)]
 
     # Usekh: the broad collar, rings of gold, lapis and jade lying on the chest and shoulders.
     uz = lambda z: (z - z0) / (z1 - z0)
@@ -1027,7 +1124,7 @@ def build_anubis():
         s += 0.02 * bump(abs(da), math.pi, 0.9) * bump(z, 0.02, 0.06)              # back of the skull
         return s * min(1.0, cp * 3)
     skull = head_surface(hc, 0.115, 0.15, 0.125, skull_shape)
-    h = [loft("Skull", "basalt", skull, 30, 36, rough=0.0015, rough_scale=15)]
+    h = [loft("Skull", "jackal", skull, 30, 36, rough=0.0015, rough_scale=15)]
     snout_sp = spine([(0, -0.05, 2.38), (0, -0.2, 2.345), (0, -0.33, 2.3), (0, -0.42, 2.265)], ref=(1, 0, 0))
 
     def snout_r(u, a):
@@ -1041,8 +1138,22 @@ def build_anubis():
 
     snout = tube_surface(snout_sp, snout_r)
     mouth = lambda u, a: 1 if abs(abs(angle_diff(a, -FRONT)) - 0.95) < 0.07 and u > 0.25 else 0
-    h.append(loft("Snout", "basalt", snout, 28, 24, mats=["black"], mat_fn=mouth, rough=0.001, rough_scale=20))
+    h.append(loft("Snout", "jackal", snout, 28, 24, mats=["black"], mat_fn=mouth, rough=0.001, rough_scale=20))
     h.append(sphere("Nose", "black", (0, -0.43, 2.29), (0.03, 0.03, 0.024), 14, 8))
+    # Version 2.8: teeth along the lip line, long fangs near the front, and the lower jaw's
+    # fangs rising past the lip. The head is covered in short black fur (the jackal texture).
+    for sx in (-1, 1):
+        a_m = -FRONT + sx * 0.95
+        for k in range(9):
+            u = 0.34 + k * 0.07
+            p, c = snout(u, a_m)
+            out = (p - c).normalized()
+            fang = k == 7
+            size = (0.008, 0.008, 0.026) if fang else (0.006, 0.0065, 0.013)
+            h.append(rounded_box("Tooth%d_%d" % (sx, k), "ivory", p - out * 0.004 + Vector((0, 0, -size[2] * 0.4)), size, 0.0025))
+        p, c = snout(0.8, a_m)  # The lower fang.
+        out = (p - c).normalized()
+        h.append(rounded_box("LowFang%d" % sx, "ivory", p - out * 0.004 + Vector((0, 0, -0.004)), (0.007, 0.007, 0.022), 0.0025, (8, 0, 0)))
     # Ears: tall cupped points with gold inside.
     for k, sx in enumerate((-1, 1)):
         ear_sp = spine([(0.07 * sx, 0.07, 2.44), (0.085 * sx, 0.075, 2.55), (0.1 * sx, 0.085, 2.67), (0.11 * sx, 0.09, 2.75)], ref=(-1, 0, 0), samples=40)
@@ -1053,7 +1164,7 @@ def build_anubis():
             r = ellipse(w, d, a, 2.2)
             return r * (1 - 0.6 * bump(angle_diff(a, FRONT), 0, 0.7) * (1 - u * 0.5))
         ear = tube_surface(ear_sp, ear_r)
-        h.append(loft("Ear%d" % k, "basalt", ear, 16, 18, rough=0.001, rough_scale=20))
+        h.append(loft("Ear%d" % k, "jackal", ear, 16, 18, rough=0.001, rough_scale=20))
         h.append(shell("EarIn%d" % k, "gold", ear, 0.05, 0.88, FRONT - 0.7, FRONT + 0.7, offset=0.001, thick=0.002, nu=8, na=6))
     # Eyes: glowing almonds outlined in gold, with the kohl line sweeping back.
     for k, sx in enumerate((-1, 1)):
@@ -1115,7 +1226,7 @@ def build_anubis():
             return r
 
         arm_surf = tube_surface(arm_sp, arm_r)
-        arm = [loft("Arm" + side + "Body", "basalt", arm_surf, 40, 20, rough=0.0015, rough_scale=14)]
+        arm = [loft("Arm" + side + "Body", "jackal", arm_surf, 40, 20, rough=0.0015, rough_scale=14)]
         arm.append(shell("Armband" + side, "gold", arm_surf, 0.27, 0.33, 0, TAU, offset=0.003, thick=0.014, nu=2, na=32))
         arm.append(shell("ArmbandLapis" + side, "lapis", arm_surf, 0.287, 0.313, 0, TAU, offset=0.017, thick=0.004, nu=1, na=32))
         arm.append(shell("Cuff" + side, "gold", arm_surf, 0.78, 0.95, 0, TAU, offset=0.003, thick=0.014, nu=3, na=32))
@@ -1123,7 +1234,7 @@ def build_anubis():
             arm.append(shell("CuffLapis%s%d" % (side, k), "lapis", arm_surf, uu - 0.008, uu + 0.008, 0, TAU, offset=0.017, thick=0.004, nu=1, na=32))
         if side == "R":
             M = hand_matrix(Vector((0, 1, 0)), (1, 0, 0))
-            hp, palm, grip = hand("HR", "basalt", wrist, M, size=1.45, curl=(1.45, 1.55, 1.1), thumb_curl=0.55, spread=0.0)
+            hp, palm, grip = hand("HR", "jackal", wrist, M, size=1.45, curl=(1.45, 1.55, 1.1), thumb_curl=0.55, spread=0.0)
             axis = M @ Vector((0, 1, 0))
             grips["ArmR sceptre grip"] = (tuple(grip), shoulder, tuple(axis))
             # Was-sceptre: straight shaft, forked foot, the Set-animal head on top.
@@ -1141,7 +1252,7 @@ def build_anubis():
             arm += staff
         else:
             M = hand_matrix(elbow - wrist, (-1, 0, 0), mirror=True)
-            hp, palm, grip = hand("HL", "basalt", wrist, M, size=1.45, curl=(0.35, 0.5, 0.35), thumb_curl=0.25)
+            hp, palm, grip = hand("HL", "jackal", wrist, M, size=1.45, curl=(0.35, 0.5, 0.35), thumb_curl=0.25)
         arm += hp
         limbs.append(join("Arm" + side, arm, shoulder))
 
@@ -1163,19 +1274,19 @@ def build_anubis():
             return r
 
         leg_surf = tube_surface(leg_sp, leg_r)
-        leg = [loft("Leg" + side + "Body", "basalt", leg_surf, 40, 20, rough=0.0015, rough_scale=14)]
+        leg = [loft("Leg" + side + "Body", "jackal", leg_surf, 40, 20, rough=0.0015, rough_scale=14)]
         leg.append(shell("Anklet" + side, "gold", leg_surf, 0.9, 0.95, 0, TAU, offset=0.003, thick=0.012, nu=1, na=28))
         foot_surf = foot_surface((0.18 * x, 0.08, 0.07), (0.185 * x, -0.2, 0.045),
                                  [(0, 0.042), (0.2, 0.052), (0.6, 0.06), (0.9, 0.06), (1, 0.05)],
                                  [(0, 0.05), (0.2, 0.07), (0.6, 0.045), (0.9, 0.03), (1, 0.022)], 0.02)
-        leg.append(loft("Foot" + side, "basalt", foot_surf, 20, 16, rough=0.001, rough_scale=20))
+        leg.append(loft("Foot" + side, "jackal", foot_surf, 20, 16, rough=0.001, rough_scale=20))
         for k in range(5):
             tx = 0.185 * x + (-0.04 + k * 0.02) * x
             big = 1.35 if k == 0 else 1.0 - 0.06 * k
             ln = (0.075 if k == 0 else 0.068 - 0.007 * k)
             toe_sp = spine([(tx, -0.17, 0.045), (tx, -0.2 - ln * 0.5, 0.038), (tx * 1.0, -0.2 - ln, 0.03)], ref=(1, 0, 0), samples=24)
             toe = tube_surface(toe_sp, lambda u, a, big=big: 0.012 * big * (1 - 0.25 * u) * (0.5 + 0.5 * math.sqrt(max(0.0, 1 - ((u - 0.8) / 0.2) ** 2)) if u > 0.8 else 1.0))
-            leg.append(loft("Toe%s%d" % (side, k), "basalt", clamp_floor(toe, 0.02), 8, 8))
+            leg.append(loft("Toe%s%d" % (side, k), "jackal", clamp_floor(toe, 0.02), 8, 8))
         leg.append(rounded_box("Sole" + side, "gold", (0.18 * x, -0.07, 0.01), (0.15, 0.42, 0.02), 0.006))
         leg.append(strip_on("SandalStrap" + side, "gold", foot_surf, 0.62, 0.62, -0.3, math.pi + 0.3, 0.02, 0.004, 0.002, wobble=0.0, per_turn=40))
         leg.append(strip_on("SandalAnkle" + side, "gold", foot_surf, 0.2, 0.2, -0.2, math.pi + 0.2, 0.016, 0.004, 0.002, wobble=0.0, per_turn=40))
