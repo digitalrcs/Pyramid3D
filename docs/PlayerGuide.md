@@ -1,6 +1,6 @@
 # Pyramid 3D — Player Guide
 
-**Version 2.12.0** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Version 2.12.1** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide explains how to play without giving away puzzle answers. Solutions, hidden places and the developer console are in the separate **Secrets and Cheats** addendum.
 
@@ -360,10 +360,10 @@ Look at your partner and press **E** (**A** on a controller) to open the trade s
 
 | Side | What it does |
 | --- | --- |
-| **Give** | Hands over an item from your satchel, a weapon, ten coins, ten arrows, a potion, a flask, a stick of dynamite or your shield, at once. |
-| **Ask for** | Lists what your partner carries. Picking one sends a request; your partner sees it as a message and on their own trade screen, and chooses **Give it** or **Keep it**. Nothing is taken without their say. |
+| **Give** | Hands over an item from your satchel, a weapon or your shield at once. For coins, arrows, potions, fire flasks and dynamite you first choose how many (the buttons, or the arrow keys and Enter). |
+| **Ask for** | Lists what your partner carries, with how many of each. Picking one (and how many) sends a request; your partner sees it as a message and on their own trade screen, and chooses **Give it** or **Keep it**. Nothing is taken without their say. |
 
-Every explorer keeps their fists and pistol. An item cannot be given to a full satchel; it goes back to the giver.
+Whoever receives is told their new total, and it shows at once on the screen and in the inventory. Every explorer keeps their fists and pistol. An item cannot be given to a full satchel; it goes back to the giver.
 
 ---
 

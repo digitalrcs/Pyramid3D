@@ -276,6 +276,15 @@ public class GameController : MonoBehaviour
         if (PartnerTrade.Open)
         {
             // E or the inventory key closes the trade screen; giving and asking are buttons.
+            // While the "how many?" picker is open, the arrow keys change the number and Enter confirms.
+            if (keys != null && PartnerTrade.PickKey != "")
+            {
+                if (keys.rightArrowKey.wasPressedThisFrame) PartnerTrade.Nudge(1);
+                if (keys.leftArrowKey.wasPressedThisFrame) PartnerTrade.Nudge(-1);
+                if (keys.upArrowKey.wasPressedThisFrame) PartnerTrade.Nudge(10);
+                if (keys.downArrowKey.wasPressedThisFrame) PartnerTrade.Nudge(-10);
+                if (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame) PartnerTrade.Confirm(this);
+            }
             if ((Controls.Pressed("Use") || Controls.Pressed("Inventory")) && Time.frameCount > PartnerTrade.OpenedFrame) PartnerTrade.Close();
             if (!Coop.Active) PartnerTrade.Close();
             return;

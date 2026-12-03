@@ -602,13 +602,18 @@ public class Hud : MonoBehaviour
         float row = 38 * scale;
         float y = area.y + 96 * scale;
         // Requests from the partner: give it or keep it.
-        foreach (string key in new List<string>(PartnerTrade.Asked))
+        foreach (PartnerTrade.Request request in new List<PartnerTrade.Request>(PartnerTrade.Asked))
         {
             Rect line = new Rect(area.x + 24 * scale, y, area.width - 48 * scale, row - 4 * scale);
             Fill(line, new Color(1f, 0.85f, 0.5f, 0.1f));
-            GUI.Label(new Rect(line.x + 8 * scale, line.y, line.width - 330 * scale, line.height), partner + " asks for <color=#E0B04A><b>" + PartnerTrade.Label(key, state) + "</b></color>", text);
-            if (UiStyle.Button(new Rect(line.xMax - 320 * scale, line.y, 150 * scale, line.height), "Give it", button)) PartnerTrade.Give(game, key);
-            if (UiStyle.Button(new Rect(line.xMax - 160 * scale, line.y, 150 * scale, line.height), "Keep it", button)) PartnerTrade.Refuse(key);
+            int have = PartnerTrade.Have(state, request.key);
+            string ask = partner + " asks for <color=#E0B04A><b>" + PartnerTrade.Amount(request.key, request.amount) + "</b></color>"
+                       + (PartnerTrade.Counted(request.key) ? "  (you have " + have + ")" : "");
+            GUI.Label(new Rect(line.x + 8 * scale, line.y, line.width - 330 * scale, line.height), ask, text);
+            int give = Mathf.Min(request.amount, have);
+            string giveLabel = PartnerTrade.Counted(request.key) && give < request.amount ? "Give " + give : "Give it";
+            if (have > 0 && UiStyle.Button(new Rect(line.xMax - 320 * scale, line.y, 150 * scale, line.height), giveLabel, button)) PartnerTrade.Give(game, request.key, give);
+            if (UiStyle.Button(new Rect(line.xMax - 160 * scale, line.y, 150 * scale, line.height), "Keep it", button)) PartnerTrade.Refuse(request);
             y += row;
         }
         if (PartnerTrade.Asked.Count > 0) y += 10 * scale;
@@ -617,22 +622,46 @@ public class Hud : MonoBehaviour
         Outlined(new Rect(left, y, half, 30 * scale), "<color=#E0B04A><b>Give</b></color>", text);
         Outlined(new Rect(right, y, half, 30 * scale), "<color=#E0B04A><b>Ask " + partner + " for</b></color>", text);
         y += 34 * scale;
-        int fits = Mathf.Max(1, Mathf.FloorToInt((area.yMax - 60 * scale - y) / row));
+        float bottom = area.yMax - 60 * scale - (PartnerTrade.PickKey != "" ? 56 * scale : 0f);
+        int fits = Mathf.Max(1, Mathf.FloorToInt((bottom - y) / row));
         List<string> mine = PartnerTrade.Offer(state);
         if (mine.Count == 0) GUI.Label(new Rect(left, y, half, row), "You carry nothing to give.", small);
-        int pick = TradeList(mine, left, y, half, row, fits, state);
-        if (pick >= 0) PartnerTrade.Give(game, mine[pick]);
+        int pick = TradeList(mine, left, y, half, row, fits, key => PartnerTrade.Have(state, key));
+        if (pick >= 0) PartnerTrade.Choose(game, mine[pick], false);
         if (PartnerTrade.PartnerHas.Count == 0) GUI.Label(new Rect(right, y, half, row), PartnerTrade.Status.StartsWith("Asking") ? "" : partner + " carries nothing to give.", small);
-        pick = TradeList(PartnerTrade.PartnerHas, right, y, half, row, fits, null);
-        if (pick >= 0) PartnerTrade.Ask(PartnerTrade.PartnerHas[pick]);
+        pick = TradeList(PartnerTrade.PartnerHas, right, y, half, row, fits, key => PartnerTrade.PartnerCount.TryGetValue(key, out int n) ? n : 1);
+        if (pick >= 0) PartnerTrade.Choose(game, PartnerTrade.PartnerHas[pick], true);
+        if (PartnerTrade.PickKey != "") DrawTradePicker(new Rect(area.x + 24 * scale, bottom + 6 * scale, area.width - 48 * scale, 46 * scale), partner);
         Outlined(new Rect(area.x, area.yMax - 44 * scale, area.width, 30 * scale),
-                 "Giving hands it over at once. Asking sends a request: " + partner + " chooses to give it or keep it.   " + (PadInput.Active ? PadInput.Label("Back to game") + " to close." : Controls.Name("Use") + " or Esc to close."),
+                 "Giving hands it over at once. Asking sends a request: " + partner + " chooses to give or keep.   " + (PadInput.Active ? PadInput.Label("Back to game") + " to close." : Controls.Name("Use") + " or Esc to close."),
                  new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
     }
 
     // One side of the trade screen: a column of buttons, or two narrower columns when the
     // list is long. Returns the number of the button pressed, or -1.
-    int TradeList(List<string> keys, float x, float y, float width, float row, int fits, GameState state)
+    // The "how many?" picker under the lists, for coins, arrows, potions, flasks and dynamite.
+    // Buttons step the number; the arrow keys step it too, and Enter confirms.
+    void DrawTradePicker(Rect band, string partner)
+    {
+        Fill(band, new Color(1f, 0.85f, 0.5f, 0.12f));
+        string key = PartnerTrade.PickKey;
+        string question = (PartnerTrade.PickAsking ? "Ask " + partner + " for how many " : "Give how many ") + PartnerTrade.Label(key).ToLowerInvariant() + "?";
+        float w = 70 * scale, h = band.height - 8 * scale, by = band.y + 4 * scale;
+        GUI.Label(new Rect(band.x + 8 * scale, band.y, band.width * 0.3f, band.height), question, text);
+        float x = band.x + band.width * 0.3f;
+        if (UiStyle.Button(new Rect(x, by, w, h), "-10", button)) PartnerTrade.Nudge(-10);
+        if (UiStyle.Button(new Rect(x + w + 4 * scale, by, w, h), "-1", button)) PartnerTrade.Nudge(-1);
+        Outlined(new Rect(x + 2 * (w + 4 * scale), band.y, 150 * scale, band.height), "<b>" + PartnerTrade.PickAmount + "</b> of " + PartnerTrade.PickMax, new GUIStyle(text) { alignment = TextAnchor.MiddleCenter });
+        x += 2 * (w + 4 * scale) + 154 * scale;
+        if (UiStyle.Button(new Rect(x, by, w, h), "+1", button)) PartnerTrade.Nudge(1);
+        if (UiStyle.Button(new Rect(x + w + 4 * scale, by, w, h), "+10", button)) PartnerTrade.Nudge(10);
+        if (UiStyle.Button(new Rect(x + 2 * (w + 4 * scale), by, w, h), "All", button)) PartnerTrade.Nudge(PartnerTrade.PickMax);
+        float right = band.xMax - 4 * scale;
+        if (UiStyle.Button(new Rect(right - 110 * scale, by, 110 * scale, h), "Cancel", button)) PartnerTrade.PickKey = "";
+        if (UiStyle.Button(new Rect(right - 240 * scale, by, 126 * scale, h), PartnerTrade.PickAsking ? "Ask" : "Give", button)) PartnerTrade.Confirm(game);
+    }
+
+    int TradeList(List<string> keys, float x, float y, float width, float row, int fits, System.Func<string, int> count)
     {
         int columns = keys.Count > fits ? 2 : 1;
         float cell = (width - (columns - 1) * 8 * scale) / columns;
@@ -640,7 +669,7 @@ public class Hud : MonoBehaviour
         for (int i = 0; i < keys.Count && i < fits * columns; i++)
         {
             Rect place = new Rect(x + (i / fits) * (cell + 8 * scale), y + (i % fits) * row, cell, row - 4 * scale);
-            if (UiStyle.Button(place, PartnerTrade.Label(keys[i], state), button)) pressed = i;
+            if (UiStyle.Button(place, PartnerTrade.Label(keys[i], PartnerTrade.Counted(keys[i]) ? count(keys[i]) : -1), button)) pressed = i;
         }
         return pressed;
     }

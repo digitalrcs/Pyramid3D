@@ -180,12 +180,20 @@ public class DevConsole : MonoBehaviour
             case "relics": Collect(item => System.Array.IndexOf(game.Level.relics, item) >= 0, "relics"); break;
             case "collect": Collect(item => true, "items"); break;
             case "items": CountItems(); break;
-            case "trade": PartnerTrade.Show(); break;
-            case "offer": PartnerTrade.Give(game, rest); Print(PartnerTrade.Status); break;
-            case "ask": PartnerTrade.Ask(rest); Print(PartnerTrade.Status); break;
+            case "trade": PartnerTrade.Show(); if (rest.Length > 0) PartnerTrade.Choose(game, rest, false); break;   // "trade coins" also opens the how-many picker.
+            case "offer": case "ask":
+            {
+                // "offer coins 25" or "ask arrows 5": the number is optional (1 if left out).
+                string[] parts = rest.Split(' ');
+                int amount = parts.Length > 1 && int.TryParse(parts[parts.Length - 1], out int n) ? n : 1;
+                string key = parts.Length > 1 && int.TryParse(parts[parts.Length - 1], out _) ? rest.Substring(0, rest.LastIndexOf(' ')) : rest;
+                if (command == "offer") PartnerTrade.Give(game, key, amount); else PartnerTrade.Ask(key, amount);
+                Print(PartnerTrade.Status);
+                break;
+            }
             case "reply":
                 if (PartnerTrade.Asked.Count == 0) { Print("No requests waiting."); break; }
-                if (rest == "no") PartnerTrade.Refuse(PartnerTrade.Asked[0]); else PartnerTrade.Give(game, PartnerTrade.Asked[0]);
+                if (rest == "no") PartnerTrade.Refuse(PartnerTrade.Asked[0]); else PartnerTrade.Give(game, PartnerTrade.Asked[0].key, PartnerTrade.Asked[0].amount);
                 Print(PartnerTrade.Status);
                 break;
             case "give": Give(rest.ToLowerInvariant()); break;
@@ -283,7 +291,7 @@ public class DevConsole : MonoBehaviour
         Print("  treasure     collect this level's coins, idol, armour and crystal");
         Print("  relics       collect this level's relics           collect  collect every item on this level");
         Print("  items        count the items left (basic gear and shared)");
-        Print("  trade        open the co-op trade screen     offer KEY / ask KEY / reply yes|no  (KEY: item:lamp, coins, potion...)");
+        Print("  trade        open the co-op trade screen     offer KEY [N] / ask KEY [N] / reply yes|no  (KEY: item:lamp, coins, potion...)");
         Print("  give all     every weapon, arrows, flasks, potions, shield and armour");
         Print("  give ITEM    for example: give bow, give magic armor, give healing potion");
         Print("  answer       show this level's gate answer");
@@ -331,7 +339,7 @@ public class DevConsole : MonoBehaviour
             if (thing == null || (thing.kind != InteractKind.Item && thing.kind != InteractKind.Ankh)) continue;
             if (thing.kind == InteractKind.Ankh || Weapons.IsPersonal(thing.itemName)) personal++; else shared++;
         }
-        Print("Items left: " + personal + " basic gear, " + shared + " shared. Lamp " + (game.State.Has("lamp") ? "carried" : "not carried") + ", weapon " + game.State.weapon + ", purse " + game.State.purse + ", potions " + game.State.potions + ", satchel: " + string.Join(", ", game.State.inventory) + ".");
+        Print("Items left: " + personal + " basic gear, " + shared + " shared. Lamp " + (game.State.Has("lamp") ? "carried" : "not carried") + ", weapon " + game.State.weapon + ", purse " + game.State.purse + ", arrows " + game.State.arrows + ", potions " + game.State.potions + ", flasks " + game.State.flasks + ", dynamite " + game.State.dynamite + ", satchel: " + string.Join(", ", game.State.inventory) + ".");
     }
 
     void Give(string item)

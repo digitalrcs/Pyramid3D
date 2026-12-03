@@ -1,6 +1,6 @@
 # Pyramid 3D — Secrets and Cheats
 
-**Addendum to the Player Guide · Version 2.12.0** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Addendum to the Player Guide · Version 2.12.1** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -198,7 +198,7 @@ Then press **`~`** (the key left of **1**) to open or close the console. Type `h
 | `collect` | Collect every item on the level |
 | *(command line)* `-allowmultiple` | Let a second copy run on the same PC, for testing co-op on one machine |
 | `items` | Count the items left on the level (basic gear and shared) and show what you carry |
-| `trade`, `offer KEY`, `ask KEY`, `reply yes`/`no` | Co-op trading from the console (KEY: `item:lamp`, `weapon:axe`, `coins`, `arrows`, `potion`, `flask`, `dynamite`, `shield`) |
+| `trade`, `offer KEY N`, `ask KEY N`, `reply yes`/`no` | Co-op trading from the console (KEY: `item:lamp`, `weapon:axe`, `coins`, `arrows`, `potion`, `flask`, `dynamite`, `shield`) |
 | `give all`, `give ITEM` | Every weapon and supply, or one item (for example `give bow`, `give shotgun`) |
 | `coins [N]`, `buy ID` | Add N coins (100) to the purse; buy from the stall (`potion`, `arrows`, `flasks`, `shield`, `armour`, `mace`, `rifle`, `dynamite`) |
 | `shop [open]`, `economy` | Stand at the trader's stall (and open it); count the coins this level holds |
