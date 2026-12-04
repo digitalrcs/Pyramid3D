@@ -23,6 +23,12 @@
 //     take it from the other explorer, so nobody is left in the dark or unarmed.
 //
 // Messages are lines of text: TYPE|field|field...
+//
+// Version 2.14: chat. CHAT carries a text message, CAPS says whether text and
+// voice chat are on at each end, VTOKEN gives the joining PC the number that
+// marks this session's voice packets, and VO carries a voice frame when UDP
+// cannot get through (see Chat.cs and VoiceChat.cs). Chat messages and voice
+// are never written to the game's log. Parental controls can turn co-op off.
 
 using System;
 using System.Collections.Concurrent;
@@ -50,6 +56,8 @@ public class Coop : MonoBehaviour
     public static string Status = "";          // Shown on the co-op screen and pause menu.
     public static string PartnerName = "";
     public static RemoteExplorer Partner;
+    public static IPAddress RemoteIp;            // The other PC's address (for voice chat).
+    int linkPort;
 
     TcpListener listener;
     TcpClient link;
@@ -79,6 +87,8 @@ public class Coop : MonoBehaviour
     public void Host(int port)
     {
         Stop();
+        if (Parental.Blocks(Parental.Lock.Coop)) { Status = "Co-op play is turned off by parental controls."; return; }
+        linkPort = port;
         Mode = CoopMode.Host;
         stopping = false;
         try
@@ -106,6 +116,8 @@ public class Coop : MonoBehaviour
     public void Join(string address, int port)
     {
         Stop();
+        if (Parental.Blocks(Parental.Lock.Coop)) { Status = "Co-op play is turned off by parental controls."; return; }
+        linkPort = port;
         Mode = CoopMode.Client;
         stopping = false;
         Status = "Connecting to " + address + ":" + port + "...";
@@ -128,6 +140,7 @@ public class Coop : MonoBehaviour
     {
         client.NoDelay = true;
         link = client;
+        try { RemoteIp = ((IPEndPoint)client.Client.RemoteEndPoint).Address; if (RemoteIp.IsIPv4MappedToIPv6) RemoteIp = RemoteIp.MapToIPv4(); } catch (Exception) { RemoteIp = null; }
         writer = new StreamWriter(client.GetStream(), new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
         connected = true;
         reader = new Thread(() =>
@@ -158,6 +171,9 @@ public class Coop : MonoBehaviour
         Mode = CoopMode.Off;
         if (Partner != null) Destroy(Partner.gameObject);
         Partner = null;
+        RemoteIp = null;
+        if (VoiceChat.Instance != null) VoiceChat.Instance.StopNet();
+        Chat.Close();
         Status = "";
     }
 
@@ -215,7 +231,9 @@ public class Coop : MonoBehaviour
     {
         string[] f = line.Split('|');
         GameController game = GameController.Instance;
-        if ((f[0] != "POS" && f[0] != "EN") || firstOfKind.Add(f[0])) Debug.Log("[Coop] received " + (line.Length > 120 ? line.Substring(0, 120) + "..." : line));
+        // Chat and voice are private: never written to the log.
+        bool privateMessage = f[0] == "CHAT" || f[0] == "VO" || f[0] == "VTOKEN";
+        if (!privateMessage && ((f[0] != "POS" && f[0] != "EN") || firstOfKind.Add(f[0]))) Debug.Log("[Coop] received " + (line.Length > 120 ? line.Substring(0, 120) + "..." : line));
         try
         {
             switch (f[0])
@@ -225,11 +243,21 @@ public class Coop : MonoBehaviour
                     Status = PartnerName + " has joined. Play together!";
                     game.Say(PartnerName + " joins the expedition.", true);
                     SendWelcome();
+                    VoiceChat.Instance?.StartHost(RemoteIp, linkPort);
                     break;
                 case "WELCOME":     // The host tells the joining explorer where the expedition stands.
                     PartnerName = f[6];
+                    bool peaceful = f.Length > 7 && f[7] == "1";
+                    // Version 2.14: a parent's "no fighting" lock only joins Peaceful expeditions.
+                    if (!peaceful && Parental.Blocks(Parental.Lock.Fighting))
+                    {
+                        Send("SAY", "This explorer can only join Peaceful expeditions (parental controls). Host a Peaceful expedition to play together.");
+                        Stop();
+                        Status = PartnerName + "'s expedition has fighting, and parental controls allow only Peaceful expeditions.";
+                        break;
+                    }
                     Status = "Joined " + PartnerName + "'s expedition.";
-                    game.StartCoopExpedition(I(f[1]), I(f[2]), I(f[3]), f[4].Split(','));
+                    game.StartCoopExpedition(I(f[1]), I(f[2]), I(f[3]), f[4].Split(','), peaceful);
                     welcomed = true;
                     foreach (string flag in f[5].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) game.ApplyRemoteFlag(flag);
                     break;
@@ -280,6 +308,10 @@ public class Coop : MonoBehaviour
                 case "PORTAL": game.ApplyRemotePortal(I(f[1])); break;
                 case "WIN": game.ApplyRemoteWin(); break;
                 case "INVQ": case "INV": case "GIVE": case "ASK": case "KEEP": PartnerTrade.Handle(game, f); break;   // Trading (PartnerTrade.cs).
+                case "CHAT": Chat.Receive(f[1]); break;                                       // Version 2.14: text chat.
+                case "CAPS": VoiceChat.PartnerText = f[1] == "1"; VoiceChat.PartnerVoice = f[2] == "1"; break;
+                case "VTOKEN": if (IsClient) VoiceChat.Instance?.StartClient(RemoteIp, linkPort, I(f[1])); break;
+                case "VO": VoiceChat.Instance?.ReceiveTcp(I(f[1]), I(f[2]), f[3]); break;
                 case "SAY": game.Say("<color=#9FD8FF>" + PartnerName + ":</color> " + f[1], true); break;
                 case "BYE":
                     if (!connected && Mode == CoopMode.Off) break;
@@ -302,7 +334,7 @@ public class Coop : MonoBehaviour
         GameController game = GameController.Instance;
         GameState s = game.State;
         Debug.Log("[Coop] sending welcome for level " + s.level);
-        Send("WELCOME", s.level, s.layoutSeed, s.difficulty, string.Join(",", s.gods), string.Join(",", s.flags), Profiles.CurrentSafe);
+        Send("WELCOME", s.level, s.layoutSeed, s.difficulty, string.Join(",", s.gods), string.Join(",", s.flags), Profiles.CurrentSafe, s.peaceful ? 1 : 0);
         Send("SYNC", string.Join(",", NetIds.Taken), string.Join(",", s.banked), string.Join(",", NetIds.OpenedWalls), game.LevelFinished ? 1 : 0);
     }
 

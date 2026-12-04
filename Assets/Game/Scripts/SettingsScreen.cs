@@ -1,6 +1,7 @@
 // SettingsScreen.cs
 // The settings screen, opened from the title screen or the pause menu.
-// Five pages: Graphics, Display, Audio, Controls and Gameplay. Changes take
+// Seven pages: Graphics, Display, Audio, Controls, Gameplay, Chat (version 2.14:
+// co-op text and voice chat) and Family (version 2.14: parental controls). Changes take
 // effect straight away (screen resolution and window mode when "Apply" is
 // pressed) and are saved when the screen is closed.
 
@@ -12,8 +13,9 @@ using UnityEngine.InputSystem.Controls;
 public class SettingsScreen : MonoBehaviour
 {
     public static bool Open;
-    static readonly string[] Pages = { "Graphics", "Display", "Audio", "Controls", "Gameplay" };
+    static readonly string[] Pages = { "Graphics", "Display", "Audio", "Controls", "Gameplay", "Chat", "Family" };
     int page;
+    public static int Page { set { GameController.Instance.GetComponent<SettingsScreen>().page = value; } }   // Developer console "settings N".
     string waitingFor;          // Action waiting for a new key.
     Vector2 scroll;
     float scale;
@@ -45,6 +47,9 @@ public class SettingsScreen : MonoBehaviour
     void Close()
     {
         Open = false;
+        Parental.Unlocked = false;          // The parent's PIN is needed again next time.
+        familyStage = FamilyStage.Normal;
+        pinA = pinB = attempt = recoveryCode = "";
         Settings.Save();
     }
 
@@ -93,7 +98,9 @@ public class SettingsScreen : MonoBehaviour
             case 1: DisplayPage(); break;
             case 2: AudioPage(); break;
             case 3: ControlsPage(); break;
-            default: GameplayPage(); break;
+            case 4: GameplayPage(); break;
+            case 5: ChatPage(); break;
+            default: FamilyPage(); break;
         }
         GUILayout.EndScrollView();
         GUILayout.EndArea();
@@ -250,6 +257,199 @@ public class SettingsScreen : MonoBehaviour
         s.damageNumbers = Toggle("Damage numbers over enemies", s.damageNumbers);
         s.crosshairSize = Choice("Aiming dot size", s.crosshairSize, new[] { "Small", "Medium", "Large" });
         s.crosshairColour = Choice("Aiming dot colour", s.crosshairColour, Hud.CrosshairColourNames, "Always drawn with a dark outline so it shows on any wall");
-        s.gore = Choice("Carnage when fighting", s.gore, Carnage.Levels, "Bits, splashes and marks; High breaks the dead apart");
+        if (Parental.Blocks(Parental.Lock.Carnage)) LockedRow("Carnage when fighting");
+        else s.gore = Choice("Carnage when fighting", s.gore, Carnage.Levels, "Bits, splashes and marks; High breaks the dead apart");
+    }
+
+    void LockedRow(string name)
+    {
+        GUILayout.BeginHorizontal(GUILayout.Height(RowHeight));
+        GUILayout.Label(name, label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
+        GUILayout.Label("Locked by parental controls", value, GUILayout.Width(400 * scale), GUILayout.Height(RowHeight));
+        GUILayout.EndHorizontal();
+    }
+
+    // ----- Version 2.14: co-op chat -----
+
+    void ChatPage()
+    {
+        SettingsData s = Settings.Current;
+        GUILayout.Label("Chat works in co-op, straight between the two PCs. Nothing is recorded or stored, and nothing passes through a server. If either explorer turns a kind of chat off, it is off for both.", small);
+        Heading("Text chat");
+        if (Parental.Blocks(Parental.Lock.TextChat)) LockedRow("Text chat");
+        else
+        {
+            s.textChat = Toggle("Text chat", s.textChat, "In co-op, " + Controls.KeyFor("Text chat") + " opens the chat line");
+            s.chatFilter = Toggle("Word filter", s.chatFilter, "Rude words in messages you receive show as ***");
+            s.hidePartnerText = Toggle("Hide your partner's messages", s.hidePartnerText);
+        }
+
+        Heading("Voice chat");
+        if (Parental.Blocks(Parental.Lock.VoiceChat)) { LockedRow("Voice chat"); return; }
+        s.voiceChat = Toggle("Voice chat", s.voiceChat, "Off until you turn it on");
+        if (!s.voiceChat) return;
+        s.voiceMode = Choice("How to talk", s.voiceMode, new[] { "Push to talk", "Open mic" },
+            s.voiceMode == 0 ? "Hold " + Controls.KeyFor("Push to talk") + " (controller: hold D-pad down)" : "Sends whenever you speak; use headphones");
+        string[] devices = Microphone.devices;
+        string[] names = new string[devices.Length + 1];
+        names[0] = "Windows default";
+        for (int i = 0; i < devices.Length; i++) names[i + 1] = devices[i].Length > 30 ? devices[i].Substring(0, 30) + "..." : devices[i];
+        int chosen = Mathf.Max(0, System.Array.IndexOf(devices, s.micDevice) + 1);
+        chosen = Choice("Microphone", chosen, names);
+        s.micDevice = chosen == 0 ? "" : devices[chosen - 1];
+        s.micVolume = Mathf.Round(Slider("Microphone volume", s.micVolume, 0.25f, 3f, Mathf.RoundToInt(s.micVolume * 100) + "%") * 20f) / 20f;
+        s.autoMicLevel = Toggle("Automatic microphone level", s.autoMicLevel, "Evens out quiet and loud voices");
+        s.noiseSuppression = Toggle("Noise suppression", s.noiseSuppression, "Quietens fans, hiss and hum between words");
+        if (s.voiceMode == 1)
+            s.openMicLevel = Mathf.Round(Slider("Open mic sensitivity", -s.openMicLevel, 20f, 65f, Mathf.RoundToInt(-s.openMicLevel) + "") * -1f);
+
+        // The level meter: green while sending would happen (the gold mark is the open-mic level).
+        VoiceChat.MeterWantedUntil = Time.unscaledTime + 0.5f;
+        GUILayout.BeginHorizontal(GUILayout.Height(RowHeight));
+        GUILayout.Label("Microphone level", label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
+        Rect bar = GUILayoutUtility.GetRect(400 * scale, RowHeight * 0.5f, GUILayout.Width(400 * scale));
+        bar.y += RowHeight * 0.25f;
+        float Map(float db) => Mathf.Clamp01((db + 70f) / 70f);
+        Color old = GUI.color;
+        GUI.color = new Color(0.15f, 0.12f, 0.08f); GUI.DrawTexture(bar, Texture2D.whiteTexture);
+        bool sending = s.voiceMode == 0 || VoiceChat.GateOpen;
+        GUI.color = sending ? new Color(0.35f, 0.85f, 0.4f) : new Color(0.55f, 0.5f, 0.4f);
+        GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * Map(VoiceChat.LevelDb), bar.height), Texture2D.whiteTexture);
+        if (s.voiceMode == 1) { GUI.color = new Color(0.95f, 0.78f, 0.38f); GUI.DrawTexture(new Rect(bar.x + bar.width * Map(VoiceChat.GateDb) - 2, bar.y - 4, 4, bar.height + 8), Texture2D.whiteTexture); }
+        GUI.color = old;
+        GUILayout.Label(s.voiceMode == 1 ? (VoiceChat.GateOpen ? "Sending" : "Quiet") : "", value, GUILayout.Width(120 * scale), GUILayout.Height(RowHeight));
+        GUILayout.EndHorizontal();
+        if (!string.IsNullOrEmpty(VoiceChat.MicProblem)) GUILayout.Label("<color=#E0B04A>" + VoiceChat.MicProblem + "</color>", new GUIStyle(small) { richText = true });
+
+        GUILayout.BeginHorizontal();
+        GUILayout.Space(360 * scale);
+        string test = VoiceChat.Test == VoiceChat.TestStage.Recording ? "Recording: speak now (" + Mathf.CeilToInt(VoiceChat.TestUntil - Time.unscaledTime) + ")"
+            : VoiceChat.Test == VoiceChat.TestStage.Playing ? "Playing it back..." : "Test my microphone";
+        if (UiStyle.LayoutButton(test, button, GUILayout.Width(400 * scale), GUILayout.Height(RowHeight * 0.85f)) && VoiceChat.Test == VoiceChat.TestStage.Off) VoiceChat.StartTest();
+        GUILayout.EndHorizontal();
+        GUILayout.Label("The test records four seconds, then plays them back the way your partner would hear you.", small);
+
+        Heading("Your partner's voice");
+        s.partnerVolume = Mathf.Round(Slider("Partner's voice volume", s.partnerVolume, 0f, 2f, Mathf.RoundToInt(s.partnerVolume * 100) + "%") * 20f) / 20f;
+        s.mutePartner = Toggle("Mute your partner", s.mutePartner, "Also in the pause menu during co-op");
+        GUILayout.Label("If your partner hears an echo of their own voice, use headphones or push to talk.", small);
+    }
+
+    // ----- Version 2.14: parental controls (Parental.cs) -----
+
+    enum FamilyStage { Normal, ChoosePin, ShowCode, Recover, ConfirmOff }
+    FamilyStage familyStage;
+    string pinA = "", pinB = "", attempt = "", recoveryCode = "", familyNotice = "";
+
+    static string Digits(string text) { System.Text.StringBuilder kept = new System.Text.StringBuilder(); foreach (char c in text) if (char.IsDigit(c)) kept.Append(c); return kept.ToString(); }
+
+    string PinField(string name, string text, int length = 8)
+    {
+        GUILayout.BeginHorizontal(GUILayout.Height(RowHeight));
+        GUILayout.Label(name, label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
+        GUIStyle field = new GUIStyle(GUI.skin.textField) { fontSize = Mathf.RoundToInt(24 * scale), alignment = TextAnchor.MiddleCenter };
+        text = GUILayout.PasswordField(text, '*', length, field, GUILayout.Width(300 * scale), GUILayout.Height(RowHeight * 0.85f));
+        GUILayout.EndHorizontal();
+        return text;
+    }
+
+    bool FamilyButton(string text)
+    {
+        GUILayout.BeginHorizontal();
+        GUILayout.Space(360 * scale);
+        bool pressed = UiStyle.LayoutButton(text, button, GUILayout.Width(400 * scale), GUILayout.Height(RowHeight * 0.85f));
+        GUILayout.EndHorizontal();
+        return pressed;
+    }
+
+    void FamilyPage()
+    {
+        GUILayout.Label("Parental controls let a parent lock options with a PIN. They apply to every explorer on this PC. To limit the PC itself (time, purchases, other games), also use Microsoft Family Safety.", small);
+        if (familyNotice.Length > 0) GUILayout.Label("<color=#E0B04A>" + familyNotice + "</color>", new GUIStyle(small) { richText = true });
+        switch (familyStage)
+        {
+            case FamilyStage.ChoosePin:
+                Heading(Parental.Enabled ? "Choose a new PIN" : "Set up parental controls: choose a PIN");
+                pinA = Digits(PinField("New PIN (4 to 8 digits)", pinA));
+                pinB = Digits(PinField("The same PIN again", pinB));
+                if (FamilyButton("Save the PIN"))
+                {
+                    if (pinA.Length < 4) familyNotice = "The PIN needs at least 4 digits.";
+                    else if (pinA != pinB) familyNotice = "The two PINs are not the same.";
+                    else { recoveryCode = Parental.SetPin(pinA); pinA = pinB = ""; familyNotice = ""; familyStage = FamilyStage.ShowCode; }
+                }
+                if (FamilyButton("Cancel")) { familyStage = FamilyStage.Normal; pinA = pinB = ""; familyNotice = ""; }
+                return;
+            case FamilyStage.ShowCode:
+                Heading("Your recovery code");
+                GUILayout.Label("If the PIN is ever forgotten, this code lets you choose a new one. Write it down and keep it somewhere safe: it is shown only this once.", small);
+                GUILayout.Label(recoveryCode, new GUIStyle(heading) { fontSize = Mathf.RoundToInt(44 * scale) }, GUILayout.Height(70 * scale));
+                if (FamilyButton("I have written it down")) { recoveryCode = ""; familyStage = FamilyStage.Normal; }
+                return;
+            case FamilyStage.Recover:
+                Heading("Forgotten PIN");
+                GUILayout.BeginHorizontal(GUILayout.Height(RowHeight));
+                GUILayout.Label("Recovery code", label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
+                GUIStyle field = new GUIStyle(GUI.skin.textField) { fontSize = Mathf.RoundToInt(24 * scale), alignment = TextAnchor.MiddleCenter };
+                attempt = GUILayout.TextField(attempt, 11, field, GUILayout.Width(300 * scale), GUILayout.Height(RowHeight * 0.85f));
+                GUILayout.EndHorizontal();
+                if (FamilyButton("Use the recovery code"))
+                {
+                    if (Parental.TryRecoveryCode(attempt)) { familyStage = FamilyStage.ChoosePin; familyNotice = "Recovery code accepted. Choose a new PIN."; }
+                    else familyNotice = Parental.Message;
+                    attempt = "";
+                }
+                if (FamilyButton("Cancel")) { familyStage = FamilyStage.Normal; attempt = ""; familyNotice = ""; }
+                return;
+            case FamilyStage.ConfirmOff:
+                Heading("Turn parental controls off?");
+                GUILayout.Label("Every option is unlocked and the PIN is removed.", small);
+                if (FamilyButton("Yes, turn them off")) { Parental.TurnOff(); familyStage = FamilyStage.Normal; familyNotice = "Parental controls are off."; }
+                if (FamilyButton("Cancel")) familyStage = FamilyStage.Normal;
+                return;
+        }
+
+        if (!Parental.Enabled)
+        {
+            Heading("Parental controls are off");
+            GUILayout.Label("A parent can lock: blood and gore, fighting (Peaceful expeditions only), text chat, voice chat, co-op play over the network, and the developer console and cheats.", small);
+            if (FamilyButton("Set up parental controls")) { familyStage = FamilyStage.ChoosePin; familyNotice = ""; }
+            return;
+        }
+
+        Heading(Parental.Unlocked ? "Parental controls (unlocked: changes take effect now)" : "Parental controls are on");
+        for (int i = 0; i < Parental.LockNames.Length; i++)
+        {
+            Parental.Lock which = (Parental.Lock)i;
+            if (Parental.Unlocked)
+            {
+                bool locked = Choice(Parental.LockNames[i], Parental.IsLocked(which) ? 1 : 0, new[] { "Allowed", "Locked" }) == 1;
+                if (locked != Parental.IsLocked(which)) Parental.SetLock(which, locked);
+            }
+            else
+            {
+                GUILayout.BeginHorizontal(GUILayout.Height(RowHeight));
+                GUILayout.Label(Parental.LockNames[i], label, GUILayout.Width(460 * scale), GUILayout.Height(RowHeight));
+                GUILayout.Label(Parental.IsLocked(which) ? "Locked" : "Allowed", value, GUILayout.Width(200 * scale), GUILayout.Height(RowHeight));
+                GUILayout.EndHorizontal();
+            }
+        }
+        GUILayout.Space(10 * scale);
+        if (Parental.Unlocked)
+        {
+            if (FamilyButton("Change the PIN")) { familyStage = FamilyStage.ChoosePin; familyNotice = ""; }
+            if (FamilyButton("Turn parental controls off")) familyStage = FamilyStage.ConfirmOff;
+            if (FamilyButton("Lock again")) { Parental.Unlocked = false; familyNotice = ""; }
+        }
+        else
+        {
+            attempt = Digits(PinField("Parent's PIN", attempt));
+            if (FamilyButton("Unlock"))
+            {
+                familyNotice = Parental.TryPin(attempt) ? "" : Parental.Message;
+                attempt = "";
+            }
+            if (FamilyButton("Forgot the PIN?")) { familyStage = FamilyStage.Recover; familyNotice = ""; }
+        }
     }
 }

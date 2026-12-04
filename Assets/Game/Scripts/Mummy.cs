@@ -131,6 +131,42 @@ public class Mummy : MonoBehaviour
         if (riseTimer <= 0f) { transform.position = riseEnd; if (body != null && !(Coop.IsClient && Coop.Active)) body.enabled = true; }
     }
 
+    // ----- Version 2.14: Peaceful expeditions (chosen, or locked by parental controls) -----
+    // No enemy stays in the pyramid (a key-carrying guardian leaves its key behind), and
+    // Anubis, once risen, bows to the explorers and sinks back into the dais.
+    static bool IsPeaceful => GameController.Instance != null && GameController.Instance.State != null && GameController.Instance.State.peaceful;
+    float peaceTimer;
+
+    void UpdatePeaceful()
+    {
+        GameController game = GameController.Instance;
+        if (!IsBoss)
+        {
+            if (carriesKey && !(Coop.IsClient && Coop.Active)) game.Drop("bronze key", transform.position + Vector3.up * 0.2f);
+            carriesKey = false;
+            Destroy(gameObject);
+            return;
+        }
+        peaceTimer += Time.deltaTime;
+        Animate(false, 0f);
+        Transform me = game.Player != null ? game.Player.transform : null;
+        if (me != null && peaceTimer < 3f)
+        {
+            Vector3 look = me.position - transform.position; look.y = 0f;
+            if (look.sqrMagnitude > 0.01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(look), Time.deltaTime * 2f);
+        }
+        if (peaceTimer > 3f)
+        {
+            if (body != null) body.enabled = false;
+            transform.position -= Vector3.up * Time.deltaTime * (RiseDepth / RiseTime);
+            if (peaceTimer > 3f + RiseTime)
+            {
+                game.OnAnubisYields(this);
+                Destroy(gameObject);
+            }
+        }
+    }
+
     // ----- Co-op (see Coop.cs) -----
     public bool carriesKey;                         // Version 2.4: the guard post's guardian drops the bronze key.
     public int netId;                               // The same number on both PCs (0: only on this PC).
@@ -303,6 +339,7 @@ public class Mummy : MonoBehaviour
         if (state == State.Dead) { UpdateDeath(); return; }
         if (Sealed) return;
         if (riseTimer > 0f) { UpdateRise(); return; }
+        if (IsPeaceful) { UpdatePeaceful(); return; }
         if (Frozen) return;      // Developer console "freeze": every enemy stands still (for close-up checks).
         GameController game = GameController.Instance;
         if (game == null || game.Player == null || (game.Paused && !Coop.Active)) return;

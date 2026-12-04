@@ -38,6 +38,7 @@ public class GameState
     public bool peekUsed;      // Decides where tools are hidden; new for each expedition.
     public int mummiesDefeated;
     public List<string> treasures = new List<string>();   // Deben and amulets from broken jars (see Collectibles.cs).
+    public bool peaceful;         // Version 2.14: no enemies (chosen, or locked by parental controls).
     public int difficulty = 1;    // 0 Explorer (easy), 1 Adventurer (normal), 2 Legend (hard).
     public int score;
     // Version 2.8: coins to spend at the trader's stall (see Shop.cs), and sticks of dynamite.

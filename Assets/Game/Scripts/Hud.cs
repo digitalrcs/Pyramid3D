@@ -77,6 +77,7 @@ public class Hud : MonoBehaviour
         DrawStatus(state);
         DrawInventory(state);
         DrawMessages();
+        DrawVoice();
         DrawCrosshair();
         DrawBanner();
         DrawSubtitle();
@@ -343,6 +344,28 @@ public class Hud : MonoBehaviour
             Fill(new Rect(14 * scale, y - 2 * scale, 640 * scale, height + 4 * scale), new Color(0, 0, 0, 0.8f * alpha));
             Outlined(new Rect(24 * scale, y, 620 * scale, height), message.text, style);
         }
+    }
+
+    // Version 2.14: who is talking in co-op voice chat, under the level name.
+    void DrawVoice()
+    {
+        if (!Coop.Active) return;
+        float y = 108 * scale;
+        void Chip(string label, Color dot)
+        {
+            GUIStyle style = new GUIStyle(small);
+            float width = style.CalcSize(new GUIContent(label)).x + 44 * scale;
+            Rect area = new Rect(20 * scale, y, width, 30 * scale);
+            Fill(area, new Color(0, 0, 0, 0.75f));
+            Fill(new Rect(area.x + 10 * scale, area.y + 9 * scale, 12 * scale, 12 * scale), dot);
+            Outlined(new Rect(area.x + 32 * scale, area.y + 4 * scale, width, 24 * scale), label, style);
+            y += 36 * scale;
+        }
+        if (VoiceChat.Transmitting) Chip("You are talking", new Color(0.35f, 0.9f, 0.4f));
+        else if (VoiceChat.VoiceAllowed && Settings.Current.voiceMode == 0 && Controls.Held("Push to talk") && !VoiceChat.PartnerVoice)
+            Chip(Coop.PartnerName + " has voice chat off", new Color(0.6f, 0.6f, 0.6f));
+        if (VoiceChat.PartnerSpeaking) Chip(Coop.PartnerName + " is talking", new Color(0.4f, 0.75f, 1f));
+        if (!string.IsNullOrEmpty(VoiceChat.MicProblem) && VoiceChat.VoiceAllowed) Chip(VoiceChat.MicProblem, new Color(0.95f, 0.6f, 0.2f));
     }
 
     public static readonly string[] CrosshairColourNames = { "White", "Gold", "Green", "Cyan", "Magenta" };
@@ -821,20 +844,27 @@ public class Hud : MonoBehaviour
         if (choosingDifficulty)
         {
             // Pick how hard the expedition is, then the opening film plays.
+            // Version 2.14: Peaceful (no enemies) is the fourth choice; parental controls can make it the only one.
             float wide = Mathf.Min(560 * scale, middle.width);
-            for (int i = 0; i < 3; i++)
+            int[] choices = Parental.Blocks(Parental.Lock.Fighting) ? new[] { 3 } : new[] { 0, 1, 2, 3 };
+            foreach (int i in choices)
             {
                 Rect row = new Rect(middle.center.x - wide / 2f, by, wide, 70 * scale);
                 if (UiStyle.Button(row, "", button))
                 {
                     choosingDifficulty = false;
                     game.TitleOpen = false;
-                    game.NewGame(i);
+                    game.NewGame(i == 3 ? 0 : i, i == 3);
                     IntroFilm.Play(game.gameObject, null);    // The opening film; any key skips it.
                 }
-                Say(new Rect(row.x + 20 * scale, row.y + 6 * scale, row.width - 40 * scale, 30 * scale), "<b>" + Difficulty.Names[i] + "</b>", text, UiStyle.Ink);
-                Say(new Rect(row.x + 20 * scale, row.y + 36 * scale, row.width - 40 * scale, 30 * scale), Difficulty.Descriptions[i], small, UiStyle.InkSoft);
+                Say(new Rect(row.x + 20 * scale, row.y + 6 * scale, row.width - 40 * scale, 30 * scale), "<b>" + (i == 3 ? Difficulty.PeacefulName : Difficulty.Names[i]) + "</b>", text, UiStyle.Ink);
+                Say(new Rect(row.x + 20 * scale, row.y + 36 * scale, row.width - 40 * scale, 30 * scale), i == 3 ? Difficulty.PeacefulDescription : Difficulty.Descriptions[i], small, UiStyle.InkSoft);
                 by += 80 * scale;
+            }
+            if (choices.Length == 1)
+            {
+                Say(new Rect(middle.x, by, middle.width, 30 * scale), "Fighting is turned off by parental controls.", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter }, UiStyle.InkSoft);
+                by += 34 * scale;
             }
             if (UiStyle.Button(new Rect(bx, by + 10 * scale, bw, bh), "Back", button)) choosingDifficulty = false;
         }
@@ -877,7 +907,7 @@ public class Hud : MonoBehaviour
     void DrawMenu()
     {
         bool update = Updater.AvailableVersion != null;
-        float height = (update ? 842 : 782) * scale;
+        float height = ((update ? 842 : 782) + (Coop.Active ? 62 : 0)) * scale;
         Rect area = new Rect(Screen.width / 2f - 290 * scale, Screen.height / 2f - height / 2f, 580 * scale, height);
         bool carved = UiStyle.Tablet(area, false);
         if (!carved) { Frame(area); Fill(area, new Color(0.02f, 0.015f, 0.01f, 0.88f)); }
@@ -902,6 +932,15 @@ public class Hud : MonoBehaviour
         y += gap;
         if (UiStyle.Button(new Rect(bx, y, bw, bh), Coop.Active ? "Co-op: with " + Coop.PartnerName : Coop.Mode == CoopMode.Host ? "Co-op: waiting for a friend" : "Play together (co-op)", button)) CoopScreen.Show();
         y += gap;
+        if (Coop.Active)
+        {
+            // Version 2.14: quick chat controls for the partner.
+            SettingsData s = Settings.Current;
+            float half = (area.width - 120 * scale) / 2f;
+            if (UiStyle.Button(new Rect(area.x + 50 * scale, y, half, bh), s.mutePartner ? "Unmute " + Coop.PartnerName : "Mute " + Coop.PartnerName + "'s voice", button)) { s.mutePartner = !s.mutePartner; Settings.Save(); }
+            if (UiStyle.Button(new Rect(area.x + 70 * scale + half, y, half, bh), s.hidePartnerText ? "Show their messages" : "Hide their messages", button)) { s.hidePartnerText = !s.hidePartnerText; Settings.Save(); }
+            y += gap;
+        }
         if (UiStyle.Button(new Rect(bx, y, bw, bh), "New expedition", button)) { game.MenuOpen = false; game.NewGame(); }
         y += gap;
         if (update)

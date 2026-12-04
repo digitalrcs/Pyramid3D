@@ -9,6 +9,16 @@ Download `Pyramid3D-Setup-<version>.exe` from [Releases](https://github.com/digi
 
 To build the installer: `.\Installer\build-installer.ps1` (add `-Release` to publish a GitHub release for the version in `VERSION`).
 
+## Safety and security
+
+- **Signed by its publisher.** The game, installer and uninstaller are code-signed (verified publisher: Daniel Roberts Jr., DigitalRCS).
+- **Safe updates.** Updates come only from this repository's Releases. The game checks each download against GitHub's SHA-256 checksum and has Windows confirm the installer's signature and publisher before it runs.
+- **Private co-op chat.** Text and voice go straight between the two PCs: nothing is recorded, stored or sent to a server, and chat never goes into the log. Voice is off until a player turns it on; players can mute, hide messages, use the word filter or turn chat off.
+- **Parental controls with a PIN** (salted PBKDF2 hash, never stored in plain text): blood and gore, fighting (Peaceful mode), text chat, voice chat, co-op play and cheats.
+- **No strangers, no tracking.** No public lobbies or matchmaking, no accounts, no analytics. Saves and scores stay on the PC. The firewall rule covers home and work networks only.
+
+Details: [Player Guide, sections 10 to 12](docs/PlayerGuide.md).
+
 ## Documentation
 
 - [Player Guide](docs/PlayerGuide.md) (also `docs/Pyramid3D-PlayerGuide.pdf`, installed with the game and on the Start menu)
@@ -141,6 +151,9 @@ The scene holds one object, `Game`, with `GameController`. Everything else is bu
 | `PlayerController.cs` | First-person movement, looking, using, striking and the lamp. |
 | `DevConsole.cs` | The hidden developer console and its commands. |
 | `Coop.cs`, `CoopScreen.cs`, `RemoteExplorer.cs`, `Upnp.cs` | Co-op: the link between the two PCs, the Play together screen, the other explorer, and automatic router port opening. |
+| `Chat.cs` | Co-op text chat: the chat line, the message list and the word filter. |
+| `VoiceChat.cs`, `VoiceCodec.cs`, `VoiceStream.cs` | Co-op voice chat: microphone, sound cleaning, push to talk and open mic, UDP with TCP fallback; the 16 kHz IMA ADPCM packing; the jitter buffer and smooth playback. |
+| `Parental.cs` | Parental controls: the PIN (salted PBKDF2 hash), recovery code and locks. |
 | `Blood.cs` | Blood and ichor: droplet sprays, stains (HDRP decals), pools and wound marks. |
 | `Profiles.cs`, `ProfileScreen.cs` | Explorer profiles, their save folders, and the high-score table. |
 | `Voice.cs` | Spoken lines and subtitles. |

@@ -17,7 +17,7 @@ using UnityEngine;
 public static class Carnage
 {
     public static readonly string[] Levels = { "Off", "Normal", "High" };
-    static int Level => Mathf.Clamp(Settings.Current.gore, 0, 2);
+    static int Level => Parental.Blocks(Parental.Lock.Carnage) ? 0 : Mathf.Clamp(Settings.Current.gore, 0, 2);   // Parental controls can lock it off.
 
     struct Look { public Color chunk, splash, mark; public bool glow; public float size; }
 

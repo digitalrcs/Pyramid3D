@@ -1,6 +1,6 @@
 # Pyramid 3D — Secrets and Cheats
 
-**Addendum to the Player Guide · Version 2.13.1** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Addendum to the Player Guide · Version 2.14.0** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -180,6 +180,8 @@ Either:
 - Start the game with `-dev` on the command line, for example `Pyramid3D.exe -dev` (add it to a desktop shortcut's Target), **or**
 - Open the pause menu (**Esc**) and type the word **`khufu`**.
 
+Parental controls (Player Guide, section 11) can lock the console: then neither the word nor `-dev` unlocks it.
+
 Then press **`~`** (the key left of **1**) to open or close the console. Type `help` for the list. **Up** and **Down** recall earlier commands.
 
 ### Commands
@@ -226,6 +228,12 @@ Then press **`~`** (the key left of **1**) to open or close the console. Type `h
 | `look N`, `pos`, `shot FILE` | Face N degrees (0 is north), show your position, save a screenshot |
 | `photo` | Photo mode for screenshots: hides the HUD, freezes the enemies and lets you fly. F12 saves a picture. Type it again to end |
 | `hud` | Hide or show the HUD (the same as F10) |
+| `peaceful`, `newgame`, `enemies` | Peaceful mode on or off (no enemies); start a new expedition; count the enemies on the level |
+| `settings N` | Open the settings on page N (0 Graphics ... 5 Chat, 6 Family) |
+| `chat TEXT`, `voice on/off` | Co-op: send a chat message; turn voice chat on or off for this session |
+| `voicetest [FILE]` | Co-op: send five seconds of a made-up voice as if from the microphone (FILE saves it as WAV) |
+| `netsim LOSS JITTER [tcp]` | Pretend the network loses LOSS % of incoming voice packets and delays them up to JITTER ms; `tcp` sends voice by the TCP link |
+| `voicestats`, `voicerec FILE [SECONDS]` | Voice counts (received, lost, covered, buffer); save what the partner's voice sounded like as WAV |
 | `clear`, `close`, `quit` | Clear the console, close it, quit the game |
 
 ### Command-line options
@@ -236,6 +244,8 @@ Then press **`~`** (the key left of **1**) to open or close the console. Type `h
 | `-run "cmd; cmd; wait N; ..."` | Run console commands at start-up (also unlocks the console). Runs started this way do not overwrite the saved game. |
 | `-level N` | Start a new expedition at level N with the lamp and a sword |
 | `-preset low/medium/high/ultra` | Start with a graphics preset |
+| `-nomic` | Never open the microphone (for voice chat tests) |
+| `-parentaltest` | Keep parental-control tests apart from the real settings (and allow the `ptest` console command) |
 
 | `-captureending FOLDER` | With `-run "ending"`: save two pictures from every shot of the ending film, then quit |
 

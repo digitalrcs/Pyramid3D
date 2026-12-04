@@ -60,7 +60,21 @@ public class SettingsData
     public int crosshairSize = 1;       // Aiming dot: 0 small, 1 medium, 2 large.
     public int crosshairColour = 0;     // 0 white, 1 gold, 2 green, 3 cyan, 4 magenta (always with a dark outline).
     public int gore = 1;
-    public int coopPort = Coop.DefaultPort;   // Co-op: the TCP port the host listens on.                 // Carnage when fighting: 0 off, 1 normal, 2 high.
+    public int coopPort = Coop.DefaultPort;   // Co-op: the TCP port the host listens on (voice uses the same number by UDP).
+
+    // Co-op chat (version 2.14, see Chat.cs and VoiceChat.cs).
+    public bool textChat = true;            // Send and see text messages.
+    public bool chatFilter = true;          // Rude words in the partner's messages show as ***.
+    public bool hidePartnerText;            // Do not show the partner's messages.
+    public bool voiceChat = false;          // Off until the player turns it on.
+    public int voiceMode = 0;               // 0 push to talk, 1 open mic.
+    public string micDevice = "";           // "": Windows's default microphone.
+    public float micVolume = 1f;            // 0.25 to 3.
+    public bool autoMicLevel = true;
+    public bool noiseSuppression = true;
+    public float openMicLevel = -42f;       // Open mic: speech louder than this (dB) is sent.
+    public float partnerVolume = 1f;        // 0 to 2.
+    public bool mutePartner;
     public List<string> actions = new List<string>();   // Key bindings, as pairs: action and key.
     public List<string> keys = new List<string>();
 }
@@ -215,8 +229,8 @@ public static class Settings
 // Keyboard bindings for the actions that can be changed in the settings.
 public static class Controls
 {
-    public static readonly string[] Actions = { "Forward", "Back", "Left", "Right", "Run", "Use", "Dodge / swim up", "Swim down", "Potion", "Lamp", "View", "Map", "Journal", "Hint", "Inventory", "Next weapon", "Previous weapon", "Weapon wheel (hold)" };
-    static readonly Key[] Defaults = { Key.W, Key.S, Key.A, Key.D, Key.LeftShift, Key.E, Key.Space, Key.C, Key.R, Key.L, Key.V, Key.M, Key.J, Key.H, Key.I, Key.Q, Key.Z, Key.G };
+    public static readonly string[] Actions = { "Forward", "Back", "Left", "Right", "Run", "Use", "Dodge / swim up", "Swim down", "Potion", "Lamp", "View", "Map", "Journal", "Hint", "Inventory", "Next weapon", "Previous weapon", "Weapon wheel (hold)", "Push to talk", "Text chat" };
+    static readonly Key[] Defaults = { Key.W, Key.S, Key.A, Key.D, Key.LeftShift, Key.E, Key.Space, Key.C, Key.R, Key.L, Key.V, Key.M, Key.J, Key.H, Key.I, Key.Q, Key.Z, Key.G, Key.B, Key.Enter };
     static readonly Dictionary<string, Key> bound = new Dictionary<string, Key>();
 
     public static Key KeyFor(string action) => bound.TryGetValue(action, out Key key) ? key : Defaults[Mathf.Max(0, Array.IndexOf(Actions, action))];

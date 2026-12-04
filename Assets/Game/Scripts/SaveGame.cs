@@ -25,6 +25,7 @@ public static class SaveGame
         public int coins, idols, peekLevel, armorFound, armorCharges;
         public bool peekUsed;
         public int difficulty = 1;
+        public bool peaceful;            // Version 2.14.
         public List<string> treasures;
         public int purse, dynamite;      // Version 2.8: coins to spend, and sticks of dynamite.
         public bool hasPurse;            // False in saves made before 2.8.
@@ -46,7 +47,7 @@ public static class SaveGame
             score = state.score, mummiesDefeated = state.mummiesDefeated, hasShield = state.hasShield,
             layoutSeed = state.layoutSeed,
             coins = state.coins, idols = state.idols, peekLevel = state.peekLevel, peekUsed = state.peekUsed,
-            armorFound = state.armorFound, armorCharges = state.armorCharges, difficulty = state.difficulty,
+            armorFound = state.armorFound, armorCharges = state.armorCharges, difficulty = state.difficulty, peaceful = state.peaceful,
             treasures = new List<string>(state.treasures),
             purse = state.purse, dynamite = state.dynamite, hasPurse = true,
         };
@@ -71,7 +72,7 @@ public static class SaveGame
                 score = data.score, mummiesDefeated = data.mummiesDefeated, hasShield = data.hasShield,
                 layoutSeed = data.layoutSeed,
                 coins = data.coins, idols = data.idols, peekLevel = data.peekLevel, peekUsed = data.peekUsed,
-                armorFound = data.armorFound, armorCharges = data.armorCharges, difficulty = data.difficulty,
+                armorFound = data.armorFound, armorCharges = data.armorCharges, difficulty = data.difficulty, peaceful = data.peaceful,
                 treasures = data.treasures ?? new List<string>(),
                 purse = data.purse, dynamite = data.dynamite,
             };

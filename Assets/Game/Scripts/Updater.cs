@@ -5,6 +5,10 @@
 // against the one GitHub publishes, and it is run quietly; it closes the
 // game, installs over it and starts the new version.
 //
+// Version 2.14: before it runs, Windows must also confirm that the installer
+// carries a valid code signature from the game's publisher (Publisher below).
+// A download that fails either check is deleted and nothing is installed.
+//
 // Releases live at https://github.com/digitalrcs/Pyramid3D/releases.
 // Each release is tagged like "v1.2.0" and carries "Pyramid3D-Setup-1.2.0.exe".
 //
@@ -136,10 +140,52 @@ public class Updater : MonoBehaviour
             }
         }
 
+        // Version 2.14: Windows checks the installer's code signature and publisher.
+        Status = "Checking the installer's signature...";
+        string problem = null;
+        bool signed = false, checkedSignature = false;
+        new System.Threading.Thread(() => { signed = SignedByPublisher(path, out problem); checkedSignature = true; }) { IsBackground = true }.Start();
+        while (!checkedSignature) yield return null;
+        if (!signed)
+        {
+            Status = "The download is not signed by the game's publisher (" + problem + "). Nothing was installed.";
+            UnityEngine.Debug.LogWarning("[Updater] " + Status);
+            try { File.Delete(path); } catch (Exception) { }
+            Busy = false;
+            yield break;
+        }
+
         Status = "Installing version " + AvailableVersion + ". The game will restart.";
         yield return new WaitForSeconds(1f);
         // Inno Setup: show progress only, close this game, then start the new version.
         Process.Start(new ProcessStartInfo(path, "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS") { UseShellExecute = true });
         Application.Quit();
+    }
+
+    // The publisher named in the code-signing certificate of every Pyramid 3D release.
+    const string Publisher = "O=Daniel Roberts Jr.";
+
+    // Asks Windows (Get-AuthenticodeSignature) whether a file's signature is valid and whose it is.
+    static bool SignedByPublisher(string path, out string problem)
+    {
+        problem = "no answer from Windows";
+        try
+        {
+            string command = "$s = Get-AuthenticodeSignature -LiteralPath '" + path.Replace("'", "''") + "'; $s.Status.ToString() + '|' + $s.SignerCertificate.Subject";
+            ProcessStartInfo start = new ProcessStartInfo("powershell", "-NoProfile -NonInteractive -Command \"" + command + "\"")
+            {
+                UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true,
+            };
+            using (Process check = Process.Start(start))
+            {
+                string answer = check.StandardOutput.ReadToEnd().Trim();
+                check.WaitForExit(30000);
+                string[] parts = answer.Split(new[] { '|' }, 2);
+                if (parts.Length < 2 || parts[0] != "Valid") { problem = "signature " + (parts.Length > 0 && parts[0].Length > 0 ? parts[0] : "missing"); return false; }
+                if (!parts[1].Contains(Publisher)) { problem = "signed by someone else"; return false; }
+                return true;
+            }
+        }
+        catch (Exception error) { problem = error.Message; return false; }
     }
 }

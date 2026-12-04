@@ -37,10 +37,11 @@ public class DevConsole : MonoBehaviour
     {
         game = GetComponent<GameController>();
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-dev") >= 0) Unlocked = true;
+        if (Parental.Blocks(Parental.Lock.Cheats) && !Testing) Unlocked = false;     // Version 2.14: parental controls.
         Print("Pyramid 3D developer console. Type help for the commands. ~ or Esc closes it.");
         string[] args = System.Environment.GetCommandLineArgs();
         for (int i = 0; i < args.Length - 1; i++)
-            if (args[i] == "-run") { Unlocked = true; StartCoroutine(RunScript(args[i + 1])); }
+            if (args[i] == "-run" && (!Parental.Blocks(Parental.Lock.Cheats) || Testing)) { Unlocked = true; StartCoroutine(RunScript(args[i + 1])); }
     }
 
     // Runs start-up commands once the first level is ready. "wait N" pauses N seconds.
@@ -65,13 +66,16 @@ public class DevConsole : MonoBehaviour
         }
     }
 
+    // Parental-controls tests ("-parentaltest") may still be driven by "-run".
+    static bool Testing => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-parentaltest") >= 0;
+
     void OnEnable() { if (Keyboard.current != null) Keyboard.current.onTextInput += OnText; }
     void OnDisable() { if (Keyboard.current != null) Keyboard.current.onTextInput -= OnText; }
 
     // Watches for the secret word while the pause menu is open.
     void OnText(char letter)
     {
-        if (Unlocked || game == null || !game.MenuOpen) { typed = ""; return; }
+        if (Unlocked || game == null || !game.MenuOpen || Parental.Blocks(Parental.Lock.Cheats)) { typed = ""; return; }
         typed = (typed + char.ToLowerInvariant(letter));
         if (typed.Length > 12) typed = typed.Substring(typed.Length - 12);
         if (typed.EndsWith(SecretWord))
@@ -87,6 +91,7 @@ public class DevConsole : MonoBehaviour
     void Update()
     {
         frameTime = Mathf.Lerp(frameTime, Time.unscaledDeltaTime, 0.05f);
+        if (Parental.Blocks(Parental.Lock.Cheats) && !Testing && Unlocked) { Unlocked = false; God = Fly = FullMap = false; game.ConsoleOpen = false; }
         if (!Unlocked || game.ConsoleOpen || game.TitleOpen || IntroFilm.Playing) return;
         if (Keyboard.current != null && Keyboard.current.backquoteKey.wasPressedThisFrame)
         {
@@ -217,6 +222,45 @@ public class DevConsole : MonoBehaviour
             case "join": Coop.Instance.Join(rest.Length > 0 ? rest : "127.0.0.1", Settings.Current.coopPort); Print(Coop.Status); break;
             case "partner": Print(Coop.Partner == null ? "No partner shown." : "Partner at " + Coop.Partner.transform.position.ToString("F1") + ", active " + Coop.Partner.gameObject.activeInHierarchy + ", renderers " + Coop.Partner.GetComponentsInChildren<Renderer>().Length + "; me at " + game.Player.transform.position.ToString("F1")); break;
             case "coopscreen": CoopScreen.Show(); game.ConsoleOpen = false; break;
+            // Version 2.14: testing co-op chat.
+            case "chat": if (Coop.Active) { Coop.Send("CHAT", rest); Print("Sent: " + rest); } else Print("Not in co-op."); break;
+            case "voicetest": VoiceChat.Instance?.StartFake(rest); Print("Sending a made-up voice as if from the microphone."); break;
+            case "voicestats": Print(VoiceChat.Stats()); Debug.Log("[Voice] " + VoiceChat.Stats()); break;
+            case "voicerec":
+            {
+                string[] parts = rest.Split(' ');
+                float seconds = parts.Length > 1 && float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float s) ? s : 6f;
+                VoiceChat.Record(parts[0], seconds);
+                Print("Recording the partner's voice for " + seconds + " s to " + parts[0]);
+                break;
+            }
+            case "netsim":
+            {
+                string[] parts = rest.Split(' ');
+                float.TryParse(parts.Length > 0 ? parts[0] : "0", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out VoiceChat.SimLoss);
+                float.TryParse(parts.Length > 1 ? parts[1] : "0", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out VoiceChat.SimJitterMs);
+                VoiceChat.ForceTcp = parts.Length > 2 && parts[2] == "tcp";
+                Print("Voice network test: " + VoiceChat.SimLoss + "% lost, up to " + VoiceChat.SimJitterMs + " ms late" + (VoiceChat.ForceTcp ? ", sent by the TCP link." : "."));
+                break;
+            }
+            case "voice": Settings.Current.voiceChat = rest != "off"; Print("Voice chat " + (Settings.Current.voiceChat ? "on." : "off.")); break;
+            case "settings": { SettingsScreen.Show(); int.TryParse(rest, out int page); SettingsScreen.Page = page; game.ConsoleOpen = false; break; }
+            case "ptest":       // Parental controls, for tests started with -parentaltest only.
+            {
+                if (!Testing) { Print("Only with -parentaltest."); break; }
+                string[] parts = rest.Split(' ');
+                System.Diagnostics.Stopwatch timer = System.Diagnostics.Stopwatch.StartNew();
+                if (parts[0] == "pin") Print("PIN set; recovery code " + Parental.SetPin(parts[1]) + " (" + timer.ElapsedMilliseconds + " ms)");
+                else if (parts[0] == "try") Print("PIN " + (Parental.TryPin(parts[1]) ? "accepted" : "refused: " + Parental.Message) + " (" + timer.ElapsedMilliseconds + " ms)");
+                else if (parts[0] == "lock") { Parental.Unlocked = true; Parental.SetLock((Parental.Lock)int.Parse(parts[1]), parts[2] == "on"); Parental.Unlocked = false; Print("Lock " + (Parental.Lock)int.Parse(parts[1]) + " " + parts[2]); }
+                else if (parts[0] == "off") { Parental.Unlocked = true; Parental.TurnOff(); Print("Parental controls off."); }
+                else if (parts[0] == "relock") { Parental.Unlocked = false; Print("Locked again."); }
+                Debug.Log("[Console] ptest " + rest + ": " + Parental.Message);
+                break;
+            }
+            case "newgame": game.NewGame(1); Print("New expedition" + (game.State.peaceful ? " (Peaceful)." : ".")); break;
+            case "enemies": Print(Mummy.All.Count + " enemies on this level."); Debug.Log("[Console] enemies " + Mummy.All.Count); break;
+            case "peaceful": game.State.peaceful = !game.State.peaceful; Print("Peaceful " + (game.State.peaceful ? "ON: enemies leave the pyramid." : "off (from the next level).")); break;
             case "find": { var games = Coop.Search(); Print(games.Count == 0 ? "No games found on the home network." : "Found: " + string.Join(", ", games.ConvertAll(g => g.name + " at " + g.address + ":" + g.port))); break; }
             case "coop": Print("Co-op: " + Coop.Mode + ", " + (Coop.Active ? "connected to " + Coop.PartnerName : "not connected") + ". " + Coop.Status + " " + Upnp.Result); break;
             case "explorers": ProfileScreen.Show(); Close(); break;
@@ -254,7 +298,6 @@ public class DevConsole : MonoBehaviour
                 break;
             }
             case "preset": { int p = System.Array.IndexOf(new[] { "low", "medium", "high", "ultra" }, rest.ToLowerInvariant()); if (p < 0) Print("preset low, medium, high or ultra"); else { Settings.SetPreset(p); Settings.Apply(); Print("Graphics preset " + Settings.Presets[p] + "."); } break; }
-            case "settings": SettingsScreen.Show(); break;
             case "passage": GoToPassage(rest); break;
             case "secret": GoToSecret(rest); break;
             case "idol": GoToIdol(); break;
@@ -312,6 +355,11 @@ public class DevConsole : MonoBehaviour
         Print("  relics       collect this level's relics           collect  collect every item on this level");
         Print("  items        count the items left (basic gear and shared)");
         Print("  find         look for co-op games on the home network");
+        Print("  chat TEXT    send a co-op chat message          voice on|off  voice chat on or off");
+        Print("  voicetest [FILE]  send five seconds of a made-up voice as if from the microphone (co-op); FILE saves it as WAV");
+        Print("  netsim LOSS JITTER  pretend the network loses LOSS % of voice packets and delays them up to JITTER ms");
+        Print("  voicestats   voice chat counts                  voicerec FILE [SECONDS]  save the partner's voice as WAV");
+        Print("  peaceful     Peaceful mode on or off: no enemies");
         Print("  trade        open the co-op trade screen     offer KEY [N] / ask KEY [N] / reply yes|no  (KEY: item:lamp, coins, potion...)");
         Print("  give all     every weapon, arrows, flasks, potions, shield and armour");
         Print("  give ITEM    for example: give bow, give magic armor, give healing potion");

@@ -37,6 +37,15 @@ public static class Upnp
                     "<NewInternalPort>" + port + "</NewInternalPort><NewInternalClient>" + local + "</NewInternalClient><NewEnabled>1</NewEnabled>" +
                     "<NewPortMappingDescription>Pyramid 3D co-op</NewPortMappingDescription><NewLeaseDuration>0</NewLeaseDuration>");
                 mappedPort = port;
+                // Version 2.14: the same port by UDP carries co-op voice chat (if the router refuses, voice uses the TCP link).
+                try
+                {
+                    Soap("AddPortMapping",
+                        "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + port + "</NewExternalPort><NewProtocol>UDP</NewProtocol>" +
+                        "<NewInternalPort>" + port + "</NewInternalPort><NewInternalClient>" + local + "</NewInternalClient><NewEnabled>1</NewEnabled>" +
+                        "<NewPortMappingDescription>Pyramid 3D voice chat</NewPortMappingDescription><NewLeaseDuration>0</NewLeaseDuration>");
+                }
+                catch (Exception) { }
                 string reply = Soap("GetExternalIPAddress", "");
                 Match address = Regex.Match(reply, "<NewExternalIPAddress>([^<]*)</NewExternalIPAddress>");
                 PublicAddress = address.Success ? address.Groups[1].Value : "";
@@ -57,6 +66,8 @@ public static class Upnp
         new Thread(() =>
         {
             try { Soap("DeletePortMapping", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + port + "</NewExternalPort><NewProtocol>TCP</NewProtocol>"); }
+            catch (Exception) { }
+            try { Soap("DeletePortMapping", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + port + "</NewExternalPort><NewProtocol>UDP</NewProtocol>"); }
             catch (Exception) { }
         }) { IsBackground = true }.Start();
     }

@@ -17,7 +17,8 @@
 //   X potion                          Y lamp
 //   LB / RB previous / next weapon    D-pad up (hold): weapon wheel
 //   D-pad left journal                D-pad right inventory
-//   D-pad down hint                   View (Back) map        Start menu
+//   D-pad down hint (tap); co-op voice chat: hold to talk
+//   View (Back) map                   Start menu
 // In menus: D-pad or left stick to move, A to choose, B to go back, left and right to
 // change a slider.
 
@@ -92,7 +93,9 @@ public static class PadInput
             case "View": return ps ? "R3" : "Right stick click";
             case "Map": return ps ? "Share" : "View";
             case "Journal": return "D-pad left";
-            case "Hint": return "D-pad down";
+            case "Hint": return "D-pad down (tap)";
+            case "Push to talk": return "D-pad down (hold)";
+            case "Text chat": return "keyboard Enter";
             case "Inventory": return "D-pad right";
             case "Next weapon": return ps ? "R1" : "RB";
             case "Previous weapon": return ps ? "L1" : "LB";

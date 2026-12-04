@@ -41,7 +41,7 @@ public class GameController : MonoBehaviour
     public float HurtFlash;           // Red screen tint after taking a blow (seconds left).
     public float ArmourFlash;         // Blue shimmer when the magic armour absorbs a blow.
     public float DeathTimer;          // Counts down while the player is fallen.
-    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || ShopOpen || PartnerTrade.Open || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || DeathTimer > 0f;
+    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || ShopOpen || PartnerTrade.Open || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || Chat.Typing || DeathTimer > 0f;
 
     public struct Message { public string text; public float time; public bool important; }
 
@@ -68,6 +68,8 @@ public class GameController : MonoBehaviour
         gameObject.AddComponent<ProfileScreen>();
         gameObject.AddComponent<CoopScreen>();
         Coop.Ensure(gameObject);
+        Chat.Ensure(gameObject);            // Version 2.14: co-op text chat.
+        VoiceChat.Ensure(gameObject);       // Version 2.14: co-op voice chat.
         gameObject.AddComponent<Music>();
         gameObject.AddComponent<Updater>();
         gameObject.AddComponent<DevConsole>();
@@ -92,10 +94,12 @@ public class GameController : MonoBehaviour
         }
     }
 
-    public void NewGame(int difficulty = 1)
+    public void NewGame(int difficulty = 1, bool peaceful = false)
     {
         State = new GameState();
         State.difficulty = difficulty;
+        // Version 2.14: Peaceful has no enemies; parental controls can make every expedition Peaceful.
+        State.peaceful = peaceful || Parental.Blocks(Parental.Lock.Fighting);
         Voice.NewExpedition();
         State.layoutSeed = Random.Range(1, 1000000);
         // Shuffle the five gods, as each new expedition in the text game does.
@@ -119,6 +123,7 @@ public class GameController : MonoBehaviour
         GameState saved = SaveGame.Load();
         if (saved == null) { NewGame(); return; }
         State = saved;
+        if (Parental.Blocks(Parental.Lock.Fighting)) State.peaceful = true;
         LoadLevel(State.level);
         Say("Expedition continued.", true);
     }
@@ -322,13 +327,22 @@ public class GameController : MonoBehaviour
         StartCoroutine(EndingSoon());
     }
 
+    // Version 2.14, Peaceful expeditions: risen Anubis sees the relics and the answer, bows, and sinks away.
+    public void OnAnubisYields(Mummy boss)
+    {
+        State.score += 100;
+        Banner("Anubis bows", "The guardian lets the explorers pass");
+        Say("ANUBIS sees the relics on the altar and the answer in your heart. He bows his head and sinks back into the dais. The way is open.", true);
+    }
+
     // Called by Mummy.Emerge on both PCs: the ground shakes and the hall announces him.
     public void OnAnubisEmerges(Mummy boss)
     {
         Shake(0.8f);
         Sound.Play("door_grind", 1f, 0f);
         Banner("Anubis rises", "The guardian of the gate stands before you");
-        Say("The dais cracks open and ANUBIS RISES in a blaze of gold. Use the columns and fallen stones for cover: while he cannot see you, he slows to search.", true);
+        Say(State.peaceful ? "The dais cracks open and ANUBIS RISES in a blaze of gold. He looks upon you..."
+            : "The dais cracks open and ANUBIS RISES in a blaze of gold. Use the columns and fallen stones for cover: while he cannot see you, he slows to search.", true);
     }
 
     // Version 2.10, for Steam screenshots: F10 hides the HUD (press again to show it), and
@@ -361,6 +375,7 @@ public class GameController : MonoBehaviour
         Gamepad pad = Gamepad.current;
         bool escape = (keys != null && keys.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame);
         if (TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open) return;
+        if (Chat.Typing) return;            // The chat line has the keyboard (Esc closes it there).
         // B (Circle) closes whatever is open; in play it is the dodge button, so it is only
         // taken here while a screen is open, and the explorer ignores it that frame.
         bool overlay = InventoryOpen || ShopOpen || PartnerTrade.Open || WordPromptOpen || ChoiceOpen || JournalOpen || MenuOpen;
@@ -412,7 +427,8 @@ public class GameController : MonoBehaviour
         bool padJournal = pad != null && pad.dpad.left.wasPressedThisFrame;
         bool padInventory = pad != null && pad.dpad.right.wasPressedThisFrame;
         bool padMap = pad != null && pad.selectButton.wasPressedThisFrame;
-        bool padHint = pad != null && pad.dpad.down.wasPressedThisFrame;
+        // Version 2.14: a tap of D-pad down asks for a hint; holding it is push to talk in co-op voice chat.
+        bool padHint = pad != null && pad.dpad.down.wasReleasedThisFrame && !VoiceChat.PadTalkedRecently;
         if (Controls.Pressed("Journal") || padJournal) { JournalOpen = !JournalOpen; InventoryOpen = false; }
         if (Controls.Pressed("Inventory") || (keys != null && keys.tabKey.wasPressedThisFrame) || padInventory) { InventoryOpen = !InventoryOpen; JournalOpen = false; }
         if (Controls.Pressed("Map") || padMap)
@@ -705,7 +721,7 @@ public class GameController : MonoBehaviour
         {
             Voice.Speak("gate_need");
             Say("The gate requires " + string.Join(" and ", needed) + "."
-                + (SealedBoss() != null ? " Then Anubis rises from the dais, and he must fall before the gate opens." : ""));
+                + (SealedBoss() != null ? (State.peaceful ? " Then Anubis rises from the dais and lets you pass." : " Then Anubis rises from the dais, and he must fall before the gate opens.") : ""));
             return;
         }
 
@@ -732,9 +748,9 @@ public class GameController : MonoBehaviour
     // ----- Co-op: the other explorer changed the shared world (see Coop.cs) -----
 
     // The joining explorer starts the host's expedition: same level, layout, gods and difficulty.
-    public void StartCoopExpedition(int level, int seed, int difficulty, string[] gods)
+    public void StartCoopExpedition(int level, int seed, int difficulty, string[] gods, bool peaceful = false)
     {
-        State = new GameState { difficulty = difficulty, layoutSeed = seed };
+        State = new GameState { difficulty = difficulty, layoutSeed = seed, peaceful = peaceful };
         if (gods.Length == 5) State.gods = gods;
         if (level > 1) { State.inventory.Add("lamp"); GiveWeapon("khopesh"); State.lampOn = true; }
         TitleOpen = false;
@@ -933,7 +949,7 @@ public class GameController : MonoBehaviour
         int missingRelics = 0;
         foreach (string relic in Level.relics) if (!State.banked.Contains(relic)) missingRelics++;
         if (missingRelics > 0) { Say("The gods will not hear you until " + missingRelics + " more offering" + (missingRelics == 1 ? " rests" : "s rest") + " at the threshold."); return; }
-        if (BossAlive()) { Say("Anubis still guards the throne. Defeat him first."); return; }
+        if (BossAlive()) { Say(State.peaceful ? "Anubis still stands before the throne. Wait for him to step aside." : "Anubis still guards the throne. Defeat him first."); return; }
         for (int niche = 1; niche <= 5; niche++)
             if (!State.niches.ContainsKey(niche)) { Say("Niche " + niche + " is empty. Every niche needs its god."); return; }
         for (int niche = 1; niche <= 5; niche++)
@@ -984,7 +1000,7 @@ public class GameController : MonoBehaviour
         }
         if (State.room == Level.rooms[0].id) Say("Hint: Lay every relic on this altar. Then read the tablet in the study and speak its answer at the gate.");
         else if (FindHotspotKind("gate") == State.room) Say(SealedBoss() != null
-                ? "Hint: Anubis rises when " + AnubisWaitsFor() + ". Defeat him, then speak the answer to the tablet's riddle here."
+                ? "Hint: Anubis rises when " + AnubisWaitsFor() + (State.peaceful ? ". He will let you pass" : ". Defeat him") + ", then speak the answer to the tablet's riddle here."
                 : "Hint: Bring all relics to the altar, read the tablet in the study, then speak the answer to its riddle here.");
         else if (FindHotspotKind("throne") == State.room) Say("Hint: Read every tablet in your journal (J). Tablet I names the god who belongs in niche 3. Speak the final answer, set all five niches, then invoke.");
         else Say("Hint: Explore every branch. Carry tools between rooms; each mechanism needs something found elsewhere.");

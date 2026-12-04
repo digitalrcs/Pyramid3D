@@ -12,6 +12,9 @@ using UnityEngine;
 public static class Difficulty
 {
     public static readonly string[] Names = { "Explorer", "Adventurer", "Legend" };
+    // Version 2.14: Peaceful is the Explorer setting with no enemies at all.
+    public const string PeacefulName = "Peaceful";
+    public const string PeacefulDescription = "No enemies: explore, solve the puzzles and find the treasure in peace.";
     public static readonly string[] Descriptions =
     {
         "Easy: fewer and weaker enemies, only one attacks at a time, faster healing.",

@@ -1,6 +1,6 @@
 # Pyramid 3D — Player Guide
 
-**Version 2.13.1** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Version 2.14.0** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide explains how to play without giving away puzzle answers. Solutions, hidden places and the developer console are in the separate **Secrets and Cheats** addendum.
 
@@ -12,7 +12,7 @@ You are **Oklahoma Smith**, a 1930s desert archaeologist, exploring a buried pyr
 
 1. **Find the level's three relics** and lay them on the **relic altar** in the first room.
 2. **Read the scribe's tablet** in the level's study (it is copied into your journal).
-3. **Defeat Anubis** in the great hall of the gate.
+3. **Defeat Anubis** in the great hall of the gate (in a **Peaceful** expedition he bows and lets you pass).
 4. **Speak the answer to the level's riddle** at the gate.
 
 When the gate opens, a stair behind it climbs to a glowing portal. Walk through it to rise to the next level. On the last level, the Chamber of the Gods, you must also place five gods in the order the five tablets describe and invoke them at the throne.
@@ -49,7 +49,7 @@ Room positions, passages and where puzzle tools are hidden change with every new
 | **Continue the expedition** | Resumes your saved game at the start of the level you reached. |
 | **Begin / New expedition** | Starts over. You choose a difficulty first. |
 | **Update** | Appears only when a newer version is published. Downloads and installs it. |
-| **Settings** | Graphics, display, audio, controls and gameplay options. |
+| **Settings** | Graphics, display, audio, controls, gameplay, co-op chat and parental controls. |
 | **Explorers and high scores** | Choose or create an explorer profile; see the high-score table. |
 | **Play together (co-op)** | Host or join a two-player game. |
 | **Quit** | Leaves the game. |
@@ -63,6 +63,7 @@ A short intro film plays at the start of each new expedition. Press any key to s
 | **Explorer** (easy) | About half the enemies, weaker blows, only one enemy attacks at a time, faster healing. |
 | **Adventurer** (normal) | A fair fight. At most two enemies attack at once. |
 | **Legend** (hard) | Every enemy, stronger blows, tougher enemies, up to three attackers at once, slower healing. |
+| **Peaceful** (version 2.14) | No enemies at all: explore, solve the puzzles and find the treasure in peace. A guardian that carries a key leaves the key behind, and Anubis rises, bows and lets you pass. Traps still work, so watch your step. |
 
 Enemies that are not attacking circle and wait their turn.
 
@@ -98,7 +99,9 @@ All keyboard keys below are defaults and can be changed in **Settings > Controls
 | First / third person view | V | Press right stick |
 | Map | M | View (Share) |
 | Journal | J | D-pad left |
-| Hint | H | D-pad down |
+| Hint | H | D-pad down (tap) |
+| Co-op voice chat: push to talk | Hold B | Hold D-pad down |
+| Co-op text chat | Enter (Enter sends, Esc closes, Up brings back your last message) | (needs a keyboard) |
 | Inventory | I or Tab | D-pad right |
 | Menu (pause) | Esc | Start |
 | Close a screen, go back | Esc | B |
@@ -297,6 +300,8 @@ Changing any single option turns the preset into **Custom**.
 | **Audio** | Master, music, sound effects, voices, subtitles |
 | **Controls** | Rebind every keyboard action; reset to defaults |
 | **Gameplay** | Mouse sensitivity, invert mouse, field of view, camera shake, damage numbers, aiming dot size and colour, carnage level |
+| **Chat** | Co-op text chat, word filter, hiding your partner's messages; voice chat, push to talk or open mic, microphone, microphone volume, automatic level, noise suppression, open mic sensitivity, level meter, microphone test, partner's volume, mute (see section 10) |
+| **Family** | Parental controls (see section 11) |
 
 ### Carnage (gore)
 
@@ -305,6 +310,8 @@ Changing any single option turns the preset into **Custom**.
 - **Off** — no blood, splashes or marks.
 - **Normal** — creatures that bleed spray droplets, carry wound marks and leave pools. Mummies bleed old dark blood; scarabs and scorpions green ichor; skeletons, wraiths and priests throw out bone, mist and embers.
 - **High** — as Normal, and the dead break apart; stains last longer.
+
+Parental controls can lock Carnage off (section 11).
 
 ---
 
@@ -355,7 +362,8 @@ Two explorers can share one pyramid over the network. One PC **hosts** (it is th
 | Game port | **TCP 47515** (can be changed on the co-op screen) |
 | Home network discovery | UDP 47516. The joining PC asks on every network it is on, and a waiting host announces itself every second. |
 | Windows Firewall | The installer offers to allow the game in on home networks. The co-op screen also shows whether it is allowed, with an **Allow through the firewall** button (Windows asks for permission). |
-| Internet play | The host's game asks the router to open the port automatically (UPnP) and shows whether it worked. If not, forward TCP 47515 to the host PC in the router's settings. |
+| Voice chat | UDP 47515 (the same number as the game port). If UDP cannot get through, the voice travels over the TCP game link instead, so it always works. |
+| Internet play | The host's game asks the router to open the port automatically (UPnP), for TCP and UDP, and shows whether it worked. If not, forward TCP 47515 (and UDP 47515 for the smoothest voice) to the host PC in the router's settings. |
 
 ### What is shared
 
@@ -376,15 +384,81 @@ Look at your partner and press **E** (**A** on a controller) to open the trade s
 
 Whoever receives is told their new total, and it shows at once on the screen and in the inventory. Every explorer keeps their fists and pistol. An item cannot be given to a full satchel; it goes back to the giver.
 
+### Chat (version 2.14)
+
+The two explorers can talk by text and by voice. Chat goes **straight between the two PCs** over the co-op connection: nothing is recorded or stored, nothing passes through a server, and the game's log file never holds what was said. Set it up in **Settings > Chat**.
+
+**Text chat** is on by default. Press **Enter** to open the chat line, type, and press **Enter** to send (**Esc** closes it, **Up** brings back your last message). Messages appear on the left of the screen and fade after a while.
+
+- **Word filter** (on by default): rude words in the messages you receive show as `***`.
+- **Hide your partner's messages**: they are dropped as they arrive.
+- A partner who floods the chat is slowed to five messages in five seconds.
+
+**Voice chat** is **off until you turn it on**.
+
+- **Push to talk** (the default): hold **B** (change it in Settings > Controls), or hold **D-pad down** on a controller. A quick tap of D-pad down still asks for a hint.
+- **Open mic**: your voice is sent whenever you speak. The level meter shows a gold mark: speech louder than the mark is sent. Move it with **Open mic sensitivity**. Use headphones with open mic.
+- **Microphone**: choose which one, its volume, **automatic level** (evens out quiet and loud voices) and **noise suppression** (quietens fans, hiss and hum between words).
+- **Test my microphone** records four seconds and plays them back the way your partner would hear you.
+- **Partner's voice volume** and **Mute your partner**. The pause menu has quick **Mute** and **Hide their messages** buttons while you play together.
+- While someone talks, the top left of the screen shows **You are talking** or **(name) is talking**.
+
+**Smooth sound.** The voice is sent 50 times a second in small packets (16 kHz wideband, about 64 kbit/s) by UDP, which never waits for a late packet. The receiving game keeps a small cushion of sound (about 40 ms on a home network, more on a bumpy internet link, adjusted by itself), puts late packets back in order, and covers a lost packet by fading the last sound, so a lost packet is a soft blip instead of a stutter. While your partner is talking, open mic listens less keenly, so their voice from your speakers is not sent back to them as an echo.
+
+**The stricter setting wins.** If either explorer has text or voice chat turned off (or locked by parental controls), that kind of chat is off for both, and the game says so.
+
 ---
 
-## 11. Updates
+## 11. Parental controls (version 2.14)
 
-When a newer version is published, the title screen and pause menu show an **Update** button. It downloads the new installer and restarts the game. Your saves and settings are kept.
+A parent can lock options with a **PIN** in **Settings > Family**. The controls apply to **every explorer on the PC**, so making a new explorer does not get round them.
+
+| Lock | What it does |
+| --- | --- |
+| **No blood or gore** | Carnage is off: no blood, splashes, marks or broken bodies. |
+| **No fighting** | Every expedition is **Peaceful**: no enemies; Anubis bows and lets the explorers pass. Co-op joins only Peaceful expeditions. |
+| **No text chat** | Co-op text chat is off. |
+| **No voice chat** | Co-op voice chat is off and the microphone is never opened. |
+| **No co-op play** | Playing together over the network is off. |
+| **No developer console or cheats** | The console cannot be opened (the secret word and `-dev` do nothing). |
+
+**Setting up.** Choose **Set up parental controls**, enter a PIN of 4 to 8 digits twice, and **write down the recovery code** the game shows once. Text chat, voice chat, co-op, carnage and cheats start locked; change any of them, then choose **Lock again** (closing Settings also locks them).
+
+**Changing them later.** Enter the PIN on the Family page to unlock it. From there you can change the locks, **change the PIN** or **turn parental controls off**.
+
+**Forgotten PIN.** Choose **Forgot the PIN?** and enter the recovery code to choose a new PIN.
+
+**How it is kept safe.**
+
+- The PIN is never stored. The game keeps only a salted PBKDF2-SHA256 hash of it (100,000 rounds). The recovery code is kept the same way.
+- After five wrong tries, the game makes you wait a minute, and longer each time.
+- The settings are sealed. If they are edited outside the game, every option locks.
+- They are kept in Windows's registry for the game (`HKEY_CURRENT_USER\Software\DigitalRCS\Pyramid 3D`). Someone who can edit the registry or reinstall Windows can remove them. To limit the PC itself (time, purchases, other games), use **Microsoft Family Safety** as well.
 
 ---
 
-## 12. Troubleshooting
+## 12. Safety and security
+
+Pyramid 3D is built to be safe to install and safe to play together.
+
+- **Signed by its publisher.** The game, its installer and its uninstaller are code-signed (verified publisher: Daniel Roberts Jr., DigitalRCS), so Windows shows who made them and that they have not been changed.
+- **Safe updates.** Updates come only from the game's official GitHub Releases page. Before an update runs, the game checks the download against GitHub's SHA-256 checksum, and Windows confirms the installer's signature and publisher. A download that fails either check is deleted and nothing is installed.
+- **Private chat.** Co-op text and voice go straight between the two PCs. Nothing is recorded, stored or sent to a server, and chat never goes into the game's log.
+- **Players in control.** Voice chat is off until you turn it on. You can mute your partner, hide their messages, turn on the word filter, or turn chat off entirely.
+- **Parental controls with a PIN** (section 11): blood and gore, fighting, text chat, voice chat, co-op play and cheats.
+- **No strangers.** Co-op has no public lobbies or matchmaking. You only play with someone whose address you give or who finds your game on your own home network.
+- **Careful with your network.** The firewall rule the game asks for covers home and work networks only, never public networks, and Windows asks you first.
+- **No accounts and no tracking.** The game has no sign-in and no analytics. Explorer names, scores, saves and settings stay on your PC. The only thing it fetches from the internet is the update check on GitHub (store builds skip even that).
+
+---
+
+## 13. Updates
+
+When a newer version is published, the title screen and pause menu show an **Update** button. It downloads the new installer, checks its checksum and signature, and restarts the game. Your saves and settings are kept.
+
+---
+
+## 14. Troubleshooting
 
 | Problem | What to try |
 | --- | --- |
@@ -396,6 +470,10 @@ When a newer version is published, the title screen and pause menu show an **Upd
 | Starting the game again just shows the open window | Only one copy of Pyramid 3D runs on a PC at a time; the second brings the first to the front. |
 | Find games on my home network shows nothing | Make sure the host is waiting on the co-op screen, both PCs are on a network set to **Private** in Windows, and the host shows "allowed" for the Windows Firewall on its co-op screen. Typing the host's address always works. |
 | Friend cannot join over the internet | Forward TCP 47515 to the host PC, check the Windows firewall prompt was allowed, and give the friend the internet address shown on the host's co-op screen. |
+| Partner cannot hear me | Both of you need voice chat on (Settings > Chat). Check the microphone in **Test my microphone**; if the meter does not move, let desktop apps use the microphone in Windows Settings > Privacy > Microphone. In push to talk, hold **B**. |
+| Partner hears an echo of their own voice | You have open mic with speakers: use headphones, or switch to push to talk. |
+| Voice sounds choppy over the internet | It recovers by itself within a second or two. Forwarding UDP 47515 to the host PC helps; without it, voice uses the TCP link, which can stall briefly on a poor connection. |
+| An option says "Locked by parental controls" | A parent can change it in Settings > Family with the PIN. |
 | Stuck on a puzzle | Press H for a hint, read your journal (J), or see the Secrets and Cheats addendum. |
 
 ---
