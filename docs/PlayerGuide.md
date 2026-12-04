@@ -1,6 +1,6 @@
 # Pyramid 3D — Player Guide
 
-**Version 2.13.0** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Version 2.13.1** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide explains how to play without giving away puzzle answers. Solutions, hidden places and the developer console are in the separate **Secrets and Cheats** addendum.
 
@@ -19,7 +19,7 @@ When the gate opens, a stair behind it climbs to a glowing portal. Walk through 
 
 ### The hall of Anubis (version 2.13)
 
-Each level's gate stands at the head of a great columned hall, far larger and taller than the other rooms, with colossal jackal shrines, carved walls and fallen stones. **Anubis sleeps beneath the dais** until you are ready: once all three relics rest on the altar and the scribe's riddle is in your journal, he rises the moment you step into the hall. On level 6 he rises when every offering is on the altar and you have spoken the final word at the throne.
+Each level's gate stands at the head of a great columned hall, far larger and taller than the other rooms, with colossal jackal shrines, carved walls and fallen stones. **Anubis sleeps beneath the dais** until you are ready: once all three relics rest on the altar and the scribe's riddle is in your journal, he rises the moment you step into the hall (speaking the gate's answer also counts as having read the riddle). Until then, walking into the hall shows exactly what is still to do. On level 6 he rises when every offering is on the altar and you have spoken the final word at the throne.
 
 Use the hall: the columns, low walls, column drums, sarcophagi and tumbled blocks stop his charge, and **while he cannot see you he slows to search for you**.
 

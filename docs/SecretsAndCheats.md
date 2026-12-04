@@ -1,6 +1,6 @@
 # Pyramid 3D — Secrets and Cheats
 
-**Addendum to the Player Guide · Version 2.13.0** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Addendum to the Player Guide · Version 2.13.1** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -194,7 +194,7 @@ Then press **`~`** (the key left of **1**) to open or close the console. Type `h
 | `map` | Full map: every room, hidden chamber, dungeon and grotto, treasure, items and enemies (toggle) |
 | `reveal` | Open every hidden wall and turn on the full map |
 | `treasure` | Collect this level's coins, idol, armour and crystal |
-| `relics` | Collect this level's relics |
+| `relics` | Collect this level's relics (you still lay them on the altar; `anubis` does both and reads the riddle) |
 | `collect` | Collect every item on the level |
 | *(command line)* `-allowmultiple` | Let a second copy run on the same PC, for testing co-op on one machine |
 | `find` | Look for co-op games on the home network and list them |

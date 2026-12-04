@@ -226,20 +226,46 @@ public class GameController : MonoBehaviour
     {
         if (Level == null || Player == null || LevelFinished || Time.time < anubisCheck) return;
         anubisCheck = Time.time + 0.25f;
-        if (Coop.IsClient && Coop.Active) return;
         Mummy boss = SealedBoss();
         if (boss == null) return;
         RoomData hall = LevelLoader.FindRoom(Level, boss.roomId);
-        bool explorerInside = InsideRoom(hall, Player.transform.position) || (Coop.Active && Coop.Partner != null && InsideRoom(hall, Coop.Partner.transform.position));
-        if (!explorerInside) return;
-        if (ReadyForAnubis()) { boss.Emerge(); return; }
-        if (!anubisToldToWait && InsideRoom(hall, Player.transform.position))
+        bool meInside = InsideRoom(hall, Player.transform.position);
+        bool ready = ReadyForAnubis();
+
+        // Version 2.13.1: every time you walk into the hall before he can rise, it says exactly
+        // what is still missing (both explorers see it in co-op).
+        if (meInside && !anubisToldToWait && !ready)
         {
-            anubisToldToWait = true;
-            Say(FindHotspotKind("throne") != ""
-                ? "The great hall is silent. Its guardian sleeps beneath the dais until every offering rests at the threshold and the final word is spoken at the throne."
-                : "The hall of Anubis is silent. Its guardian sleeps beneath the dais until every relic rests on the altar and the scribe's riddle is in your journal.", true);
+            Say("The hall of Anubis is silent: its guardian sleeps beneath the dais. He rises only when " + AnubisWaitsFor() + ".", true);
+            Banner("Anubis sleeps", AnubisWaitsFor(true));
         }
+        anubisToldToWait = meInside;
+        if (Coop.IsClient && Coop.Active) return;        // The host wakes him; the joining PC follows.
+        bool explorerInside = meInside || (Coop.Active && Coop.Partner != null && InsideRoom(hall, Coop.Partner.transform.position));
+        if (explorerInside && ready) boss.Emerge();
+    }
+
+    // What the explorers must still do before Anubis rises, in words: "the scribe's tablet in
+    // the study is read" and so on.
+    public string AnubisWaitsFor(bool brief = false)
+    {
+        if (brief)
+        {
+            List<string> todo = new List<string>();
+            int left = 0;
+            foreach (string relic in Level.relics) if (!State.banked.Contains(relic)) left++;
+            if (left > 0) todo.Add(left + (left == 1 ? " relic" : " relics") + " to the altar");
+            if (FindHotspotKind("throne") != "") { if (!State.flags.Contains("word")) todo.Add("speak the final word at the throne"); }
+            else if (!State.journal.Contains(TabletText(State.level)) && !State.flags.Contains("word")) todo.Add("read the tablet in the study");
+            return "Still to do: " + string.Join(", ", todo);
+        }
+        List<string> needed = new List<string>();
+        int missing = 0;
+        foreach (string relic in Level.relics) if (!State.banked.Contains(relic)) missing++;
+        if (missing > 0) needed.Add(missing + " more relic" + (missing == 1 ? " rests" : "s rest") + " on the altar in the first room");
+        if (FindHotspotKind("throne") != "") { if (!State.flags.Contains("word")) needed.Add("the final word is spoken at the throne"); }
+        else if (!State.journal.Contains(TabletText(State.level)) && !State.flags.Contains("word")) needed.Add("the scribe's tablet in the study is read (it goes into your journal)");
+        return needed.Count == 0 ? "an explorer enters his hall" : string.Join(" and ", needed);
     }
 
     public Mummy SealedBoss()
@@ -253,7 +279,7 @@ public class GameController : MonoBehaviour
     {
         foreach (string relic in Level.relics) if (!State.banked.Contains(relic)) return false;
         if (FindHotspotKind("throne") != "") return State.flags.Contains("word");
-        return State.journal.Contains(TabletText(State.level));
+        return State.journal.Contains(TabletText(State.level)) || State.flags.Contains("word");   // The riddle read, or its answer already spoken.
     }
 
     static bool InsideRoom(RoomData room, Vector3 position)
@@ -666,9 +692,22 @@ public class GameController : MonoBehaviour
         int missingRelics = 0;
         foreach (string relic in Level.relics) if (!State.banked.Contains(relic)) missingRelics++;
         if (missingRelics > 0) needed.Add(missingRelics + " more relic" + (missingRelics == 1 ? "" : "s") + " on the threshold altar");
-        if (BossAlive()) needed.Add("the defeat of its guardian, Anubis");
+        if (BossAlive() && SealedBoss() == null) needed.Add("the defeat of its guardian, Anubis");
         if (!State.journal.Contains(TabletText(State.level))) needed.Add("the scribe's tablet in your journal");
-        if (needed.Count > 0) { Voice.Speak("gate_need"); Say("The gate requires " + string.Join(" and ", needed) + "."); return; }
+        Mummy sleeping = SealedBoss();
+        if (sleeping != null && needed.Count == 0)
+        {
+            // Everything else is done: Anubis rises now and must fall first (the host wakes him).
+            if (!(Coop.IsClient && Coop.Active)) sleeping.Emerge();
+            return;
+        }
+        if (needed.Count > 0)
+        {
+            Voice.Speak("gate_need");
+            Say("The gate requires " + string.Join(" and ", needed) + "."
+                + (SealedBoss() != null ? " Then Anubis rises from the dais, and he must fall before the gate opens." : ""));
+            return;
+        }
 
         LevelFinished = true;
         Coop.Send("GATE");
@@ -944,7 +983,9 @@ public class GameController : MonoBehaviour
             return;
         }
         if (State.room == Level.rooms[0].id) Say("Hint: Lay every relic on this altar. Then read the tablet in the study and speak its answer at the gate.");
-        else if (FindHotspotKind("gate") == State.room) Say("Hint: Bring all relics to the altar, read the tablet in the study, then speak the answer to its riddle here.");
+        else if (FindHotspotKind("gate") == State.room) Say(SealedBoss() != null
+                ? "Hint: Anubis rises when " + AnubisWaitsFor() + ". Defeat him, then speak the answer to the tablet's riddle here."
+                : "Hint: Bring all relics to the altar, read the tablet in the study, then speak the answer to its riddle here.");
         else if (FindHotspotKind("throne") == State.room) Say("Hint: Read every tablet in your journal (J). Tablet I names the god who belongs in niche 3. Speak the final answer, set all five niches, then invoke.");
         else Say("Hint: Explore every branch. Carry tools between rooms; each mechanism needs something found elsewhere.");
     }
