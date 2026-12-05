@@ -52,6 +52,7 @@ public static class Art
     {
         int dot = name.IndexOf('.');
         if (dot > 0) name = name.Substring(0, dot);   // "gold.001" becomes "gold".
+        if (name.StartsWith("explorer_")) return Explorer(name);   // Version 2.15: the realistic Oklahoma Smith.
         switch (name)
         {
             case "sandstone": return Sandstone(new Vector2(2, 2));
@@ -278,6 +279,14 @@ public static class Art
     {
         material.SetColor("_EmissiveColor", colour * EmissionScale);
         material.SetColor("_EmissiveColorLDR", colour);
+    }
+
+    // Version 2.15: the realistic explorer's skin, clothes and hair are saved material assets
+    // (made by the editor script ExplorerMaterials.cs), so their shader variants are built.
+    static Material Explorer(string name)
+    {
+        Material material = Resources.Load<Material>("Materials/Explorer/" + name);
+        return material != null ? material : Plain(name, new Color(0.6f, 0.5f, 0.38f), 0f, 0.3f);
     }
 
     public static Material Plain(string key, Color color, float metallic, float smoothness)

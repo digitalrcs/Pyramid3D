@@ -25,10 +25,9 @@ public class RemoteExplorer : MonoBehaviour
         Interactable trade = root.AddComponent<Interactable>();
         trade.kind = InteractKind.Partner;
         trade.label = name;
-        GameObject model = Models.Spawn("anim_oklahoma", root.transform, Vector3.zero);
+        GameObject model = ExplorerModel.Spawn(root.transform, Vector3.zero);   // As for the local explorer.
         remote.acting = CharacterAnimation.Attach(model);
-        if (model != null) model.transform.localScale = new Vector3(-1f, 1f, 1f);    // As for the local explorer.
-        else Shapes.Part(PrimitiveType.Capsule, "Body", root.transform, new Vector3(0, 0.9f, 0), new Vector3(0.6f, 0.9f, 0.6f), Art.Named("linen_cloth"));
+        if (model == null) Shapes.Part(PrimitiveType.Capsule, "Body", root.transform, new Vector3(0, 0.9f, 0), new Vector3(0.6f, 0.9f, 0.6f), Art.Named("linen_cloth"));
         CapsuleCollider body = root.AddComponent<CapsuleCollider>();
         body.height = 1.8f;
         body.radius = 0.35f;

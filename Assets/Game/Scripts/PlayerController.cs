@@ -149,28 +149,25 @@ public class PlayerController : MonoBehaviour
         return player;
     }
 
-    CharacterAnimation acting;     // Oklahoma's keyframed animations (anim_oklahoma.fbx).
+    CharacterAnimation acting;     // Oklahoma's keyframed animations (anim_explorer.fbx, or the older anim_oklahoma.fbx).
 
     void BuildCharacter()
     {
-        // Prefer the rigged, animated explorer.
-        GameObject rigged = Models.Spawn("anim_oklahoma", transform, Vector3.zero);
+        // Prefer the rigged, animated explorer: version 2.15's realistic one (ExplorerModel.cs),
+        // else the older hand-built one.
+        GameObject rigged = ExplorerModel.Spawn(transform, Vector3.zero);
         acting = CharacterAnimation.Attach(rigged);
         if (acting != null)
         {
             character = rigged.transform;
-            // The rig's weapon hand is on the model's left; mirroring puts it in his right hand.
-            character.localScale = new Vector3(-1f, 1f, 1f);
-            Transform right = acting.Bone("hand.R"), left = acting.Bone("hand.L");
+            Transform right = ExplorerModel.RightHand(acting, rigged), left = ExplorerModel.LeftHand(acting, rigged);
             foreach (WeaponInfo weapon in Weapons.All)
             {
                 if (string.IsNullOrEmpty(weapon.model) || right == null) continue;
                 Transform hand = weapon.id == "bow" && left != null ? left : right;
                 GameObject held = weapon.id == "khopesh" ? Shapes.ItemModel("bronze khopesh", hand) : Models.Spawn(weapon.model, hand, Vector3.zero);
                 if (held == null) continue;
-                held.transform.localPosition = new Vector3(-0.04f, 0.126f, 0.01f);   // The grip point in the fist.
-                held.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);       // Weapons point along the fist (bone Z).
-                if (weapon.id == "spear") held.transform.localPosition += Vector3.forward * -0.5f;
+                ExplorerModel.Grip(held, rigged, weapon.id);   // The grip point and angle in the fist.
                 held.SetActive(false);
                 handWeapons[weapon.id] = held;
             }

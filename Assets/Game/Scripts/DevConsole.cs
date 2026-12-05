@@ -320,7 +320,10 @@ public class DevConsole : MonoBehaviour
             case "quit": Application.Quit(); break;
             case "clear": lines.Clear(); break;
             case "close": case "exit": Close(); break;
-            default: Print("Unknown command: " + command + ". Type help for the list."); break;
+            default:
+                string answer = ExplorerModel.Command(command, rest);   // Version 2.15: explorer model tests.
+                Print(answer ?? "Unknown command: " + command + ". Type help for the list.");
+                break;
         }
     }
 
