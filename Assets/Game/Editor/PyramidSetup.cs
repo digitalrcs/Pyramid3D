@@ -269,6 +269,16 @@ public static class PyramidSetup
             upscalers.GetArrayElementAtIndex(0).intValue = 0;   // DLSS
             upscalers.GetArrayElementAtIndex(1).intValue = 2;   // STP
         }
+        // Version 2.15: HDRP now reads the upscalers by name (the list above is its old form, and
+        // on its own left only STP, so DLSS never ran). FSR 2 is the choice on AMD and Intel cards.
+        var upscalerNames = settings.FindProperty("m_RenderPipelineSettings.dynamicResolutionSettings.advancedUpscalerNames");
+        if (upscalerNames != null && upscalerNames.isArray)
+        {
+            string[] order = { "DLSS", "FSR2", "STP" };
+            upscalerNames.arraySize = order.Length;
+            for (int i = 0; i < order.Length; i++) upscalerNames.GetArrayElementAtIndex(i).stringValue = order[i];
+        }
+        SetBool(settings, "m_RenderPipelineSettings.dynamicResolutionSettings.useMipBias", true);   // Textures stay sharp when the 3D view is drawn smaller.
         SetInt(settings, "m_RenderPipelineSettings.hdShadowInitParams.maxShadowRequests", 256);
         SetInt(settings, "m_RenderPipelineSettings.hdShadowInitParams.punctualLightShadowAtlas.shadowAtlasResolution", 8192);
         SetInt(settings, "m_RenderPipelineSettings.lightLoopSettings.maxPunctualLightsOnScreen", 256);
@@ -302,6 +312,7 @@ public static class PyramidSetup
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D12, UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 });
         PlayerSettings.colorSpace = ColorSpace.Linear;
+        PlayerSettings.enableFrameTimingStats = true;     // Version 2.15: graphics card frame times for "Hold frame rate" (Smoothness.cs).
         PlayerSettings.companyName = "DigitalRCS";
         PlayerSettings.productName = "Pyramid 3D";
         PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;

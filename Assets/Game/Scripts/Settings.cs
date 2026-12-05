@@ -40,8 +40,14 @@ public class SettingsData
     // Display.
     public int width, height;            // 0: the monitor's own resolution.
     public int windowMode = 0;           // 0 borderless full screen, 1 exclusive full screen, 2 window.
-    public bool vsync = true;
+    public bool vsync = true;            // Before version 2.15; now syncMode.
     public int frameCap = 0;             // 0 unlimited, otherwise frames per second.
+    // Version 2.15: smoothness (see Smoothness.cs).
+    public int syncMode = -1;            // 0 off, 1 on, 2 adaptive, 3 half rate, 4 G-Sync/FreeSync (-1: from an older file).
+    public bool dynamicResolution = true;   // "Hold frame rate": lower the 3D view's resolution when the graphics card falls behind.
+    public int upscaler = 0;             // 0 automatic, 1 DLSS, 2 FSR 2, 3 STP.
+    public bool lowLatency = false;      // Queue one frame instead of two: quicker response, a little less speed.
+    public int showFps = 0;              // Performance overlay: 0 off, 1 frame rate, 2 detailed.
 
     // Audio.
     public float master = 1f, music = 0.6f, effects = 1f, voice = 1f;
@@ -149,13 +155,10 @@ public static class Settings
     public static void Apply()
     {
         SettingsData s = Current;
-        QualitySettings.vSyncCount = s.vsync ? 1 : 0;
-        Application.targetFrameRate = s.frameCap > 0 ? s.frameCap : -1;
+        Smoothness.Apply();          // Vertical sync, frame limit, resolution and upscaler (version 2.15).
         QualitySettings.globalTextureMipmapLimit = Mathf.Clamp(s.textures, 0, 2);
         AudioListener.volume = s.master;
         Music.SetVolume(s.music);
-        float scale = Mathf.Clamp(s.renderScale, 0.5f, 1f) * 100f;
-        DynamicResolutionHandler.SetDynamicResScaler(() => scale, DynamicResScalePolicyType.ReturnsPercentage);
         foreach (Camera camera in Camera.allCameras) ApplyToCamera(camera);
         ApplyToVolume();
     }
@@ -181,8 +184,7 @@ public static class Settings
                           : s.antialiasing == 2 ? HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing
                           : s.antialiasing == 1 ? HDAdditionalCameraData.AntialiasingMode.FastApproximateAntialiasing
                           : HDAdditionalCameraData.AntialiasingMode.None;
-        data.allowDynamicResolution = true;
-        data.allowDeepLearningSuperSampling = s.dlss;
+        Smoothness.ApplyToCamera(data);
         data.customRenderingSettings = true;
         void Feature(FrameSettingsField field, bool on)
         {

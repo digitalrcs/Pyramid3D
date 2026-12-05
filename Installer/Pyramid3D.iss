@@ -64,6 +64,8 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Source: "..\Builds\Windows\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*_BackUpThisFolder_ButDontShipItWithYourGame*,*_BurstDebugInformation_DoNotShip*"
 ; The player guide (built from docs\PlayerGuide.md). The secrets addendum is not shipped.
 Source: "..\docs\Pyramid3D-PlayerGuide.pdf"; DestDir: "{app}"; Flags: ignoreversion
+; The title font's licence (SIL OFL) must ship with the font (ArtSource\LICENSES-fonts.md).
+Source: "..\ArtSource\Fonts\OFL-CinzelDecorative.txt"; DestDir: "{app}\Licenses"; Flags: ignoreversion
 
 [InstallDelete]
 ; Remove files from older versions before copying the new ones.

@@ -157,7 +157,8 @@ public class SettingsScreen : MonoBehaviour
         Heading("Individual settings");
         SettingsData before = JsonUtility.FromJson<SettingsData>(JsonUtility.ToJson(s));
         s.renderScale = Mathf.Round(Slider("Render scale", s.renderScale, 0.5f, 1f, Mathf.RoundToInt(s.renderScale * 100) + "%") * 20f) / 20f;
-        s.dlss = Toggle("NVIDIA DLSS upscaling", s.dlss, Settings.DlssAvailable ? "Supported on this PC" : "Not supported on this PC (ignored)");
+        s.dynamicResolution = Toggle("Hold frame rate", s.dynamicResolution, "Lowers the 3D resolution a little when the graphics card falls behind");
+        s.upscaler = Choice("Upscaler", s.upscaler, Smoothness.UpscalerNames, s.upscaler == 1 && !Settings.DlssAvailable ? "DLSS is not supported on this PC: STP is used" : "Rebuilds a sharp picture when the 3D view is drawn smaller");
         s.rayTracing = Toggle("Ray tracing", s.rayTracing, SystemInfo.supportsRayTracing ? "Reflections and shading (RTX cards)" : "Not supported on this PC (ignored)");
         s.reflections = Toggle("Reflections", s.reflections);
         s.shadows = Choice("Shadows", s.shadows, new[] { "Off", "Low", "Medium", "High" }, "Applies fully from the next level");
@@ -202,10 +203,15 @@ public class SettingsScreen : MonoBehaviour
         GUILayout.EndHorizontal();
 
         Heading("Frame rate");
-        bool vsync = Toggle("Vertical sync", s.vsync, "Stops tearing; limits frames to the monitor");
+        string[] syncHelp = { "Fastest, but the picture can tear", "No tearing; drops to half rate if the PC falls behind", "No tearing while the PC keeps up; never halves the frame rate",
+                              "A steady " + Smoothness.RefreshRate / 2 + " frames a second", "For monitors with variable refresh: no tearing, little delay" };
+        int sync = Choice("Vertical sync", Mathf.Clamp(s.syncMode, 0, 4), Smoothness.SyncNames, syncHelp[Mathf.Clamp(s.syncMode, 0, 4)]);
         int[] caps = { 0, 30, 60, 90, 120, 144, 165, 240 };
-        int cap = Choice("Frame rate limit", Mathf.Max(0, System.Array.IndexOf(caps, s.frameCap)), new[] { "None", "30", "60", "90", "120", "144", "165", "240" });
-        if (vsync != s.vsync || caps[cap] != s.frameCap) { s.vsync = vsync; s.frameCap = caps[cap]; Settings.Apply(); }
+        int cap = Choice("Frame rate limit", Mathf.Max(0, System.Array.IndexOf(caps, s.frameCap)), new[] { "None", "30", "60", "90", "120", "144", "165", "240" },
+            s.syncMode == 1 || s.syncMode == 3 ? "Not used while vertical sync is On or Half rate" : "Steadier frames and a cooler, quieter PC");
+        bool latency = Toggle("Low latency", s.lowLatency, "Quicker response to the mouse; a little less speed");
+        s.showFps = Choice("Performance overlay", s.showFps, Smoothness.OverlayNames, "Frame rate at the top of the screen");
+        if (sync != s.syncMode || caps[cap] != s.frameCap || latency != s.lowLatency) { s.syncMode = sync; s.frameCap = caps[cap]; s.lowLatency = latency; Settings.Apply(); }
     }
 
     void AudioPage()

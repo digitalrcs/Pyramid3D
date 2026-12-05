@@ -21,18 +21,60 @@ public class Hud : MonoBehaviour
 
     void Start() => game = GetComponent<GameController>();
 
+    // Version 2.15: the styles are made once for each screen size and kept. OnGUI runs
+    // several times a frame, and making fresh styles every time left garbage that the
+    // memory cleaner had to collect in the middle of play (a small stutter).
+    int styledHeight = -1;
+    GUISkin styledSkin;
+    readonly Dictionary<(GUIStyle, TextAnchor, int, int), GUIStyle> variants = new Dictionary<(GUIStyle, TextAnchor, int, int), GUIStyle>();
+    static readonly Dictionary<GUIStyle, GUIStyle> shadows = new Dictionary<GUIStyle, GUIStyle>();
+    static readonly Dictionary<string, string> plainText = new Dictionary<string, string>();
+    static readonly GUIContent measured = new GUIContent();
+
     void MakeStyles()
     {
+        if (Screen.height == styledHeight && GUI.skin == styledSkin && text != null) return;
+        styledHeight = Screen.height;
+        styledSkin = GUI.skin;
+        variants.Clear();
+        shadows.Clear();
         scale = Mathf.Max(0.75f, Screen.height / 1080f);
         text = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(20 * scale), wordWrap = true, richText = true };
         text.normal.textColor = Pale;
         small = new GUIStyle(text) { fontSize = Mathf.RoundToInt(16 * scale) };
         title = new GUIStyle(text) { fontSize = Mathf.RoundToInt(30 * scale), fontStyle = FontStyle.Bold };
         title.normal.textColor = Gold;
-        center = new GUIStyle(text) { alignment = TextAnchor.MiddleCenter };
+        center = Styled(text, TextAnchor.MiddleCenter);
         button = UiStyle.Button(scale);
         field = new GUIStyle(GUI.skin.textField) { fontSize = Mathf.RoundToInt(26 * scale), alignment = TextAnchor.MiddleCenter };
     }
+
+    // A kept copy of a style with another alignment, size (in 1080p pixels, 0 to keep it)
+    // or word wrapping. Never change the colour of what this returns: use Tinted.
+    GUIStyle Styled(GUIStyle from, TextAnchor alignment, float size = 0f, bool wrap = true) => Variant(from, alignment, size, wrap ? 1 : 0);
+
+    // Like Styled, with the text colour set (a separate copy, coloured on every call).
+    GUIStyle Tinted(GUIStyle from, TextAnchor alignment, float size, Color colour)
+    {
+        GUIStyle style = Variant(from, alignment, size, from.wordWrap ? 3 : 2);
+        style.normal.textColor = colour;
+        return style;
+    }
+
+    GUIStyle Variant(GUIStyle from, TextAnchor alignment, float size, int kind)
+    {
+        int pixels = size > 0f ? Mathf.RoundToInt(size * scale) : from.fontSize;
+        var key = (from, alignment, pixels, kind);
+        if (!variants.TryGetValue(key, out GUIStyle style))
+        {
+            style = new GUIStyle(from) { alignment = alignment, fontSize = pixels, wordWrap = (kind & 1) == 1 };
+            variants[key] = style;
+        }
+        return style;
+    }
+
+    // A reused GUIContent for measuring text.
+    static GUIContent Content(string words) { measured.text = words; return measured; }
 
     static void Fill(Rect area, Color color)
     {
@@ -54,12 +96,20 @@ public class Hud : MonoBehaviour
     // Draws text with a dark outline so it stays readable over bright or busy scenes.
     static void Outlined(Rect area, string content, GUIStyle style)
     {
-        GUIStyle shadow = new GUIStyle(style);
+        if (!shadows.TryGetValue(style, out GUIStyle shadow)) { shadow = new GUIStyle(style); shadows[style] = shadow; }
         shadow.normal.textColor = new Color(0, 0, 0, style.normal.textColor.a * 0.9f);
-        string plain = Tags.Replace(content, "");
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dy = -1; dy <= 1; dy++)
-                if (dx != 0 || dy != 0) GUI.Label(new Rect(area.x + dx * 1.5f, area.y + dy * 1.5f, area.width, area.height), plain, shadow);
+        string plain = content;
+        if (content.IndexOf('<') >= 0 && !plainText.TryGetValue(content, out plain))
+        {
+            if (plainText.Count > 512) plainText.Clear();       // Texts change (scores, timers): keep the cache small.
+            plain = Tags.Replace(content, "");
+            plainText[content] = plain;
+        }
+        // Version 2.15: four diagonal copies instead of eight. Unity's text drawing makes garbage
+        // for every copy (about 40 KB a frame for the whole HUD), and the outline looks the same.
+        for (int dx = -1; dx <= 1; dx += 2)
+            for (int dy = -1; dy <= 1; dy += 2)
+                GUI.Label(new Rect(area.x + dx * 1.5f, area.y + dy * 1.5f, area.width, area.height), plain, shadow);
         GUI.Label(area, content, style);
     }
 
@@ -83,7 +133,7 @@ public class Hud : MonoBehaviour
         DrawSubtitle();
         if (game.Combo >= 3)
             Outlined(new Rect(Screen.width / 2f - 200 * scale, Screen.height * 0.62f, 400 * scale, 40 * scale), "<color=#E0B04A><b>Combo x" + game.Combo + "</b></color>",
-                new GUIStyle(center) { fontSize = Mathf.RoundToInt(26 * scale) });
+                Styled(center, TextAnchor.MiddleCenter, 26f));
 
         // Under water: a blue-green tint and a breath bar.
         if (game.Player != null && game.Player.HeadUnderwater)
@@ -92,19 +142,19 @@ public class Hud : MonoBehaviour
             Rect breath = new Rect(Screen.width / 2f - 150 * scale, Screen.height * 0.18f, 300 * scale, 14 * scale);
             Fill(new Rect(breath.x - 2, breath.y - 2, breath.width + 4, breath.height + 4), new Color(0, 0, 0, 0.7f));
             Fill(new Rect(breath.x, breath.y, breath.width * state.breath / 15f, breath.height), state.breath < 4f ? new Color(0.9f, 0.3f, 0.2f) : new Color(0.5f, 0.85f, 1f));
-            Outlined(new Rect(breath.x, breath.y - 30 * scale, breath.width, 26 * scale), "Breath", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+            Outlined(new Rect(breath.x, breath.y - 30 * scale, breath.width, 26 * scale), "Breath", Styled(small, TextAnchor.MiddleCenter));
         }
         if (game.ArmourFlash > 0f) Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.3f, 0.7f, 1f, game.ArmourFlash * 0.6f));
         if (game.HurtFlash > 0f) Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.6f, 0f, 0f, game.HurtFlash));
         if (game.DeathTimer > 0f)
         {
             Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, 0.85f));
-            Outlined(new Rect(0, Screen.height / 2f - 40 * scale, Screen.width, 80 * scale), "<b>YOU HAVE FALLEN</b>", new GUIStyle(center) { fontSize = Mathf.RoundToInt(40 * scale) });
+            Outlined(new Rect(0, Screen.height / 2f - 40 * scale, Screen.width, 80 * scale), "<b>YOU HAVE FALLEN</b>", Styled(center, TextAnchor.MiddleCenter, 40f));
         }
         if (game.TitleOpen) { DrawTitle(); return; }
         if (state.won) { DrawVictory(state); return; }
         if (game.LevelFinished)
-            Outlined(new Rect(0, Screen.height * 0.2f, Screen.width, 80 * scale), "<color=#E0B04A><b>LEVEL " + state.level + " COMPLETE</b></color>", new GUIStyle(center) { fontSize = Mathf.RoundToInt(44 * scale) });
+            Outlined(new Rect(0, Screen.height * 0.2f, Screen.width, 80 * scale), "<color=#E0B04A><b>LEVEL " + state.level + " COMPLETE</b></color>", Styled(center, TextAnchor.MiddleCenter, 44f));
 
         if (game.MapOpen) DrawMap(state);
         if (game.JournalOpen) DrawJournal(state);
@@ -132,7 +182,7 @@ public class Hud : MonoBehaviour
         Rect health = new Rect(right.x + 12 * scale, right.y + 14 * scale, bar, 22 * scale);
         Fill(health, new Color(0.25f, 0.05f, 0.05f));
         Fill(new Rect(health.x, health.y, bar * state.health / state.maxHealth, health.height), new Color(0.75f, 0.15f, 0.1f));
-        Outlined(health, "Life " + Mathf.CeilToInt(state.health), new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        Outlined(health, "Life " + Mathf.CeilToInt(state.health), Styled(small, TextAnchor.MiddleCenter));
         Rect stamina = new Rect(right.x + 12 * scale, right.y + 40 * scale, bar, 10 * scale);
         Fill(stamina, new Color(0.12f, 0.12f, 0.05f));
         Fill(new Rect(stamina.x, stamina.y, bar * state.stamina / state.maxStamina, stamina.height), state.stamina < 20f ? new Color(0.8f, 0.4f, 0.1f) : new Color(0.85f, 0.75f, 0.25f));
@@ -153,7 +203,7 @@ public class Hud : MonoBehaviour
               + Controls.Name("Lamp") + " lamp · " + Controls.Name("Map") + " map · " + PadInput.Label("Menu") + " menu"
             : "Click attack (hold: heavy) · Right click block · " + Controls.Name("Dodge / swim up") + " dodge · 1-0 weapons (" + Controls.Name("Weapon wheel (hold)") + " wheel) · " + Controls.Name("Potion") + " potion · " + Controls.Name("Use") + " use · "
               + Controls.Name("View") + " view · " + Controls.Name("Map") + " map · " + Controls.Name("Lamp") + " lamp · " + Controls.Name("Journal") + " journal · Esc menu",
-            new GUIStyle(small) { alignment = TextAnchor.MiddleRight });
+            Styled(small, TextAnchor.MiddleRight));
     }
 
     // Weapon slots on the right side, with ammunition and potions.
@@ -171,7 +221,7 @@ public class Hud : MonoBehaviour
             if (weapon.id == "bow") label += "  (" + state.arrows + ")";
             if (weapon.id == "flask") label += "  (" + state.flasks + ")";
             if (weapon.id == "dynamite") label += "  (" + state.dynamite + ")";
-            Outlined(new Rect(slot.x + 10 * scale, slot.y, slot.width, slot.height), label, new GUIStyle(small) { alignment = TextAnchor.MiddleLeft });
+            Outlined(new Rect(slot.x + 10 * scale, slot.y, slot.width, slot.height), label, Styled(small, TextAnchor.MiddleLeft));
         }
         float below = y + state.weapons.Count * 36 * scale + 6 * scale;
         string extras = "Potions " + state.potions + " (R)" + (state.hasShield ? "   Shield" : "") + (state.armorCharges > 0 ? "\nMagic armour: " + state.armorCharges + " blow" + (state.armorCharges == 1 ? "" : "s") : "")
@@ -205,13 +255,12 @@ public class Hud : MonoBehaviour
             if (held && !lit) Fill(new Rect(box.x, box.yMax - 4, box.width, 4), Gold);
             WeaponInfo weapon = Weapons.Get(state.weapons[i]);
             string slot = PlayerController.SlotLabel(i);
-            GUIStyle look = new GUIStyle(text) { alignment = TextAnchor.MiddleCenter };
-            if (lit) look.normal.textColor = UiStyle.Ink;
+            GUIStyle look = Tinted(text, TextAnchor.MiddleCenter, 0f, lit ? UiStyle.Ink : Pale);
             GUI.Label(box, (slot != "" ? "<size=" + Mathf.RoundToInt(14 * scale) + ">" + slot + "</size>  " : "") + weapon.display, look);
         }
         string middle = player.WheelChoice >= 0 ? Weapons.Get(state.weapons[player.WheelChoice]).display : PadInput.Active ? "Point the right stick" : "Move the mouse to point";
-        Outlined(new Rect(centre.x - 200 * scale, centre.y - 20 * scale, 400 * scale, 40 * scale), middle, new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(22 * scale), wordWrap = false });
-        Outlined(new Rect(centre.x - 200 * scale, centre.y + 20 * scale, 400 * scale, 30 * scale), "Let go to take it up", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(centre.x - 200 * scale, centre.y - 20 * scale, 400 * scale, 40 * scale), middle, Styled(title, TextAnchor.MiddleCenter, 22f, false));
+        Outlined(new Rect(centre.x - 200 * scale, centre.y + 20 * scale, 400 * scale, 30 * scale), "Let go to take it up", Styled(small, TextAnchor.MiddleCenter));
     }
 
     // A health bar across the top while the level's boss is fighting.
@@ -224,7 +273,7 @@ public class Hud : MonoBehaviour
         Fill(new Rect(area.x - 3, area.y - 3, area.width + 6, area.height + 6), new Color(0, 0, 0, 0.8f));
         Fill(area, new Color(0.2f, 0.05f, 0.05f));
         Fill(new Rect(area.x, area.y, area.width * Mathf.Clamp01(boss.health / boss.maxHealth), area.height), new Color(0.7f, 0.12f, 0.08f));
-        Outlined(new Rect(area.x, area.y - 30 * scale, area.width, 28 * scale), boss.DisplayName, new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(22 * scale) });
+        Outlined(new Rect(area.x, area.y - 30 * scale, area.width, 28 * scale), boss.DisplayName, Styled(title, TextAnchor.MiddleCenter, 22f));
     }
 
     void DrawInventory(GameState state)
@@ -241,7 +290,7 @@ public class Hud : MonoBehaviour
                 string item = state.inventory[i];
                 bool relic = System.Array.IndexOf(game.Level.relics, item) >= 0;
                 string label = relic ? "<color=#E0B04A>" + item + "</color>" : item;
-                Outlined(area, label, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+                Outlined(area, label, Styled(small, TextAnchor.MiddleCenter));
             }
         }
     }
@@ -253,9 +302,9 @@ public class Hud : MonoBehaviour
     {
         if (!Settings.Current.subtitles || Time.unscaledTime > Voice.SubtitleUntil || string.IsNullOrEmpty(Voice.Subtitle)) return;
         float width = Mathf.Min(Screen.width * 0.7f, 1100 * scale);
-        GUIStyle style = new GUIStyle(text) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(24 * scale) };
+        GUIStyle style = Styled(text, TextAnchor.MiddleCenter, 24f);
         string line = "<color=#9FD8FF>" + Voice.Speaker + ":</color>  " + Voice.Subtitle;
-        float height = style.CalcHeight(new GUIContent(line), width - 40 * scale) + 20 * scale;
+        float height = style.CalcHeight(Content(line), width - 40 * scale) + 20 * scale;
         Rect area = new Rect((Screen.width - width) / 2f, Screen.height * 0.66f - height / 2f, width, height);   // Above the message log.
         Fill(area, new Color(0, 0, 0, 0.65f));
         Outlined(new Rect(area.x + 20 * scale, area.y, area.width - 40 * scale, area.height), line, style);
@@ -269,8 +318,7 @@ public class Hud : MonoBehaviour
         float alpha = age < 0.3f ? age / 0.3f : age > 2.5f ? 1f - (age - 2.5f) / 0.7f : 1f;
         float grow = 1f + 0.08f * Mathf.Clamp01(1f - age * 2f);
         Color gold = new Color(0.88f, 0.69f, 0.29f, alpha);
-        GUIStyle style = new GUIStyle(center) { fontSize = Mathf.RoundToInt(46 * scale * grow) };
-        style.normal.textColor = gold;
+        GUIStyle style = Tinted(center, TextAnchor.MiddleCenter, 46f * grow, gold);
         Rect band = new Rect(0, Screen.height * 0.24f, Screen.width, 90 * scale);
         Fill(new Rect(Screen.width * 0.25f, band.y + 8 * scale, Screen.width * 0.5f, band.height - 16 * scale), new Color(0, 0, 0, 0.45f * alpha));
         Fill(new Rect(Screen.width * 0.3f, band.y + 6 * scale, Screen.width * 0.4f, 2), gold);
@@ -279,8 +327,7 @@ public class Hud : MonoBehaviour
         if (!string.IsNullOrEmpty(game.BannerSub))
         {
             Fill(new Rect(Screen.width * 0.3f, band.yMax, Screen.width * 0.4f, 40 * scale), new Color(0, 0, 0, 0.45f * alpha));
-            GUIStyle under = new GUIStyle(center) { fontSize = Mathf.RoundToInt(24 * scale) };
-            under.normal.textColor = new Color(1f, 0.95f, 0.85f, alpha);
+            GUIStyle under = Tinted(center, TextAnchor.MiddleCenter, 24f, new Color(1f, 0.95f, 0.85f, alpha));
             Outlined(new Rect(0, band.yMax, Screen.width, 40 * scale), game.BannerSub, under);
         }
     }
@@ -319,8 +366,7 @@ public class Hud : MonoBehaviour
             if (age > 1.1f) { Popups.Active.RemoveAt(i); continue; }
             Vector3 screen = view.WorldToScreenPoint(popup.position + Vector3.up * age * 0.8f);
             if (screen.z < 0.3f) continue;
-            GUIStyle style = new GUIStyle(center) { fontSize = Mathf.RoundToInt(22 * scale) };
-            style.normal.textColor = new Color(popup.colour.r, popup.colour.g, popup.colour.b, 1f - age / 1.1f);
+            GUIStyle style = Tinted(center, TextAnchor.MiddleCenter, 22f, new Color(popup.colour.r, popup.colour.g, popup.colour.b, 1f - age / 1.1f));
             Outlined(new Rect(screen.x - 120 * scale, Screen.height - screen.y - 16 * scale, 240 * scale, 32 * scale), "<b>" + popup.text + "</b>", style);
         }
     }
@@ -335,11 +381,10 @@ public class Hud : MonoBehaviour
             float age = Time.time - message.time;
             float alpha = Mathf.Clamp01(1f - (age - 9f) / 3f);
             if (alpha <= 0f) break;
-            GUIStyle style = new GUIStyle(small);
             Color color = message.important ? Gold : Pale;
             color.a = alpha;
-            style.normal.textColor = color;
-            float height = style.CalcHeight(new GUIContent(message.text), 620 * scale);
+            GUIStyle style = Tinted(small, small.alignment, 0f, color);
+            float height = style.CalcHeight(Content(message.text), 620 * scale);
             y -= height + 4 * scale;
             Fill(new Rect(14 * scale, y - 2 * scale, 640 * scale, height + 4 * scale), new Color(0, 0, 0, 0.8f * alpha));
             Outlined(new Rect(24 * scale, y, 620 * scale, height), message.text, style);
@@ -353,8 +398,8 @@ public class Hud : MonoBehaviour
         float y = 108 * scale;
         void Chip(string label, Color dot)
         {
-            GUIStyle style = new GUIStyle(small);
-            float width = style.CalcSize(new GUIContent(label)).x + 44 * scale;
+            GUIStyle style = small;
+            float width = style.CalcSize(Content(label)).x + 44 * scale;
             Rect area = new Rect(20 * scale, y, width, 30 * scale);
             Fill(area, new Color(0, 0, 0, 0.75f));
             Fill(new Rect(area.x + 10 * scale, area.y + 9 * scale, 12 * scale, 12 * scale), dot);
@@ -401,7 +446,7 @@ public class Hud : MonoBehaviour
         Interactable target = game.Player != null ? game.Player.Target : null;
         if (target == null) return;
         string prompt = "[" + Controls.Name("Use") + "]  " + game.PromptFor(target);
-        Vector2 size = center.CalcSize(new GUIContent(prompt));
+        Vector2 size = center.CalcSize(Content(prompt));
         Fill(new Rect(cx - size.x / 2f - 14 * scale, cy + 26 * scale, size.x + 28 * scale, 36 * scale), new Color(0, 0, 0, 0.8f));
         // A gold ring around the dot shows something is in reach.
         float ring = Mathf.Round(new[] { 26f, 34f, 46f }[Mathf.Clamp(Settings.Current.crosshairSize, 0, 2)] * Mathf.Max(1f, scale)) + 12f;
@@ -417,7 +462,7 @@ public class Hud : MonoBehaviour
         Rect area = new Rect(Screen.width / 2f - size / 2f, Screen.height / 2f - size / 2f, size, size);
         Frame(area);
         Fill(area, new Color(0.05f, 0.035f, 0.02f, 0.6f));
-        Outlined(new Rect(area.x, area.y + 6 * scale, area.width, 34 * scale), "Map of " + game.Level.name + "   (M to close)", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(22 * scale) });
+        Outlined(new Rect(area.x, area.y + 6 * scale, area.width, 34 * scale), "Map of " + game.Level.name + "   (M to close)", Styled(title, TextAnchor.MiddleCenter, 22f));
 
         // The level's extent in the world, padded a little.
         float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
@@ -441,7 +486,7 @@ public class Hud : MonoBehaviour
 
         // The golden idol's vision shows every room of this level, once.
         bool vision = state.peekLevel == state.level && !state.peekUsed;
-        if (vision && !DevConsole.FullMap) Outlined(new Rect(area.x, area.y + 34 * scale, area.width, 26 * scale), "The idol's vision reveals every chamber. It fades when you close the map.", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        if (vision && !DevConsole.FullMap) Outlined(new Rect(area.x, area.y + 34 * scale, area.width, 26 * scale), "The idol's vision reveals every chamber. It fades when you close the map.", Styled(small, TextAnchor.MiddleCenter));
 
         // Visited rooms.
         foreach (RoomData room in game.Level.rooms)
@@ -452,7 +497,7 @@ public class Hud : MonoBehaviour
             Fill(box, room.id == state.room ? new Color(0.45f, 0.32f, 0.1f, 0.9f) : new Color(0.3f, 0.22f, 0.12f, 0.85f));
             Fill(new Rect(box.x, box.y, box.width, 2), Gold); Fill(new Rect(box.x, box.yMax - 2, box.width, 2), Gold);
             Fill(new Rect(box.x, box.y, 2, box.height), Gold); Fill(new Rect(box.xMax - 2, box.y, 2, box.height), Gold);
-            Outlined(box, room.name, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, wordWrap = true });
+            Outlined(box, room.name, Styled(small, TextAnchor.MiddleCenter));
         }
 
         if (DevConsole.FullMap) DrawSecrets(ToMap, unit);
@@ -477,7 +522,7 @@ public class Hud : MonoBehaviour
             Fill(new Rect(p.x - 6, p.y - 6, 12, 12), new Color(1f, 0.3f, 0.2f));
             Outlined(new Rect(p.x + 10, p.y - 12, 120 * scale, 24), "You", small);
         }
-        Outlined(new Rect(area.x, area.yMax - 30 * scale, area.width, 26 * scale), "N ↑", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.yMax - 30 * scale, area.width, 26 * scale), "N ↑", Styled(small, TextAnchor.MiddleCenter));
     }
 
     // Developer full map: secret chambers, dungeons and grottos, treasure, items and enemies.
@@ -528,7 +573,7 @@ public class Hud : MonoBehaviour
         Rect area = new Rect(Screen.width * 0.12f, Screen.height * 0.1f, Screen.width * 0.76f, Screen.height * 0.76f);
         Frame(area);
         Fill(area, new Color(0, 0, 0, 0.85f));
-        Outlined(new Rect(area.x, area.y + 12 * scale, area.width, 44 * scale), "INVENTORY", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.y + 12 * scale, area.width, 44 * scale), "INVENTORY", Styled(title, TextAnchor.MiddleCenter));
         float column = (area.width - 80 * scale) / 3f;
         float top = area.y + 70 * scale;
 
@@ -578,7 +623,7 @@ public class Hud : MonoBehaviour
         GUILayout.EndScrollView();
         GUILayout.EndArea();
 
-        Outlined(new Rect(area.x, area.yMax - 40 * scale, area.width, 30 * scale), "Press " + Controls.Name("Inventory") + " or " + (PadInput.Active ? PadInput.Label("Back to game") : "Esc") + " to close.", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.yMax - 40 * scale, area.width, 30 * scale), "Press " + Controls.Name("Inventory") + " or " + (PadInput.Active ? PadInput.Label("Back to game") : "Esc") + " to close.", Styled(small, TextAnchor.MiddleCenter));
     }
 
     Vector2 inventoryScroll;
@@ -590,8 +635,8 @@ public class Hud : MonoBehaviour
         Rect area = new Rect(Screen.width * 0.14f, Screen.height * 0.08f, Screen.width * 0.72f, Screen.height * 0.82f);
         Frame(area);
         Fill(area, new Color(0, 0, 0, 0.88f));
-        Outlined(new Rect(area.x, area.y + 12 * scale, area.width, 44 * scale), "THE TRADER'S STALL", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
-        Outlined(new Rect(area.x, area.y + 56 * scale, area.width, 30 * scale), "Your purse: <color=#E0B04A><b>" + state.purse + " coins</b></color>", new GUIStyle(text) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.y + 12 * scale, area.width, 44 * scale), "THE TRADER'S STALL", Styled(title, TextAnchor.MiddleCenter));
+        Outlined(new Rect(area.x, area.y + 56 * scale, area.width, 30 * scale), "Your purse: <color=#E0B04A><b>" + state.purse + " coins</b></color>", Styled(text, TextAnchor.MiddleCenter));
         float rowHeight = (area.height - 150 * scale) / Shop.Goods.Length;
         for (int i = 0; i < Shop.Goods.Length; i++)
         {
@@ -602,14 +647,14 @@ public class Hud : MonoBehaviour
             GUI.Label(new Rect(row.x + 8 * scale, row.y + 2 * scale, row.width * 0.6f, rowHeight * 0.5f),
                       (i + 1) + "   <b>" + item.display + "</b>   <color=#E0B04A>" + Shop.HitText(game, item.id) + "</color>", text);
             GUI.Label(new Rect(row.x + 40 * scale, row.y + rowHeight * 0.48f, row.width * 0.62f, rowHeight * 0.5f), item.about, small);
-            GUI.Label(new Rect(row.xMax - 300 * scale, row.y, 130 * scale, row.height), "<color=#E0B04A><b>" + item.price + "</b></color> coins", new GUIStyle(text) { alignment = TextAnchor.MiddleRight });
+            GUI.Label(new Rect(row.xMax - 300 * scale, row.y, 130 * scale, row.height), "<color=#E0B04A><b>" + item.price + "</b></color> coins", Styled(text, TextAnchor.MiddleRight));
             Rect buy = new Rect(row.xMax - 150 * scale, row.y + (row.height - 40 * scale) / 2f, 150 * scale, 40 * scale);
             if (why == "") { if (UiStyle.Button(buy, "Buy", button)) Shop.Buy(game, item.id); }
-            else GUI.Label(buy, "<color=#9A8F80>" + why + "</color>", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+            else GUI.Label(buy, "<color=#9A8F80>" + why + "</color>", Styled(small, TextAnchor.MiddleCenter));
         }
         Outlined(new Rect(area.x, area.yMax - 44 * scale, area.width, 30 * scale),
                  "Coins: copper deben 1, silver deben 3, gold coin 10, a chest in each hidden chamber 60.   " + (PadInput.Active ? "A to buy.   " + PadInput.Label("Back to game") + " to leave." : "Number keys or click to buy.   " + Controls.Name("Use") + " or Esc to leave."),
-                 new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+                 Styled(small, TextAnchor.MiddleCenter));
     }
 
     // Version 2.12: the co-op trade screen (PartnerTrade.cs). Requests at the top, then what
@@ -620,8 +665,8 @@ public class Hud : MonoBehaviour
         Frame(area);
         Fill(area, new Color(0, 0, 0, 0.88f));
         string partner = Coop.PartnerName.Length > 0 ? Coop.PartnerName : "your partner";
-        Outlined(new Rect(area.x, area.y + 12 * scale, area.width, 44 * scale), "TRADE WITH " + partner.ToUpperInvariant(), new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
-        Outlined(new Rect(area.x, area.y + 56 * scale, area.width, 30 * scale), PartnerTrade.Status, new GUIStyle(text) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.y + 12 * scale, area.width, 44 * scale), "TRADE WITH " + partner.ToUpperInvariant(), Styled(title, TextAnchor.MiddleCenter));
+        Outlined(new Rect(area.x, area.y + 56 * scale, area.width, 30 * scale), PartnerTrade.Status, Styled(text, TextAnchor.MiddleCenter));
         float row = 38 * scale;
         float y = area.y + 96 * scale;
         // Requests from the partner: give it or keep it.
@@ -657,7 +702,7 @@ public class Hud : MonoBehaviour
         if (PartnerTrade.PickKey != "") DrawTradePicker(new Rect(area.x + 24 * scale, bottom + 6 * scale, area.width - 48 * scale, 46 * scale), partner);
         Outlined(new Rect(area.x, area.yMax - 44 * scale, area.width, 30 * scale),
                  "Giving hands it over at once. Asking sends a request: " + partner + " chooses to give or keep.   " + (PadInput.Active ? PadInput.Label("Back to game") + " to close." : Controls.Name("Use") + " or Esc to close."),
-                 new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+                 Styled(small, TextAnchor.MiddleCenter));
     }
 
     // One side of the trade screen: a column of buttons, or two narrower columns when the
@@ -674,7 +719,7 @@ public class Hud : MonoBehaviour
         float x = band.x + band.width * 0.3f;
         if (UiStyle.Button(new Rect(x, by, w, h), "-10", button)) PartnerTrade.Nudge(-10);
         if (UiStyle.Button(new Rect(x + w + 4 * scale, by, w, h), "-1", button)) PartnerTrade.Nudge(-1);
-        Outlined(new Rect(x + 2 * (w + 4 * scale), band.y, 150 * scale, band.height), "<b>" + PartnerTrade.PickAmount + "</b> of " + PartnerTrade.PickMax, new GUIStyle(text) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(x + 2 * (w + 4 * scale), band.y, 150 * scale, band.height), "<b>" + PartnerTrade.PickAmount + "</b> of " + PartnerTrade.PickMax, Styled(text, TextAnchor.MiddleCenter));
         x += 2 * (w + 4 * scale) + 154 * scale;
         if (UiStyle.Button(new Rect(x, by, w, h), "+1", button)) PartnerTrade.Nudge(1);
         if (UiStyle.Button(new Rect(x + w + 4 * scale, by, w, h), "+10", button)) PartnerTrade.Nudge(10);
@@ -751,7 +796,7 @@ public class Hud : MonoBehaviour
             if (UiStyle.Button(new Rect(area.x + 64 * scale + 8 * key, area.y + 210 * scale + 2 * key, key - 6 * scale, key - 6 * scale), "<", button) && answer.Length > 0)
                 answer = answer.Substring(0, answer.Length - 1);
         }
-        Outlined(new Rect(area.x, area.y + 14 * scale, area.width, 40 * scale), "Speak your answer", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.y + 14 * scale, area.width, 40 * scale), "Speak your answer", Styled(title, TextAnchor.MiddleCenter));
         GUI.SetNextControlName("answer");
         answer = GUI.TextField(new Rect(area.x + 60 * scale, area.y + 70 * scale, area.width - 120 * scale, 50 * scale), answer, 30, field);
         if (!focusField) { GUI.FocusControl("answer"); focusField = true; }
@@ -772,9 +817,9 @@ public class Hud : MonoBehaviour
         float width = Mathf.Max(560f, count * 170f + 60f) * scale;
         Rect area = new Rect(Screen.width / 2f - width / 2f, Screen.height / 2f - 120 * scale, width, 240 * scale);
         Frame(area);
-        Outlined(new Rect(area.x, area.y + 12 * scale, area.width, 40 * scale), game.ChoiceTitle, new GUIStyle(title) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.y + 12 * scale, area.width, 40 * scale), game.ChoiceTitle, Styled(title, TextAnchor.MiddleCenter));
         string sequence = game.ChoiceEntries.Count > 0 ? "So far: " + string.Join(", ", game.ChoiceEntries) : "Choose with the mouse or the number keys.";
-        Outlined(new Rect(area.x, area.y + 56 * scale, area.width, 30 * scale), sequence, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+        Outlined(new Rect(area.x, area.y + 56 * scale, area.width, 30 * scale), sequence, Styled(small, TextAnchor.MiddleCenter));
         float x = area.x + 30 * scale;
         for (int i = 0; i < count; i++)
         {
@@ -790,12 +835,12 @@ public class Hud : MonoBehaviour
         Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, 0.55f));
         Rect area = new Rect(Screen.width / 2f - 380 * scale, Screen.height / 2f - 220 * scale, 760 * scale, 440 * scale);
         Frame(area);
-        Outlined(new Rect(area.x, area.y + 30 * scale, area.width, 60 * scale), "THE PYRAMID IS WON", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(46 * scale) });
+        TitleText.Outlined(new Rect(area.x, area.y + 30 * scale, area.width, 60 * scale), "THE PYRAMID IS WON", 46 * scale, UiStyle.Gold, false);      // Version 2.15: title font.
         Outlined(new Rect(area.x + 40 * scale, area.y + 110 * scale, area.width - 80 * scale, 140 * scale),
             "The five names become one. Stone gives way to morning.\n\nScore " + state.score + "    Mummies defeated " + state.mummiesDefeated
             + "\nHidden gold: " + state.coins + " of " + Secrets.TotalCoins + " coins, " + state.idols + " of " + Secrets.IdolLevels + " idols"
             + (state.coins >= Secrets.TotalCoins && state.idols >= Secrets.IdolLevels ? "   KEEPER OF HIDDEN GOLD +2000" : ""),
-            new GUIStyle(text) { alignment = TextAnchor.UpperCenter });
+            Styled(text, TextAnchor.UpperCenter));
         if (UiStyle.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 300 * scale, 300 * scale, 54 * scale), "New expedition", button)) game.NewGame();
         if (UiStyle.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 362 * scale, 300 * scale, 54 * scale), "Quit", button)) game.QuitGame();
     }
@@ -831,11 +876,13 @@ public class Hud : MonoBehaviour
         // The middle of the tablet, between the carved figures on either side.
         Rect middle = new Rect(tablet.x + tablet.width * 0.27f, tablet.y, tablet.width * 0.46f, tablet.height);
         float y = tablet.y + tablet.height * 0.15f;
-        Say(new Rect(middle.x, y, middle.width, 34 * scale), "Explorer: <color=" + highlight + ">" + Profiles.Current + "</color>", new GUIStyle(text) { alignment = TextAnchor.MiddleCenter }, UiStyle.InkSoft);
+        Say(new Rect(middle.x, y, middle.width, 34 * scale), "Explorer: <color=" + highlight + ">" + Profiles.Current + "</color>", Styled(text, TextAnchor.MiddleCenter), UiStyle.InkSoft);
         y += 36 * scale;
-        Say(new Rect(middle.x, y, middle.width, 80 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(72 * scale) }, UiStyle.Ink);
+        // Version 2.15: the title in the Egyptian title font, with an ankh on each side (TitleText.cs).
+        Rect name = new Rect(middle.x, y, middle.width, 80 * scale);
+        if (carved) TitleText.Carved(name, "PYRAMID", 72 * scale, UiStyle.Ink); else TitleText.Outlined(name, "PYRAMID", 72 * scale, UiStyle.Gold);
         y += 82 * scale;
-        Say(new Rect(middle.x, y, middle.width, 56 * scale), "Six chambers beneath the sands. Recover the relics. Beware the Mummies.", new GUIStyle(text) { alignment = TextAnchor.UpperCenter }, UiStyle.InkSoft);
+        Say(new Rect(middle.x, y, middle.width, 56 * scale), "Six chambers beneath the sands. Recover the relics. Beware the Mummies.", Styled(text, TextAnchor.UpperCenter), UiStyle.InkSoft);
         y += 72 * scale;
 
         float bw = 320 * scale, bh = 52 * scale, gap = 62 * scale;
@@ -863,7 +910,7 @@ public class Hud : MonoBehaviour
             }
             if (choices.Length == 1)
             {
-                Say(new Rect(middle.x, by, middle.width, 30 * scale), "Fighting is turned off by parental controls.", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter }, UiStyle.InkSoft);
+                Say(new Rect(middle.x, by, middle.width, 30 * scale), "Fighting is turned off by parental controls.", Styled(small, TextAnchor.MiddleCenter), UiStyle.InkSoft);
                 by += 34 * scale;
             }
             if (UiStyle.Button(new Rect(bx, by + 10 * scale, bw, bh), "Back", button)) choosingDifficulty = false;
@@ -888,9 +935,9 @@ public class Hud : MonoBehaviour
             if (UiStyle.Button(new Rect(bx, by, bw, bh), "Quit", button)) game.QuitGame();
         }
         if (!string.IsNullOrEmpty(Updater.Status))
-            Say(new Rect(middle.x, tablet.yMax - tablet.height * 0.14f, middle.width, 30 * scale), Updater.Status, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter }, UiStyle.Ink);
+            Say(new Rect(middle.x, tablet.yMax - tablet.height * 0.14f, middle.width, 30 * scale), Updater.Status, Styled(small, TextAnchor.MiddleCenter), UiStyle.Ink);
         Outlined(new Rect(16 * scale, Screen.height - 34 * scale, Screen.width * 0.5f, 28 * scale),
-            "Version " + Application.version + "  ·  © DigitalRCS  ·  digitalrcs.com", new GUIStyle(small) { alignment = TextAnchor.MiddleLeft });
+            "Version " + Application.version + "  ·  © DigitalRCS  ·  digitalrcs.com", Styled(small, TextAnchor.MiddleLeft));
         DrawCornerLogo();
     }
 
@@ -917,11 +964,12 @@ public class Hud : MonoBehaviour
             else Outlined(where, content, style);
         }
         float y = area.y + 34 * scale;
-        Say(new Rect(area.x, y, area.width, 50 * scale), "PYRAMID", new GUIStyle(title) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(44 * scale) }, UiStyle.Ink);
+        Rect name = new Rect(area.x, y, area.width, 50 * scale);      // Version 2.15: Egyptian title font.
+        if (carved) TitleText.Carved(name, "PYRAMID", 44 * scale, UiStyle.Ink); else TitleText.Outlined(name, "PYRAMID", 44 * scale, UiStyle.Gold);
         y += 60 * scale;
         Say(new Rect(area.x + 50 * scale, y, area.width - 100 * scale, 150 * scale), PadInput.Active ? PadControls() :
             Controls.Name("Forward") + " " + Controls.Name("Left") + " " + Controls.Name("Back") + " " + Controls.Name("Right") + ": walk (" + Controls.Name("Run") + " to run)   Mouse: look\n" + Controls.Name("Use") + ": take or use   Click: strike (hold: heavy)\nRight click: block   " + Controls.Name("Dodge / swim up") + ": dodge   " + Controls.Name("Potion") + ": potion\n" + Controls.Name("View") + ": first / third person   " + Controls.Name("Map") + ": map\n" + Controls.Name("Lamp") + ": lamp   " + Controls.Name("Journal") + ": journal   " + Controls.Name("Inventory") + ": inventory   " + Controls.Name("Hint") + ": hint",
-            new GUIStyle(small) { alignment = TextAnchor.UpperCenter }, UiStyle.InkSoft);
+            Styled(small, TextAnchor.UpperCenter), UiStyle.InkSoft);
         y += 160 * scale;
 
         float bw = 300 * scale, bh = 50 * scale, gap = 62 * scale;
@@ -956,8 +1004,8 @@ public class Hud : MonoBehaviour
         if (!Mathf.Approximately(volume, Music.Volume)) { Music.SetVolume(volume); Settings.Current.music = volume; }
         y += 40 * scale;
         if (!string.IsNullOrEmpty(Updater.Status))
-            Say(new Rect(area.x + 40 * scale, y, area.width - 80 * scale, 30 * scale), Updater.Status, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter }, UiStyle.Ink);
-        Say(new Rect(area.x, area.yMax - 62 * scale, area.width, 30 * scale), "Pyramid 3D " + Application.version + "  ·  digitalrcs.com", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter }, UiStyle.InkSoft);
+            Say(new Rect(area.x + 40 * scale, y, area.width - 80 * scale, 30 * scale), Updater.Status, Styled(small, TextAnchor.MiddleCenter), UiStyle.Ink);
+        Say(new Rect(area.x, area.yMax - 62 * scale, area.width, 30 * scale), "Pyramid 3D " + Application.version + "  ·  digitalrcs.com", Styled(small, TextAnchor.MiddleCenter), UiStyle.InkSoft);
         DrawCornerLogo();
     }
 }

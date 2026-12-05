@@ -58,6 +58,13 @@ public static class Atmosphere
         data.affectsVolumetric = true;      // Light shafts through the dusty air.
         data.volumetricDimmer = 1f;
         if (shadows) data.SetShadowResolution(1024);
+        // Version 2.15: lights far from the camera fade out and stop costing anything; their
+        // shadows fade sooner (lost in the dusty dark anyway). HDRP's default is 10 km, so every
+        // torch in view, even behind several walls, was being lit and its shadow drawn.
+        int quality = Mathf.Clamp(Settings.Current.shadows, 0, 3);
+        data.fadeDistance = quality <= 1 ? 45f : 70f;
+        data.shadowFadeDistance = new[] { 15f, 15f, 25f, 40f }[quality];
+        data.volumetricFadeDistance = data.fadeDistance;
     }
 
     // Which layers (WorldLayer, HeldLayer) a light shines on.

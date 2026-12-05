@@ -430,7 +430,7 @@ public class IntroFilm : MonoBehaviour
         exposure.fixedExposure.Override(10.6f);
         FarBlur(14f, 70f);
         float ground = GroundY(new Vector3(1.5f, 0, 1.5f));
-        GameObject smith = Models.Spawn("anim_oklahoma", set, new Vector3(1.5f, ground, 1.5f), 1f, 200f) ?? Models.Spawn("player_oklahoma", set, new Vector3(1.5f, ground, 1.5f), 1f, 200f);
+        GameObject smith = (ExplorerModel.Spawn(set, new Vector3(1.5f, ground, 1.5f), 1f, 200f) ?? Models.Spawn("player_oklahoma", set, new Vector3(1.5f, ground, 1.5f), 1f, 200f));
         CharacterAnimation.Attach(smith)?.Loop("idle");
         GameObject fire = Shapes.Root("Campfire light", set, new Vector3(-2.5f, ground + 0.8f, 3f));
         Atmosphere.PointLight(fire, new Color(1f, 0.55f, 0.25f), 18f, 250f, true);
@@ -461,7 +461,7 @@ public class IntroFilm : MonoBehaviour
         exposure.fixedExposure.Override(14.3f);
         FarBlur(0f, 0f);
         float ground = GroundY(new Vector3(-2, 0, -55));
-        GameObject smith = Models.Spawn("anim_oklahoma", set, new Vector3(-2, ground, -55), 1f, 180f) ?? Models.Spawn("player_oklahoma", set, new Vector3(-2, ground, -55), 1f, 180f);
+        GameObject smith = (ExplorerModel.Spawn(set, new Vector3(-2, ground, -55), 1f, 180f) ?? Models.Spawn("player_oklahoma", set, new Vector3(-2, ground, -55), 1f, 180f));
         CharacterAnimation.Attach(smith)?.Loop("walk");
         Vector3 walkFrom = new Vector3(-2, ground, -55), walkTo = new Vector3(-2, ground, -68);
         Vector3[] path = { new Vector3(6, ground + 1.3f, -47), new Vector3(5, ground + 3.5f, -44), new Vector3(3, ground + 9f, -41) };
@@ -523,7 +523,7 @@ public class IntroFilm : MonoBehaviour
     // The explorer, animated, standing at a point of the set facing along a direction.
     GameObject Explorer(Vector3 local, float yaw, string clip)
     {
-        GameObject smith = Models.Spawn("anim_oklahoma", set, local, 1f, yaw) ?? Models.Spawn("player_oklahoma", set, local, 1f, yaw);
+        GameObject smith = (ExplorerModel.Spawn(set, local, 1f, yaw) ?? Models.Spawn("player_oklahoma", set, local, 1f, yaw));
         CharacterAnimation.Attach(smith)?.Loop(clip);
         return smith;
     }
@@ -797,9 +797,10 @@ public class IntroFilm : MonoBehaviour
         if (titleAlpha > 0f)
         {
             GUI.color = Color.white;
-            GUIStyle title = new GUIStyle(style) { fontSize = Mathf.RoundToInt(110 * scale), fontStyle = FontStyle.Bold };
-            title.normal.textColor = new Color(0.95f, 0.72f, 0.3f, titleAlpha);
-            GUI.Label(new Rect(0, Screen.height * 0.32f, Screen.width, 140 * scale), titleText, title);
+            // Version 2.15: the title in the Egyptian title font with a warm glow (TitleText.cs).
+            // The ankhs only go beside the game's name, not beside "THE END".
+            TitleText.Glowing(new Rect(0, Screen.height * 0.32f, Screen.width, 140 * scale), titleText, 110 * scale,
+                new Color(0.95f, 0.72f, 0.3f, titleAlpha), titleText == "PYRAMID");
             style.normal.textColor = new Color(1f, 0.92f, 0.75f, titleAlpha);
             GUI.Label(new Rect(0, Screen.height * 0.32f + 140 * scale, Screen.width, 60 * scale), subtitleText, style);
         }
