@@ -1,6 +1,6 @@
 # Pyramid 3D — Player Guide
 
-**Version 2.14.1** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Version 2.14.2** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide explains how to play without giving away puzzle answers. Solutions, hidden places and the developer console are in the separate **Secrets and Cheats** addendum.
 
@@ -264,7 +264,7 @@ You have **100 health**.
 
 | Source | Effect |
 | --- | --- |
-| Resting | After 5 seconds without being hurt, health creeps back, faster the longer you stay unhurt (up to 2 points a second after half a minute). |
+| Resting | After 8 seconds without being hurt, health slowly creeps back: a quarter of a point a second at first, rising to 1 point a second the longer you stay unhurt. Easy heals faster, Hard slower. |
 | Healing potion (R) | +60 health. Found on the ground or dropped by enemies. |
 | Ankh | +40 health when taken. |
 | Healing herbs | +20 health. Found in clay jars. |

@@ -1,6 +1,6 @@
 # Pyramid 3D — Secrets and Cheats
 
-**Addendum to the Player Guide · Version 2.14.1** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Addendum to the Player Guide · Version 2.14.2** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -12,7 +12,7 @@ Every level hides **two coin chambers**, and Levels 1 to 5 also hide a **golden 
 
 ### Where to look
 
-- Hidden chambers sit behind **solid walls with no doorway**, either in a **dark room** (never a torch-lit one) or along a **passage**.
+- Hidden chambers sit behind **solid walls with no doorway**, either in a **dark room** (never a torch-lit one) or along a **passage**. Never in the first room, or in a passage leading out of it.
 - A false wall is the **same stone** as the walls around it. Its only clue is a set of **hairline cracks**, which appear only when you are within a few steps.
 - Walk slowly along blank walls with your lamp lit, and watch for the cracks.
 - Hidden chambers **never appear on the map**, and walking inside one leaves no trail. A blank space on the map beside a room is a good sign something is behind the wall.

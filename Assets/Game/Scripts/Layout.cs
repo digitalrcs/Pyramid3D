@@ -158,9 +158,15 @@ public static class Layout
             if (!route.straightOnly) RoutePassage(route, random);
         foreach (Route route in Routes)
             if (!route.straightOnly) AddAlcove(route);
+        // Version 2.14.2: never in a passage that touches the starting room, so the hidden
+        // chamber lies farther from camp.
         foreach (Route route in Routes)
-            if (!route.straightOnly && CorridorSecrets.Count < 1) FindCorridorSecret(route);
+            if (!route.straightOnly && CorridorSecrets.Count < 1 && !TouchesStart(level, route)) FindCorridorSecret(route);
     }
+
+    // True when a passage leads into or out of the level's first room.
+    static bool TouchesStart(LevelData level, Route route) =>
+        route.exit != null && (route.exit.from == level.rooms[0].id || route.exit.to == level.rooms[0].id);
 
     static string ToSide(ExitData exit) => string.IsNullOrEmpty(exit.toSide) ? Opposite(exit.direction) : exit.toSide;
 
@@ -472,7 +478,7 @@ public static class Layout
                 route.gaps[gapB] = h + Secrets.OpeningHeight;
                 Vector3 middle = (CellCentre(gapA, h) + CellCentre(gapB, h)) / 2f;
                 Vector3 outward = new Vector3(dir.x, 0, dir.y);
-                CorridorSecrets.Add(new SecretPlan { room = route.exit.from, side = "", kind = "coins", inCorridor = true, origin = middle, outward = outward });
+                CorridorSecrets.Add(new SecretPlan { room = route.exit.from, passageTo = route.exit.to, side = "", kind = "coins", inCorridor = true, origin = middle, outward = outward });
                 for (int depth = 3; depth <= 9; depth++)
                     for (int k = -3; k <= 3; k++)
                         taken.Add(route.line[i] + dir * depth + along * k);

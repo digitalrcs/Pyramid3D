@@ -17,6 +17,7 @@ public class SecretPlan
     public float offset;       // Metres along the wall from its centre.
     public bool idol;          // A golden idol chamber instead of a coin chamber.
     public string kind = "coins";   // coins, idol, dungeon (stairs down) or water (flooded grotto).
+    public string passageTo;        // For a chamber off a passage: the room the passage leads to (room is where it starts).
     public bool inCorridor;    // Behind a passage wall instead of a room wall.
     public Vector3 origin;     // Middle of the wall opening at floor height (in the wall's thickness).
     public Vector3 outward;    // From the room or passage into the chamber.

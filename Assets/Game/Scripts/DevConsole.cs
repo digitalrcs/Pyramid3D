@@ -442,9 +442,13 @@ public class DevConsole : MonoBehaviour
         }
         int jars = 0;
         foreach (Breakable b in FindObjectsByType<Breakable>()) if (b.jar && RoomAt(level, b.transform.position) == start) jars++;
-        int secrets = 0;
-        foreach (SecretPlan plan in WorldBuilder.SecretPlans) if (plan.room == start.id && !plan.inCorridor) secrets++;   // Passage chambers lie outside the room.
-        string report = "Level " + level.number + " seed " + game.State.layoutSeed + ": camp holds [" + string.Join(", ", inCamp) + "], jars " + jars + ", hidden chambers " + secrets
+        int secrets = 0, besideCamp = 0;
+        foreach (SecretPlan plan in WorldBuilder.SecretPlans)
+        {
+            if (plan.inCorridor && (plan.room == start.id || plan.passageTo == start.id)) besideCamp++;   // Off a passage out of camp.
+            else if (plan.room == start.id) secrets++;
+        }
+        string report = "Level " + level.number + " seed " + game.State.layoutSeed + ": camp holds [" + string.Join(", ", inCamp) + "], jars " + jars + ", hidden chambers " + secrets + ", passage chambers off camp " + besideCamp
             + ". Elsewhere: " + string.Join(", ", elsewhere) + ". Behind seals: " + (unreachable.Count == 0 ? "none" : string.Join(", ", unreachable)) + ".";
         Print(report);
         Debug.Log("[Camp] " + report);
