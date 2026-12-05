@@ -55,8 +55,9 @@ public static class Decor
         }
 
         // Version 2.4: clusters of clay jars in the corners to smash for coins. The store
-        // rooms are crowded with them.
-        int jars = room.id == "x-store" ? 14 : room.width >= 10f ? 3 : 2;
+        // rooms are crowded with them. Version 2.14.1: none in the starting room, which
+        // holds only the lamp and the first weapon.
+        int jars = roomIndex == 0 ? 0 : room.id == "x-store" ? 14 : room.width >= 10f ? 3 : 2;
         List<Vector3> corners = new List<Vector3>();
         float cx = room.width / 2f - 0.8f, cz = room.depth / 2f - 0.8f;
         foreach (float sx in new[] { -1f, 1f })

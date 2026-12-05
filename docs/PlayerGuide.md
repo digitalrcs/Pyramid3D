@@ -1,6 +1,6 @@
 # Pyramid 3D — Player Guide
 
-**Version 2.14.0** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Version 2.14.1** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide explains how to play without giving away puzzle answers. Solutions, hidden places and the developer console are in the separate **Secrets and Cheats** addendum.
 
@@ -148,7 +148,8 @@ Press H in a room with an unsolved puzzle for a hint about it. Press again for a
 ## 5. Exploring
 
 - **Darkness.** Most rooms are pitch dark. The **lamp** waits at the threshold of Level 1. Press **L** to light it.
-- **Puzzle tools** (a bottle, grain, rope, cogs, weights, mirrors and so on) are hidden in rooms and passage alcoves. Each mechanism needs something found elsewhere. Carry tools between rooms in your satchel.
+- **The first room** holds only the lamp and the bronze khopesh. Everything else, including every puzzle tool, arrows and potions, must be found deeper in the level or bought at the trader's stall.
+- **Puzzle tools** (a bottle, grain, rope, cogs, weights, mirrors and so on) are hidden in rooms and passage alcoves, never in the first room. Each mechanism needs something found elsewhere. Carry tools between rooms in your satchel.
 - **Readables.** Stelae, tablets and scratched verses hold clues. They are copied into your journal.
 - **Clay jars.** Break them (strike or shoot). About two in three hold something: coins, amulets, figurines, rings, healing herbs or arrows. Walk over spilled items to gather them.
 - **Breakable things.** Statues, chests, urns, braziers and coffins also break. Big ones take a few blows.

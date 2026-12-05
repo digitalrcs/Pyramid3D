@@ -1,6 +1,6 @@
 # Pyramid 3D — Secrets and Cheats
 
-**Addendum to the Player Guide · Version 2.14.0** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Addendum to the Player Guide · Version 2.14.1** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -201,6 +201,7 @@ Then press **`~`** (the key left of **1**) to open or close the console. Type `h
 | *(command line)* `-allowmultiple` | Let a second copy run on the same PC, for testing co-op on one machine |
 | `find` | Look for co-op games on the home network and list them |
 | `items` | Count the items left on the level (basic gear and shared) and show what you carry |
+| `camp` | List what lies in the first room (only the lamp and first weapon belong there) and the room of every other item, marking any behind a seal |
 | `trade`, `offer KEY N`, `ask KEY N`, `reply yes`/`no` | Co-op trading from the console (KEY: `item:lamp`, `weapon:axe`, `coins`, `arrows`, `potion`, `flask`, `dynamite`, `shield`) |
 | `give all`, `give ITEM` | Every weapon and supply, or one item (for example `give bow`, `give shotgun`) |
 | `coins [N]`, `buy ID` | Add N coins (100) to the purse; buy from the stall (`potion`, `arrows`, `flasks`, `shield`, `armour`, `mace`, `rifle`, `dynamite`) |

@@ -29,8 +29,10 @@ public static class WorldBuilder
     static readonly Dictionary<string, int> spotsUsed = new Dictionary<string, int>();
     static readonly Dictionary<string, List<Vector3>> taken = new Dictionary<string, List<Vector3>>(); // Occupied floor spots per room.
     static readonly List<Vector3> alcoves = new List<Vector3>();   // Dead-end nooks in the winding passages.
+    static readonly List<ExitData> alcoveExits = new List<ExitData>(); // The passage each alcove belongs to (same order).
     static int layoutSeed;
     static List<SecretPlan> secrets = new List<SecretPlan>();
+    public static List<SecretPlan> SecretPlans => secrets;        // Read by the dev console's camp check.
 
     // "seed" changes from one expedition to the next, so tools turn up in new places.
     public static LevelView Build(LevelData level, int seed = 0)
@@ -38,6 +40,7 @@ public static class WorldBuilder
         spotsUsed.Clear();
         taken.Clear();
         alcoves.Clear();
+        alcoveExits.Clear();
         layoutSeed = seed + level.number * 7919;
         NetIds.Reset();
         NetIds.Building = true;          // Things made now get the same numbers on both PCs (co-op).
@@ -259,8 +262,10 @@ public static class WorldBuilder
                 }
         HashSet<string> usedSlots = new HashSet<string>();
         foreach (HotspotData hotspot in level.hotspots) if (hotspot.room == room.id) usedSlots.Add(hotspot.slot);
+        // Pairs of clay jars in some corners. Version 2.14.1: none in the starting room.
         foreach (string corner in new[] { "ne", "nw", "se", "sw" })
         {
+            if (room == level.rooms[0]) break;
             if (usedSlots.Contains(corner) || (room.id.Length + corner[1]) % 2 == 0) continue;
             Vector3 offset = SlotOffset(room, corner) * 1.1f;
             Shapes.Jar(r, offset, 1.1f);
@@ -356,7 +361,7 @@ public static class WorldBuilder
         if (!route.straightOnly)
         {
             Passages.Build(route, parent);
-            if (route.alcove != Vector3.zero) alcoves.Add(route.alcove);
+            if (route.alcove != Vector3.zero) { alcoves.Add(route.alcove); alcoveExits.Add(exit); }
         }
         if (!route.straight) return;
 
@@ -469,9 +474,13 @@ public static class WorldBuilder
 
     // Puzzle tools are scattered through the open rooms and passage alcoves, in a
     // different arrangement each expedition and never in the room where they are used.
-    // Sealed shrines are left out, so every tool can be reached before it is needed.
+    // Version 2.14.1: the starting room holds only the lamp and the first weapon. Every
+    // other item listed for it is moved out, and no scattered tool may land there.
+    // Only rooms and alcoves the player can reach from the start without solving a
+    // puzzle are used, so every tool can be reached before it is needed.
     static void PlaceItems(LevelData level, Transform parent)
     {
+        RoomData start = level.rooms[0];
         HashSet<string> tools = new HashSet<string>();
         Dictionary<string, string> usedIn = new Dictionary<string, string>();
         foreach (PuzzleData puzzle in level.puzzles)
@@ -480,36 +489,23 @@ public static class WorldBuilder
                 tools.Add(need);
                 foreach (HotspotData hotspot in level.hotspots) if (hotspot.id == puzzle.hotspot) usedIn[need] = hotspot.room;
             }
-        HashSet<string> sealedRooms = new HashSet<string>();
-        foreach (ExitData exit in level.exits) if (!string.IsNullOrEmpty(exit.requiresFlag)) sealedRooms.Add(exit.to);
+        HashSet<string> reachable = ReachableRooms(level);
 
-        // Places a tool may go: open rooms (as room names) and alcoves (as positions).
+        // Places an item may go: reachable rooms other than the start (as rooms) and
+        // alcoves in open passages between reachable rooms (as positions).
         List<object> places = new List<object>();
-        foreach (RoomData room in level.rooms) if (!sealedRooms.Contains(room.id)) places.Add(room);
-        foreach (Vector3 alcove in alcoves) { places.Add(alcove); places.Add(alcove); } // Alcoves are favoured.
+        foreach (RoomData room in level.rooms) if (room != start && reachable.Contains(room.id)) places.Add(room);
+        for (int i = 0; i < alcoves.Count; i++)
+            if (IsOpenPassage(alcoveExits[i], reachable)) { places.Add(alcoves[i]); places.Add(alcoves[i]); } // Alcoves are favoured.
         System.Random random = new System.Random(layoutSeed);
+        string startWeapon = FirstWeapon(start);
 
         foreach (RoomData room in level.rooms)
             foreach (string item in room.items)
             {
-                if (!tools.Contains(item) || item == "lamp" || room.keepItems) { PlaceItem(item, room, parent); continue; }
+                if (!ShouldScatter(item, room, start, startWeapon, tools)) { PlaceItem(item, room, parent); continue; }
                 usedIn.TryGetValue(item, out string useRoom);
-                RoomData useAt = useRoom != null ? LevelLoader.FindRoom(level, useRoom) : null;
-                // Version 2.4: tools are scattered farther from where they are used. Of a few
-                // random places, the one farthest from the room that needs the tool wins.
-                object place = null;
-                float farthest = -1f;
-                int found = 0;
-                for (int tries = 0; tries < 30 && found < 3; tries++)
-                {
-                    object candidate = places[random.Next(places.Count)];
-                    if (candidate is RoomData r && (r.id == useRoom || r.id == room.id && tries < 10)) continue;
-                    found++;
-                    Vector3 spot = candidate is RoomData cr ? Center(cr) : (Vector3)candidate;
-                    float distance = useAt != null ? Vector3.Distance(spot, Center(useAt)) : 0f;
-                    if (distance > farthest) { farthest = distance; place = candidate; }
-                }
-                if (place == null) place = room;
+                object place = PickPlace(level, places, random, room.id, useRoom) ?? FallbackRoom(places, room, start, useRoom);
                 if (place is RoomData target) PlaceItem(item, target, parent);
                 else
                 {
@@ -522,6 +518,77 @@ public static class WorldBuilder
         foreach (object place in places)
             if (place is Vector3 spot && random.NextDouble() < 0.5) { PlaceAnkhAt(spot, parent); places.RemoveAll(p => p is Vector3 v && v == spot); break; }
     }
+
+    // True when an item must be placed somewhere other than the room the level file lists.
+    // In the starting room that is everything but the lamp and the first weapon; elsewhere
+    // it is the puzzle tools, unless the room keeps its items (a reward behind a seal).
+    static bool ShouldScatter(string item, RoomData room, RoomData start, string startWeapon, HashSet<string> tools)
+    {
+        if (room == start) return item != "lamp" && item != startWeapon;
+        return tools.Contains(item) && item != "lamp" && !room.keepItems;
+    }
+
+    // The first real weapon listed for a room (the khopesh on Level 1), or null.
+    static string FirstWeapon(RoomData room)
+    {
+        foreach (string item in room.items) if (Weapons.FromItem(item) != null) return item;
+        return null;
+    }
+
+    // Version 2.4: tools are scattered farther from where they are used. Of a few random
+    // places, the one farthest from the room that needs the tool wins. The tool's own
+    // listed room is avoided for the first tries, and the room that uses it always.
+    static object PickPlace(LevelData level, List<object> places, System.Random random, string listedRoom, string useRoom)
+    {
+        if (places.Count == 0) return null;
+        RoomData useAt = useRoom != null ? LevelLoader.FindRoom(level, useRoom) : null;
+        object place = null;
+        float farthest = -1f;
+        int found = 0;
+        for (int tries = 0; tries < 30 && found < 3; tries++)
+        {
+            object candidate = places[random.Next(places.Count)];
+            if (candidate is RoomData r && (r.id == useRoom || r.id == listedRoom && tries < 10)) continue;
+            found++;
+            Vector3 spot = candidate is RoomData cr ? Center(cr) : (Vector3)candidate;
+            float distance = useAt != null ? Vector3.Distance(spot, Center(useAt)) : 0f;
+            if (distance > farthest) { farthest = distance; place = candidate; }
+        }
+        return place;
+    }
+
+    // When no random place was found: any reachable room that is neither the start nor
+    // where the tool is used, else the listed room (the start only as a last resort).
+    static object FallbackRoom(List<object> places, RoomData listed, RoomData start, string useRoom)
+    {
+        if (listed != start) return listed;
+        foreach (object place in places)
+            if (place is RoomData r && r.id != useRoom) return r;
+        return listed;
+    }
+
+    // Rooms the player can walk to from the start without opening any sealed passage.
+    public static HashSet<string> ReachableRooms(LevelData level)
+    {
+        HashSet<string> reached = new HashSet<string> { level.rooms[0].id };
+        Queue<string> queue = new Queue<string>();
+        queue.Enqueue(level.rooms[0].id);
+        while (queue.Count > 0)
+        {
+            string room = queue.Dequeue();
+            foreach (ExitData exit in level.exits)
+            {
+                if (!string.IsNullOrEmpty(exit.requiresFlag)) continue;
+                string next = exit.from == room ? exit.to : exit.to == room ? exit.from : null;
+                if (next != null && reached.Add(next)) queue.Enqueue(next);
+            }
+        }
+        return reached;
+    }
+
+    // An alcove can be used when its passage is never sealed and joins two reachable rooms.
+    static bool IsOpenPassage(ExitData exit, HashSet<string> reachable) =>
+        exit != null && string.IsNullOrEmpty(exit.requiresFlag) && reachable.Contains(exit.from) && reachable.Contains(exit.to);
 
     static bool HasCorridorTrap(LevelData level, string kind, ExitData exit)
     {

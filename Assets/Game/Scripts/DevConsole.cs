@@ -188,6 +188,7 @@ public class DevConsole : MonoBehaviour
             case "relics": Collect(item => System.Array.IndexOf(game.Level.relics, item) >= 0, "relics"); break;
             case "collect": Collect(item => true, "items"); break;
             case "items": CountItems(); break;
+            case "camp": CampCheck(); break;
             case "trade": PartnerTrade.Show(); if (rest.Length > 0) PartnerTrade.Choose(game, rest, false); break;   // "trade coins" also opens the how-many picker.
             case "offer": case "ask":
             {
@@ -354,6 +355,7 @@ public class DevConsole : MonoBehaviour
         Print("  treasure     collect this level's coins, idol, armour and crystal");
         Print("  relics       collect this level's relics           collect  collect every item on this level");
         Print("  items        count the items left (basic gear and shared)");
+        Print("  camp         list what lies in the first room and where every other item is");
         Print("  find         look for co-op games on the home network");
         Print("  chat TEXT    send a co-op chat message          voice on|off  voice chat on or off");
         Print("  voicetest [FILE]  send five seconds of a made-up voice as if from the microphone (co-op); FILE saves it as WAV");
@@ -416,6 +418,49 @@ public class DevConsole : MonoBehaviour
     }
 
     // How many items are left on this level: basic gear (each co-op explorer has their own) and shared.
+    // Version 2.14.1 test aid: lists what lies in the level's first room (it should hold only
+    // the lamp and the first weapon), jars and hidden chambers there, and the room of every
+    // other item, marking any that cannot be reached from the start without a puzzle flag.
+    void CampCheck()
+    {
+        LevelData level = game.Level;
+        RoomData start = level.rooms[0];
+        HashSet<string> reachable = WorldBuilder.ReachableRooms(level);
+        List<string> inCamp = new List<string>(), elsewhere = new List<string>(), unreachable = new List<string>();
+        foreach (Interactable thing in FindObjectsByType<Interactable>())
+        {
+            if (thing == null || (thing.kind != InteractKind.Item && thing.kind != InteractKind.Ankh)) continue;
+            string name = thing.kind == InteractKind.Ankh ? "ankh" : thing.itemName;
+            RoomData room = RoomAt(level, thing.transform.position);
+            if (room == start) inCamp.Add(name);
+            else if (room == null) elsewhere.Add(name + "@passage");
+            else
+            {
+                elsewhere.Add(name + "@" + room.id);
+                if (!reachable.Contains(room.id) && !Secrets.InsideAChamber(thing.transform.position)) unreachable.Add(name + "@" + room.id);
+            }
+        }
+        int jars = 0;
+        foreach (Breakable b in FindObjectsByType<Breakable>()) if (b.jar && RoomAt(level, b.transform.position) == start) jars++;
+        int secrets = 0;
+        foreach (SecretPlan plan in WorldBuilder.SecretPlans) if (plan.room == start.id && !plan.inCorridor) secrets++;   // Passage chambers lie outside the room.
+        string report = "Level " + level.number + " seed " + game.State.layoutSeed + ": camp holds [" + string.Join(", ", inCamp) + "], jars " + jars + ", hidden chambers " + secrets
+            + ". Elsewhere: " + string.Join(", ", elsewhere) + ". Behind seals: " + (unreachable.Count == 0 ? "none" : string.Join(", ", unreachable)) + ".";
+        Print(report);
+        Debug.Log("[Camp] " + report);
+    }
+
+    // The room whose floor area holds a point, or null in a passage.
+    static RoomData RoomAt(LevelData level, Vector3 point)
+    {
+        foreach (RoomData room in level.rooms)
+        {
+            Vector3 c = WorldBuilder.Center(room);
+            if (Mathf.Abs(point.x - c.x) <= room.width / 2f + 0.3f && Mathf.Abs(point.z - c.z) <= room.depth / 2f + 0.3f && Mathf.Abs(point.y - c.y) <= 4f) return room;
+        }
+        return null;
+    }
+
     void CountItems()
     {
         int personal = 0, shared = 0;

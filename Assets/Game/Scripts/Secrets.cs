@@ -53,6 +53,7 @@ public static class Secrets
                 if (room.id == "gate" && side == "north" && niches) continue;
                 if (Portal.SideFor(level, room.id) == side) continue;      // The stair to the portal goes here.
                 if (room.lit) continue;
+                if (room == level.rooms[0]) continue;                       // Version 2.14.1: nothing hidden in the starting room.
                 candidates.Add(new SecretPlan { room = room.id, side = side });
             }
         System.Random random = new System.Random(seed + level.number * 131);
