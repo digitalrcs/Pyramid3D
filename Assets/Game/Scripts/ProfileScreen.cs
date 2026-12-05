@@ -66,7 +66,7 @@ public class ProfileScreen : MonoBehaviour
         newName = GUI.TextField(new Rect(left, y, column - 140 * scale, 44 * scale), newName, 24, field);
         if (UiStyle.Button(new Rect(left + column - 130 * scale, y, 130 * scale, 44 * scale), "Add", button) && Profiles.Create(newName)) newName = "";
         y += 60 * scale;
-        GUI.Label(new Rect(left, y, column, 90 * scale), "Each explorer has their own saved expedition and settings.", small);
+        GUI.Label(new Rect(left, y, column, 90 * scale), "Each explorer has their own saved expedition and settings. Progress saves as you play.", small);
 
         // Right: the high-score table.
         float right = area.x + area.width * 0.48f, tableWidth = area.width * 0.5f;
@@ -79,13 +79,15 @@ public class ProfileScreen : MonoBehaviour
         y += 32 * scale;
         var top = Profiles.Top(12);
         if (top.Count == 0) GUI.Label(new Rect(right, y, tableWidth, 60 * scale), "No expeditions yet. Scores are kept as you reach each level.", small);
+        bool anyConsole = top.Exists(e => e.cheated);
         for (int i = 0; i < top.Count; i++)
         {
             Profiles.ScoreEntry entry = top[i];
-            string[] cells = { (i + 1).ToString(), entry.explorer, entry.score.ToString(), entry.won ? "All 6" : entry.level.ToString(), Difficulty.Names[Mathf.Clamp(entry.difficulty, 0, 2)], entry.won ? "<color=#E0B04A>Won</color>" : "" };
+            string[] cells = { (i + 1).ToString(), entry.explorer, entry.score.ToString(), entry.won ? "All 6" : entry.level.ToString(), Difficulty.Names[Mathf.Clamp(entry.difficulty, 0, 2)], (entry.won ? "<color=#E0B04A>Won</color> " : "") + (entry.cheated ? "<color=#9A8A70>Console</color>" : "") };
             for (int c = 0; c < cells.Length; c++) GUI.Label(new Rect(right + tableWidth * columns[c], y, tableWidth * 0.34f, 28 * scale), cells[c], small);
             y += 30 * scale;
         }
+        if (anyConsole) GUI.Label(new Rect(right, y + 8 * scale, tableWidth, 30 * scale), "Console: the developer console helped on that run.", small);
 
         if (UiStyle.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.yMax - 50 * scale, 300 * scale, 48 * scale), "Done", button)) Open = false;
     }

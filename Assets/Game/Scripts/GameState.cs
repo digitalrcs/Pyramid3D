@@ -43,6 +43,11 @@ public class GameState
     public int score;
     // Version 2.8: coins to spend at the trader's stall (see Shop.cs), and sticks of dynamite.
     public int purse, dynamite;
+    // Version 2.16: the developer console was used on this expedition (its high score is marked).
+    public bool cheated;
+    // Version 2.16: this explorer joined someone else's co-op expedition, so it is not saved
+    // (it would replace their own expedition). Not written to the save.
+    [NonSerialized] public bool joinedPartner;
 
     public const int SatchelSize = 8;  // Same limit as the text game.
 

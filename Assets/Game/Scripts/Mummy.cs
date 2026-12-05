@@ -834,6 +834,7 @@ public class Mummy : MonoBehaviour
     void Die()
     {
         state = State.Dead;
+        SaveGame.NoteDefeated(netId);            // Version 2.16: stays defeated when the expedition continues.
         body.enabled = false;
         Carnage.Death(this);
         if (IsBoss) global::Voice.Speak("anubis_fall");

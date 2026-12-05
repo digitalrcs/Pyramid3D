@@ -159,7 +159,9 @@ public class Breakable : MonoBehaviour
     {
         if (broken) return;
         broken = true;
-        if (!fromPartner) { int id = NetIds.IdOf(gameObject); if (id != 0) Coop.Send("JAR", id); }
+        int netId = NetIds.IdOf(gameObject);
+        SaveGame.NoteBroken(netId);              // Version 2.16: stays broken when the expedition continues.
+        if (!fromPartner && netId != 0) Coop.Send("JAR", netId);
         Vector3 at = shakeTime > 0f ? rest : transform.position;
         Bounds bounds = new Bounds(at + Vector3.up * 0.5f, Vector3.one * 0.5f);
         List<Material> looks = new List<Material>();

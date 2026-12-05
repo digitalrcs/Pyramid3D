@@ -518,7 +518,7 @@ public static class NetIds
         return id;
     }
 
-    static GameObject Find(int id) => objects.TryGetValue(id, out GameObject found) ? found : null;
+    public static GameObject Find(int id) => objects.TryGetValue(id, out GameObject found) ? found : null;
 
     public static int IdOf(GameObject target)
     {

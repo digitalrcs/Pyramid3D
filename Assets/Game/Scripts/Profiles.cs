@@ -25,13 +25,17 @@ public static class Profiles
         public bool won;
         public string date;
         public int run;              // The expedition (its layout seed), so one run is one entry.
+        public bool cheated;         // Version 2.16: the developer console was used on this run.
     }
 
     [Serializable] class ScoreList { public List<ScoreEntry> entries = new List<ScoreEntry>(); }
 
     static ProfileList list;
     static ScoreList scores;
-    static string Root => Application.persistentDataPath;
+    // Version 2.16: "-savetest" keeps test explorers and saves in a separate folder, so tests
+    // never touch the real ones.
+    static string Root => SaveTest ? Path.Combine(Application.persistentDataPath, "savetest") : Application.persistentDataPath;
+    public static bool SaveTest => Array.IndexOf(Environment.GetCommandLineArgs(), "-savetest") >= 0;
     static string ListPath => Path.Combine(Root, "profiles.json");
     static string ScorePath => Path.Combine(Root, "highscores.json");
 
@@ -50,6 +54,9 @@ public static class Profiles
             return folder;
         }
     }
+
+    // The folder of any explorer (not created if missing).
+    public static string FolderOf(string name) => Path.Combine(Root, "profiles", Safe(name));
 
     static string Safe(string name)
     {
@@ -138,6 +145,7 @@ public static class Profiles
         entry.level = Mathf.Max(entry.level, state.level);
         entry.difficulty = state.difficulty;
         entry.won |= state.won;
+        entry.cheated |= state.cheated;
         entry.date = DateTime.Now.ToString("yyyy-MM-dd");
         scores.entries.Sort((a, b) => b.score.CompareTo(a.score));
         if (scores.entries.Count > 100) scores.entries.RemoveRange(100, scores.entries.Count - 100);

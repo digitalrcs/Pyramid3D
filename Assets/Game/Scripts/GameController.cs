@@ -117,16 +117,129 @@ public class GameController : MonoBehaviour
         LoadLevel(start);
     }
 
-    // Continues a saved expedition from the start of the level it reached.
+    // Continues a saved expedition where the explorer left it (version 2.16; saves from
+    // before 2.16 continue from the start of the level they reached).
     public void ContinueGame()
     {
         GameState saved = SaveGame.Load();
         if (saved == null) { NewGame(); return; }
         State = saved;
         if (Parental.Blocks(Parental.Lock.Fighting)) State.peaceful = true;
+        pendingPlace = SaveGame.LoadPlace();
+        bool midLevel = pendingPlace != null;
         LoadLevel(State.level);
-        Say("Expedition continued.", true);
+        Say(midLevel ? "Expedition continued where you left it." : "Expedition continued.", true);
     }
+
+    // ----- Version 2.16: autosave -----
+    // The expedition saves at the start of each level, soon after anything important
+    // (SaveSoon), every 20 seconds of play, when the pause menu opens and when the game
+    // closes. Nothing is saved behind the title screen (the game builds level 1 there as
+    // a backdrop), in automated test runs, after the pyramid is won, while fallen, or
+    // when this explorer joined someone else's co-op expedition.
+    const float AutosaveSeconds = 20f;
+    float nextAutosave;
+    bool saveSoon, menuWasOpen;
+    public float LastSaved = -100f;            // When the HUD last said "Progress saved".
+    SaveGame.Place pendingPlace;               // The place to restore when Continue loads the level.
+    readonly List<GameObject> drops = new List<GameObject>();     // Loot dropped on this level...
+    readonly List<string> dropItems = new List<string>();         // ...and what each one is.
+
+    public void SaveSoon() { saveSoon = true; }
+
+    bool CanSave => (!IsAutomatedRun() || Profiles.SaveTest) && !TitleOpen && State != null && !State.joinedPartner && !State.won
+        && Player != null && View != null && Level != null && DeathTimer <= 0f && advanceTimer <= 0f;
+
+    // Things built with the level have numbers below a million; loot dropped while playing
+    // is numbered from a million up and is saved separately (see NetIds.TagDrop).
+    static bool BuiltId(int id) => id > 0 && id < 1000000;
+
+    // Saves the expedition and the place in the level now. "announce" shows "Progress saved".
+    public void SaveNow(bool announce = false)
+    {
+        saveSoon = false;
+        nextAutosave = Time.unscaledTime + AutosaveSeconds;
+        if (!CanSave) return;
+        SaveGame.Place place = new SaveGame.Place
+        {
+            position = SafeSpot, facing = Player.transform.eulerAngles.y, checkpoint = Checkpoint,
+            health = State.health, room = State.room, levelFinished = LevelFinished,
+            flags = new List<string>(State.flags), banked = new List<string>(State.banked), visited = new List<string>(State.visited),
+            shared = NetIds.Taken.FindAll(BuiltId), personal = SaveGame.Personal.FindAll(BuiltId),
+            broken = SaveGame.Broken.FindAll(BuiltId), walls = new List<int>(NetIds.OpenedWalls), defeated = new List<int>(SaveGame.Defeated),
+            trail = new List<Vector3>(Trail),
+        };
+        foreach (KeyValuePair<int, string> niche in State.niches) { place.nicheNumbers.Add(niche.Key); place.nicheGods.Add(niche.Value); }
+        for (int i = 0; i < drops.Count; i++)
+            if (drops[i] != null) { place.looseItems.Add(dropItems[i]); place.loosePlaces.Add(drops[i].transform.position); }
+        SaveGame.Save(State, place);
+        if (announce) LastSaved = Time.unscaledTime;
+    }
+
+    // Puts the level back the way the save left it: called by LoadLevel just after the
+    // level is built. Returns false when there is nothing to restore.
+    bool RestorePlace(int number)
+    {
+        SaveGame.Place place = pendingPlace;
+        pendingPlace = null;
+        if (place == null || number != State.level) return false;
+        foreach (string flag in place.flags) State.flags.Add(flag);
+        State.banked.AddRange(place.banked);
+        foreach (string room in place.visited) State.visited.Add(room);
+        for (int i = 0; i < place.nicheNumbers.Count && i < place.nicheGods.Count; i++) State.niches[place.nicheNumbers[i]] = place.nicheGods[i];
+        foreach (int id in place.shared) NetIds.RemoveTaken(id);
+        foreach (int id in place.personal) { Remove(NetIds.Find(id)); SaveGame.NotePersonal(id); }
+        foreach (int id in place.broken) { Remove(NetIds.Find(id)); SaveGame.NoteBroken(id); }
+        foreach (int id in place.walls)
+        {
+            GameObject wall = NetIds.Find(id);
+            if (wall != null) wall.SetActive(false);           // As an opened wall ends up.
+            if (!NetIds.OpenedWalls.Contains(id)) NetIds.OpenedWalls.Add(id);
+        }
+        foreach (int id in place.defeated)
+        {
+            Mummy enemy = Mummy.FindNet(id);
+            if (enemy != null) Remove(enemy.gameObject);
+            SaveGame.NoteDefeated(id);
+        }
+        for (int i = 0; i < place.looseItems.Count && i < place.loosePlaces.Count; i++) Drop(place.looseItems[i], place.loosePlaces[i]);
+        Trail.AddRange(place.trail);
+        State.health = Mathf.Clamp(place.health, 1f, State.maxHealth);
+        if (!string.IsNullOrEmpty(place.room)) State.room = place.room;
+        Checkpoint = place.checkpoint;
+        SafeSpot = place.position;
+        Player.TeleportTo(place.position);
+        Player.transform.rotation = Quaternion.Euler(0f, place.facing, 0f);
+        if (place.levelFinished)
+        {
+            LevelFinished = true;
+            gateOpenTimer = 0f;
+            if (Portal.Current != null) Portal.Current.Open();
+            else advanceTimer = LevelLoader.Load(number + 1) != null ? 5f : -1f;
+        }
+        Debug.Log("[Save] continued level " + number + " at " + place.position.ToString("F1") + " in " + State.room + ": " + place.shared.Count + " shared and "
+            + place.personal.Count + " personal items gone, " + place.broken.Count + " broken, " + place.walls.Count + " walls open, "
+            + place.defeated.Count + " enemies defeated, " + place.looseItems.Count + " loose items, " + place.flags.Count + " flags, " + place.banked.Count + " relics banked");
+        return true;
+    }
+
+    // Takes something out of the rebuilt level at once (so this frame's checks no longer see it).
+    static void Remove(GameObject thing)
+    {
+        if (thing == null) return;
+        thing.SetActive(false);
+        Destroy(thing);
+    }
+
+    void Autosave()
+    {
+        if (MenuOpen && !menuWasOpen) SaveNow(true);           // The pause menu opened.
+        menuWasOpen = MenuOpen;
+        if (saveSoon) SaveNow(true);
+        else if (!Paused && Time.unscaledTime > nextAutosave) SaveNow();
+    }
+
+    void OnApplicationQuit() => SaveNow();
 
     void LoadLevel(int number)
     {
@@ -139,8 +252,12 @@ public class GameController : MonoBehaviour
         State.stamina = State.maxStamina;
         State.niches.Clear();
         Trail.Clear();
+        SaveGame.NewLevel();
+        drops.Clear();
+        dropItems.Clear();
         LevelFinished = false;
         gateOpenTimer = -1f;
+        advanceTimer = -1f;
         anubisToldToWait = false;
 
         SetAtmosphere();
@@ -151,16 +268,17 @@ public class GameController : MonoBehaviour
 
         SafeSpot = View.playerStart;
         Checkpoint = View.playerStart;
+        bool resumed = RestorePlace(number);        // Version 2.16: Continue puts the explorer back where they were.
         RefreshWorld();
         Sound.StartAmbience(Player.transform);
-        if (!IsAutomatedRun()) { SaveGame.Save(State); Profiles.Record(State); if (number > 1) Sound.Play("save_chime", 0.5f, 0f); }
+        if (CanSave) { SaveNow(number > 1); Profiles.Record(State); if (number > 1 && !resumed) Sound.Play("save_chime", 0.5f, 0f); }
         Settings.Apply();
         Say("LEVEL " + number + ": " + Level.name.ToUpperInvariant(), true);
         Say(Level.objective);
         // Version 2.6.1: remind the player of the idol's vision when it is waiting.
         if (State.peekLevel == number && !State.peekUsed)
             Say("The idol's vision is with you: open the map (" + Controls.Name("Map") + ") to see every chamber of this level, once.", true);
-        EnterRoom(Level.rooms[0].id);
+        EnterRoom(resumed ? State.room : Level.rooms[0].id);
     }
 
     // Developer console: jump straight to a level, with the lamp and a sword.
@@ -195,6 +313,7 @@ public class GameController : MonoBehaviour
         ArmourFlash = Mathf.Max(0f, ArmourFlash - Time.deltaTime);
         RecoverSlowly();
         RecordTrail();
+        Autosave();
 
         if (DeathTimer > 0f)
         {
@@ -528,8 +647,10 @@ public class GameController : MonoBehaviour
         {
             int id = NetIds.IdOf(target.gameObject);
             if (id != 0 && !Weapons.IsPersonal(target.itemName)) { NetIds.Taken.Add(id); Coop.Send("TAKE", id); }      // Gone for the other explorer too (basic gear stays for them).
+            else SaveGame.NotePersonal(id);                 // Version 2.16: still gone when the expedition continues.
             FoundEffect.Play(target.gameObject, target.itemName, Level);
             Destroy(target.gameObject);
+            SaveSoon();
         }
     }
 
@@ -573,6 +694,7 @@ public class GameController : MonoBehaviour
         }
         State.health = Mathf.Min(State.maxHealth, State.health + AnkhHealing);
         // In co-op each explorer has their own ankhs, so the other one's stays where it is.
+        SaveGame.NotePersonal(NetIds.IdOf(target.gameObject));
         Destroy(target.gameObject);
         Sound.Play("ankh_heal", 0.8f, 0f);
         Say("The ankh warms in your hand. Life returns to you.");
@@ -750,7 +872,7 @@ public class GameController : MonoBehaviour
     // The joining explorer starts the host's expedition: same level, layout, gods and difficulty.
     public void StartCoopExpedition(int level, int seed, int difficulty, string[] gods, bool peaceful = false)
     {
-        State = new GameState { difficulty = difficulty, layoutSeed = seed, peaceful = peaceful };
+        State = new GameState { difficulty = difficulty, layoutSeed = seed, peaceful = peaceful, joinedPartner = true };
         if (gods.Length == 5) State.gods = gods;
         if (level > 1) { State.inventory.Add("lamp"); GiveWeapon("khopesh"); State.lampOn = true; }
         TitleOpen = false;
@@ -800,6 +922,7 @@ public class GameController : MonoBehaviour
         LevelFinished = true;
         State.score += 250;
         Profiles.Record(State);
+        if (!State.joinedPartner && !IsAutomatedRun()) SaveGame.Clear();     // Version 2.16: the pyramid is won; Continue has nothing left to resume.
         StartCoroutine(EndingSoon());
     }
 
@@ -832,6 +955,7 @@ public class GameController : MonoBehaviour
     // Shows banked relics on the altar, lights the gate hollows, and updates doors.
     void RefreshWorld()
     {
+        SaveSoon();         // A puzzle solved or a relic laid on the altar: worth saving (version 2.16).
         foreach (FlagReactor reactor in FindObjectsByType<FlagReactor>())
             reactor.Check(State);
 
@@ -964,6 +1088,7 @@ public class GameController : MonoBehaviour
         Coop.Send("WIN");
         State.score += 250;
         Profiles.Record(State);
+        if (!State.joinedPartner && !IsAutomatedRun()) SaveGame.Clear();     // Version 2.16: the pyramid is won; Continue has nothing left to resume.
         if (State.coins >= Secrets.TotalCoins && State.idols >= Secrets.IdolLevels)
         {
             State.score += 2000;
@@ -1087,6 +1212,7 @@ public class GameController : MonoBehaviour
         if (Coop.Active && Coop.IsClient) return;
         GameObject thing = item == "ankh" ? WorldBuilder.PlaceAnkhAt(position, View.root) : WorldBuilder.PlaceItemAt(item, position, View.root, item == "bronze key");
         int id = NetIds.TagDrop(thing);
+        drops.Add(thing); dropItems.Add(item);      // Version 2.16: saved while it lies on the floor.
         if (Coop.Active) Coop.Send("DROP", item, position.x, position.y, position.z, id);
     }
 
@@ -1095,6 +1221,7 @@ public class GameController : MonoBehaviour
         if (View == null) return;
         GameObject thing = item == "ankh" ? WorldBuilder.PlaceAnkhAt(position, View.root) : WorldBuilder.PlaceItemAt(item, position, View.root, item == "bronze key");
         NetIds.TagDrop(thing, id);
+        drops.Add(thing); dropItems.Add(item);
     }
 
     public void OnMummyDefeated(Mummy mummy)
@@ -1331,7 +1458,7 @@ public class GameController : MonoBehaviour
 
     public void QuitGame()
     {
-        Profiles.Record(State);
+        if (CanSave) { SaveNow(); Profiles.Record(State); }      // Version 2.16: the place is kept for Continue.
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #else

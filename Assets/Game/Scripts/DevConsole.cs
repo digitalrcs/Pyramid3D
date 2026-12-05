@@ -25,6 +25,15 @@ public class DevConsole : MonoBehaviour
 
     const string SecretWord = "khufu";
 
+    // Commands that give no advantage (they only look, test, or change settings).
+    static readonly string[] HarmlessCommands =
+    {
+        "help", "?", "items", "camp", "rooms", "pos", "fps", "enemies", "coop", "find", "partner", "host", "join",
+        "chat", "voice", "voicetest", "voicestats", "voicerec", "netsim", "say", "gore", "preset", "pad", "wheel",
+        "settings", "explorers", "coopscreen", "inventory", "menu", "title", "hud", "shot", "clear", "close",
+        "console", "quit", "economy", "ending", "newgame", "continue", "save","trade", "offer", "ask", "reply", "ptest",
+    };
+
     GameController game;
     string input = "";
     string typed = "";                                   // Letters typed in the pause menu (for the secret word).
@@ -175,6 +184,9 @@ public class DevConsole : MonoBehaviour
         string[] words = line.Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
         string command = words[0].ToLowerInvariant();
         string rest = line.Substring(words[0].Length).Trim();
+        // Version 2.16: any command that could help the explorer marks this expedition
+        // (its save and high score show "Console"). Looking, testing and settings do not.
+        if (System.Array.IndexOf(HarmlessCommands, command) < 0 && game.State != null) game.State.cheated = true;
         switch (command)
         {
             case "help": case "?": Help(); break;
@@ -259,6 +271,8 @@ public class DevConsole : MonoBehaviour
                 Debug.Log("[Console] ptest " + rest + ": " + Parental.Message);
                 break;
             }
+            case "continue": game.TitleOpen = false; game.ContinueGame(); Print("Continued the saved expedition."); break;   // Version 2.16.
+            case "save": game.SaveNow(true); Print(Profiles.SaveTest || !GameController.IsAutomatedRun() ? "Saved." : "Not saved in automated runs (add -savetest)."); break;
             case "newgame": game.NewGame(1); Print("New expedition" + (game.State.peaceful ? " (Peaceful)." : ".")); break;
             case "enemies": Print(Mummy.All.Count + " enemies on this level."); Debug.Log("[Console] enemies " + Mummy.All.Count); break;
             case "peaceful": game.State.peaceful = !game.State.peaceful; Print("Peaceful " + (game.State.peaceful ? "ON: enemies leave the pyramid." : "off (from the next level).")); break;

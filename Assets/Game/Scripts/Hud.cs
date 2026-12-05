@@ -131,6 +131,9 @@ public class Hud : MonoBehaviour
         DrawCrosshair();
         DrawBanner();
         DrawSubtitle();
+        // Version 2.16: a quiet note after the game saves something important.
+        if (Time.unscaledTime - game.LastSaved < 2f && !game.TitleOpen)
+            Outlined(new Rect(Screen.width - 330 * scale, Screen.height - 150 * scale, 300 * scale, 28 * scale), "<color=#E0B04A>Progress saved</color>", Styled(small, TextAnchor.MiddleRight));
         if (game.Combo >= 3)
             Outlined(new Rect(Screen.width / 2f - 200 * scale, Screen.height * 0.62f, 400 * scale, 40 * scale), "<color=#E0B04A><b>Combo x" + game.Combo + "</b></color>",
                 Styled(center, TextAnchor.MiddleCenter, 26f));
@@ -296,6 +299,22 @@ public class Hud : MonoBehaviour
     }
 
     bool choosingDifficulty;
+    // Version 2.16: a new expedition first asks the explorer's name.
+    bool namingExplorer, focusName;
+    string explorerName = "";
+
+    // Opens the title screen at "Who is exploring?", the first step of a new expedition.
+    // The expedition being played is saved first, so Back and Continue return to it.
+    void StartNaming()
+    {
+        game.SaveNow();
+        game.MenuOpen = false;
+        game.TitleOpen = true;
+        choosingDifficulty = false;
+        namingExplorer = true;
+        focusName = false;
+        explorerName = Profiles.Current == "Explorer" && !SaveGame.Exists ? "" : Profiles.Current;
+    }
 
     // The spoken line, at the bottom centre while it plays.
     void DrawSubtitle()
@@ -841,7 +860,7 @@ public class Hud : MonoBehaviour
             + "\nHidden gold: " + state.coins + " of " + Secrets.TotalCoins + " coins, " + state.idols + " of " + Secrets.IdolLevels + " idols"
             + (state.coins >= Secrets.TotalCoins && state.idols >= Secrets.IdolLevels ? "   KEEPER OF HIDDEN GOLD +2000" : ""),
             Styled(text, TextAnchor.UpperCenter));
-        if (UiStyle.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 300 * scale, 300 * scale, 54 * scale), "New expedition", button)) game.NewGame();
+        if (UiStyle.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 300 * scale, 300 * scale, 54 * scale), "New expedition", button)) StartNaming();
         if (UiStyle.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.y + 362 * scale, 300 * scale, 54 * scale), "Quit", button)) game.QuitGame();
     }
 
@@ -888,7 +907,42 @@ public class Hud : MonoBehaviour
         float bw = 320 * scale, bh = 52 * scale, gap = 62 * scale;
         float bx = middle.center.x - bw / 2f;
         float by = y;
-        if (choosingDifficulty)
+        if (namingExplorer)
+        {
+            // Version 2.16: who is exploring? Each explorer has their own saved expedition (Profiles.cs).
+            float wide = Mathf.Min(520 * scale, middle.width);
+            float wx = middle.center.x - wide / 2f;
+            Say(new Rect(middle.x, by, middle.width, 34 * scale), "<b>Who is exploring?</b>", Styled(text, TextAnchor.MiddleCenter), UiStyle.Ink);
+            by += 42 * scale;
+            GUI.SetNextControlName("explorer");
+            explorerName = GUI.TextField(new Rect(wx, by, wide, 50 * scale), explorerName, 24, field);
+            if (!focusName) { GUI.FocusControl("explorer"); focusName = true; }
+            by += 62 * scale;
+            string chosen = explorerName.Trim();
+            // Explorers who have played on this PC, to pick without typing (handy with a controller).
+            List<string> others = Profiles.Names.FindAll(n => n != chosen);
+            if (others.Count > 4) others.RemoveRange(4, others.Count - 4);
+            float pick = others.Count > 0 ? (wide - 10 * scale * (others.Count - 1)) / others.Count : 0f;
+            for (int i = 0; i < others.Count; i++)
+                if (UiStyle.Button(new Rect(wx + i * (pick + 10 * scale), by, pick, 42 * scale), others[i], button)) explorerName = others[i];
+            if (others.Count > 0) by += 52 * scale;
+            int saved = chosen.Length > 0 && Profiles.Names.Contains(chosen) ? SaveGame.SavedLevel(chosen) : 0;
+            string note = chosen.Length == 0 ? "Type your name, or pick an explorer."
+                : saved > 0 ? "A new expedition replaces " + chosen + "'s saved one (level " + saved + "). Go back and choose Continue to resume it."
+                : "Your progress saves as you play. Continue picks it up where you left off.";
+            Say(new Rect(middle.x, by, middle.width, 56 * scale), note, Styled(small, TextAnchor.UpperCenter), UiStyle.InkSoft);
+            by += 62 * scale;
+            bool enter = Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
+            if ((UiStyle.Button(new Rect(bx, by, bw, bh), "Next", button) || enter) && Profiles.Create(chosen))
+            {
+                namingExplorer = false;
+                focusName = false;
+                choosingDifficulty = true;
+            }
+            by += gap;
+            if (UiStyle.Button(new Rect(bx, by, bw, bh), "Back", button)) { namingExplorer = false; focusName = false; }
+        }
+        else if (choosingDifficulty)
         {
             // Pick how hard the expedition is, then the opening film plays.
             // Version 2.14: Peaceful (no enemies) is the fourth choice; parental controls can make it the only one.
@@ -919,11 +973,12 @@ public class Hud : MonoBehaviour
         {
             if (SaveGame.Exists)
             {
-                if (UiStyle.Button(new Rect(bx, by, bw, bh), "Continue the expedition", button)) { game.TitleOpen = false; game.ContinueGame(); }
+                int level = SaveGame.SavedLevel(Profiles.Current);
+                if (UiStyle.Button(new Rect(bx, by, bw, bh), level > 0 ? "Continue (level " + level + ")" : "Continue the expedition", button)) { game.TitleOpen = false; game.ContinueGame(); }
                 by += gap;
             }
             if (UiStyle.Button(new Rect(bx, by, bw, bh), SaveGame.Exists ? "New expedition" : "Begin the expedition", button))
-                choosingDifficulty = true;
+                StartNaming();
             by += gap;
             if (DrawUpdateButton(new Rect(bx, by, bw, bh))) by += gap;
             if (UiStyle.Button(new Rect(bx, by, bw, bh), "Settings", button)) SettingsScreen.Show();
@@ -989,7 +1044,7 @@ public class Hud : MonoBehaviour
             if (UiStyle.Button(new Rect(area.x + 70 * scale + half, y, half, bh), s.hidePartnerText ? "Show their messages" : "Hide their messages", button)) { s.hidePartnerText = !s.hidePartnerText; Settings.Save(); }
             y += gap;
         }
-        if (UiStyle.Button(new Rect(bx, y, bw, bh), "New expedition", button)) { game.MenuOpen = false; game.NewGame(); }
+        if (UiStyle.Button(new Rect(bx, y, bw, bh), "New expedition", button)) StartNaming();       // Version 2.16: asks the name first.
         y += gap;
         if (update)
         {
