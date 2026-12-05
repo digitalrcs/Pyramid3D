@@ -54,6 +54,7 @@ PYR_HALF = 70.0        # pyramid half base (140 m base)
 PYR_HEIGHT = 90.0
 DOOR_Z = 15.0          # sill height of the north entrance
 PYRAMID_SITE = (0.0, 150.0)   # where the cinematic places the pyramid on the dunes
+FOOTING = 1.2          # how far the lowest course and casing reach below Z = 0 (the sand there is about -0.6)
 
 
 # ----- Extra helpers -----
@@ -195,7 +196,8 @@ def build_casing():
             if (i, j) not in grid:
                 s, t = -1 + 2 * i / columns, j / rows
                 w = pyr_half_width(t * PYR_HEIGHT) + offset
-                grid[(i, j)] = bm.verts.new(turn @ Vector((s * w, -w, t * PYR_HEIGHT)))
+                z = t * PYR_HEIGHT if j > 0 else -FOOTING       # version 2.15: the bottom edge goes into the sand
+                grid[(i, j)] = bm.verts.new(turn @ Vector((s * w, -w, z)))
             return grid[(i, j)]
 
         for j in range(rows):
@@ -217,7 +219,8 @@ def build_core_courses():
         if z + h > PYR_HEIGHT - 6:
             break
         top = pyr_half_width(z + h) - 0.05            # step corners touch the casing plane
-        bm_box(bm, (0, 0, z + h / 2), (2 * (top - 1.4), 2 * (top - 1.4), h))
+        foot = FOOTING if z == 0 else 0.0              # version 2.15: the lowest course goes down into the sand
+        bm_box(bm, (0, 0, z + (h - foot) / 2), (2 * (top - 1.4), 2 * (top - 1.4), h + foot))
         for side in range(4):
             # Sides 0/2 run the full width; 1/3 fit between them.
             start, end = (-top, top) if side % 2 == 0 else (-top + 1.6, top - 1.6)
@@ -234,8 +237,8 @@ def build_core_courses():
                 if not visible or random.random() < 0.03:
                     continue                          # hidden by casing, or a missing block
                 inset = random.uniform(0.0, 0.35)
-                centre_pt = side_point(side, centre, inset + 0.8, z + h / 2)
-                size = (length - 0.05, 1.6, h - 0.04)
+                centre_pt = side_point(side, centre, inset + 0.8, z + (h - foot) / 2)
+                size = (length - 0.05, 1.6, h - 0.04 + foot)
                 bm_box(bm, centre_pt, size, (0, 0, side * math.pi / 2 + random.uniform(-0.01, 0.01)))
         z += h
     # A small ragged platform where the top courses have gone.
@@ -320,7 +323,7 @@ def build_entrance():
 
 
 def build_casing_debris():
-    """Fallen casing blocks half buried in the drifts around the base."""
+    """Fallen casing blocks half buried in the desert sand around the base."""
     bm = bmesh.new()
     for k in range(70):
         side = random.randrange(4)
@@ -330,13 +333,17 @@ def build_casing_debris():
         if side == 0 and abs(across) < 20:
             continue                                  # keep the entrance drift clean
         size = (random.uniform(1.2, 2.6), random.uniform(1.0, 1.8), random.uniform(0.8, 1.5))
-        z = drift_height(p.x, p.y) - size[2] * 0.35
+        # Version 2.15: rest on the desert floor itself (intro_dunes). The drift sheet they used to
+        # sit on never showed in the game, so the blocks floated.
+        z = dune_height(p.x + PYRAMID_SITE[0], p.y + PYRAMID_SITE[1]) - size[2] * 0.35
         bm_box(bm, (p.x, p.y, z), size, (random.uniform(-0.4, 0.4), random.uniform(-0.4, 0.4), random.uniform(0, math.pi)))
     return bm_object("Debris", "casing_limestone", bm)
 
 
 def build_intro_pyramid():
-    parts = [build_casing(), build_core_courses(), build_drifts(), build_casing_debris()] + build_entrance()
+    # Version 2.15: no drift sheet. Joining it to the closed blocks turned its faces downward, so it
+    # was invisible in the game and only cast a stray shadow; the pyramid now stands in the dunes.
+    parts = [build_casing(), build_core_courses(), build_casing_debris()] + build_entrance()
     pyramid = join("intro_pyramid", parts)
     world_uv(pyramid)
     export_counted("intro_pyramid", [pyramid])
@@ -622,9 +629,12 @@ def build_tent(origin):
         canvas_panel(canvas, ((sign * half_width, -length / 2, 0.02), (sign * half_width * 1.2, -length / 2 - 0.3, 0.02),
                               (sign * 0.3, -length / 2 - 0.08, height * 0.85), (0, -length / 2, height)), 10, 14, 0.05, 0.012)
     parts = [canvas.object("TentCanvas", "tent_canvas")]
-    # Rolled flap ties and a dark inside.
+    # Rolled flap ties and a dark inside. Version 2.15: the rolls lie along the front edge of the roof,
+    # where the flaps are tied back (they used to hang loose in the doorway).
     for sign in (-1, 1):
-        parts.append(camp_uv(cylinder("FlapRoll", "tent_canvas", (sign * 0.9, -length / 2 - 0.15, 0.35), (sign * 0.3, -length / 2 - 0.08, 1.75), 0.06, segments=12)))
+        low, high = 0.2, height * 0.7
+        parts.append(camp_uv(cylinder("FlapRoll", "tent_canvas", (sign * half_width * (1 - low / height), -length / 2 - 0.1, low),
+                                      (sign * half_width * (1 - high / height), -length / 2 - 0.1, high), 0.06, segments=12)))
     parts.append(box("TentInside", "black", (0, length / 2 - 0.05, 0.6), (1.8, 0.01, 1.0)))
     parts.append(camp_uv(box("TentFloor", "canvas", (0, 0, 0.01), (2.7, 3.3, 0.02))))
     # Poles, ridge, guy ropes, wooden pegs.
