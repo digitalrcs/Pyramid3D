@@ -1,6 +1,6 @@
 # Pyramid 3D
 
-![Looking across the Great Sand Sea toward the pyramid](Assets/Resources/Menu/Threshold.png)
+![The main menu beside a view of the pyramid at sunset](docs/screenshots/menu.png)
 
 Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the scribe's clues, bring three relics back to the altar and open the gate on each floor. At the summit, five names decide whether the chamber lets you leave.
 
@@ -17,6 +17,16 @@ Each level has sixteen rooms. Their connections, stairs and supply locations can
 - [Player guide](docs/PlayerGuide.md) · [Printable PDF](docs/Pyramid3D-PlayerGuide.pdf). Also installed with the game.
 - [Secrets and Cheats](docs/SecretsAndCheats.md) · [Printable PDF](docs/Pyramid3D-SecretsAndCheats.pdf). Contains spoilers and developer commands.
 - [Release changes](docs/Release-2.17.1.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
+
+### Inside the pyramid
+
+| The first room and its altar | The trader's stall |
+| --- | --- |
+| ![A lamp waits on a pedestal beside the painted entrance](docs/screenshots/first.png) | ![The trader's shelves of jars and supplies lit by the explorer's lamp](docs/screenshots/stall.png) |
+| **The sealed gate** | **The Halls of Echoes** |
+| ![Two braziers flank an engraved door with a winged scarab](docs/screenshots/royal.png) | ![A guardian patrols the columned hall under a ceiling of gold stars](docs/screenshots/guardian.png) |
+
+These are in-game views on the High preset. The last three have the HUD hidden. The menu uses [the Threshold painting](Assets/Resources/Menu/Threshold.png). The film recreates that view in 3D.
 
 ### Entering the first chamber
 
