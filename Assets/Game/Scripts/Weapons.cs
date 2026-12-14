@@ -14,6 +14,11 @@
 //   Bronze mace   - a heavy flanged club; smashes bone and shell.
 //   Hunting rifle - one huge, slow shot that fells almost anything; never runs dry.
 //   Dynamite      - thrown; the blast clears a whole room (sold three sticks at a time).
+//
+// Version 2.17: the scarab bomb, a small sealed clay pot of natron, resin and burning
+// incense. Thrown, it bursts into a cloud of bitter smoke that kills every scarab within
+// six metres and only stings other enemies. Found in jars, dropped by scarab swarms'
+// rooms and sold at the stall (two at a time).
 
 public class WeaponInfo
 {
@@ -46,7 +51,15 @@ public static class Weapons
         new WeaponInfo { id = "mace", display = "Bronze mace", model = "weapon_mace", damage = 40, heavyFactor = 2.3f, reach = 1.4f, radius = 1.05f, cooldown = 0.7f, stamina = 16 },
         new WeaponInfo { id = "rifle", display = "Hunting rifle", model = "weapon_rifle", damage = 320, heavyFactor = 1f, reach = 0f, radius = 0f, cooldown = 1.8f, stamina = 0, ranged = true },
         new WeaponInfo { id = "dynamite", display = "Dynamite", model = "weapon_dynamite", damage = 500, heavyFactor = 1f, reach = 0f, radius = 8f, cooldown = 1.2f, stamina = 8, ranged = true },
+        // Version 2.17: no Blender model yet; Shapes.ScarabBomb builds it from simple shapes.
+        new WeaponInfo { id = "scarabbomb", display = "Scarab bomb", model = "", damage = 15, heavyFactor = 1f, reach = 0f, radius = 6f, cooldown = 1f, stamina = 6, ranged = true },
     };
+
+    // Version 2.17: firearms are held and fired differently from blades (grip, pose, sound).
+    public static bool IsGun(string id) => id == "pistol" || id == "shotgun" || id == "rifle";
+
+    // Weapons that need both hands, so the lamp hangs from the belt in third person.
+    public static bool TwoHanded(string id) => id == "bow" || id == "shotgun" || id == "rifle";
 
     public static WeaponInfo Get(string id)
     {
@@ -72,6 +85,7 @@ public static class Weapons
             case "mace": return kind == EnemyKind.Skeleton || kind == EnemyKind.Priest ? 1.7f : kind == EnemyKind.Scarab || kind == EnemyKind.Scorpion ? 1.5f : 1f;
             case "rifle": return kind == EnemyKind.Wraith ? 0.6f : 1f;
             case "dynamite": return 1f;
+            case "scarabbomb": return 1f;     // Scarabs are killed outright (see ScarabSmoke).
             default: return 1f;
         }
     }
@@ -96,11 +110,11 @@ public static class Weapons
     // still finds their own copy there. Everything else (relics, keys, tablets, treasure)
     // is shared, and is gone for both once one explorer takes it.
     public static bool IsPersonal(string item) =>
-        item == "lamp" || FromItem(item) != null || item == "arrows" || item == "fire flasks"
+        item == "lamp" || FromItem(item) != null || item == "arrows" || item == "fire flasks" || item == "scarab bombs"
         || item == "healing potion" || item == "shield" || item == "magic armor";
 
     // Items that are counted rather than carried in the satchel.
     public static bool IsSupply(string item) =>
-        item == "arrows" || item == "fire flasks" || item == "healing potion" || item == "shield" || FromItem(item) != null
+        item == "arrows" || item == "fire flasks" || item == "scarab bombs" || item == "healing potion" || item == "shield" || FromItem(item) != null
         || item.StartsWith("gold coin") || item == "coin chest" || item == "golden idol" || item == "magic armor" || item == "crystal of thoth" || Collectibles.Is(item);
 }

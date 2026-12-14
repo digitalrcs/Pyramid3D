@@ -37,9 +37,10 @@ public static class Shop
 
     public static readonly ShopItem[] Goods =
     {
-        new ShopItem { id = "potion", display = "Healing potion", price = 25, about = "A clay vial of honey, wine and herbs. Drink with R." },
+        new ShopItem { id = "potion", display = "Healing potion", price = 25, about = "A clay vial of honey, wine and herbs. Drink with R, even mid-fight. The belt holds three." },
         new ShopItem { id = "arrows", display = "Ten arrows", price = 20, about = "Reed arrows with bronze heads, for the bow." },
         new ShopItem { id = "flasks", display = "Three fire flasks", price = 45, about = "Oil flasks with a wick: thrown, they burst into flame." },
+        new ShopItem { id = "scarabbombs", display = "Two scarab bombs", price = 30, about = "Sealed pots of natron and incense. The smoke kills every scarab near the burst." },
         new ShopItem { id = "shield", display = "Hide shield", price = 60, about = "Ox-hide on a wooden frame. Blocking stops almost every blow." },
         new ShopItem { id = "armour", display = "Magic armour", price = 120, about = "Scale armour of the old kings: turns aside the next three blows." },
         new ShopItem { id = "mace", display = "Bronze mace", price = 90, about = "A flanged bronze head on an old wooden haft. Cracks bone and shell." },
@@ -64,7 +65,8 @@ public static class Shop
         float mummy = 90f * Difficulty.EnemyHealth * (game.Level != null ? game.Level.mummyStrength : 1f);
         switch (id)
         {
-            case "potion": return "Heals 60";
+            case "potion": return "Heals " + GameController.PotionHealing + " over " + GameController.PotionSeconds + " s";
+            case "scarabbombs": return "Kills every scarab within " + ScarabSmoke.Radius + " m";
             case "arrows": return "Hit 45 each (bow, fully drawn)";
             case "flasks": return "Burst 70 across 3 m, double to mummies";
             case "shield": return "Blocks almost every blow";
@@ -90,6 +92,7 @@ public static class Shop
     {
         if (item.id == "arrows" && !state.weapons.Contains("bow")) return "needs a bow";
         if (item.id == "shield" && state.hasShield) return "owned";
+        if (item.id == "potion" && state.potions >= GameController.MaxPotions) return "belt full (" + GameController.MaxPotions + ")";
         if ((item.id == "mace" || item.id == "rifle") && state.weapons.Contains(item.id)) return "owned";
         if (state.purse < item.price) return "need " + (item.price - state.purse) + " more";
         return "";
@@ -111,10 +114,11 @@ public static class Shop
             case "shield": state.hasShield = true; break;
             case "armour": state.armorCharges += 3; break;
             case "dynamite": state.dynamite += 3; game.GiveWeapon("dynamite"); break;
+            case "scarabbombs": state.scarabBombs += 2; if (!state.weapons.Contains("scarabbomb")) state.weapons.Add("scarabbomb"); break;
             default: game.GiveWeapon(id); break;     // The mace and the rifle.
         }
         Sound.Play(id == "rifle" || id == "mace" ? "sword_draw" : "weapon_pickup", 0.8f, 0.05f);
-        int slot = state.weapons.IndexOf(id == "dynamite" ? "dynamite" : id) + 1;
+        int slot = state.weapons.IndexOf(id == "scarabbombs" ? "scarabbomb" : id) + 1;
         game.Say("Bought: " + item.display.ToLowerInvariant() + " for " + item.price + " coins." + (slot > 0 ? " Press " + slot + " to wield it." : "") + " Purse: " + state.purse + ".", true);
     }
 

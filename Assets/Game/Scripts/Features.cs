@@ -115,6 +115,7 @@ public class Breakable : MonoBehaviour
 {
     public int toughness = 1;     // Blows needed to break it.
     public bool jar = true;       // Clay jars may spill treasure (see Collectibles.cs).
+    public string holds;          // Version 2.17: what a sealed jar always holds ("ankh"), instead of a random spill.
     bool broken;
     float shakeTime;
     Vector3 rest;
@@ -181,6 +182,7 @@ public class Breakable : MonoBehaviour
         Debris.Scatter(stuff, bounds, from, count, Mathf.Clamp(size, 0.4f, 2.5f) * (stuff == Stuff.Clay ? 0.8f : 1f), looks);
         GameController.Instance?.Shake(Mathf.Clamp(size * 0.05f, 0.02f, 0.2f));
         if (fromPartner) { }                                             // Whatever it held went to the other explorer.
+        else if (holds == "ankh") Collectibles.SpillAnkh(at);
         else if (jar) Collectibles.SpillFrom(at);
         else if (Random.value < 0.2f) Collectibles.SpillFrom(at);      // Now and then a chest or statue hides something too.
         Destroy(gameObject);

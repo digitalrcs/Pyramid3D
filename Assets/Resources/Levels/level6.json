@@ -24,8 +24,7 @@
       "lit": false,
       "items": [
         "arrows",
-        "fire flasks",
-        "healing potion"
+        "fire flasks"
       ],
       "offsetX": 0,
       "offsetZ": 0,
@@ -130,7 +129,9 @@
       "depth": 12,
       "height": 8,
       "lit": false,
-      "items": [],
+      "items": [
+        "healing potion"
+      ],
       "offsetX": 0,
       "offsetZ": 12,
       "floor": 0
@@ -236,8 +237,7 @@
       "height": 6,
       "lit": false,
       "items": [
-        "stone cube",
-        "healing potion"
+        "stone cube"
       ],
       "movedFrom": "east",
       "movedTool": "stone cube",
@@ -294,8 +294,7 @@
       "height": 7,
       "lit": false,
       "items": [
-        "arrows",
-        "healing potion"
+        "arrows"
       ],
       "keepItems": true
     }

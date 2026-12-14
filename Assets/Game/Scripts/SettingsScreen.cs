@@ -260,6 +260,8 @@ public class SettingsScreen : MonoBehaviour
         float fov = Mathf.Round(Slider("Field of view", s.fieldOfView, 55f, 100f, Mathf.RoundToInt(s.fieldOfView) + "°"));
         if (fov != s.fieldOfView) { s.fieldOfView = fov; Settings.Apply(); }
         s.cameraShake = Toggle("Camera shake", s.cameraShake);
+        s.finisherCamera = Toggle("Finishing-move camera", s.finisherCamera, "A moment of slow motion from the side when you fell Anubis, a guardian or scorpion, or the last enemy in a room");
+        s.lives = Toggle("Lives", s.lives, "Off: you never die, you wake at the last shrine. On: 3 lives, extra lives on each new level and every 1500 points; lose them all and the level starts again");
         s.damageNumbers = Toggle("Damage numbers over enemies", s.damageNumbers);
         s.crosshairSize = Choice("Aiming dot size", s.crosshairSize, new[] { "Small", "Medium", "Large" });
         s.crosshairColour = Choice("Aiming dot colour", s.crosshairColour, Hud.CrosshairColourNames, "Always drawn with a dark outline so it shows on any wall");

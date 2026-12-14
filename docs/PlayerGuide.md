@@ -94,7 +94,7 @@ All keyboard keys below are defaults and can be changed in **Settings > Controls
 | Swim up / swim down (in water) | Space / C or Ctrl | A / B |
 | Change weapon | 1–9, then 0, - and = for weapons 10 to 12; mouse wheel; Q / Z next / previous | LB / RB |
 | Weapon wheel: every weapon in a ring | Hold G or the middle mouse button, point with the mouse, let go | Hold D-pad up, point with the right stick, let go |
-| Drink a healing potion | R | X |
+| Drink a healing potion (works mid-fight; heals over 2 seconds) | R | X |
 | Lamp on or off | L | Y |
 | First / third person view | V | Press right stick |
 | Map | M | View (Share) |
@@ -135,6 +135,27 @@ The map draws the rooms you have visited and the path you walked. Hidden chamber
 
 Holds every tablet, riddle and clue you have read. Read it when you are stuck. The tablets are needed at the gate and in the final chamber.
 
+**The codex** is the journal's right-hand page. It fills in as you play:
+
+- **Relics:** each relic is written up the first time you pick it up.
+- **Foes:** each kind of enemy is written up when you defeat the first one.
+- **Hieroglyphs:** each level teaches one sacred sign (the ankh, the djed pillar and so on) when you read its tablet.
+- **History stones (version 2.17):** each stone you read adds a true piece of pyramid history, from Djoser's Step Pyramid to the discovery of Tutankhamun's tomb.
+
+At the top it shows how complete the current level is, counting its relics, its hieroglyph, the kinds of foe that live on it (not in peaceful expeditions), its hidden chambers and its history stones. A small chime and a line on screen tell you when a new entry is added. The codex is saved with your expedition. Scroll it with the mouse wheel.
+
+### End of level summary
+
+When a level's gate opens, a summary shows for a few seconds: your time on the level, the hidden chambers you found, your blackouts and falls, the foes you defeated, the treasure you gathered (coins earned, not counting what you spent), the history stones you read and the level's codex completion. The level is rated:
+
+| Rating | What it takes | Bonus |
+| --- | --- | --- |
+| Bronze | Open the gate | none |
+| Silver | Two of: every hidden chamber found, under par time, no blackouts or falls | 50 points |
+| Gold | All three | 150 points |
+
+Par time is 15 minutes on Level 1 and 3 minutes more on each level after it. The clock stops while the game is paused or a menu is open. Your best rating for each level is kept and shown in the codex; the bonus is paid once for each better rating.
+
 ### Inventory (I or Tab)
 
 Lists the **satchel** (puzzle tools and relics, up to **8 items**), weapons, supplies (arrows, fire flasks, potions, shield), hidden gold and every treasure you have collected, with a short description of each.
@@ -147,11 +168,14 @@ Press H in a room with an unsolved puzzle for a hint about it. Press again for a
 
 ## 5. Exploring
 
-- **Darkness.** Most rooms are pitch dark. The **lamp** waits at the threshold of Level 1. Press **L** to light it.
+- **Darkness.** Most rooms are pitch dark. The **lamp** waits at the threshold of Level 1. Press **L** to light it. Its light comes from the flame in Oklahoma's hand, a warm glow without glare, so you can see what is ahead.
 - **The first room** holds only the lamp and the bronze khopesh. Everything else, including every puzzle tool, arrows and potions, must be found deeper in the level or bought at the trader's stall.
 - **Puzzle tools** (a bottle, grain, rope, cogs, weights, mirrors and so on) are hidden in rooms and passage alcoves, never in the first room. Each mechanism needs something found elsewhere. Carry tools between rooms in your satchel.
-- **Readables.** Stelae, tablets and scratched verses hold clues. They are copied into your journal.
-- **Clay jars.** Break them (strike or shoot). About two in three hold something: coins, amulets, figurines, rings, healing herbs or arrows. Walk over spilled items to gather them.
+- **Readables.** Tablets and scratched verses hold clues. They are copied into your journal.
+- **History stones (version 2.17).** Every level has at least four round-topped stelae with a soft gold glow, never in the first room. Look at one and press **E** to read a true piece of pyramid history; it is added to the codex in your journal. Read every stone on a level for a **100 point** bonus, shown in the end-of-level summary.
+- **Wall paintings and royal treasures (version 2.17).** Chambers are painted with scenes in the style of the tombs and papyri: the weighing of the heart, a king in the blue crown before a goddess, offering bearers, the sky goddess Nut and the sun boat of Ra. Gold coffins, gold masks on pedestals, the great balance of judgement and statues of Ammit the Devourer stand among the furnishings.
+- **Clay jars.** Break them (strike or shoot). About two in three hold something: coins, amulets, figurines, rings, Book of the Dead scrolls, canopic jars, and rarely a gold coffinette or a gold funerary mask, healing herbs, arrows or scarab bombs. Walk over spilled items to gather them.
+- **Jars with a gold seal** on the lid hold a **healing ankh**. Healing no longer lies in the open: break the sealed jar (a blow or a shot) to free the ankh, then take it with **E**. At full health you can still take it: its healing goes on your belt as a potion, if the belt has room.
 - **Breakable things.** Statues, chests, urns, braziers and coffins also break. Big ones take a few blows.
 - **Passages** branch into alcoves and become stairways where rooms are higher or lower. Explore every branch.
 
@@ -179,7 +203,7 @@ Every trap gives a warning sound first, so a careful explorer can time a run pas
 | Rolling boulder | A rumble | Entering the long corridor sets it rolling. Run or step aside. |
 | Collapsing floor | A crack | Cracked tiles crumble a moment after you step on them. Keep moving. |
 
-Falling into a shaft costs 15 health and returns you to the last safe spot.
+**Falling** into a shaft or off a ledge always returns you to your **checkpoint**: the last shrine of Ra you lit, or the level's first room. Each fall on a level hurts more than the last (20, then 40, then 60 health and so on; less on Explorer, more on Legend), and a tenth of your purse spills into the dark. A fall that would take the last of your health makes you black out (see section 7). The count starts again on each new level.
 
 ### Swimming
 
@@ -202,6 +226,13 @@ You start with your **fists** and Oklahoma Smith's **service pistol**. Other wea
 | War axe | Slow, heavy, staggers | Skeletons, guardians, scorpions | — |
 | Bow | Hold to draw, release to shoot; needs arrows | Bats, fire priests | — |
 | Fire flask | Thrown; flames hurt everything nearby | Mummies, wraiths, scarabs | — |
+| **Scarab bomb** | Thrown; a cloud of natron smoke that kills **every scarab** within 6 m (and any that crawl into it for 3 seconds). Other enemies are only stung | Scarab swarms | Everything else |
+
+Each weapon has its own sound: the pistol cracks, the shotgun booms, the rifle's shot rolls away down the halls, and every blade, haft and fist lands differently. In first person you see Oklahoma's own hands on the weapon and the lamp; with the shotgun, rifle or bow both hands are on the weapon and the lamp hangs at his belt. Guns point where the centre dot is.
+
+**Finishing-move camera.** Felling Anubis, a tomb guardian, a giant scorpion or the last enemy in a room cuts to a side view for a moment of slow motion (at most once every few seconds). Turn it off in **Settings > Gameplay**.
+
+Scarab bombs come in pairs: one pair lies in the room of each level's first scarab swarm, jars sometimes hold them, and the trader sells them.
 
 Hits show **"Effective!"** or **"Barely scratched"** so you learn which weapon to use. A hidden weapon exists too; see the addendum.
 
@@ -220,7 +251,8 @@ A level's clay jars hold about **200 coins** if you break every one. Its hidden 
 
 | For sale | What one hit does | Price |
 | --- | --- | --- |
-| Healing potion | Heals 60 | 25 |
+| Healing potion (the belt holds 6) | Heals 50 over 2 seconds | 25 |
+| Two scarab bombs | Kill every scarab within 6 m | 30 |
 | Ten arrows (needs the bow) | 45 each, fully drawn | 20 |
 | Three fire flasks | Burst of 70 across 3 m | 45 |
 | Hide shield | Blocks almost every blow | 60 |
@@ -264,16 +296,20 @@ You have **100 health**.
 
 | Source | Effect |
 | --- | --- |
-| Resting | After 8 seconds without being hurt, health slowly creeps back: a quarter of a point a second at first, rising to 1 point a second the longer you stay unhurt. Easy heals faster, Hard slower. |
-| Healing potion (R) | +60 health. Found on the ground or dropped by enemies. |
-| Ankh | +40 health when taken. |
+| Resting | After 8 seconds without being hurt, health slowly creeps back, but only up to your **second wind**: 40 health on Adventurer, 60 on Explorer, 25 on Legend. Above that, health must be found. |
+| Healing potion (R) | +50 health over 2 seconds, even in the middle of a fight. Your belt holds **6**, and you can pick one up at full health as long as the belt has room. Potions are few: about three a level, set where you need them (before the hall of Anubis, by the hardest fights and after the worst traps), never at the start. Scorpions and Anubis sometimes leave one, and the stall sells them. |
+| Ankh | +40 health when taken. Ankhs are sealed in **jars with a gold seal**: break the jar to free one. Some mummies drop one. |
 | Healing herbs | +20 health. Found in clay jars. |
 | Gold coin | +12 health, and 10 coins for the trader's stall. |
 | Shrine of Ra | Light it to heal fully and restore stamina. If you fall, you wake there. |
 
-Difficulty changes how fast you heal over time.
+Difficulty changes how fast you heal over time and where your second wind stops.
 
-**If you fall** in battle, you wake beside the last shrine of Ra you lit, or at the level's first room. Your satchel stays with you.
+Below 25 health you hear your **heartbeat** and the edges of the screen pulse red: drink a potion or find an ankh. While a potion works, the edges glow green.
+
+**You never die.** When your health runs out you black out and wake beside the last shrine of Ra you lit, or at the level's first room, with half your health (or your second wind, if that is more). Your satchel stays with you.
+
+**Lives (optional).** Turn on **Settings > Gameplay > Lives** for a classic challenge: you start with **3 lives** (shown beside your potions). Each black-out costs one. You earn an extra life on reaching each new level and every **1500 points** (up to 9). Lose the last one and the level starts again from its first room, with 3 lives.
 
 ---
 
@@ -334,6 +370,11 @@ Several people can play on one PC, each as their own **explorer** with their own
 | Defeat Anubis | 200 |
 | Other enemies | 3 (scarab) to 40 (guardian) |
 | Combo of 3 or more hits | The combo count, per hit |
+| Combo of 5 / 10 / 20 hits | Stamina refilled / +5 health / +10 coins |
+| Enemy coins | Guardians, scorpions and Anubis drop a few coins; other enemies sometimes drop one or two (never scarabs). Walk over them to gather them. |
+| Two, three, four or more kills within moments | DOUBLE, TRIPLE, WRATH OF SEKHMET: 10 points per kill |
+| Silver / gold level rating | 50 / 150 (once per better rating) |
+| Read every history stone on a level | 100 (once per level) |
 | Win the pyramid | 250 |
 | Find every hidden coin and idol | 2000 bonus |
 

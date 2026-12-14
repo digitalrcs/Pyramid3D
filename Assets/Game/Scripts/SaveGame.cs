@@ -38,6 +38,11 @@ public static class SaveGame
         public bool peaceful;            // Version 2.14.
         public List<string> treasures;
         public int purse, dynamite;      // Version 2.8: coins to spend, and sticks of dynamite.
+        public int scarabBombs;          // Version 2.17.
+        public int lives = 3, nextLifeScore;   // Version 2.17 (lives mode).
+        public List<string> codex, levelStars;  // Version 2.17: relic codex and star ratings.
+        public float levelSeconds;              // Version 2.17: this level's totals for its summary.
+        public int levelKills, levelTreasure, levelMishaps;
         public bool hasPurse;            // False in saves made before 2.8.
         public bool cheated;             // Version 2.16: the developer console changed this expedition.
         public int crystalLevel;
@@ -121,7 +126,9 @@ public static class SaveGame
             coins = state.coins, idols = state.idols, peekLevel = state.peekLevel, peekUsed = state.peekUsed,
             armorFound = state.armorFound, armorCharges = state.armorCharges, difficulty = state.difficulty, peaceful = state.peaceful,
             treasures = new List<string>(state.treasures),
-            purse = state.purse, dynamite = state.dynamite, hasPurse = true,
+            purse = state.purse, dynamite = state.dynamite, hasPurse = true, scarabBombs = state.scarabBombs, lives = state.lives, nextLifeScore = state.nextLifeScore,
+            codex = new List<string>(state.codex), levelStars = new List<string>(state.levelStars),
+            levelSeconds = state.levelSeconds, levelKills = state.levelKills, levelTreasure = state.levelTreasure, levelMishaps = state.levelMishaps,
         };
         // Written to a spare file first, then swapped in, so a crash mid-write cannot spoil the save.
         try
@@ -164,7 +171,9 @@ public static class SaveGame
                 coins = data.coins, idols = data.idols, peekLevel = data.peekLevel, peekUsed = data.peekUsed,
                 armorFound = data.armorFound, armorCharges = data.armorCharges, difficulty = data.difficulty, peaceful = data.peaceful,
                 treasures = data.treasures ?? new List<string>(),
-                purse = data.purse, dynamite = data.dynamite,
+                purse = data.purse, dynamite = data.dynamite, scarabBombs = data.scarabBombs, lives = data.lives > 0 ? data.lives : 3, nextLifeScore = data.nextLifeScore,
+                codex = data.codex ?? new List<string>(), levelStars = data.levelStars ?? new List<string>(),
+                levelSeconds = data.levelSeconds, levelKills = data.levelKills, levelTreasure = data.levelTreasure, levelMishaps = data.levelMishaps,
                 cheated = data.cheated, crystalLevel = data.crystalLevel,
             };
             // Without a place the level starts fresh, so tools found on it are found again.

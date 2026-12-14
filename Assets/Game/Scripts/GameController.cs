@@ -27,6 +27,14 @@ public class GameController : MonoBehaviour
     int shopOpened;                 // The frame it opened on (so the same key press does not close it).
     public int MenuClosedFrame = -1;  // The frame B closed a screen (so the explorer does not also dodge).
     public bool MapOpen;            // The map (M) is drawn over the game; play continues.
+    // Version 2.17: the end-of-level summary (see Codex.cs), shown for a few seconds when the gate opens,
+    // and the hidden chambers of this level (a false wall each; opened ones are in NetIds.OpenedWalls).
+    public Codex.Summary LastSummary;
+    public float SummaryUntil;
+    public const float SummarySeconds = 14f;
+    public int SecretsTotal;
+    public int SecretsFound => Mathf.Min(NetIds.OpenedWalls.Count, SecretsTotal);
+    int lastPurse;
     public readonly List<Vector3> Trail = new List<Vector3>();   // Where the player has walked on this level.
 
     // A choice puzzle in progress (a dial, the bell marks, a name, or a niche's god).
@@ -46,7 +54,15 @@ public class GameController : MonoBehaviour
     public struct Message { public string text; public float time; public bool important; }
 
     const float AnkhHealing = 40f;
-    const float PotionHealing = 60f;
+    // Version 2.17: a potion heals 50 over two seconds (not at once). Version 2.17: the belt
+    // holds six (three before), and fewer potions are found, set where they are needed.
+    public const float PotionHealing = 50f, PotionSeconds = 2f;
+    public const int MaxPotions = 6;
+    float potionHealingLeft;          // Health still to come from the potion being drunk.
+    // Version 2.17: falls on this level. Each fall hurts more than the last (see PlayerFell).
+    public int FallsThisLevel;
+    int highestLevelThisRun;          // Lives mode: a new level gives a life once, not again after a restart.
+    const float FallDamage = 20f;
     public Vector3 SafeSpot;          // Last safe place the player stood (for falls).
     public Vector3 Checkpoint;        // Where the player wakes after falling in battle (a lit shrine, or the level start).
     public string BannerText;         // Large title for an important find (shown for a few seconds).
@@ -268,7 +284,16 @@ public class GameController : MonoBehaviour
 
         SafeSpot = View.playerStart;
         Checkpoint = View.playerStart;
+        FallsThisLevel = 0;
+        potionHealingLeft = 0f;
         bool resumed = RestorePlace(number);        // Version 2.16: Continue puts the explorer back where they were.
+        SecretsTotal = View.root.GetComponentsInChildren<HiddenWall>(true).Length;
+        LastSummary = null;
+        lastPurse = State.purse;
+        if (!resumed) { State.levelSeconds = 0f; State.levelKills = 0; State.levelTreasure = 0; State.levelMishaps = 0; }
+        if (State.lives <= 0) State.lives = StartLives;
+        if (number > 1 && !resumed && number > highestLevelThisRun) GainLife("Level " + number + " reached");
+        highestLevelThisRun = Mathf.Max(highestLevelThisRun, number);
         RefreshWorld();
         Sound.StartAmbience(Player.transform);
         if (CanSave) { SaveNow(number > 1); Profiles.Record(State); if (number > 1 && !resumed) Sound.Play("save_chime", 0.5f, 0f); }
@@ -294,6 +319,29 @@ public class GameController : MonoBehaviour
         LoadLevel(number);
     }
 
+    // Version 2.17: this level's play time (not while paused or after the gate opens) and the
+    // coins it has brought in (spending at the stall does not count against it).
+    void TrackLevel()
+    {
+        if (State == null || Level == null) return;
+        if (!Paused && !LevelFinished) State.levelSeconds += Time.deltaTime;
+        if (State.purse > lastPurse) State.levelTreasure += State.purse - lastPurse;
+        lastPurse = State.purse;
+    }
+
+    // Version 2.17: the gate is open. Rates the level, records its best stars and shows the summary.
+    void ShowSummary()
+    {
+        if (Level == null || LastSummary != null) return;
+        if (State.journal.Contains(TabletText(State.level)) || State.flags.Contains("word")) Codex.TabletRead(State, State.level);
+        LastSummary = Codex.Build(State, Level, SecretsFound, SecretsTotal);
+        SummaryUntil = Time.unscaledTime + SummarySeconds;
+        if (LastSummary.stars > Codex.BestStars(State, State.level)) State.score += LastSummary.bonus;
+        else LastSummary.bonus = 0;            // The bonus is paid once per rating.
+        Codex.RecordStars(State, State.level, LastSummary.stars);
+        Sound.Play(LastSummary.stars >= 3 ? "combo_up" : "find_important", 0.7f, 0f);
+    }
+
     // Darkness, a touch of dust in the air, and no sky.
     static void SetAtmosphere()
     {
@@ -312,6 +360,9 @@ public class GameController : MonoBehaviour
         HurtFlash = Mathf.Max(0f, HurtFlash - Time.deltaTime);
         ArmourFlash = Mathf.Max(0f, ArmourFlash - Time.deltaTime);
         RecoverSlowly();
+        CheckScoreLife();
+        Feel.Tick(this);
+        TrackLevel();
         RecordTrail();
         Autosave();
 
@@ -608,6 +659,7 @@ public class GameController : MonoBehaviour
             case InteractKind.Shrine: return target.GetComponent<Shrine>() != null && target.GetComponent<Shrine>().lit ? "Rest at the shrine of Ra" : "Light the shrine of Ra";
             case InteractKind.Shop: return "Trade at the stall (" + State.purse + " coins)";
             case InteractKind.Partner: return "Trade with " + target.label + (PartnerTrade.Asked.Count > 0 ? " (they ask for something)" : "");
+            case InteractKind.History: return (Codex.Has(State, target.hotspotId) ? "Read again: " : "Read the history stone: ") + target.label;   // Version 2.17.
         }
         HotspotData hotspot = FindHotspot(target.hotspotId);
         if (hotspot == null) return target.label;
@@ -638,6 +690,7 @@ public class GameController : MonoBehaviour
             case InteractKind.Hotspot: UseHotspot(target.hotspotId); break;
             case InteractKind.Shop: ShopOpen = true; shopOpened = Time.frameCount; Sound.Play("weapon_pickup", 0.5f, 0.1f); break;
             case InteractKind.Partner: PartnerTrade.Show(); break;
+            case InteractKind.History: HistoryStones.ReadStone(this, target); break;
         }
     }
 
@@ -657,6 +710,11 @@ public class GameController : MonoBehaviour
     // Takes an item (from the world, or given by the developer console). False if the satchel is full.
     public bool TakeItem(string item)
     {
+        if (item == "healing potion" && State.potions >= MaxPotions)
+        {
+            Say("Your belt holds only " + MaxPotions + " potions. Drink one (" + Controls.Name("Potion") + ") to make room.");
+            return false;
+        }
         if (Weapons.IsSupply(item)) { TakeSupply(item); return true; }
         if (State.inventory.Count >= GameState.SatchelSize)
         {
@@ -676,6 +734,7 @@ public class GameController : MonoBehaviour
             }
         if (IsRelic(item))
         {
+            Codex.RelicFound(State, item);
             int carried = 0;
             foreach (string relic in Level.relics) if (State.Has(relic) || State.banked.Contains(relic)) carried++;
             Say("A relic! Take the " + item + " back to the relic altar in the " + Level.rooms[0].name.ToLowerInvariant() + ", where you started, and lay it there. Relics found: " + carried + " of " + Level.relics.Length + ".", true);
@@ -689,7 +748,14 @@ public class GameController : MonoBehaviour
     {
         if (State.health >= State.maxHealth)
         {
-            Say("You are already at full strength. The ankh will wait.");
+            // Version 2.17: at full strength the ankh is taken all the same, and its healing kept
+            // for later as a potion on the belt (if the belt has room).
+            if (State.potions >= MaxPotions) { Say("You are at full strength and your belt is full (" + MaxPotions + " potions). The ankh will wait."); return; }
+            State.potions++;
+            SaveGame.NotePersonal(NetIds.IdOf(target.gameObject));
+            Destroy(target.gameObject);
+            Sound.Play("ankh_heal", 0.6f, 0f);
+            Say("You are at full strength, so you keep the ankh's healing for later: a potion on your belt (" + State.potions + " of " + MaxPotions + ").");
             return;
         }
         State.health = Mathf.Min(State.maxHealth, State.health + AnkhHealing);
@@ -785,6 +851,7 @@ public class GameController : MonoBehaviour
             Say(clue + " Copied into your journal (press J).");
         }
         else Say(clue);
+        Codex.TabletRead(State, State.level);
     }
 
     // The five tablets describe the order of the gods for the final chamber.
@@ -850,6 +917,7 @@ public class GameController : MonoBehaviour
         LevelFinished = true;
         Coop.Send("GATE");
         State.score += 100;
+        ShowSummary();
         gateOpenTimer = 0f;
         Sound.Play("gate_open", 1f, 0f);
         Say("LEVEL " + State.level + " COMPLETE. The gate grinds open.", true);
@@ -894,6 +962,7 @@ public class GameController : MonoBehaviour
         if (State.banked.Contains(relic)) return;
         State.inventory.Remove(relic);
         State.banked.Add(relic);
+        Codex.RelicFound(State, relic);
         Say(Coop.PartnerName + " laid the " + relic + " on the altar. The altar holds " + State.banked.Count + " of " + Level.relics.Length + ".", true);
         RefreshWorld();
     }
@@ -905,6 +974,7 @@ public class GameController : MonoBehaviour
         gateOpenTimer = 0f;
         Sound.Play("gate_open", 1f, 0f);
         Say("LEVEL " + State.level + " COMPLETE. The gate grinds open.", true);
+        ShowSummary();
         if (Portal.Current != null) { Portal.Current.Open(); Banner("The way is open", "Climb the stair to the portal"); }
     }
 
@@ -930,6 +1000,7 @@ public class GameController : MonoBehaviour
     public void ForceOpenGate()
     {
         LevelFinished = true;
+        ShowSummary();
         gateOpenTimer = 0f;
         Sound.Play("gate_open", 1f, 0f);
         if (Portal.Current != null) Portal.Current.Open();
@@ -1085,6 +1156,7 @@ public class GameController : MonoBehaviour
             }
         State.won = true;
         LevelFinished = true;
+        ShowSummary();
         Coop.Send("WIN");
         State.score += 250;
         Profiles.Record(State);
@@ -1148,33 +1220,133 @@ public class GameController : MonoBehaviour
         HurtFlash = 0.4f;
         Sound.Play("mummy_strike", 0.9f, 0.1f);
         Sound.Play("player_hurt", 0.6f, 0.1f);
-        if (State.health <= 0f)
+        if (State.health <= 0f) Collapse("The blow drives you to your knees. Darkness takes you...");
+    }
+
+    // Version 2.17: the explorer never dies. At no health (or after a bad fall) he blacks
+    // out and wakes at the last checkpoint: the last lit shrine of Ra, or the level start.
+    // With "Lives" on in the gameplay settings, each black-out costs one of three lives
+    // (more are earned on new levels and every 1500 points); losing the last one restarts
+    // the level from its start, with three lives again.
+    public bool LivesMode => Settings.Current != null && Settings.Current.lives;
+    public string CollapseTitle = "";        // Shown across the screen while blacked out.
+    bool gameOver;
+    public const int StartLives = 3, MaxLives = 9, LifeEveryPoints = 1500;
+
+    void Collapse(string message)
+    {
+        State.health = 0f;
+        Player.PlayDeath(true);
+        Sound.Play("death", 0.7f, 0f);
+        State.levelMishaps++;
+        gameOver = false;
+        if (LivesMode)
         {
-            State.health = 0f;
+            State.lives = Mathf.Max(0, State.lives - 1);
+            gameOver = State.lives == 0;
+            CollapseTitle = gameOver ? "EXPEDITION LOST" : "A LIFE IS LOST";
             DeathTimer = 3f;
-            Player.PlayDeath(true);
-            Sound.Play("death", 0.9f, 0f);
-            Say("The Mummy's grip closes. Darkness takes you...", true);
+            Say(message + (gameOver ? " No lives left: the level begins again." : " Lives left: " + State.lives + "."), true);
+        }
+        else
+        {
+            CollapseTitle = "YOU BLACK OUT";
+            DeathTimer = 1.8f;
+            Say(message, true);
         }
     }
 
+    // Lives mode: an extra life (new level, or every 1500 points).
+    void GainLife(string why)
+    {
+        if (!LivesMode || State.lives >= MaxLives) return;
+        State.lives++;
+        Sound.Play("combo_up", 0.8f, 0f);
+        Banner("EXTRA LIFE", why + ". Lives: " + State.lives);
+    }
+
+    void CheckScoreLife()
+    {
+        if (!LivesMode || State == null) return;
+        if (State.nextLifeScore <= 0) State.nextLifeScore = (State.score / LifeEveryPoints + 1) * LifeEveryPoints;
+        if (State.score >= State.nextLifeScore) { State.nextLifeScore += LifeEveryPoints; GainLife(State.score + " points"); }
+    }
+
+    // Version 2.17: waking after a death no longer restores full health; you wake at the
+    // "second wind" level (see RecoverSlowly), so dying is never a free heal.
     void Revive()
     {
-        State.health = State.maxHealth;
+        if (gameOver)
+        {
+            // Lives mode, last life lost: the level starts again, satchel emptied but for the
+            // lamp (the level's tools are found again), with three lives.
+            gameOver = false;
+            State.lives = StartLives;
+            State.health = State.maxHealth;
+            State.stamina = State.maxStamina;
+            Player.PlayDeath(false);
+            State.inventory.RemoveAll(item => item != "lamp");
+            LoadLevel(State.level);
+            return;
+        }
+        State.health = Mathf.Max(SecondWind, State.maxHealth * 0.5f);
         State.stamina = State.maxStamina;
         State.room = "";
         Player.PlayDeath(false);
         Player.TeleportTo(Checkpoint);
+        SafeSpot = Checkpoint;
         Combo = 0;
+        potionHealingLeft = 0f;
         Say(Checkpoint != View.playerStart ? "You wake beside the shrine of Ra." : "You wake at the threshold, sand in your mouth. Your satchel is still with you.", true);
-        EnterRoom(Level.rooms[0].id);
+        EnterRoom(RoomIdAt(Checkpoint));
     }
 
+    // Version 2.17: a fall always returns the explorer to the checkpoint the game announced
+    // (the last lit shrine of Ra, or the level's threshold), never to a nearby ledge.
+    // Falling is not free: each fall on a level hurts more than the one before (20, then
+    // 40, then 60 ...) and spills a tenth of the purse into the dark. A fall never kills:
+    // when it would take the last of your health you black out (and with Lives on, lose a
+    // life). The count starts again on each new level.
     public void PlayerFell()
     {
-        State.health = Mathf.Max(1f, State.health - 15f);
-        Player.TeleportTo(SafeSpot);
-        Say("You fall... and claw your way back up, bruised.", true);
+        if (DeathTimer > 0f || LevelFinished) return;
+        FallsThisLevel++;
+        State.levelMishaps++;
+        float damage = DevConsole.God ? 0f : FallDamage * FallsThisLevel * Difficulty.EnemyDamage / 0.8f;
+        int lost = Mathf.CeilToInt(State.purse * 0.1f);
+        State.purse -= lost;
+        Player.TeleportTo(Checkpoint);
+        SafeSpot = Checkpoint;
+        State.room = "";
+        EnterRoom(RoomIdAt(Checkpoint));
+        string where = Checkpoint != View.playerStart ? "beside the shrine of Ra" : "at the threshold";
+        string coins = lost > 0 ? " " + lost + (lost == 1 ? " coin" : " coins") + " spill into the dark." : "";
+        if (State.health - damage <= 0f)
+        {
+            // Too many falls: you black out, and wake at the same checkpoint.
+            Collapse("You fall too far, too often, and black out." + coins);
+            return;
+        }
+        State.health -= damage;
+        lastHurt = Time.time;
+        Combo = 0;
+        HurtFlash = 0.5f;
+        Player.Shake(0.35f);
+        Sound.Play("player_hurt", 0.8f, 0.05f);
+        Sound.Play("heavy_hit", 0.7f, 0.1f);
+        string warning = FallsThisLevel >= 2 ? " The next fall will cost " + Mathf.RoundToInt(damage + FallDamage) + " health." : "";
+        Say("You fall... and wake " + where + ", bruised (-" + Mathf.RoundToInt(damage) + " health)." + coins + warning, true);
+    }
+
+    // The room that holds a point, for waking at a checkpoint (the camp if none does).
+    string RoomIdAt(Vector3 point)
+    {
+        foreach (RoomData room in Level.rooms)
+        {
+            Vector3 c = WorldBuilder.Center(room);
+            if (Mathf.Abs(point.x - c.x) <= room.width / 2f + 0.3f && Mathf.Abs(point.z - c.z) <= room.depth / 2f + 0.3f && Mathf.Abs(point.y - c.y) <= 4f) return room.id;
+        }
+        return Level.rooms[0].id;
     }
 
     float lastWakeMessage = -100f;
@@ -1212,6 +1384,7 @@ public class GameController : MonoBehaviour
         if (Coop.Active && Coop.IsClient) return;
         GameObject thing = item == "ankh" ? WorldBuilder.PlaceAnkhAt(position, View.root) : WorldBuilder.PlaceItemAt(item, position, View.root, item == "bronze key");
         int id = NetIds.TagDrop(thing);
+        Spill(thing, item);
         drops.Add(thing); dropItems.Add(item);      // Version 2.16: saved while it lies on the floor.
         if (Coop.Active) Coop.Send("DROP", item, position.x, position.y, position.z, id);
     }
@@ -1221,12 +1394,30 @@ public class GameController : MonoBehaviour
         if (View == null) return;
         GameObject thing = item == "ankh" ? WorldBuilder.PlaceAnkhAt(position, View.root) : WorldBuilder.PlaceItemAt(item, position, View.root, item == "bronze key");
         NetIds.TagDrop(thing, id);
+        Spill(thing, item);
         drops.Add(thing); dropItems.Add(item);
+    }
+
+    // Version 2.17: dropped coins hop out and are gathered by walking over them, like a jar's.
+    static void Spill(GameObject thing, string item)
+    {
+        if (thing == null || !item.EndsWith(" deben")) return;
+        thing.AddComponent<SpillHop>();
+        thing.AddComponent<AutoCollect>();
     }
 
     public void OnMummyDefeated(Mummy mummy)
     {
         State.mummiesDefeated++;
+        State.levelKills++;
+        Codex.FoeDefeated(State, mummy.kind);
+        // Version 2.17: modest loot. Elites (Anubis, guardians, scorpions) always drop a few
+        // coins; other enemies now and then drop one or two; scarabs never. A level's enemies
+        // give about 30 coins in all, next to about 200 in its jars.
+        bool elite = mummy.IsBoss || mummy.kind == EnemyKind.Guardian || mummy.kind == EnemyKind.Scorpion;
+        int coins = mummy.kind == EnemyKind.Scarab ? 0 : elite ? Random.Range(2, 5) : Random.value < 0.3f ? Random.Range(1, 3) : 0;
+        for (int i = 0; i < coins; i++)
+            Drop(Random.value < 0.25f ? "silver deben" : "copper deben", mummy.transform.position + Quaternion.Euler(0, i * 360f / coins + 20f, 0) * Vector3.forward * 0.6f);
         if (mummy.carriesKey)
         {
             Say("The guardian drops a heavy bronze key.", true);
@@ -1257,7 +1448,8 @@ public class GameController : MonoBehaviour
             case EnemyKind.Priest:
                 State.score += mummy.kind == EnemyKind.Scorpion ? 35 : 20;
                 Say("The " + mummy.DisplayName.ToLowerInvariant() + " is defeated.", true);
-                if (Random.value < 0.3f) Drop(Random.value < 0.5f ? "healing potion" : "arrows", mummy.transform.position);
+                // Version 2.17: only the scorpion, a hard fight, may leave a potion (others leave arrows).
+                if (Random.value < 0.3f) Drop(mummy.kind == EnemyKind.Scorpion && Random.value < 0.5f ? "healing potion" : "arrows", mummy.transform.position);
                 break;
             case EnemyKind.Skeleton:
                 State.score += 12;
@@ -1267,8 +1459,7 @@ public class GameController : MonoBehaviour
             default:
                 State.score += 15;
                 Say("The Mummy collapses into dust and linen.", true);
-                if (Random.value < 0.3f) Drop("ankh", mummy.transform.position);
-                else if (Random.value < 0.15f) Drop("healing potion", mummy.transform.position);
+                if (Random.value < 0.15f) Drop("ankh", mummy.transform.position);     // Version 2.17: half as often. 2.17: no potions.
                 break;
         }
     }
@@ -1290,17 +1481,31 @@ public class GameController : MonoBehaviour
     // before, and later. It starts 8 seconds after the last blow at a quarter of a point
     // a second and grows the longer you stay unhurt, to 1 point a second 25 seconds
     // later. Potions, ankhs, herbs and shrines still heal at once. Difficulty scales the rate.
+    // Version 2.17: resting only brings you back to a "second wind" (40 of 100 on
+    // Adventurer, 60 on Explorer, 25 on Legend). Above that, health has to be found:
+    // ankhs hidden in jars, herbs, potions and shrines.
     float lastHurt;
     const float NaturalHealing = 0.25f, NaturalHealingMax = 1f, HealingDelay = 8f;
+    public float SecondWind => State.maxHealth * new[] { 0.6f, 0.4f, 0.25f }[Mathf.Clamp(State.difficulty, 0, 2)];
 
     void RecoverSlowly()
     {
-        if (Paused || DeathTimer > 0f || State == null || State.health >= State.maxHealth) return;
+        if (Paused || DeathTimer > 0f || State == null) return;
+        if (potionHealingLeft > 0f)
+        {
+            float sip = Mathf.Min(potionHealingLeft, PotionHealing / PotionSeconds * Time.deltaTime);
+            potionHealingLeft -= sip;
+            State.health = Mathf.Min(State.maxHealth, State.health + sip);
+        }
+        if (State.health >= SecondWind) return;
         float quiet = Time.time - lastHurt;
         if (quiet < HealingDelay) return;
         float rate = Mathf.Lerp(NaturalHealing, NaturalHealingMax, Mathf.Clamp01((quiet - HealingDelay) / 25f));
-        State.health = Mathf.Min(State.maxHealth, State.health + rate * Difficulty.Healing * Time.deltaTime);
+        State.health = Mathf.Min(SecondWind, State.health + rate * Difficulty.Healing * Time.deltaTime);
     }
+
+    // True while a potion is still working (the HUD shows the bar filling).
+    public bool PotionWorking => potionHealingLeft > 0f;
 
     // ----- Weapons, supplies and combat feedback -----
 
@@ -1387,19 +1592,44 @@ public class GameController : MonoBehaviour
                 State.flasks += 3;
                 if (!State.weapons.Contains("flask")) State.weapons.Add("flask");
                 Say("Fire flasks: " + State.flasks + ". Throw one with the flask selected."); break;
-            case "healing potion": State.potions++; Say("A healing potion. Press R to drink. Potions: " + State.potions + "."); break;
+            case "healing potion": State.potions++; Say("A healing potion. Press " + Controls.Name("Potion") + " to drink, even mid-fight. Potions: " + State.potions + " of " + MaxPotions + "."); break;
+            case "scarab bombs":
+                State.scarabBombs += 2;
+                if (!State.weapons.Contains("scarabbomb")) State.weapons.Add("scarabbomb");
+                Say("Scarab bombs: " + State.scarabBombs + ". Select it and click to throw: the natron smoke kills every scarab near the burst.", true); break;
             case "shield": State.hasShield = true; Say("A hide shield. Blocking (right mouse) now stops almost every blow.", true); break;
         }
     }
 
+    // R (or X on a gamepad) drinks a potion, in the middle of a fight too. Version 2.17: it
+    // heals over two seconds, so drink before you are nearly dead, not after.
     public void DrinkPotion()
     {
-        if (State.potions <= 0) { Say("You have no healing potions."); return; }
+        if (State.potions <= 0) { Say("You have no healing potions. Break jars and look for ankhs; the trader sells them too."); Sound.Play("stamina_empty", 0.5f); return; }
+        if (potionHealingLeft > 0f) return;                      // Still drinking the last one.
         if (State.health >= State.maxHealth) { Say("You are already at full strength."); return; }
         State.potions--;
-        State.health = Mathf.Min(State.maxHealth, State.health + PotionHealing);
+        potionHealingLeft = PotionHealing;
         Sound.Play("potion_drink", 0.8f, 0f);
-        Say("Warmth spreads through you.");
+        Feel.Heal();
+        Say("Warmth spreads through you. Potions left: " + State.potions + ".");
+    }
+
+    // Version 2.17: the finishing-move camera. Felling Anubis, an elite (tomb guardian, giant
+    // scorpion or any enemy of 150 health or more) or the last awake enemy in a room cuts to
+    // a side view for about a second of slow motion. At most once every 6 seconds, never for
+    // scarabs, and off with Settings > Gameplay > Finishing-move camera.
+    public void FinishingBlow(Mummy enemy)
+    {
+        if (Player == null || enemy.kind == EnemyKind.Scarab) return;
+        bool elite = enemy.IsBoss || enemy.kind == EnemyKind.Guardian || enemy.kind == EnemyKind.Scorpion || enemy.maxHealth >= 150f;
+        bool lastInRoom = true;
+        foreach (Mummy other in Mummy.All)
+            if (other != enemy && other != null && !other.IsDead && other.IsHunting && other.roomId == enemy.roomId) { lastInRoom = false; break; }
+        bool otherFought = false;
+        foreach (Mummy other in Mummy.All) if (other != enemy && other != null && other.IsDead && other.roomId == enemy.roomId) { otherFought = true; break; }
+        if (!elite && !(lastInRoom && otherFought)) return;       // A lone weak enemy is not worth a cut.
+        if (Player.FinisherCamera(enemy.transform.position)) SlowMotion(1.0f);
     }
 
     // A tiny pause on a solid hit makes blows feel weighty.
@@ -1420,6 +1650,7 @@ public class GameController : MonoBehaviour
         Combo = Time.time - lastComboHit < 3f ? Combo + 1 : 1;
         lastComboHit = Time.time;
         if (Combo >= 3) State.score += Combo;
+        Feel.Combo(Combo);
     }
 
     public void HitStop(float seconds) => hitStopUntil = Mathf.Max(hitStopUntil, Time.unscaledTime + seconds);

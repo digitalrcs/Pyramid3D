@@ -43,6 +43,16 @@ public class GameState
     public int score;
     // Version 2.8: coins to spend at the trader's stall (see Shop.cs), and sticks of dynamite.
     public int purse, dynamite;
+    // Version 2.17: scarab bombs (a weapon that kills every scarab near the burst).
+    public int scarabBombs;
+    // Version 2.17: lives (used only when Lives is on in the gameplay settings), and the score that earns the next one.
+    public int lives = 3, nextLifeScore;
+    // Version 2.17: the relic codex (see Codex.cs), best star rating per level ("level:stars"),
+    // and this level's running totals for the end-of-level summary.
+    public List<string> codex = new List<string>();
+    public List<string> levelStars = new List<string>();
+    public float levelSeconds;
+    public int levelKills, levelTreasure, levelMishaps;
     // Version 2.16: the developer console was used on this expedition (its high score is marked).
     public bool cheated;
     // Version 2.16: this explorer joined someone else's co-op expedition, so it is not saved

@@ -18,6 +18,7 @@ public class CollectibleInfo
     public int weight;           // How often it turns up (higher is more common).
     public bool rare;            // Rare finds get the title banner.
     public string about;         // Shown in the inventory.
+    public float scale;          // Version 2.17: model scale when lying on the floor (0 = the usual small-amulet size).
 }
 
 public static class Collectibles
@@ -32,6 +33,11 @@ public static class Collectibles
         new CollectibleInfo { name = "ushabti figurine", model = "ushabti", value = 75, weight = 15, rare = true, about = "A faience servant figure, placed in tombs to work for the dead in the afterlife." },
         new CollectibleInfo { name = "gold signet ring", model = "gold_ring", value = 120, weight = 7, rare = true, about = "A gold ring with a turning jade scarab, used to seal documents." },
         new CollectibleInfo { name = "broad collar", model = "broad_collar", value = 250, weight = 3, rare = true, about = "A wesekh collar of gold, lapis, jade and carnelian beads, with falcon-head clasps." },
+        // Version 2.17: royal burial treasures (ArtSource/build_relics.py).
+        new CollectibleInfo { name = "book of the dead scroll", model = "papyrus_scroll", value = 60, weight = 10, scale = 1.1f, about = "A rolled papyrus of spells to guide the dead through the underworld, painted with the weighing of the heart." },
+        new CollectibleInfo { name = "canopic jar", model = "canopic_jar", value = 90, weight = 7, rare = true, scale = 0.8f, about = "An alabaster jar with a royal head for a lid. Four such jars held the organs, guarded by the Sons of Horus." },
+        new CollectibleInfo { name = "gold coffinette", model = "gold_coffin", value = 220, weight = 3, rare = true, scale = 0.2f, about = "A miniature coffin of beaten gold and inlay, made to hold a king's embalmed organs. Feathered wings wrap its body." },
+        new CollectibleInfo { name = "gold funerary mask", model = "gold_mask", value = 320, weight = 2, rare = true, scale = 0.6f, about = "A small mask of gold with a striped nemes headcloth of lapis, a cobra and a vulture on the brow, and a braided beard." },
     };
 
     public static CollectibleInfo Find(string name)
@@ -69,8 +75,9 @@ public static class Collectibles
             for (int i = 0; i < count; i++) found.Add(Random.value < 0.3f ? "silver deben" : "copper deben");
         }
         else if (roll < 52) found.Add(RandomTreasure().name);
-        else if (roll < 60) found.Add("healing herbs");
+        else if (roll < 56) found.Add("healing herbs");     // Version 2.17: half as often (health is placed where it is needed).
         else if (roll < 66 && game.State.weapons.Contains("bow")) found.Add("arrows");
+        else if (roll >= 66 && roll < 70) found.Add("scarab bombs");      // Version 2.17.
         for (int i = 0; i < found.Count; i++)
         {
             Vector3 spot = jar + Quaternion.Euler(0, i * 360f / Mathf.Max(1, found.Count) + Random.Range(0f, 40f), 0) * Vector3.forward * (found.Count > 1 ? 0.5f : 0.2f);
@@ -78,6 +85,19 @@ public static class Collectibles
             item.AddComponent<SpillHop>();
             item.AddComponent<AutoCollect>();
         }
+    }
+
+    // Version 2.17: a sealed jar breaks and the healing ankh inside hops out (taken with E).
+    public static void SpillAnkh(Vector3 jar)
+    {
+        GameController game = GameController.Instance;
+        bool building = NetIds.Building;
+        NetIds.Building = false;
+        GameObject ankh = WorldBuilder.PlaceAnkhAt(jar + Vector3.up * 0.05f, game.View.root);
+        NetIds.Building = building;
+        ankh.AddComponent<SpillHop>();
+        Sound.PlayAt("find_small", jar + Vector3.up, 0.8f, 0f);
+        game.Say("A healing ankh was sealed in the jar.");
     }
 
     // Collected: added to the inventory and the score.

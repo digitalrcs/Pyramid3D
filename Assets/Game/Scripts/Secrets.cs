@@ -6,6 +6,11 @@
 // Hidden chambers never appear on the map.
 //
 // Which walls hide chambers changes with each expedition (the layout seed).
+//
+// Version 2.17: the lit hand lamp finds them. Within a few metres of a false wall the lamp's
+// flame catches the draught through the crack: the crack shows from further away and glints
+// gold, and the first time it happens on a wall the explorer is told. Hidden chambers are
+// never in the starting room and never on the way to the gate, so they are always optional.
 
 using System.Collections.Generic;
 using UnityEngine;
@@ -142,7 +147,9 @@ public static class Secrets
         Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(-OpeningWidth / 2f + 0.02f, OpeningHeight / 2f, -wallThickness / 2f - 0.004f), new Vector3(0.006f, OpeningHeight, 0.006f), crack);
         Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(OpeningWidth / 2f - 0.02f, OpeningHeight / 2f, -wallThickness / 2f - 0.004f), new Vector3(0.006f, OpeningHeight, 0.006f), crack);
         Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(0, OpeningHeight - 0.02f, -wallThickness / 2f - 0.004f), new Vector3(OpeningWidth, 0.006f, 0.006f), crack);
-        slab.AddComponent<HiddenWall>().idol = secret.idol;
+        HiddenWall hidden = slab.AddComponent<HiddenWall>();
+        hidden.idol = secret.idol;
+        hidden.faceZ = -wallThickness / 2f - 0.35f;      // Just in front of the room-side face.
         NetIds.Tag(slab);
 
         // The chamber: floor, ceiling and painted walls.
@@ -214,8 +221,14 @@ public class HiddenWall : MonoBehaviour
     bool opening;
     float sunk;
     Renderer[] cracks;
+    Light glint;          // Version 2.17: the gold glint the lit lamp brings out of the crack.
+    bool told;            // The explorer has been told about this wall's draught.
+    public float faceZ = -0.6f;   // Local z just in front of the wall's room-side face.
 
-    // The hairline cracks only show within a few steps of the wall.
+    public const float NearDistance = 3.2f;     // The cracks show this close without a light.
+    public const float LampDistance = 7f;       // With the lamp lit, from this far, and they glint.
+
+    // The hairline cracks only show within a few steps of the wall, or further with the lamp lit.
     void LateUpdate()
     {
         if (cracks == null)
@@ -225,9 +238,35 @@ public class HiddenWall : MonoBehaviour
             cracks = found.ToArray();
         }
         GameController game = GameController.Instance;
-        if (game == null || game.Player == null) return;
-        bool near = Vector3.Distance(game.Player.transform.position, transform.position) < 3.2f;
-        foreach (Renderer crack in cracks) if (crack != null && crack.enabled != near) crack.enabled = near;
+        if (game == null || game.Player == null || game.State == null) return;
+        float distance = Vector3.Distance(game.Player.transform.position, transform.position);
+        bool lamp = game.State.lampOn && game.State.Has("lamp") && !opening;
+        bool lampFinds = lamp && distance < LampDistance;
+        bool show = distance < NearDistance || lampFinds;
+        foreach (Renderer crack in cracks) if (crack != null && crack.enabled != show) crack.enabled = show;
+        Glint(lampFinds, distance);
+        if (lampFinds && !told && distance < LampDistance - 1.5f)
+        {
+            told = true;
+            game.Say("Your lamp flame leans toward the wall. A draught through a crack in the stone... push it or strike it.");
+            Sound.PlayAt("lamp", transform.position + Vector3.up * 1.3f, 0.35f, 0.1f);
+        }
+    }
+
+    // A small pulsing gold light on the face of the crack, made the first time it is needed.
+    void Glint(bool on, float distance)
+    {
+        if (!on) { if (glint != null && glint.enabled) glint.enabled = false; return; }
+        if (glint == null)
+        {
+            GameObject holder = new GameObject("Crack glint");
+            holder.transform.SetParent(transform, false);
+            holder.transform.localPosition = new Vector3(0f, Secrets.OpeningHeight * 0.55f, faceZ);
+            glint = Atmosphere.PointLight(holder, new Color(1f, 0.78f, 0.4f), 2.2f, 0f, false);
+        }
+        glint.enabled = true;
+        float closeness = Mathf.InverseLerp(LampDistance, 1.5f, distance);
+        glint.intensity = Atmosphere.Brightness((0.6f + 0.4f * Mathf.Sin(Time.time * 3.2f)) * (0.4f + closeness) * 1.2f);
     }
 
     public void Open(bool fromPartner = false)

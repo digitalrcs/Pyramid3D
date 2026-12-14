@@ -8,7 +8,7 @@ using UnityEngine;
 
 public class Projectile : MonoBehaviour
 {
-    public enum Kind { Arrow, Flask, Dart, Venom, Fireball, Dynamite }   // Dynamite: version 2.8.
+    public enum Kind { Arrow, Flask, Dart, Venom, Fireball, Dynamite, ScarabBomb }   // Dynamite: version 2.8. ScarabBomb: 2.17.
 
     public Kind kind;
     public Vector3 velocity;
@@ -30,10 +30,11 @@ public class Projectile : MonoBehaviour
             model = Shapes.Part(PrimitiveType.Sphere, kind.ToString(), root.transform, Vector3.zero, Vector3.one * (kind == Kind.Venom ? 0.18f : 0.35f), Art.Glow(colour, 5f));
             WorldBuilder.AddGlow(root.transform, colour, kind == Kind.Venom ? 3f : 6f);
         }
+        if (kind == Kind.ScarabBomb) model = Shapes.ItemModel("scarab bomb", root.transform);
         if (model != null)
         {
             // Arrows are modelled pointing forward; the flask tumbles.
-            if (kind == Kind.Flask || kind == Kind.Dynamite) model.AddComponent<Hover>();
+            if (kind == Kind.Flask || kind == Kind.Dynamite || kind == Kind.ScarabBomb) model.AddComponent<Hover>();
         }
         else
         {
@@ -58,7 +59,7 @@ public class Projectile : MonoBehaviour
         life -= Time.deltaTime;
         if (life <= 0f) { Destroy(gameObject); return; }
 
-        float gravity = kind == Kind.Flask || kind == Kind.Dynamite ? 9.8f : kind == Kind.Arrow ? 2f : kind == Kind.Venom ? 3f : 0f;
+        float gravity = kind == Kind.Flask || kind == Kind.Dynamite || kind == Kind.ScarabBomb ? 9.8f : kind == Kind.Arrow ? 2f : kind == Kind.Venom ? 3f : 0f;
         velocity += Vector3.down * gravity * Time.deltaTime;
         Vector3 step = velocity * Time.deltaTime;
 
@@ -78,6 +79,12 @@ public class Projectile : MonoBehaviour
         Mummy enemy = hit.collider.GetComponentInParent<Mummy>();
         PlayerController player = hit.collider.GetComponentInParent<PlayerController>();
 
+        if (kind == Kind.ScarabBomb)
+        {
+            ScarabSmoke.Explode(hit.point, damage);
+            Destroy(gameObject);
+            return;
+        }
         if (kind == Kind.Dynamite)
         {
             Blast.Explode(hit.point, damage);
@@ -187,7 +194,7 @@ public class Blast : MonoBehaviour
         blast.glow = Atmosphere.PointLight(root, new Color(1f, 0.7f, 0.35f), 25f, 120f, false);
         Sound.PlayAt("fire_burst", position, 1f, 0.05f);
         Sound.PlayAt("heavy_hit", position, 1f, 0.05f);
-        Sound.Play("pistol_shot", 1f, 0.1f);
+        Sound.Play("dynamite_boom", 1f, 0.05f);      // Version 2.17: its own deep boom (was the pistol shot).
 
         foreach (Collider other in Physics.OverlapSphere(position, Radius, ~0, QueryTriggerInteraction.Ignore))
         {
@@ -220,5 +227,74 @@ public class Blast : MonoBehaviour
         }
         glow.intensity = Mathf.Lerp(Atmosphere.Brightness(120f), 0f, Mathf.Clamp01(t * 1.6f));
         if (t >= 1f) Destroy(gameObject);
+    }
+}
+
+// Version 2.17: the scarab bomb's burst. A cloud of bitter natron and incense smoke that
+// hangs for three seconds: every scarab inside it (six metres), or crawling into it, dies;
+// other enemies only take a small sting. The explorer is not hurt.
+public class ScarabSmoke : MonoBehaviour
+{
+    public const float Radius = 6f, Seconds = 3f;
+    float age, nextCheck, sting;
+    int killed;
+    Light glow;
+    readonly List<Transform> puffs = new List<Transform>();
+    readonly List<Vector3> drift = new List<Vector3>();
+    readonly HashSet<Mummy> stung = new HashSet<Mummy>();
+
+    public static void Explode(Vector3 position, float damage)
+    {
+        GameObject root = new GameObject("Scarab smoke");
+        root.transform.position = position + Vector3.up * 0.3f;
+        ScarabSmoke smoke = root.AddComponent<ScarabSmoke>();
+        smoke.sting = damage;
+        // Small puffs that roll out low along the floor (HDRP materials here are opaque, so
+        // the cloud is drawn as many small puffs rather than one big see-through ball).
+        for (int i = 0; i < 14; i++)
+        {
+            Vector3 way = Random.onUnitSphere; way.y = Mathf.Abs(way.y) * 0.15f;
+            Color tint = Color.Lerp(new Color(0.55f, 0.62f, 0.45f), new Color(0.75f, 0.7f, 0.5f), Random.value);
+            smoke.puffs.Add(Shapes.Part(PrimitiveType.Sphere, "Puff", root.transform, way * 0.3f, Vector3.one * 0.5f, Art.Glow(tint, 0.6f)).transform);
+            smoke.drift.Add(way);
+        }
+        smoke.glow = Atmosphere.PointLight(root, new Color(0.7f, 1f, 0.55f), 9f, 18f, false);
+        Sound.PlayAt("scarab_bomb", position, 1f, 0.05f);
+        GameController.Instance?.Shake(0.12f);
+        smoke.Check();
+    }
+
+    // Kills the scarabs in the cloud and stings the rest (once each).
+    void Check()
+    {
+        foreach (Collider other in Physics.OverlapSphere(transform.position, Radius, ~0, QueryTriggerInteraction.Ignore))
+        {
+            Mummy enemy = other.GetComponentInParent<Mummy>();
+            if (enemy == null || enemy.IsDead) continue;
+            if (enemy.kind == EnemyKind.Scarab) { enemy.TakeHit(enemy.health + 1000f, transform.position, true, "scarabbomb"); killed++; }
+            else if (stung.Add(enemy)) enemy.TakeHit(sting, transform.position, false, "scarabbomb");
+        }
+    }
+
+    void Update()
+    {
+        GameController game = GameController.Instance;
+        if (game != null && game.Paused) return;
+        age += Time.deltaTime;
+        float t = age / Seconds;
+        if (age >= nextCheck) { nextCheck = age + 0.25f; Check(); }
+        // The puffs billow out to the cloud's edge, then thin away.
+        float size = Mathf.Sqrt(Mathf.Clamp01(t * 4f)) * (1f - Mathf.Clamp01((t - 0.7f) / 0.3f));
+        for (int i = 0; i < puffs.Count; i++)
+        {
+            puffs[i].localScale = new Vector3(1f, 0.6f, 1f) * Mathf.Max(0.01f, size * (0.6f + (i % 3) * 0.25f));
+            puffs[i].localPosition = drift[i] * Mathf.Lerp(0.3f, Radius * 0.75f, Mathf.Clamp01(t * 2.5f)) + Vector3.up * t * 0.5f;
+        }
+        glow.intensity = Mathf.Lerp(Atmosphere.Brightness(18f), 0f, t);
+        if (t >= 1f)
+        {
+            if (killed >= 3) Feel.MultiKill(killed, "SWARM CLEANSED");
+            Destroy(gameObject);
+        }
     }
 }

@@ -13,9 +13,12 @@ using UnityEngine;
 public static class Decor
 {
     // Large pieces need a room at least 12 m wide.
-    static readonly string[] Large = { "decor_anubis", "decor_obelisk", "decor_boat", "decor_ruin", "decor_stele" };
+    // Version 2.17: the gold coffin, the gold mask on its pedestal, the balance of judgement and
+    // Ammit (ArtSource/build_relics.py). Steles are no longer random decor: every stele is a
+    // history stone (HistoryStones.cs), placed below.
+    static readonly string[] Large = { "decor_anubis", "decor_obelisk", "decor_boat", "decor_ruin", "decor_judgement", "decor_ammit" };
     static readonly string[] Small = { "decor_bastet", "decor_canopic", "decor_chest", "decor_offering", "decor_papyrus",
-                                       "decor_treasure", "decor_ushabti", "decor_stele" };
+                                       "decor_treasure", "decor_ushabti", "decor_coffin", "decor_mask" };
 
     public static void Furnish(LevelData level, RoomData room, int roomIndex, Transform parent, List<Vector3> taken)
     {
@@ -34,12 +37,39 @@ public static class Decor
         }
         Shuffle(spots, random);
 
+        // Version 2.17: a painted mural on the north or south wall, then this room's history stones
+        // (at least four per level, never in the camp). The stones take the first free wall spots.
+        Murals.Hang(level, room, roomIndex, parent);
+        foreach (int stone in HistoryStones.StonesIn(level, roomIndex))
+        {
+            // Prefer the north and south walls (the torches hang on the east and west walls),
+            // then any other free spot. Fallback: the middle of the north wall, else the south
+            // wall, else beside the east wall - never in a doorway.
+            Vector3? chosen = null;
+            foreach (Vector3 spot in spots)
+                if (Mathf.Abs(spot.z - centre.z) > Mathf.Abs(spot.x - centre.x) && !Near(spot, taken, 2.2f) && !NearDoor(room, spot)) { chosen = spot; break; }
+            if (chosen == null)
+                foreach (Vector3 spot in spots)
+                    if (!Near(spot, taken, 2.2f) && !NearDoor(room, spot)) { chosen = spot; break; }
+            if (chosen == null)
+            {
+                Vector3 north = centre + new Vector3(0, 0, room.depth / 2f - 1.1f);
+                Vector3 south = centre + new Vector3(0, 0, -(room.depth / 2f - 1.1f));
+                chosen = !NearDoor(room, north) ? north : !NearDoor(room, south) ? south : centre + new Vector3(room.width / 2f - 1.1f, 0, 0);
+            }
+            Vector3 place = chosen.Value;
+            Vector3 facing = centre - place;
+            facing.y = 0;
+            HistoryStones.Build(level.number, stone, place, Quaternion.LookRotation(facing).eulerAngles.y, parent);
+            taken.Add(place);
+        }
+
         int wanted = room.width >= 12f ? 4 : 3;
         int placed = 0;
         foreach (Vector3 spot in spots)
         {
             if (placed >= wanted) break;
-            if (Near(spot, taken, 2.2f)) continue;
+            if (Near(spot, taken, 2.2f) || NearDoor(room, spot)) continue;   // Version 2.17: never in a doorway (a chest blocked the way into the level 4 hub).
             bool big = room.width >= 12f && random.NextDouble() < 0.4;
             string[] pool = big ? Large : Small;
             string model = pool[random.Next(pool.Length)];

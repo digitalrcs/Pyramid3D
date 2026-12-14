@@ -109,7 +109,8 @@
       "height": 6,
       "lit": false,
       "items": [
-        "bronze heron"
+        "bronze heron",
+        "healing potion"
       ],
       "offsetX": 12,
       "offsetZ": -12,
@@ -126,7 +127,9 @@
       "depth": 12,
       "height": 8,
       "lit": false,
-      "items": [],
+      "items": [
+        "healing potion"
+      ],
       "offsetX": 0,
       "offsetZ": -12,
       "floor": 0
@@ -143,8 +146,7 @@
       "height": 6,
       "lit": false,
       "items": [
-        "cedar plank",
-        "healing potion"
+        "cedar plank"
       ],
       "offsetX": -4,
       "offsetZ": -12,
@@ -235,8 +237,7 @@
       "height": 6,
       "lit": false,
       "items": [
-        "oil flask",
-        "healing potion"
+        "oil flask"
       ],
       "movedFrom": "east",
       "movedTool": "oil flask",
@@ -293,8 +294,7 @@
       "height": 7,
       "lit": false,
       "items": [
-        "arrows",
-        "healing potion"
+        "arrows"
       ],
       "keepItems": true
     }

@@ -14,7 +14,9 @@ Every level hides **two coin chambers**, and Levels 1 to 5 also hide a **golden 
 
 - Hidden chambers sit behind **solid walls with no doorway**, either in a **dark room** (never a torch-lit one) or along a **passage**. Never in the first room, or in a passage leading out of it.
 - A false wall is the **same stone** as the walls around it. Its only clue is a set of **hairline cracks**, which appear only when you are within a few steps.
+- **Your lit lamp finds them** (version 2.17). Within about seven metres of a false wall the lamp's flame catches the draught: the cracks show from further away and **glint gold**, and the first time you are told that the flame leans toward the wall. Without the lamp lit, the cracks show only within a few steps.
 - Walk slowly along blank walls with your lamp lit, and watch for the cracks.
+- Hidden chambers are always optional: they are never in the first room and never on the way to the gate. Finding every one on a level counts toward its **gold rating** and its codex completion.
 - Hidden chambers **never appear on the map**, and walking inside one leaves no trail. A blank space on the map beside a room is a good sign something is behind the wall.
 
 ### Opening a false wall
@@ -203,10 +205,11 @@ Then press **`~`** (the key left of **1**) to open or close the console. Type `h
 | `items` | Count the items left on the level (basic gear and shared) and show what you carry |
 | `camp` | List what lies in the first room (only the lamp and first weapon belong there) and the room of every other item, marking any behind a seal |
 | `trade`, `offer KEY N`, `ask KEY N`, `reply yes`/`no` | Co-op trading from the console (KEY: `item:lamp`, `weapon:axe`, `coins`, `arrows`, `potion`, `flask`, `dynamite`, `shield`) |
-| `give all`, `give ITEM` | Every weapon and supply, or one item (for example `give bow`, `give shotgun`) |
-| `coins [N]`, `buy ID` | Add N coins (100) to the purse; buy from the stall (`potion`, `arrows`, `flasks`, `shield`, `armour`, `mace`, `rifle`, `dynamite`) |
+| `give all`, `give ITEM` | Every weapon and supply (6 scarab bombs, a full potion belt), or one item (for example `give bow`, `give shotgun`, `give scarab bombs`) |
+| `coins [N]`, `buy ID` | Add N coins (100) to the purse; buy from the stall (`potion`, `arrows`, `flasks`, `scarabbombs`, `shield`, `armour`, `mace`, `rifle`, `dynamite`) |
 | `shop [open]`, `economy` | Stand at the trader's stall (and open it); count the coins this level holds |
 | `wield ID`, `blast` | Hold any weapon; set off dynamite 6 m ahead |
+| `grip X Y Z AX AY AZ`, `support X Y Z`, `lampgrip M` | Move the weapon in hand (both views; prints the line to keep); where the left hand steadies the shotgun or rifle; how far below the left hand the lamp hangs in third person |
 | `freeze`, `face [KIND]` | Stop or restart every enemy; look an enemy in the face, close up |
 | `answer` (or `word`) | Show the level's gate answer |
 | `gods` (or `order`) | Show the order of the gods for the final chamber's niches, 1 to 5 from left to right (it is shuffled for each new game) |
@@ -264,7 +267,9 @@ Using the console does **not** currently mark a run or keep it off the high-scor
 
 - The **Crystal of Thoth** (grottos) answers the gate riddle without solving it yourself.
 - A **golden idol** on one level makes the next level much faster: open the map once on arrival.
-- **Light every shrine of Ra** you pass. You wake at the last one lit when you fall.
+- **Light every shrine of Ra** you pass. You wake at the last one lit when you fall, and every fall costs more than the last.
+- **Gold-sealed jars** always hold a healing ankh. Leave them whole until you need the ankh.
+- Throw a **scarab bomb** into the middle of a swarm: the smoke lingers for 3 seconds and kills scarabs that crawl in late.
 - Bullets pass through **sand wraiths**. Use fire flasks.
 - Save fire flasks for **Mummies** and **wraiths** (double damage).
 - **Block just before a blow lands** to parry and stun the attacker.

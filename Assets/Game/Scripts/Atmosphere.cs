@@ -21,7 +21,7 @@ public static class Atmosphere
     // so close to the hands that it would glare off the weapons: it lights only the
     // world, and a second, gentler copy of it lights the hands (see PlayerController).
     public const uint WorldLayer = 1u, HeldLayer = 2u;
-    public const float HeldLampShare = 0.3f;        // How bright the lamp is on the hands, compared with the world.
+    public const float HeldLampShare = 0.12f;       // How bright the lamp is on the hands, compared with the world (0.3 before 2.17: the blades glared).
     const float LumensPerStrength = 150f;
 
     public static float Brightness(float strength) => strength * LumensPerStrength;
@@ -65,6 +65,14 @@ public static class Atmosphere
         data.fadeDistance = quality <= 1 ? 45f : 70f;
         data.shadowFadeDistance = new[] { 15f, 15f, 25f, 40f }[quality];
         data.volumetricFadeDistance = data.fadeDistance;
+    }
+
+    // Version 2.17: a light that does not glow in the dusty air. The lamp is so close to the
+    // eye that its glow hung a bright orange haze over the whole view.
+    public static void NoHaze(Light light)
+    {
+        HDAdditionalLightData data = light.GetComponent<HDAdditionalLightData>();
+        if (data != null) { data.affectsVolumetric = false; data.volumetricDimmer = 0f; }
     }
 
     // Which layers (WorldLayer, HeldLayer) a light shines on.

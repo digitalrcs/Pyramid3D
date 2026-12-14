@@ -114,6 +114,7 @@ public class Hud : MonoBehaviour
     }
 
     public static bool Hidden;      // Version 2.10: the HUD is hidden for screenshots (F10).
+    float shownPurse = -1000f, lastPurse, gained, gainedAt = -10f;   // Version 2.17: the ticking coin count.
 
     void OnGUI()
     {
@@ -129,6 +130,7 @@ public class Hud : MonoBehaviour
         DrawMessages();
         DrawVoice();
         DrawCrosshair();
+        DrawFeel(state);
         DrawBanner();
         DrawSubtitle();
         // Version 2.16: a quiet note after the game saves something important.
@@ -152,11 +154,12 @@ public class Hud : MonoBehaviour
         if (game.DeathTimer > 0f)
         {
             Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, 0.85f));
-            Outlined(new Rect(0, Screen.height / 2f - 40 * scale, Screen.width, 80 * scale), "<b>YOU HAVE FALLEN</b>", Styled(center, TextAnchor.MiddleCenter, 40f));
+            Outlined(new Rect(0, Screen.height / 2f - 40 * scale, Screen.width, 80 * scale), "<b>" + (string.IsNullOrEmpty(game.CollapseTitle) ? "YOU BLACK OUT" : game.CollapseTitle) + "</b>", Styled(center, TextAnchor.MiddleCenter, 40f));
         }
         if (game.TitleOpen) { DrawTitle(); return; }
         if (state.won) { DrawVictory(state); return; }
-        if (game.LevelFinished)
+        if (game.LevelFinished && game.LastSummary != null && Time.unscaledTime < game.SummaryUntil && !game.JournalOpen && !game.MenuOpen) DrawSummary(game.LastSummary);
+        else if (game.LevelFinished)
             Outlined(new Rect(0, Screen.height * 0.2f, Screen.width, 80 * scale), "<color=#E0B04A><b>LEVEL " + state.level + " COMPLETE</b></color>", Styled(center, TextAnchor.MiddleCenter, 44f));
 
         if (game.MapOpen) DrawMap(state);
@@ -185,13 +188,22 @@ public class Hud : MonoBehaviour
         Rect health = new Rect(right.x + 12 * scale, right.y + 14 * scale, bar, 22 * scale);
         Fill(health, new Color(0.25f, 0.05f, 0.05f));
         Fill(new Rect(health.x, health.y, bar * state.health / state.maxHealth, health.height), new Color(0.75f, 0.15f, 0.1f));
-        Outlined(health, "Life " + Mathf.CeilToInt(state.health), Styled(small, TextAnchor.MiddleCenter));
+        Outlined(health, "Health " + Mathf.CeilToInt(state.health), Styled(small, TextAnchor.MiddleCenter));
         Rect stamina = new Rect(right.x + 12 * scale, right.y + 40 * scale, bar, 10 * scale);
         Fill(stamina, new Color(0.12f, 0.12f, 0.05f));
         Fill(new Rect(stamina.x, stamina.y, bar * state.stamina / state.maxStamina, stamina.height), state.stamina < 20f ? new Color(0.8f, 0.4f, 0.1f) : new Color(0.85f, 0.75f, 0.25f));
         right.y += 30 * scale;
         Outlined(new Rect(right.x + 12 * scale, right.y + 44 * scale, bar, 28 * scale), "Relics on altar: " + state.banked.Count + " / " + game.Level.relics.Length, text);
-        Outlined(new Rect(right.x + 12 * scale, right.y + 70 * scale, bar, 28 * scale), "Score " + state.score + "   Mummies " + state.mummiesDefeated + "   <color=#E0B04A>Coins " + state.purse + "</color>", text);
+        // Version 2.17: the coin count ticks up to a new total, in bold gold while it climbs,
+        // with the amount just found beside it.
+        if (Mathf.Abs(state.purse - shownPurse) > 400f || state.purse < shownPurse) shownPurse = state.purse;   // A loaded game or spending: no ticking.
+        if (state.purse > shownPurse && Mathf.Abs(state.purse - lastPurse) > 0.5f) { gained = state.purse - shownPurse; gainedAt = Time.unscaledTime; }
+        lastPurse = state.purse;
+        shownPurse = Mathf.MoveTowards(shownPurse, state.purse, Mathf.Max(12f, (state.purse - shownPurse) * 4f) * Time.unscaledDeltaTime);
+        bool ticking = shownPurse < state.purse;
+        string coinText = ticking ? "<b>Coins " + Mathf.FloorToInt(shownPurse) + "</b>" : "Coins " + state.purse;
+        if (Time.unscaledTime - gainedAt < 1.5f) coinText += "  +" + Mathf.RoundToInt(gained);
+        Outlined(new Rect(right.x + 12 * scale, right.y + 70 * scale, bar, 28 * scale), "Score " + state.score + "   Mummies " + state.mummiesDefeated + "   <color=#E0B04A>" + coinText + "</color>", text);
         string lamp = !state.Has("lamp") ? "No lamp" : state.lampOn ? "Lamp lit (L)" : "Lamp dark (L)";
         Outlined(new Rect(right.x + 12 * scale, right.y + 96 * scale, bar, 28 * scale), lamp, small);
 
@@ -224,10 +236,11 @@ public class Hud : MonoBehaviour
             if (weapon.id == "bow") label += "  (" + state.arrows + ")";
             if (weapon.id == "flask") label += "  (" + state.flasks + ")";
             if (weapon.id == "dynamite") label += "  (" + state.dynamite + ")";
+            if (weapon.id == "scarabbomb") label += "  (" + state.scarabBombs + ")";
             Outlined(new Rect(slot.x + 10 * scale, slot.y, slot.width, slot.height), label, Styled(small, TextAnchor.MiddleLeft));
         }
         float below = y + state.weapons.Count * 36 * scale + 6 * scale;
-        string extras = "Potions " + state.potions + " (R)" + (state.hasShield ? "   Shield" : "") + (state.armorCharges > 0 ? "\nMagic armour: " + state.armorCharges + " blow" + (state.armorCharges == 1 ? "" : "s") : "")
+        string extras = (game.LivesMode ? "Lives " + state.lives + "   " : "") + "Potions " + state.potions + "/" + GameController.MaxPotions + " (" + Controls.Name("Potion") + ")" + (state.hasShield ? "   Shield" : "") + (state.armorCharges > 0 ? "\nMagic armour: " + state.armorCharges + " blow" + (state.armorCharges == 1 ? "" : "s") : "")
             + (state.coins + state.idols > 0 ? "\nHidden gold " + state.coins + "/" + Secrets.TotalCoins + (state.idols > 0 ? "  Idols " + state.idols : "") : "");
         Outlined(new Rect(x, below, 220 * scale, 80 * scale), extras, small);
         if (game.Player != null && game.Player.BowDraw > 0f)
@@ -454,6 +467,52 @@ public class Hud : MonoBehaviour
                               : new Rect(start.x - width / 2f, d.y > 0 ? start.y : start.y - tick, width, tick);
             Fill(new Rect(r.x - 1, r.y - 1, r.width + 2, r.height + 2), new Color(0f, 0f, 0f, 0.85f));
             Fill(r, colour);
+        }
+    }
+
+    // Version 2.17 (Feel.cs): the hit marker, multi-kill and combo callouts, the low-health
+    // pulse and the potion glow.
+    void DrawFeel(GameState state)
+    {
+        Vector2 middle = new Vector2(Screen.width / 2f, Screen.height / 2f);
+        float age = Time.unscaledTime - Feel.HitTime;
+        if (age < 0.25f && !game.Paused)
+        {
+            // Four short strokes in an X around the centre dot.
+            Color colour = Feel.HitKilled ? new Color(1f, 0.25f, 0.2f, 1f - age / 0.25f) : new Color(1f, 1f, 1f, 1f - age / 0.25f);
+            float gap = (Feel.HitKilled ? 11f : 9f) * scale, length = (Feel.HitKilled ? 11f : 8f) * scale, width = 2.5f * scale;
+            for (int i = 0; i < 4; i++)
+            {
+                Matrix4x4 saved = GUI.matrix;
+                GUIUtility.RotateAroundPivot(45f + 90f * i, middle);
+                Fill(new Rect(middle.x + gap, middle.y - width / 2f, length, width), colour);
+                GUI.matrix = saved;
+            }
+        }
+        float callout = Time.unscaledTime - Feel.CalloutTime;
+        if (callout < 1.6f && !string.IsNullOrEmpty(Feel.Callout))
+        {
+            float grow = 1f + 0.25f * Mathf.Clamp01(1f - callout / 0.15f);
+            Outlined(new Rect(0, Screen.height * 0.67f, Screen.width, 50 * scale), "<color=#F2C25A><b>" + Feel.Callout + "</b></color>", Styled(center, TextAnchor.MiddleCenter, 30f * grow));
+        }
+        float low = Feel.LowHealth(state);
+        if (low > 0f) Edges(new Color(0.7f, 0f, 0f, 0.45f * low));
+        float heal = Time.unscaledTime - Feel.HealTime;
+        if (game.PotionWorking || heal < 0.4f) Edges(new Color(0.3f, 0.9f, 0.4f, 0.18f + 0.08f * Mathf.Sin(Time.unscaledTime * 6f)));
+    }
+
+    // A soft band of colour around the edges of the screen.
+    void Edges(Color colour)
+    {
+        float band = 60f * scale;
+        for (int i = 0; i < 3; i++)
+        {
+            Color layer = new Color(colour.r, colour.g, colour.b, colour.a * (1f - i / 3f));
+            float inset = i * band / 3f, thick = band / 3f;
+            Fill(new Rect(inset, inset, Screen.width - inset * 2f, thick), layer);
+            Fill(new Rect(inset, Screen.height - inset - thick, Screen.width - inset * 2f, thick), layer);
+            Fill(new Rect(inset, inset + thick, thick, Screen.height - inset * 2f - thick * 2f), layer);
+            Fill(new Rect(Screen.width - inset - thick, inset + thick, thick, Screen.height - inset * 2f - thick * 2f), layer);
         }
     }
 
@@ -761,12 +820,54 @@ public class Hud : MonoBehaviour
         return pressed;
     }
 
+    // Version 2.17: the end-of-level summary, shown for a few seconds when the gate opens (see Codex.cs).
+    void DrawSummary(Codex.Summary s)
+    {
+        float age = GameController.SummarySeconds - (game.SummaryUntil - Time.unscaledTime);
+        float alpha = Mathf.Clamp01(age / 0.4f) * Mathf.Clamp01((game.SummaryUntil - Time.unscaledTime) / 0.8f);
+        Color keep = GUI.color;
+        GUI.color = new Color(1f, 1f, 1f, alpha);
+        Rect area = new Rect(Screen.width / 2f - 300 * scale, Screen.height * 0.14f, 600 * scale, 362 * scale);
+        Fill(area, new Color(0, 0, 0, 0.6f));
+        Frame(area);
+        Outlined(new Rect(area.x, area.y + 14 * scale, area.width, 50 * scale), "<color=#E0B04A><b>LEVEL " + s.level + " COMPLETE</b></color>", Styled(center, TextAnchor.MiddleCenter, 38f));
+
+        // Three diamonds: lit for each star earned (bronze, silver or gold).
+        Color lit;
+        ColorUtility.TryParseHtmlString(Codex.MedalColour(s.stars), out lit);
+        for (int i = 0; i < 3; i++)
+        {
+            float size = 26 * scale;
+            Vector2 middle = new Vector2(area.center.x + (i - 1) * 46 * scale, area.y + 92 * scale);
+            Matrix4x4 before = GUI.matrix;
+            GUIUtility.RotateAroundPivot(45f, middle);
+            Fill(new Rect(middle.x - size / 2f, middle.y - size / 2f, size, size), i < s.stars ? new Color(lit.r, lit.g, lit.b, alpha) : new Color(0.25f, 0.22f, 0.18f, alpha * 0.8f));
+            GUI.matrix = before;
+        }
+        Outlined(new Rect(area.x, area.y + 116 * scale, area.width, 30 * scale), "<color=" + Codex.MedalColour(s.stars) + "><b>" + Codex.Medal(s.stars) + "</b></color>" + (s.bonus > 0 ? "   +" + s.bonus : ""), Styled(center, TextAnchor.MiddleCenter, 24f));
+
+        string tick(bool met) => met ? "<color=#9FE07A>+</color>" : "<color=#8A7F70>-</color>";
+        string lines =
+              tick(s.underPar) + " Time  " + Codex.Clock(s.seconds) + "  (par " + Codex.Clock(s.parSeconds) + ")\n"
+            + tick(s.allSecrets) + " Hidden chambers  " + s.secretsFound + " of " + s.secretsTotal + "\n"
+            + tick(s.clean) + " Blackouts and falls  " + s.mishaps + "\n"
+            + tick(s.historyRead >= s.historyTotal) + " History stones read  " + s.historyRead + " of " + s.historyTotal
+                + (s.historyBonus > 0 ? "   <color=#E0B04A>+" + s.historyBonus + " bonus</color>" : "   (read all for +" + HistoryStones.Bonus + ")") + "\n"
+            + "   Foes defeated  " + s.kills + "      Treasure  " + s.treasure + " deben\n"
+            + "   Codex for this level  " + s.percent + "%";
+        Outlined(new Rect(area.x + 60 * scale, area.y + 156 * scale, area.width - 120 * scale, 192 * scale), lines, Styled(text, TextAnchor.UpperLeft));
+        GUI.color = keep;
+    }
+
+    Vector2 codexScroll;
+
     void DrawJournal(GameState state)
     {
-        Rect area = new Rect(Screen.width * 0.2f, Screen.height * 0.12f, Screen.width * 0.6f, Screen.height * 0.7f);
+        Rect area = new Rect(Screen.width * 0.08f, Screen.height * 0.1f, Screen.width * 0.84f, Screen.height * 0.76f);
         Frame(area);
         Fill(area, new Color(0, 0, 0, 0.3f));
-        GUILayout.BeginArea(new Rect(area.x + 24 * scale, area.y + 16 * scale, area.width - 48 * scale, area.height - 32 * scale));
+        DrawCodex(state, new Rect(area.x + area.width * 0.52f, area.y + 16 * scale, area.width * 0.48f - 24 * scale, area.height - 32 * scale));
+        GUILayout.BeginArea(new Rect(area.x + 24 * scale, area.y + 16 * scale, area.width * 0.5f - 36 * scale, area.height - 32 * scale));
         GUILayout.Label("JOURNAL", title);
         GUILayout.Label("<color=#E0B04A>Objective</color>  " + game.Level.objective, text);
         GUILayout.Label("<color=#E0B04A>Riddle</color>  " + game.Level.riddle, text);
@@ -778,6 +879,90 @@ public class Hud : MonoBehaviour
         GUILayout.Label("<color=#E0B04A>Relics on the altar</color>  " + (state.banked.Count == 0 ? "none" : string.Join(", ", state.banked)), text);
         GUILayout.FlexibleSpace();
         GUILayout.Label("Press " + Controls.Name("Journal") + " or " + (PadInput.Active ? PadInput.Label("Back to game") : "Esc") + " to close.", small);
+        GUILayout.EndArea();
+    }
+
+    // Version 2.17: the relic codex, the right-hand page of the journal (see Codex.cs).
+    // The level's completion and best stars at the top, then every entry found so far.
+    void DrawCodex(GameState state, Rect page)
+    {
+        Codex.Progress(state, game.Level, game.SecretsFound, game.SecretsTotal, out int found, out int total);
+        GUILayout.BeginArea(page);
+        GUILayout.Label("CODEX", title);
+        int best = Codex.BestStars(state, state.level);
+        GUILayout.Label("<color=#E0B04A>Level " + state.level + "</color>  " + Codex.Percent(found, total) + "% complete   (" + found + " of " + total + ")"
+            + (best > 0 ? "   Best: <color=" + Codex.MedalColour(best) + ">" + Codex.Medal(best) + "</color>" : ""), text);
+        GUILayout.Label("Hidden chambers found: " + game.SecretsFound + " of " + game.SecretsTotal + ".  A lit lamp shows the cracks.", small);
+        if (state.levelStars.Count > 0)
+        {
+            List<string> medals = new List<string>();
+            for (int level = 1; level <= 6; level++)
+            {
+                int stars = Codex.BestStars(state, level);
+                if (stars > 0) medals.Add("L" + level + " <color=" + Codex.MedalColour(stars) + ">" + Codex.Medal(stars) + "</color>");
+            }
+            GUILayout.Label(string.Join("   ", medals), small);
+        }
+        GUILayout.Space(6 * scale);
+        codexScroll = GUILayout.BeginScrollView(codexScroll);
+
+        GUILayout.Label("<color=#E0B04A>Relics of this level</color>", text);
+        foreach (string relic in game.Level.relics)
+        {
+            Codex.Entry entry = Codex.Relic(relic);
+            if (Codex.Has(state, entry.id)) GUILayout.Label("<b>" + entry.title + "</b>  " + entry.text, small);
+            else GUILayout.Label("<color=#8A7F70>? Not yet found</color>", small);
+        }
+
+        GUILayout.Space(6 * scale);
+        GUILayout.Label("<color=#E0B04A>Hieroglyph of this level</color>", text);
+        Codex.Entry glyph = Codex.Glyph(state.level);
+        if (Codex.Has(state, glyph.id)) GUILayout.Label("<b>" + glyph.title + "</b>  " + glyph.text, small);
+        else GUILayout.Label("<color=#8A7F70>? Read this level's tablet to learn it</color>", small);
+
+        if (!state.peaceful)
+        {
+            GUILayout.Space(6 * scale);
+            GUILayout.Label("<color=#E0B04A>Foes of this level</color>", text);
+            foreach (EnemyKind kind in Codex.FoesOn(game.Level))
+            {
+                Codex.Entry entry = Codex.Foe(kind);
+                if (Codex.Has(state, entry.id)) GUILayout.Label("<b>" + entry.title + "</b>  " + entry.text, small);
+                else GUILayout.Label("<color=#8A7F70>? Defeat one to learn of it</color>", small);
+            }
+        }
+
+        // Version 2.17: the history stones of this level, then those read on earlier levels.
+        GUILayout.Space(6 * scale);
+        int historyTotal = HistoryStones.Count(state.level);
+        GUILayout.Label("<color=#E0B04A>History stones of this level</color>  " + HistoryStones.Read(state, state.level) + " of " + historyTotal
+            + (HistoryStones.BonusPaid(state, state.level) ? "   <color=#9FE07A>+" + HistoryStones.Bonus + " earned</color>" : "   (all for +" + HistoryStones.Bonus + ")"), text);
+        for (int i = 0; i < historyTotal; i++)
+        {
+            Codex.Entry entry = HistoryStones.Entry(state.level, i);
+            if (Codex.Has(state, entry.id)) GUILayout.Label("<b>" + entry.title + "</b>  " + entry.text, small);
+            else GUILayout.Label("<color=#8A7F70>? An unread stone stands somewhere on this level</color>", small);
+        }
+        bool historyHeader = false;
+        for (int level = 1; level < state.level; level++)
+            for (int i = 0; i < HistoryStones.Count(level); i++)
+            {
+                Codex.Entry entry = HistoryStones.Entry(level, i);
+                if (!Codex.Has(state, entry.id)) continue;
+                if (!historyHeader) { GUILayout.Space(6 * scale); GUILayout.Label("<color=#E0B04A>History read before</color>", text); historyHeader = true; }
+                GUILayout.Label("<b>" + entry.title + "</b>  " + entry.text, small);
+            }
+
+        // Entries from earlier levels.
+        bool header = false;
+        for (int level = 1; level < state.level; level++)
+        {
+            Codex.Entry old = Codex.Glyph(level);
+            if (!Codex.Has(state, old.id)) continue;
+            if (!header) { GUILayout.Space(6 * scale); GUILayout.Label("<color=#E0B04A>Signs learned before</color>", text); header = true; }
+            GUILayout.Label("<b>" + old.title + "</b>  " + old.text, small);
+        }
+        GUILayout.EndScrollView();
         GUILayout.EndArea();
     }
 

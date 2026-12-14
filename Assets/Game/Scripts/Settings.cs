@@ -62,6 +62,11 @@ public class SettingsData
     public int aimAssist = 1;               // Controller only: 0 off, 1 light, 2 strong.
     public float fieldOfView = 70f;
     public bool cameraShake = true;
+    // Version 2.17: off (default): you never die, you black out and wake at the last checkpoint.
+    // On: three lives; each black-out costs one, more are earned, and losing the last restarts the level.
+    public bool lives;
+    // Version 2.17: a short slow-motion camera cut on big kills (bosses, elites, the last enemy in a room).
+    public bool finisherCamera = true;
     public bool damageNumbers = true;
     public int crosshairSize = 1;       // Aiming dot: 0 small, 1 medium, 2 large.
     public int crosshairColour = 0;     // 0 white, 1 gold, 2 green, 3 cyan, 4 magenta (always with a dark outline).
@@ -212,8 +217,14 @@ public static class Settings
             VolumeProfile profile = volume.profile;     // A copy for this run; the asset is not changed.
             if (profile.TryGet(out ScreenSpaceReflection reflection))
                 reflection.tracing.Override(s.rayTracing && SystemInfo.supportsRayTracing ? RayCastingMode.RayTracing : RayCastingMode.RayMarching);
+            // Version 2.17: mirrors show the explorer, but not the arms and weapons carried at the
+            // camera (PlayerController.CarriedLayer), which would float in front of him.
+            if (reflection != null) reflection.layerMask.Override(~(1 << PlayerController.CarriedLayer));
             if (profile.TryGet(out ScreenSpaceAmbientOcclusion occlusion))
+            {
                 occlusion.rayTracing.Override(s.rayTracing && SystemInfo.supportsRayTracing);
+                occlusion.layerMask.Override(~(1 << PlayerController.MirrorOnlyLayer));   // The unseen first-person body casts no shade.
+            }
             if (!profile.TryGet(out HDShadowSettings shadows)) shadows = profile.Add<HDShadowSettings>(true);
             shadows.maxShadowDistance.Override(new[] { 0f, 25f, 45f, 90f }[Mathf.Clamp(s.shadows, 0, 3)]);
             if (profile.TryGet(out Fog fog)) fog.enableVolumetricFog.Override(s.volumetricFog);

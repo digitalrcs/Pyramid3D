@@ -70,6 +70,7 @@ public static class WorldBuilder
 
         // Enemies: on easier settings some spawns are left out (never the gate's guardian).
         int spawnIndex = 0;
+        bool placedScarabBombs = false;
         HashSet<string> newKinds = new HashSet<string>();
         foreach (SpawnData spawn in level.spawns)
         {
@@ -104,6 +105,8 @@ public static class WorldBuilder
                     Mummy.Spawn(NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Skeleton);
             if (spawn.kind == "scarabs")
             {
+                // Version 2.17: the first swarm's room on each level also holds a pair of scarab bombs.
+                if (!placedScarabBombs && room != level.rooms[0]) { placedScarabBombs = true; PlaceUntagged("scarab bombs", NextSpot(room), view.root); }
                 Vector3 nest = NextSpot(room);
                 int swarm = Difficulty.MaxAttackers + 1;
                 for (int i = 0; i < swarm; i++)
@@ -514,9 +517,9 @@ public static class WorldBuilder
                     places.RemoveAll(p => p is Vector3 v && v == spot);   // One item per alcove.
                 }
             }
-        // Leftover alcoves get a healing ankh.
+        // Leftover alcoves get a healing ankh (version 2.17: sealed in a jar, see HideAnkhInJar).
         foreach (object place in places)
-            if (place is Vector3 spot && random.NextDouble() < 0.5) { PlaceAnkhAt(spot, parent); places.RemoveAll(p => p is Vector3 v && v == spot); break; }
+            if (place is Vector3 spot && random.NextDouble() < 0.5) { HideAnkhInJar(spot, parent); places.RemoveAll(p => p is Vector3 v && v == spot); break; }
     }
 
     // True when an item must be placed somewhere other than the room the level file lists.
@@ -865,7 +868,31 @@ public static class WorldBuilder
         return root;
     }
 
-    static void PlaceAnkh(RoomData room, Transform parent) => PlaceAnkhAt(NextSpot(room), parent);
+    static void PlaceAnkh(RoomData room, Transform parent) => HideAnkhInJar(NextSpot(room), parent);
+
+    // Version 2.17: healing is no longer left lying in the open. The level's ankhs are sealed
+    // inside clay jars with a gold seal on the lid; strike or shoot the jar to free the ankh.
+    // (Ordinary jars may still hold healing herbs.) Without the jar model, the ankh is placed
+    // in the open as before.
+    public static void HideAnkhInJar(Vector3 position, Transform parent)
+    {
+        GameObject jar = Shapes.Jar(parent, position, 0.95f);
+        Breakable breakable = jar != null ? jar.GetComponent<Breakable>() : null;
+        if (breakable == null) { if (jar != null) Object.Destroy(jar); PlaceAnkhAt(position, parent); return; }
+        breakable.holds = "ankh";
+        Shapes.Part(PrimitiveType.Sphere, "Gold seal", jar.transform, new Vector3(0, 0.98f, 0), new Vector3(0.16f, 0.06f, 0.16f), Art.Gold());
+    }
+
+    // An item that is not numbered for co-op and saving (placed or spilled after the level's
+    // numbered things, so older saves keep the same numbers for everything else).
+    public static GameObject PlaceUntagged(string item, Vector3 position, Transform parent, bool plinth = true)
+    {
+        bool building = NetIds.Building;
+        NetIds.Building = false;
+        GameObject thing = PlaceItemAt(item, position, parent, plinth);
+        NetIds.Building = building;
+        return thing;
+    }
 
     public static GameObject PlaceAnkhAt(Vector3 position, Transform parent)
     {

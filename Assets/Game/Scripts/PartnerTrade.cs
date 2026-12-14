@@ -86,7 +86,7 @@ public static class PartnerTrade
     {
         List<string> list = new List<string>();
         foreach (string item in s.inventory) if (!list.Contains("item:" + item)) list.Add("item:" + item);
-        foreach (string weapon in s.weapons) if (weapon != "fists" && weapon != "pistol" && weapon != "flask" && weapon != "dynamite") list.Add("weapon:" + weapon);   // Flasks and dynamite go by number.
+        foreach (string weapon in s.weapons) if (weapon != "fists" && weapon != "pistol" && weapon != "flask" && weapon != "dynamite" && weapon != "scarabbomb") list.Add("weapon:" + weapon);   // Flasks and dynamite go by number.
         foreach (string key in new[] { "coins", "arrows", "potion", "flask", "dynamite", "shield" }) if (Have(s, key) > 0) list.Add(key);
         return list;
     }

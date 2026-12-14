@@ -794,6 +794,7 @@ public class Mummy : MonoBehaviour
             Popups.Add(transform.position + Vector3.up * (Flying ? 2.1f : stats.height + 0.2f), Mathf.RoundToInt(shown).ToString(), Color.white);
             Sound.PlayAt("enemy_hit", transform.position + Vector3.up, 0.6f, 0.15f);
             GameController.Instance.ComboHit();
+            if (weapon != null) Feel.Hit(false);
             Carnage.Hit(this, attackerPosition, shown);
             hurtTimer = 0.2f;
             return;
@@ -807,6 +808,7 @@ public class Mummy : MonoBehaviour
         else if (effect <= 0.6f) Popups.Add(top + Vector3.up * 0.35f, "Barely scratched", new Color(0.7f, 0.7f, 0.75f));
         Sound.PlayAt("enemy_hit", transform.position + Vector3.up, 0.6f, 0.15f);
         GameController.Instance.ComboHit();
+        if (weapon != null && !fromNetwork) Feel.Hit(health <= 0f);      // Version 2.17: hit marker and kill tick.
         Carnage.Hit(this, attackerPosition, damage);
         ShowWear();
         hurtTimer = 0.2f;
@@ -820,6 +822,7 @@ public class Mummy : MonoBehaviour
         if (state == State.Dormant) Wake();
         if (health <= 0f)
         {
+            if (weapon != null && !fromNetwork) GameController.Instance.FinishingBlow(this);   // Version 2.17: the finishing-move camera.
             // A finishing blow on a big foe, or any heavy kill, plays in slow motion.
             if (maxHealth >= 150f || heavy || state == State.Stunned)
             {

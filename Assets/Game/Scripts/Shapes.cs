@@ -69,7 +69,7 @@ public static class Shapes
                 if (item.StartsWith("gold coin ")) { model = "coin_" + item.Substring(10); scale = 1.8f; break; }
                 if (item == "healing herbs") { model = "healing_herbs"; scale = 2.5f; break; }
                 CollectibleInfo treasure = Collectibles.Find(item);
-                if (treasure != null) { model = treasure.model; scale = item == "broad collar" ? 1.6f : item == "ushabti figurine" ? 2.2f : 3f; break; }
+                if (treasure != null) { model = treasure.model; scale = treasure.scale > 0f ? treasure.scale : item == "broad collar" ? 1.6f : item == "ushabti figurine" ? 2.2f : 3f; break; }
                 model = item.Replace(' ', '_'); scale = 1.4f; break; // Levels 2 to 6 items.
         }
         return model != null;
@@ -146,6 +146,14 @@ public static class Shapes
                 Part(PrimitiveType.Cube, "Butt plate", t, new Vector3(0, -0.03f, -0.435f), new Vector3(0.075f, 0.13f, 0.015f), Art.Black(), false, new Vector3(-8, 0, 0));
                 break;
             }
+            case "scarab bombs":  // Version 2.17: a sealed clay pot of natron and incense, a scarab on the lid.
+            case "scarab bomb":
+                Part(PrimitiveType.Sphere, "Pot", t, new Vector3(0, 0.1f, 0), new Vector3(0.2f, 0.18f, 0.2f), Art.Clay());
+                Part(PrimitiveType.Cylinder, "Band", t, new Vector3(0, 0.1f, 0), new Vector3(0.205f, 0.02f, 0.205f), Art.Lapis());
+                Part(PrimitiveType.Cylinder, "Lid", t, new Vector3(0, 0.195f, 0), new Vector3(0.1f, 0.015f, 0.1f), Art.Gold());
+                Part(PrimitiveType.Sphere, "Scarab", t, new Vector3(0, 0.215f, 0), new Vector3(0.06f, 0.03f, 0.08f), Art.Lapis());
+                Part(PrimitiveType.Cylinder, "Wick", t, new Vector3(0.03f, 0.23f, 0), new Vector3(0.012f, 0.03f, 0.012f), Art.Glow(new Color(1f, 0.55f, 0.2f), 3f));
+                break;
             case "stone weight": // Version 2.4: for the pressure plate.
                 Part(PrimitiveType.Cube, "Block", t, new Vector3(0, 0.17f, 0), new Vector3(0.34f, 0.34f, 0.34f), Art.Basalt());
                 Part(PrimitiveType.Cylinder, "Ring", t, new Vector3(0, 0.36f, 0), new Vector3(0.14f, 0.02f, 0.14f), Art.Bronze());
@@ -199,7 +207,7 @@ public static class Shapes
         Part(PrimitiveType.Cylinder, "Band", root.transform, new Vector3(0, height * 0.55f, 0), new Vector3(0.95f, 0.1f, 0.95f), Art.Lapis());
     }
 
-    public static void Jar(Transform parent, Vector3 position, float size)
+    public static GameObject Jar(Transform parent, Vector3 position, float size)
     {
         GameObject root = Root("Jar", parent, position);
         if (Models.Spawn("jar", root.transform, Vector3.zero, size, Random.Range(0f, 360f)) != null)
@@ -209,10 +217,11 @@ public static class Shapes
             collider.height = size;
             collider.center = new Vector3(0, size / 2f, 0);
             Breakable.Make(root, true);
-            return;
+            return root;
         }
         Part(PrimitiveType.Sphere, "Body", root.transform, new Vector3(0, size * 0.45f, 0), new Vector3(size * 0.6f, size * 0.8f, size * 0.6f), Art.Stone(), true);
         Part(PrimitiveType.Cylinder, "Neck", root.transform, new Vector3(0, size * 0.9f, 0), new Vector3(size * 0.28f, size * 0.1f, size * 0.28f), Art.Stone());
+        return root;
     }
 
     // A painted coffin. Mummies rise beside these.

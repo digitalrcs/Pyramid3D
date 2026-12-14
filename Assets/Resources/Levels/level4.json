@@ -23,8 +23,7 @@
       "height": 7,
       "lit": false,
       "items": [
-        "arrows",
-        "healing potion"
+        "arrows"
       ],
       "offsetX": 8,
       "offsetZ": 0,
@@ -131,7 +130,9 @@
       "depth": 12,
       "height": 8,
       "lit": false,
-      "items": [],
+      "items": [
+        "healing potion"
+      ],
       "offsetX": 0,
       "offsetZ": 12,
       "floor": 0
@@ -148,7 +149,8 @@
       "height": 6,
       "lit": false,
       "items": [
-        "fire flasks"
+        "fire flasks",
+        "healing potion"
       ],
       "offsetX": -4,
       "offsetZ": 12,
@@ -239,8 +241,7 @@
       "height": 6,
       "lit": false,
       "items": [
-        "wooden mallet",
-        "healing potion"
+        "wooden mallet"
       ],
       "movedFrom": "study",
       "movedTool": "wooden mallet",
@@ -297,8 +298,7 @@
       "height": 7,
       "lit": false,
       "items": [
-        "arrows",
-        "healing potion"
+        "arrows"
       ],
       "keepItems": true
     }

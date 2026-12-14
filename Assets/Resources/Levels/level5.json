@@ -23,8 +23,7 @@
       "height": 7,
       "lit": false,
       "items": [
-        "arrows",
-        "healing potion"
+        "arrows"
       ],
       "offsetX": 0,
       "offsetZ": 0,
@@ -112,7 +111,8 @@
       "height": 6,
       "lit": false,
       "items": [
-        "royal seal"
+        "royal seal",
+        "healing potion"
       ],
       "offsetX": -12,
       "offsetZ": -12,
@@ -129,7 +129,9 @@
       "depth": 12,
       "height": 8,
       "lit": false,
-      "items": [],
+      "items": [
+        "healing potion"
+      ],
       "offsetX": 0,
       "offsetZ": 12,
       "floor": 0
@@ -145,9 +147,7 @@
       "depth": 10,
       "height": 6,
       "lit": false,
-      "items": [
-        "healing potion"
-      ],
+      "items": [],
       "offsetX": -2,
       "offsetZ": 0,
       "floor": 0
@@ -239,8 +239,7 @@
       "height": 6,
       "lit": false,
       "items": [
-        "feather",
-        "healing potion"
+        "feather"
       ],
       "movedFrom": "east",
       "movedTool": "feather",
@@ -297,8 +296,7 @@
       "height": 7,
       "lit": false,
       "items": [
-        "arrows",
-        "healing potion"
+        "arrows"
       ],
       "keepItems": true
     }

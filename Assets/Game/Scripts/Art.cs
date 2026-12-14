@@ -68,6 +68,10 @@ public static class Art
             case "grain": return Grain();
             case "clay": return Clay();
             case "lapis": return Lapis();
+            // Version 2.17: inlay stones and alabaster for the royal burial goods (ArtSource/build_relics.py).
+            case "carnelian": return Plain("carnelian", new Color(0.62f, 0.16f, 0.08f), 0f, 0.8f);
+            case "turquoise": return Plain("turquoise", new Color(0.2f, 0.62f, 0.6f), 0f, 0.75f);
+            case "alabaster": return Plain("alabaster", new Color(0.9f, 0.86f, 0.74f), 0f, 0.6f);
             case "bandage": return Bandage();
             case "bandage_dark": return CreatureSurface(name, "linen_dark", new Color(0.66f, 0.6f, 0.48f), 0.2f);   // Version 2.8: woven and resin-stained.
             case "eye_glow": return Glow(new Color(0.4f, 1f, 0.5f), 6f);

@@ -57,7 +57,8 @@
       "height": 7,
       "description": "A dry basin hangs from a counterweight. A small opening north is sealed by its mechanism.",
       "items": [
-        "grain"
+        "grain",
+        "healing potion"
       ],
       "offsetX": -4,
       "offsetZ": -12,
@@ -124,7 +125,9 @@
       "depth": 12,
       "height": 8,
       "description": "A shaft severs the eastern terrace. A bronze ring is fastened to the wall. Scratches on a stone spur across the gap suggest a rope crossing.",
-      "items": [],
+      "items": [
+        "healing potion"
+      ],
       "offsetX": 0,
       "offsetZ": 10,
       "floor": 0
@@ -139,9 +142,7 @@
       "depth": 10,
       "height": 6,
       "description": "A scribe has drawn five empty niches. Below them: 'Name the hour when night yields to the first light.' A tablet records a stranger clue.",
-      "items": [
-        "healing potion"
-      ],
+      "items": [],
       "offsetX": -6,
       "offsetZ": -8,
       "floor": 0
@@ -231,8 +232,7 @@
       "height": 6,
       "lit": false,
       "items": [
-        "bottle",
-        "healing potion"
+        "bottle"
       ],
       "movedFrom": "camp",
       "movedTool": "bottle",
@@ -289,8 +289,7 @@
       "height": 7,
       "lit": false,
       "items": [
-        "arrows",
-        "healing potion"
+        "arrows"
       ],
       "keepItems": true
     }

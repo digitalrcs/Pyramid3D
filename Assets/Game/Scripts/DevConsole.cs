@@ -318,6 +318,9 @@ public class DevConsole : MonoBehaviour
             case "idol": GoToIdol(); break;
             case "enemy": GoToEnemy(rest); break;
             case "decor": GoToDecor(rest); break;
+            case "history": GoToHistory(rest, false); break;      // Version 2.17: stand before history stone N (from 1).
+            case "readstone": GoToHistory(rest, true); break;     // The same, then read it as if E were pressed.
+            case "journal": game.JournalOpen = !game.JournalOpen; Close(); break;
             case "item": GoToItem(rest); break;
             case "coins": int.TryParse(rest, out int extra); game.State.purse += extra != 0 ? extra : 100; Print("Purse: " + game.State.purse + " coins."); break;
             case "shop": GoToShop(); if (rest == "open") { game.ShopOpen = true; } break;
@@ -354,7 +357,7 @@ public class DevConsole : MonoBehaviour
         Print("  freeze       stop or restart every enemy       face [KIND]  look an enemy in the face, close up");
         Print("  coins [N]    add N coins to the purse (100)    shop     stand at the trader's stall");
         Print("  economy      count the coins this level holds (jars, gold coins, chests)");
-        Print("  buy ID       buy from the stall (potion, arrows, flasks, shield, armour, mace, rifle, dynamite)   blast  dynamite 6 m ahead");
+        Print("  buy ID       buy from the stall (potion, arrows, flasks, scarabbombs, shield, armour, mace, rifle, dynamite)   blast  dynamite 6 m ahead");
         Print("  enemy [KIND] stand facing an enemy (cobra, bat, scorpion, wraith, priest, mummy...)");
         Print("  fly          fly through walls (noclip)           pos      show where you are");
         Print("<b>Staying alive</b>");
@@ -502,10 +505,11 @@ public class DevConsole : MonoBehaviour
             game.State.arrows += 30;
             game.State.flasks += 10;
             game.State.dynamite += 6;
-            game.State.potions += 5;
+            game.State.scarabBombs += 6;                 // Version 2.17.
+            game.State.potions = Mathf.Max(game.State.potions, GameController.MaxPotions);
             game.State.hasShield = true;
             if (item == "all") game.State.armorCharges += 3;
-            Print("Given every weapon, 30 arrows, 10 fire flasks, 5 potions and a shield" + (item == "all" ? ", and 3 blows of armour." : "."));
+            Print("Given every weapon, 30 arrows, 10 fire flasks, 6 scarab bombs, a full potion belt and a shield" + (item == "all" ? ", and 3 blows of armour." : "."));
             return;
         }
         if (item == "armor" || item == "armour") item = "magic armor";
@@ -595,6 +599,30 @@ public class DevConsole : MonoBehaviour
             return;
         }
         Print("No such furnishing on this level.");
+    }
+
+    // Stands 2.4 m in front of this level's history stone N (1 = the first), facing it,
+    // and with read also reads it as if E were pressed (version 2.17).
+    void GoToHistory(string number, bool read)
+    {
+        List<Interactable> stones = new List<Interactable>();
+        foreach (Interactable thing in FindObjectsByType<Interactable>())
+            if (thing.kind == InteractKind.History) stones.Add(thing);
+        stones.Sort((a, b) => string.CompareOrdinal(a.hotspotId, b.hotspotId));
+        if (stones.Count == 0) { Print("No history stones on this level."); return; }
+        int.TryParse(number, out int n);
+        Interactable stone = stones[Mathf.Clamp(n - 1, 0, stones.Count - 1)];
+        Transform glow = stone.transform.Find("History glow");
+        Vector3 front = glow != null ? glow.position - stone.transform.position : Vector3.forward;
+        front.y = 0;
+        front = front.sqrMagnitude > 0.01f ? front.normalized : Vector3.forward;
+        Vector3 stand = stone.transform.position + front * 2.4f;
+        game.Player.TeleportTo(new Vector3(stand.x, stone.transform.position.y + 0.2f, stand.z));
+        game.Player.transform.rotation = Quaternion.LookRotation(-front);
+        game.Player.Pitch = 0f;
+        Print("Facing history stone " + stone.hotspotId + " (" + stone.label + "), " + stones.Count + " on this level, at " + stone.transform.position.ToString("F1") + ".");
+        Debug.Log("[Console] history " + stone.hotspotId + " at " + stone.transform.position.ToString("F1") + " of " + stones.Count);
+        if (read) { game.Interact(stone); Close(); }
     }
 
     // Stands 1.6 m from the first item of this name lying in the level, facing it (version 2.7).
