@@ -81,7 +81,6 @@ public static class GrandHall
 
         // ----- Carvings on the walls, above the gold frieze that every room has -----
         float painted = 6.4f, highFrieze = Mathf.Min(h - 3.2f, 9.6f), topFrieze = h - 1.8f;
-        string[] arts = OtherArts(level, room);
         foreach (string side in new[] { "north", "south", "east", "west" })
         {
             bool northSide = side == "north";
@@ -95,8 +94,8 @@ public static class GrandHall
                 WallBand(r, room, side, length / 4f + gap / 4f, length / 2f - gap / 2f, painted, 2.0f, PaintedBand(length / 2f));
             }
             else WallBand(r, room, side, 0, length, painted, 2.0f, PaintedBand(length));
-            WallBand(r, room, side, 0, length, highFrieze, 1.6f, Art.Frieze(arts[0], length / (1.6f * 3f)));
-            if (topFrieze - highFrieze > 2.4f) WallBand(r, room, side, 0, length, topFrieze, 1.4f, Art.Frieze(arts[1], length / (1.4f * 3f)));
+            WallBand(r, room, side, 0, length, highFrieze, 1.6f, Art.TempleBand(true, length, 1.6f));
+            if (topFrieze - highFrieze > 2.4f) WallBand(r, room, side, 0, length, topFrieze, 1.4f, Art.TempleBand(false, length, 1.4f));
         }
 
         // ----- The head of the hall: colossi, the winged sun, the dais -----
@@ -108,14 +107,16 @@ public static class GrandHall
             taken.Add(centre + spot);
             // A warm light at the colossus's feet throws it up against the wall.
             GameObject wash = Shapes.Root("Colossus light", r, spot + new Vector3(-side * 1.5f, 3.5f, -4f));
-            Atmosphere.PointLight(wash, new Color(1f, 0.66f, 0.36f), 13f, final ? 7f : 5f, false);
+            Atmosphere.PointLight(wash, new Color(1f, .72f, .43f), 13f, final ? 10f : 8f, false);
+            var edge = Shapes.Root("Reflected skylight", r, spot + new Vector3(side * 2.5f, 7.9f, .5f));
+            Atmosphere.PointLight(edge, new Color(.36f, .64f, 1f), 11f, final ? 13f : 10f, false);
         }
         WingedSun(r, new Vector3(0, final ? 9f : 7.4f, d / 2f - 0.08f), final ? 1.4f : 1.1f);
 
         Vector3 dais = DaisCentre(level, room) - centre;
         Dais(r, dais, final ? 9f : 7.5f, 3.4f);
         taken.Add(centre + dais);
-
+        TombDetails.Medallion(r, new Vector3(0, 0, -d * .205f), final ? 5.1f : 4.65f);
         // ----- Cover -----
         // Spots are written as fractions of the half width and half depth, mirrored left and right.
         var cover = new List<(float u, float v, string what, float yaw)>
@@ -172,11 +173,11 @@ public static class GrandHall
             FireBowl(r, new Vector3(side * nave, 0, dais.z - 3f), true);
             if (final) FireBowl(r, new Vector3(side * nave, 0, 0.5f), false);
         }
-        // Soft, warm light high in the hall, so its height can be seen.
+        // Cool overhead fill separates the ceiling from the fires down the nave.
         foreach (float z in new[] { -d / 4f, d / 4f })
         {
             GameObject high = Shapes.Root("High light", r, new Vector3(0, h - 3f, z));
-            Atmosphere.PointLight(high, new Color(1f, 0.72f, 0.45f), h + 8f, final ? 14f : 10f, false);
+            Atmosphere.PointLight(high, new Color(.51f, .72f, 1f), h + 8f, final ? 22f : 17f, false);
         }
     }
 
@@ -192,15 +193,13 @@ public static class GrandHall
         Shapes.Part(PrimitiveType.Cube, "Plinth", t, new Vector3(0, 0.25f, 0), new Vector3(2.7f, 0.5f, 2.7f) * girth, Art.Stone());
         Shapes.Part(PrimitiveType.Cylinder, "Base", t, new Vector3(0, 0.62f, 0), new Vector3(2.4f * girth, 0.12f, 2.4f * girth), Art.DarkStone());
         Shapes.Part(PrimitiveType.Cylinder, "Shaft", t, new Vector3(0, 0.74f + shaft / 2f, 0), new Vector3(radius * 2f, shaft / 2f, radius * 2f),
-                    Art.Carving("glyphs_column", new Vector2(3, Mathf.Round(shaft / 3f))));
+                    Art.Carving("Registry", new Vector2(2f, Mathf.Round(shaft / 3.6f))));
         foreach (float y in new[] { 1.1f, 0.74f + shaft * 0.62f, 0.74f + shaft - 0.35f })
         {
             Shapes.Part(PrimitiveType.Cylinder, "Band lapis", t, new Vector3(0, y, 0), new Vector3(radius * 2.06f, 0.14f, radius * 2.06f), Art.Lapis());
             Shapes.Part(PrimitiveType.Cylinder, "Band gold", t, new Vector3(0, y + 0.2f, 0), new Vector3(radius * 2.06f, 0.04f, radius * 2.06f), Art.Gold());
         }
-        // Lotus capital: a flared bell, then the square block that carries the beam.
-        Shapes.Part(PrimitiveType.Sphere, "Capital", t, new Vector3(0, height - 1.85f, 0), new Vector3(radius * 3f, 1.5f, radius * 3f), Art.Carving("glyphs_painted", new Vector2(2, 1)));
-        Shapes.Part(PrimitiveType.Cylinder, "Capital rim", t, new Vector3(0, height - 1.25f, 0), new Vector3(radius * 3.05f, 0.06f, radius * 3.05f), Art.Gold());
+        TombDetails.Capital(t, height, radius);
         Shapes.Part(PrimitiveType.Cube, "Abacus", t, new Vector3(0, height - 0.8f, 0), new Vector3(2.3f, 0.6f, 2.3f) * girth, Art.Stone());
 
         CapsuleCollider collider = root.AddComponent<CapsuleCollider>();
@@ -217,24 +216,16 @@ public static class GrandHall
         Vector3 along = new Vector3(Mathf.Abs(outward.z), 0, Mathf.Abs(outward.x));
         float inner = (side == "north" || side == "south" ? room.depth : room.width) / 2f;
         Vector3 middle = outward * (inner - 0.04f) + along * offset + Vector3.up * y;
-        Vector3 size = along.x > 0.5f ? new Vector3(length, height, 0.06f) : new Vector3(0.06f, height, length);
-        Shapes.Part(PrimitiveType.Cube, "Carved band " + side, r, middle, size, material);
+        var relief = Shapes.Part(PrimitiveType.Quad, "Carved band " + side, r, middle - outward * .03f,
+            new Vector3(length, height, 1f), material);
+        relief.transform.localRotation = Quaternion.LookRotation(outward);
+        relief.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         Vector3 trim = along.x > 0.5f ? new Vector3(length, 0.1f, 0.1f) : new Vector3(0.1f, 0.1f, length);
         Shapes.Part(PrimitiveType.Cube, "Band trim", r, middle + Vector3.up * (height / 2f + 0.05f) - outward * 0.02f, trim, Art.Gold());
         Shapes.Part(PrimitiveType.Cube, "Band trim", r, middle - Vector3.up * (height / 2f + 0.05f) - outward * 0.02f, trim, Art.Gold());
     }
 
     static Material PaintedBand(float length) => Art.Carving("glyphs_painted", new Vector2(Mathf.Max(1, Mathf.Round(length / 4f)), 1));
-
-    // Two other rooms' relief illustrations for the high friezes, so each register differs.
-    static string[] OtherArts(LevelData level, RoomData room)
-    {
-        List<string> arts = new List<string>();
-        foreach (RoomData other in level.rooms)
-            if (other.art != room.art && !arts.Contains(other.art)) arts.Add(other.art);
-        while (arts.Count < 2) arts.Add(room.art);
-        return new[] { arts[arts.Count / 3], arts[(arts.Count * 2) / 3] };
-    }
 
     // A jackal shrine of colossal size on a stepped basalt plinth (the decor_anubis model).
     static void Colossus(Transform parent, Vector3 position, float scale)
@@ -244,7 +235,7 @@ public static class GrandHall
         Shapes.Part(PrimitiveType.Cube, "Plinth", t, new Vector3(0, 0.4f, 0), new Vector3(1.15f * scale, 0.8f, 1.65f * scale), Art.Basalt());
         Shapes.Part(PrimitiveType.Cube, "Plinth band", t, new Vector3(0, 0.62f, 0), new Vector3(1.17f * scale, 0.12f, 1.67f * scale), Art.Gold());
         Shapes.Part(PrimitiveType.Cube, "Plinth glyphs", t, new Vector3(0, 0.3f, -0.83f * scale), new Vector3(1.05f * scale, 0.45f, 0.02f), Art.Carving("glyphs_painted", new Vector2(2, 1)));
-        if (Models.Spawn("decor_anubis", t, new Vector3(0, 0.8f, 0), scale, 0f) == null)
+        if (Models.Spawn("Sanctum/Guardian", t, new Vector3(0, .8f, 0), scale, 180f + Mathf.Sign(position.x) * 18f) == null)
         {
             Shapes.Part(PrimitiveType.Cube, "Shrine", t, new Vector3(0, 0.8f + 0.35f * scale, 0), new Vector3(0.9f, 0.7f, 1.4f) * scale, Art.Basalt());
             Shapes.Part(PrimitiveType.Sphere, "Jackal", t, new Vector3(0, 0.8f + 1f * scale, -0.1f * scale), new Vector3(0.4f, 0.7f, 0.6f) * scale, Art.Basalt());
@@ -272,6 +263,7 @@ public static class GrandHall
     // The winged sun disk carved over the gate: a glowing gold sun between lapis and gold wings.
     static void WingedSun(Transform parent, Vector3 position, float size)
     {
+        if (Models.Spawn("Sanctum/Akh", parent, position - Vector3.forward * .25f, size, 180f)) return;
         GameObject root = Shapes.Root("Winged sun", parent, position);
         Transform t = root.transform;
         Shapes.Part(PrimitiveType.Cylinder, "Sun", t, Vector3.zero, new Vector3(1.3f, 0.06f, 1.3f) * size, Art.Glow(new Color(1f, 0.7f, 0.25f), 2.5f), false, new Vector3(90, 0, 0));
@@ -296,14 +288,12 @@ public static class GrandHall
         for (int step = 0; step < 3; step++)
         {
             float inset = step * 0.6f, top = (step + 1) * 0.15f;
-            Vector3 size = new Vector3(width - inset * 2f, 0.15f, depth - inset * 2f);
-            GameObject slab = Shapes.Part(PrimitiveType.Cube, "Step " + step, t, new Vector3(0, top - 0.075f, 0), size, step == 2 ? Art.Basalt() : Art.DarkStone(), true);
+            Vector3 size = new Vector3(width - inset * 2f, 0.15f, depth - step * .56f);
+            GameObject slab = Shapes.Part(PrimitiveType.Cube, "Step " + step, t, new Vector3(0, top - 0.075f, 0), size, step == 2 ? Art.Named("royal_basalt") : Art.DarkStone(), true);
             slab.isStatic = true;
-            Shapes.Part(PrimitiveType.Cube, "Step edge", t, new Vector3(0, top - 0.01f, 0), new Vector3(size.x + 0.04f, 0.03f, size.z + 0.04f), Art.Gold());
+            Shapes.Part(PrimitiveType.Cube, "Step edge", t, new Vector3(0, top - .035f, 0), new Vector3(size.x + 0.04f, 0.03f, size.z + 0.04f), Art.Gold());
         }
-        // The jackal's mark inlaid in the top: a lapis oval in a gold ring.
-        Shapes.Part(PrimitiveType.Cylinder, "Inlay rim", t, new Vector3(0, DaisHeight + 0.005f, 0), new Vector3(2.6f, 0.01f, 1.9f), Art.Gold());
-        Shapes.Part(PrimitiveType.Cylinder, "Inlay", t, new Vector3(0, DaisHeight + 0.012f, 0), new Vector3(2.4f, 0.01f, 1.7f), Art.Lapis());
+        TombDetails.Medallion(t, Vector3.up * DaisHeight, 2.13f);
     }
 
     // ----- Cover -----
@@ -362,11 +352,7 @@ public static class GrandHall
     {
         GameObject root = Shapes.Root("Fire bowl", parent, position);
         Transform t = root.transform;
-        Shapes.Part(PrimitiveType.Cylinder, "Foot", t, new Vector3(0, 0.1f, 0), new Vector3(0.9f, 0.1f, 0.9f), Art.Basalt());
-        Shapes.Part(PrimitiveType.Cylinder, "Stand", t, new Vector3(0, 0.9f, 0), new Vector3(0.18f, 0.8f, 0.18f), Art.Bronze());
-        Shapes.Part(PrimitiveType.Sphere, "Bowl", t, new Vector3(0, 1.75f, 0), new Vector3(1.1f, 0.45f, 1.1f), Art.Bronze());
-        Shapes.Part(PrimitiveType.Sphere, "Embers", t, new Vector3(0, 1.93f, 0), new Vector3(0.85f, 0.18f, 0.85f), Art.Glow(new Color(1f, 0.3f, 0.05f), 1.1f));
-        Shapes.Part(PrimitiveType.Sphere, "Flame", t, new Vector3(0, 2.25f, 0), new Vector3(0.45f, 0.7f, 0.45f), Art.Glow(new Color(1f, 0.45f, 0.1f), 1.3f));
+        TombDetails.CeremonialBrazier(t);
         GameObject lightObject = Shapes.Root("Light", t, new Vector3(0, 2.6f, 0));
         Atmosphere.PointLight(lightObject, new Color(1f, 0.58f, 0.28f), 14f, 3f, shadows);
         lightObject.AddComponent<Flicker>();

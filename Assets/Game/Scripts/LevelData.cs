@@ -13,7 +13,7 @@ public class RoomData
     public string id;            // Short key used by exits, items and spawns, such as "camp".
     public string name;          // Name shown on screen when the player enters.
     public string description;   // Text from the original game, shown in the message log.
-    public string art;           // Gold relief image in Resources/RoomArt used for the wall frieze.
+    public string art;           // Room emblem in Resources/RoomArt, used on small reliefs.
     public int gridX;            // Room position on the level grid (east is +X).
     public int gridZ;            // Room position on the level grid (north is +Z).
     public float width = 12f;    // Interior size in metres along X.

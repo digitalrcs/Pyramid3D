@@ -1,6 +1,6 @@
 // Models.cs
 // Places the Blender models from Assets/Resources/Models (built by
-// ArtSource/build_models.py) and gives them the game's URP materials,
+// ArtSource/build_models.py) and gives them the game's HDRP materials,
 // matched by the material names used in Blender.
 // Returns null when a model is missing, so callers can fall back to
 // the simple-shape versions in Shapes.cs.
@@ -22,7 +22,16 @@ public static class Models
         {
             Material[] materials = part.sharedMaterials;
             for (int i = 0; i < materials.Length; i++)
-                materials[i] = overrideMaterial != null ? overrideMaterial : Art.Named(materials[i] != null ? materials[i].name : "");
+            {
+                string slot = materials[i] != null ? materials[i].name : "";
+                if (overrideMaterial != null) materials[i] = overrideMaterial;
+                else if (name == "intro_camp" || name == "weapon_flask")
+                {
+                    materials[i] = Firelight.ReplaceFlame(part, i, slot, out Material replacement)
+                        ? replacement : Art.Named(slot);
+                }
+                else materials[i] = Art.Named(slot);
+            }
             part.sharedMaterials = materials;
         }
         return model;

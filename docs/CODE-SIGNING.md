@@ -1,130 +1,77 @@
-# Code signing Pyramid 3D
+# Building and signing Pyramid 3D for Windows
 
-The Windows installer, its uninstaller and the game EXE are signed with
-**Azure Artifact Signing** (the service formerly called Trusted Signing).
-`Installer\build-installer.ps1` signs automatically once `Installer\signing.json`
-exists on the build PC. The helper functions are in `Installer\signing.ps1`.
+Version 2.17.1 uses a dedicated Windows build of the Unity project. Run these commands in PowerShell 7 from the repository root. Use a checkout of the intended commit. The build exports the committed Unity project into a new folder under `Builds/Packaging`, then compiles it there. Unsaved editor changes and uncommitted gameplay changes stay out of the build.
 
-## Why Artifact Signing
+## Build tools
 
-| Option | Cost | Who | Notes |
-| --- | --- | --- | --- |
-| Azure Artifact Signing, Basic | about $9.99 a month (5,000 signatures) | Organizations in the US, Canada, EU, UK and some other countries; individuals in the US or Canada only | No hardware token. Certificates last 3 days and are renewed for you, so every signature is timestamped. |
-| OV certificate from a CA | about $150 to $500 a year | Anyone | Since June 2023 the key must sit on a hardware token or cloud HSM, which makes builds clumsier. |
-| EV certificate | $400 or more a year | Registered organizations | Since 2024 EV no longer skips SmartScreen; it behaves like OV. Not worth paying for to avoid the warning. |
+Install Unity 6000.6.0f1 with Windows x64 build support, Git, Inno Setup 6, FFmpeg including ffprobe and, for publication, the GitHub CLI. Use the same three-part version in `VERSION`, the Unity player settings, the guides, the release notes and all download links. Review any changes to `Installer/windows-files.txt` individually. Only the listed Unity output files, the player guide and named licences go into Setup.
 
-**About SmartScreen:** no certificate removes the warning on day one. Signing
-gives the installer a verified publisher ("DigitalRCS" instead of "Unknown
-publisher"), and SmartScreen reputation then builds as people download and run
-signed releases. Reputation attaches to the signing identity, so keep signing
-every release with the same certificate profile and it carries over to new
-versions. Expect a few hundred clean installs, or a few weeks, before the
-warning stops appearing.
+For signing, follow Microsoft's [Azure Artifact Signing setup](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) and [SignTool integration instructions](https://learn.microsoft.com/en-us/azure/artifact-signing/how-to-signing-integrations). Use the approved Public Trust profile, the signing client, the x64 Windows SDK SignTool and an Azure CLI session with access to the profile.
 
-## One-time Azure setup (portal)
-
-Do these steps yourself in the Azure portal.
-
-1. **Subscription.** You need a paid (pay-as-you-go) subscription. Free, trial
-   and sponsored subscriptions are refused.
-2. **Register the resource provider.** Subscriptions > your subscription >
-   Settings > Resource providers > `Microsoft.CodeSigning` > Register.
-3. **Create the account.** Search for "Artifact Signing Accounts" > Create.
-   - Resource group: e.g. `rg-pyramid-signing`.
-   - Account name: 3 to 24 letters/digits, globally unique, e.g. `digitalrcssign`.
-   - Region: East US (endpoint `https://eus.codesigning.azure.net`). The
-     endpoint in `signing.json` must match the region you pick.
-   - Pricing tier: **Basic**. Billing starts when the account is created.
-4. **Give yourself the identity role.** On the account: Access control (IAM) >
-   Add role assignment > **Artifact Signing Identity Verifier** > your user.
-   Without it the "New identity" button stays grey.
-5. **Identity validation.** On the account: Identity validations > New identity > Public.
-   Pyramid 3D uses the **Individual** path (DigitalRCS is not a registered
-   business), so the signature reads "Daniel Roberts" while the installer's
-   publisher field still says DigitalRCS.
-   - **Organization (recommended if DigitalRCS is a registered business).**
-     The certificate then reads "DigitalRCS", matching the installer's
-     publisher. You need the legal name, a website on the company domain, a
-     primary email that is a monitored personal mailbox on that domain (not a
-     shared one), the business identifier and address, and registration and
-     domain documents issued within the last 12 months.
-   - **Individual.** Only in the US or Canada, and only when the subscription's
-     billing account type is "Individual" (Cost Management + Billing >
-     Properties). The certificate then shows your legal name, which must match
-     your government ID. Verification runs through Microsoft Authenticator
-     with a photo ID and a recent proof of address.
-   - Validation can take from 1 to 30 business days. Status goes In Progress >
-     (Action Required) > Completed.
-6. **Certificate profile.** When the validation is Completed: Certificate
-   profiles > Create > **Public Trust** > a name such as `pyramid3d` > pick the
-   validated identity.
-7. **Give yourself the signing role.** Access control (IAM) > Add role
-   assignment > **Artifact Signing Certificate Profile Signer** > your user.
-
-## One-time setup on the build PC
+On a new signing machine only, copy `Installer/signing.example.json` to `Installer/signing.json` and enter the endpoint, account and certificate profile. Keep this file local. Never place it, credentials or diagnostic logs in the installer or repository. If necessary, set `PYRAMID_SIGNTOOL` and `PYRAMID_SIGNING_DLIB` to the x64 tool and DLL paths. Check the configuration locally.
 
 ```powershell
-winget install -e --id Microsoft.Azure.ArtifactSigningClientTools
-winget install -e --id Microsoft.AzureCLI
 az login
+. ./Installer/signing.ps1
+Test-CodeSigning
 ```
 
-The client tools bring the signing dlib (and need the .NET 8 runtime and the
-VC++ redistributable, which winget installs if they are missing). The Windows
-SDK signtool 10.0.22621.755 or newer is required; this PC has 10.0.26100.
+The signed Windows release uses **Daniel Roberts Jr.** as its verified publisher and **DigitalRCS** as the application publisher in Setup. The updater and build checks also require a valid timestamp. Review both checks before changing signing identities.
 
-Then create the settings file from the template and fill in the account,
-profile and endpoint:
+## Test the exact candidate
+
+Run the [QA suite](../README.md#building-and-testing) in a development checkout first. Commit the reviewed changes. Use a new version or archive an earlier candidate before starting another build. The scripts leave existing candidates, recordings and the live `Builds/Windows` folder alone.
 
 ```powershell
-Copy-Item Installer\signing.example.json Installer\signing.json
-notepad Installer\signing.json
+$version = (Get-Content VERSION -Raw).Trim()
+$dir = "Builds/Candidates/$version"
+./Installer/build-installer.ps1 -GameOnly
+$player = "$dir/Unsigned/Windows/Pyramid3D.exe"
+./Tools/test-player.ps1 -Player $player -Suite Campaign
+./Tools/test-player.ps1 -Player $player -Suite Intro
+./Tools/test-player.ps1 -Player $player -Suite Bench
+./Installer/build-installer.ps1 -SkipGame -NoSign
 ```
 
-`signing.json` is git-ignored. It holds no secret, only names; sign-in comes
-from `az login`. The `ExcludeCredentials` list makes the dlib use only the
-Azure CLI sign-in, which is quicker and avoids surprises from other cached
-credentials. If you later sign from somewhere else (for example a managed
-identity in CI), remove that credential type from the list.
+Review the campaign results, shot timings, benchmark logs and unsigned installer contents. The unsigned files and their SHA-256 manifest stay in `Unsigned`. A new commit or a changed player file requires a new candidate.
 
-Check the setup:
+## Sign after approval
 
 ```powershell
-. .\Installer\signing.ps1; Test-CodeSigning
+./Installer/build-installer.ps1 -SkipGame
+$player = "$dir/Windows/Pyramid3D.exe"
+$setup = "$dir/Pyramid3D-Setup-$version.exe"
+. ./Installer/signing.ps1
+Assert-GameSignature $player
+Assert-GameSignature $setup
 ```
 
-## Building
+With signing configured, the script verifies the original manifest, copies the candidate and signs only `Pyramid3D.exe` and `lib_burst_generated.dll`. It checks the existing third-party native signatures. Inno Setup signs the installer and the uninstaller it embeds. If signing is unconfigured the script produces only an unsigned rehearsal. Publishing requires a verified signed build.
+
+Test the signed player. Verify a per-user install or upgrade, the installed files and uninstaller signature, the shortcuts, saved profiles and the included guide. Use `/NOLAUNCH` to keep Setup from starting a second copy. Preserve an existing installation and back up saves before upgrade testing.
+
+After installing, use the packaging checkout to compare the installed files with the signed candidate. Supply the actual installation directory if you selected a custom path or an all-users install.
 
 ```powershell
-.\Installer\build-installer.ps1            # build, sign, package
-.\Installer\build-installer.ps1 -Release   # same, then publish the GitHub release
-.\Installer\build-installer.ps1 -NoSign    # unsigned local build
+./Installer/Test-Installation.ps1 -InstallDir "$env:LOCALAPPDATA/Programs/DigitalRCS/Pyramid 3D"
 ```
 
-The script signs, in order:
+## Capture and publish
 
-1. `Builds\Windows\Pyramid3D.exe` and any other unsigned native DLL of ours
-   (such as `lib_burst_generated.dll`). Unity's and NVIDIA's own binaries are
-   already signed and are skipped.
-2. The uninstaller and `Pyramid3D-Setup-<version>.exe`, signed by Inno Setup
-   through its `SignTool=pyramid` directive.
-
-Every signature is checked with `Get-AuthenticodeSignature` afterwards.
-`-Release` refuses to publish an unsigned installer unless `-AllowUnsigned` is
-given.
-
-For the Steam build, sign the folder before uploading the depot:
+Use `-Preview` for a quick timing pass in a separate output folder. For the full release use the signed player and a new directory. Verify the 63-second movie including the title, captions and stereo sound.
 
 ```powershell
-. .\Installer\signing.ps1; Invoke-GameSigning .\Builds\Steam
+$output = "Builds/Trailer/$version"
+./Tools/record-intro.ps1 -Player $player -Renderer d3d11 -Preset high -Output $output
+$movie = "$output/pyramid-intro-$version.mp4"
+$notes = "docs/Release-$version.md"
+./Installer/Publish-Release.ps1 -Version $version -Commit (git rev-parse HEAD) -Setup $setup -Trailer $movie -Notes $notes -CheckOnly
 ```
 
-## Troubleshooting
+Check `SHA256SUMS.txt` against the final files. Once publication is approved, push the tested commit to `digitalrcs/Pyramid3D` on `main`. Verify GitHub CLI access to the repository. The following command creates the public release after checking the uploaded draft.
 
-- **403 or `SignerSign()` failed:** the endpoint does not match the account's
-  region, or your user lacks the Certificate Profile Signer role (role changes
-  can take a few minutes), or `az login` has expired.
-- **Dlib not found:** set `PYRAMID_SIGNING_DLIB` to the x64
-  `Azure.CodeSigning.Dlib.dll`.
-- **Signature valid locally but SmartScreen still warns:** expected for new
-  releases until reputation builds; see above.
+```powershell
+./Installer/build-installer.ps1 -SkipGame -Release -Trailer $movie -Notes $notes
+```
+
+The draft contains Setup, the film, the printable player guide and the checksums. The publication step compares GitHub's asset digests to the local files, marks the verified release as latest and checks it again. If an upload or check fails, inspect the draft before retrying. Verify the published tag and download the public assets to a fresh folder for a final hash comparison. Keep the candidate manifests and logs locally.

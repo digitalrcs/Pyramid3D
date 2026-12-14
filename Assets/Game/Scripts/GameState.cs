@@ -15,10 +15,10 @@ public class GameState
     public bool lampOn;
     public List<string> inventory = new List<string>();
     public List<string> banked = new List<string>();     // Relics laid on the threshold altar.
-    public HashSet<string> flags = new HashSet<string>(); // Solved puzzles and opened passages.
+    [System.NonSerialized] public HashSet<string> flags = new HashSet<string>(); // Solved puzzles and opened passages.
     public List<string> journal = new List<string>();
-    public HashSet<string> visited = new HashSet<string>();
-    public Dictionary<string, int> hintsGiven = new Dictionary<string, int>();
+    [System.NonSerialized] public HashSet<string> visited = new HashSet<string>();
+    [System.NonSerialized] public Dictionary<string, int> hintsGiven = new Dictionary<string, int>();
     public string[] gods = { "RA", "ISIS", "THOTH", "ANUBIS", "OSIRIS" }; // Shuffled at the start of a new game.
     // Weapons and supplies (kept between levels, not in the satchel).
     public List<string> weapons = new List<string> { "fists", "pistol" };
@@ -27,7 +27,7 @@ public class GameState
     public bool hasShield;
     public float stamina = 100f, maxStamina = 100f;
 
-    public Dictionary<int, string> niches = new Dictionary<int, string>(); // Final chamber: niche number -> god.
+    [System.NonSerialized] public Dictionary<int, string> niches = new Dictionary<int, string>(); // Final chamber: niche number -> god.
     public bool won;
     public int layoutSeed;
     public int coins, idols;      // Hidden treasure found.

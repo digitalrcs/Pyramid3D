@@ -115,7 +115,7 @@ public static class Decor
     static void Place(string model, Vector3 position, float yaw, Transform parent)
     {
         GameObject root = Shapes.Root(model, parent, position);
-        GameObject shape = Models.Spawn(model, root.transform, Vector3.zero, 1f, yaw);
+        GameObject shape = Models.Spawn(model == "decor_anubis" ? "Sanctum/Guardian" : model, root.transform, Vector3.zero, 1f, yaw);
         if (shape == null) { Object.Destroy(root); return; }
         // A simple box collider around the whole object so the player cannot walk through it.
         Bounds bounds = new Bounds(position, Vector3.zero);
@@ -152,13 +152,7 @@ public static class Decor
     static void AddTorch(Vector3 position, float yaw, Transform parent)
     {
         GameObject root = Shapes.Root("Wall torch", parent, position);
-        GameObject torch = Models.Spawn("decor_torch", root.transform, Vector3.zero, 1.3f, yaw);
-        if (torch == null) return;
-        // The flame sits inside the bowl; without this the bowl would throw a huge shadow through the fog.
-        foreach (Renderer part in torch.GetComponentsInChildren<Renderer>()) part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        GameObject glow = Shapes.Root("Flame light", root.transform, Quaternion.Euler(0, yaw, 0) * new Vector3(0, 0.4f, 0.45f));
-        Atmosphere.PointLight(glow, new Color(1f, 0.6f, 0.3f), 8f, 3f, true);
-        glow.AddComponent<Flicker>();
+        TombDetails.Sconce(root.transform, yaw);
     }
 
     // True when a spot is close to one of the room's doorways (keeps jars out of the way).

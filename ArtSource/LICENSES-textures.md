@@ -1,6 +1,6 @@
 # Texture sources
 
-All textures are CC0 (public domain) from Poly Haven.
+The following material scans are from [Poly Haven](https://polyhaven.com/license) and are released under CC0.
 
 | Game texture | Source | Authors | Licence |
 | --- | --- | --- | --- |
@@ -10,6 +10,10 @@ All textures are CC0 (public domain) from Poly Haven.
 | linen | [Rough Linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers | CC0 |
 | wall2 | [Old Sandstone 02](https://polyhaven.com/a/old_sandstone_02) | Dimitrios Savva | CC0 |
 | floor2 | [Red Sandstone Pavement](https://polyhaven.com/a/red_sandstone_pavement) | Amal Kumar | CC0 |
+| drift | [Aerial Beach 01](https://polyhaven.com/a/aerial_beach_01) | Rob Tuytel | CC0 |
+| datebark | [Palm Tree Bark](https://polyhaven.com/a/palm_tree_bark) | Dimitrios Savva and Rico Cilliers | CC0 |
+
+The exterior uses the original 2K JPG diffuse and OpenGL normal maps for the dune ripples and 1K maps for the palm trunks. Only the material scale, tint and response to light change in the game.
 
 ## ending_map.png (version 2.13)
 

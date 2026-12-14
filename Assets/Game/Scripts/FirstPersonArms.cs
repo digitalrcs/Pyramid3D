@@ -24,6 +24,9 @@ public class FirstPersonArms : MonoBehaviour
     Transform clavicleR, clavicleL;
     Vector3 clavicleRestR, clavicleRestL;
     Fingers fingersR, fingersL;
+    Renderer[] parts;
+    bool showing = true;
+    public string Describe() => "Camera " + fingersR?.Describe() + "\nCamera " + fingersL?.Describe();
     Camera view;
 
     public static FirstPersonArms Build(Camera camera)
@@ -51,7 +54,8 @@ public class FirstPersonArms : MonoBehaviour
             Transform part = acting.Bone(bone);
             if (part != null) part.localScale = Vector3.zero;
         }
-        foreach (Renderer part in model.GetComponentsInChildren<Renderer>(true))
+        arms.parts = model.GetComponentsInChildren<Renderer>(true);
+        foreach (Renderer part in arms.parts)
         {
             part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             part.renderingLayerMask = Atmosphere.HeldLayer;          // Lit by the gentle hand light, like the weapons.
@@ -65,12 +69,14 @@ public class FirstPersonArms : MonoBehaviour
 
     public void Show(bool visible)
     {
-        foreach (Renderer part in GetComponentsInChildren<Renderer>(true)) part.enabled = visible;
+        if (showing == visible) return;
+        showing = visible;
+        foreach (Renderer part in parts) part.enabled = visible;
     }
 
     // Called by PlayerController.LateUpdate, after the animation has posed the bones.
     // right / left: the targets for each hand (null leaves that arm as animated).
-    // rightHolds / leftHolds: what each hand closes on (see Fingers.Shape), or null.
+    // rightHolds / leftHolds: what each hand closes on (see Fingers.MakePose), or null.
     // leftAim: which way the left fingers point and the palm faces (null: as the arm lands).
     public void Pose(Transform weapon, string weaponId, Vector3? rightTarget, Vector3? leftTarget, Quaternion? leftRotation, string rightHolds, string leftHolds,
         (Vector3 finger, Vector3 palm)? leftAim = null)
@@ -82,9 +88,9 @@ public class FirstPersonArms : MonoBehaviour
         if (weapon != null)
         {
             // The hand goes where the weapon's grip puts it: invert the grip (weapon in hand).
-            ExplorerModel.GripFor(weaponId, out Vector3 gripPosition, out Vector3 gripAngles);
+            ExplorerModel.GripFor(weaponId, out Vector3 gripPosition, out Vector3 gripAngles, weapon.lossyScale.y);
             Quaternion handRotation = weapon.rotation * Quaternion.Inverse(Quaternion.Euler(gripAngles));
-            Vector3 handPosition = weapon.position - handRotation * Vector3.Scale(gripPosition, weapon.lossyScale);
+            Vector3 handPosition = weapon.position - handRotation * gripPosition;
             Reach(upperR, lowerR, handR, handPosition, down + side * 0.6f);
             handR.rotation = handRotation;
             // Version 2.17: if the arm falls short (a lunge, a kick), the weapon comes back to the
@@ -96,25 +102,83 @@ public class FirstPersonArms : MonoBehaviour
                 if (leftTarget.HasValue && leftHolds == "support") leftTarget = leftTarget.Value + gap;   // The left hand stays under the barrel.
             }
         }
-        else if (rightTarget.HasValue) Reach(upperR, lowerR, handR, rightTarget.Value, down + side * 0.6f);
+        else if (rightTarget.HasValue)
+        {
+            Reach(upperR, lowerR, handR, rightTarget.Value, down + side * 0.6f);
+            if (rightHolds == "fists")
+                fingersR.Aim(view.transform.forward - side * .42f - down * .62f, -side * .40f + down);
+        }
 
         if (leftTarget.HasValue && upperL != null && lowerL != null && handL != null)
         {
             if (leftAim.HasValue && fingersL != null)
             {
                 // The palm rests on the point (under a barrel, round the bow, under the lamp).
-                Reach(upperL, lowerL, handL, Fingers.WristFor(leftTarget.Value, leftAim.Value.finger, leftAim.Value.palm), down - side * 0.6f);
+                Reach(upperL, lowerL, handL, fingersL.WristFor(leftTarget.Value, leftAim.Value.finger, leftAim.Value.palm, leftHolds), down - side * 0.6f);
                 fingersL.Aim(leftAim.Value.finger, leftAim.Value.palm);
             }
             else
             {
                 Reach(upperL, lowerL, handL, leftTarget.Value, down - side * 0.6f);
                 if (leftRotation.HasValue) handL.rotation = leftRotation.Value;
+                else if (leftHolds == "fists")
+                    fingersL.Aim(view.transform.forward + side * .42f - down * .62f, side * .40f + down);
             }
         }
         fingersR?.Close(rightHolds);
         if (leftTarget.HasValue) fingersL?.Close(leftHolds);
+#if PYRAMID_QA
+        Review();
+#endif
     }
+
+#if PYRAMID_QA
+    // Inspect the posed skin without moving the player, wrist or held object.
+    // study r 90 20  = right palm, elevated 20 degrees. "study off" restores play.
+    Camera detail;
+    bool detailLeft;
+    float azimuth, elevation;
+
+    internal void Study(string command)
+    {
+        if (command == "off")
+        {
+            if (detail != null) detail.enabled = false;
+            view.enabled = true;
+            return;
+        }
+        string[] parts = command.Split(' ');
+        if (parts.Length != 3 || !int.TryParse(parts[1], out int angle) || !int.TryParse(parts[2], out int tilt)) return;
+        detailLeft = parts[0] == "l";
+        azimuth = angle * Mathf.Deg2Rad;
+        elevation = Mathf.Clamp(tilt, -85, 85) * Mathf.Deg2Rad;
+        if (!detail)
+        {
+            detail = new GameObject("Hand camera").AddComponent<Camera>();
+            detail.transform.SetParent(view.transform, false);
+            detail.CopyFrom(view);
+            detail.cullingMask = 1 << PlayerController.CarriedLayer;
+            detail.nearClipPlane = .02f;
+            detail.fieldOfView = 36f;
+            Atmosphere.SetUpCamera(detail);
+        }
+        view.enabled = false;
+        detail.enabled = true;
+    }
+
+    void Review()
+    {
+        if (!detail || !detail.enabled) return;
+        var fingers = detailLeft ? fingersL : fingersR;
+        var wrist = detailLeft ? handL : handR;
+        if (!fingers.Directions(out Vector3 along, out Vector3 palm)) return;
+        Vector3 up = fingers.ThumbSide;
+        Vector3 focus = wrist.position + along * .084f + palm * .028f + up * .02f;
+        Vector3 towards = along * Mathf.Cos(azimuth) + palm * Mathf.Sin(azimuth);
+        Vector3 offset = (towards * Mathf.Cos(elevation) + up * Mathf.Sin(elevation)) * .376f;
+        detail.transform.SetPositionAndRotation(focus + offset, Quaternion.LookRotation(-offset, up));
+    }
+#endif
 
     // Bends a shoulder-elbow-wrist chain so the wrist reaches the target, with the elbow
     // pointing toward "bend". Works whatever way the model's bones are oriented, because it

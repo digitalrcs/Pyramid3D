@@ -3,7 +3,7 @@
 // made here, so brightness can be tuned in a single spot.
 //
 // The game describes brightness with a simple "strength" number: about 1 for
-// a faint glow, 3 for a torch, 11 for the lamp, 60 for daylight through a
+// a faint glow, 3 for a torch, 5 for the lamp, 32 for daylight through a
 // hole in the roof. HDRP measures lights in lumens, so Brightness() converts.
 // Exposure, fog and colour grading live in the HDRP volume profile made by
 // Editor/PyramidSetup.cs.
@@ -14,14 +14,12 @@ using UnityEngine.Rendering.HighDefinition;
 
 public static class Atmosphere
 {
-    public const float LampStrength = 11f;
+    public const float LampStrength = 3.65f;
 
-    // Version 2.7: light layers. The world is drawn on layer 1 and the weapons in the
-    // player's hands on layer 2. Every light reaches both, except the lamp, which is
-    // so close to the hands that it would glare off the weapons: it lights only the
-    // world, and a second, gentler copy of it lights the hands (see PlayerController).
-    public const uint WorldLayer = 1u, HeldLayer = 2u;
-    public const float HeldLampShare = 0.12f;       // How bright the lamp is on the hands, compared with the world (0.3 before 2.17: the blades glared).
+    // The lantern is closest to the player's hands, then to the polished
+    // relics being examined. Each gets a gentler source than the distant room.
+    public const uint WorldLayer = 1u, HeldLayer = 2u, RelicLayer = 4u, PartnerLayer = 8u;
+    public const float HeldLampShare = .022f;
     const float LumensPerStrength = 150f;
 
     public static float Brightness(float strength) => strength * LumensPerStrength;
@@ -50,11 +48,13 @@ public static class Atmosphere
         light.range = range;
         light.lightUnit = LightUnit.Lumen;
         light.intensity = Brightness(strength);
+        // Finite emitters avoid singular highlights on nearby skin, metal and stone.
+        light.shapeRadius = light.type == LightType.Point ? 0.23f : 0.45f;
         shadows = shadows && Settings.AllowShadows(light.type != LightType.Point || range >= 20f);   // Torches only cast shadows on Medium and above.
         light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
         HDAdditionalLightData data = light.GetComponent<HDAdditionalLightData>();
         if (data == null) data = light.gameObject.AddComponent<HDAdditionalLightData>();
-        LightLayers(light, WorldLayer | HeldLayer);
+        LightLayers(light, WorldLayer | HeldLayer | RelicLayer | PartnerLayer);
         data.affectsVolumetric = true;      // Light shafts through the dusty air.
         data.volumetricDimmer = 1f;
         if (shadows) data.SetShadowResolution(1024);
@@ -67,7 +67,18 @@ public static class Atmosphere
         data.volumetricFadeDistance = data.fadeDistance;
     }
 
-    // Version 2.17: a light that does not glow in the dusty air. The lamp is so close to the
+    // Indirect colour under the oculus and on the far side of the torch pools.
+    // Local, unshadowed lights avoid flattening the whole level or filling the fog.
+    public static Light Bounce(Transform parent, Vector3 position, Color colour, float range, float strength)
+    {
+        var holder = Shapes.Root("Reflected light", parent, position);
+        var light = PointLight(holder, colour, range, strength, false);
+        light.shapeRadius = 1.2f;
+        NoHaze(light);
+        return light;
+    }
+
+    // The lamp is so close to the
     // eye that its glow hung a bright orange haze over the whole view.
     public static void NoHaze(Light light)
     {
@@ -75,7 +86,7 @@ public static class Atmosphere
         if (data != null) { data.affectsVolumetric = false; data.volumetricDimmer = 0f; }
     }
 
-    // Which layers (WorldLayer, HeldLayer) a light shines on.
+    // Set both HDRP and built-in layer masks together.
     public static void LightLayers(Light light, uint layers)
     {
         HDAdditionalLightData data = light.GetComponent<HDAdditionalLightData>();

@@ -8,6 +8,23 @@ public enum InteractKind { Item, Ankh, Hotspot, Sealed, Shrine, Shop, Partner, H
 
 public class Interactable : MonoBehaviour
 {
+    // Registration follows object activation, so collecting an item or changing
+    // levels removes it from aiming immediately. Some builders add the
+    // collider after this component, so cache it on first use.
+    static readonly System.Collections.Generic.List<Interactable> live = new System.Collections.Generic.List<Interactable>();
+    internal static System.Collections.Generic.List<Interactable> Active => live;
+    Collider shape;
+    internal Collider Shape
+    {
+        get
+        {
+            if (shape == null) TryGetComponent(out shape);
+            return shape;
+        }
+    }
+    void OnEnable() => live.Add(this);
+    void OnDisable() => live.Remove(this);
+
     public InteractKind kind;
     public string itemName;     // For Item: the item picked up.
     public string hotspotId;    // For Hotspot: which hotspot in the level data. For History: the stone's codex id.

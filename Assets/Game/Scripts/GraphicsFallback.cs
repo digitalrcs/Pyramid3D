@@ -29,7 +29,7 @@ using Debug = UnityEngine.Debug;
 
 public static class GraphicsFallback
 {
-    static string MarkerPath => Path.Combine(Application.persistentDataPath, "starting.txt");
+    static string MarkerPath => Path.Combine(RunOptions.DataRoot, "starting.txt");
 
     // True on Intel's built-in graphics (vendor 0x8086), but not on its Arc graphics cards.
     public static bool IsBuiltInGraphics()
@@ -44,6 +44,11 @@ public static class GraphicsFallback
     {
         if (Application.isEditor) return;
         if (!SingleCopy.Claim()) { Application.Quit(); return; }      // Already running on this PC.
+        if (RunOptions.TestProfiles && !HasArgument("-testfallback"))
+        {
+            Debug.Log("[Graphics] Isolated run on " + SystemInfo.graphicsDeviceType);
+            return;
+        }
         bool failedLastTime = File.Exists(MarkerPath) && !MarkerOwnerRunning();
         bool onDirectX12 = SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D12;
         Debug.Log("[Graphics] " + SystemInfo.graphicsDeviceName + " on " + SystemInfo.graphicsDeviceType + (failedLastTime ? ", last start did not finish" : ""));
@@ -55,7 +60,7 @@ public static class GraphicsFallback
         }
 
         // Leave the marker until the game has been drawing for a while.
-        try { Directory.CreateDirectory(Application.persistentDataPath); File.WriteAllText(MarkerPath, Process.GetCurrentProcess().Id.ToString()); }
+        try { Directory.CreateDirectory(RunOptions.DataRoot); File.WriteAllText(MarkerPath, Process.GetCurrentProcess().Id.ToString()); }
         catch (Exception problem) { Debug.LogWarning("[Graphics] Could not write the start marker: " + problem.Message); }
         var watcher = new GameObject("GraphicsFallback");
         UnityEngine.Object.DontDestroyOnLoad(watcher);
@@ -69,7 +74,13 @@ public static class GraphicsFallback
         try
         {
             string exe = Process.GetCurrentProcess().MainModule.FileName;
-            var args = Environment.GetCommandLineArgs().Skip(1).Where(a => a != "-testfallback" && a != "-restarted").Select(Quote).ToList();
+            // Do not carry a forced D3D12 option into the D3D11 child.
+            // Conflicting Unity renderer flags can cause a restart loop.
+            var args = Environment.GetCommandLineArgs().Skip(1)
+                .Where(a => !a.Equals("-force-d3d12", StringComparison.OrdinalIgnoreCase) &&
+                            !a.Equals("-testfallback", StringComparison.OrdinalIgnoreCase) &&
+                            !a.Equals("-restarted", StringComparison.OrdinalIgnoreCase))
+                .Select(Quote).ToList();
             args.Add("-force-d3d11");
             args.Add("-restarted");                       // The new copy waits for this one's lock (SingleCopy.cs).
             if (lightest && !args.Contains("-preset")) { args.Add("-preset"); args.Add("low"); }

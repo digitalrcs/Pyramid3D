@@ -43,6 +43,7 @@ public static class Blood
         Material material = Decal(tint, texture);
         if (material == null) return null;
         GameObject holder = new GameObject("Stain");
+        holder.SetActive(false); // HDRP validates the decal material immediately on enable.
         Vector3 up = Mathf.Abs(normal.y) < 0.5f ? Vector3.up : Quaternion.Euler(0, Random.Range(0f, 360f), 0) * Vector3.forward;
         holder.transform.SetPositionAndRotation(point, Quaternion.LookRotation(-normal, up));
         if (stickTo != null) holder.transform.SetParent(stickTo, true);
@@ -52,6 +53,7 @@ public static class Blood
         projector.pivot = Vector3.zero;
         projector.fadeFactor = Random.Range(0.85f, 1f);
         projector.drawDistance = 60f;
+        holder.SetActive(true);
         stains.Enqueue(holder);
         while (stains.Count > MaxStains) { GameObject old = stains.Dequeue(); if (old != null) Object.Destroy(old); }
         Object.Destroy(holder, StainLife);

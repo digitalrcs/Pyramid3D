@@ -42,6 +42,13 @@ public static class Underworld
         areas.Add(area);
     }
 
+    internal static float WaterSound(Vector3 point)
+    {
+        float squared = 100f;
+        foreach (var pool in water) squared = Mathf.Min(squared, pool.SqrDistance(point));
+        return 1f - Mathf.Sqrt(squared) / 10f;
+    }
+
     // True when a point is under water.
     public static bool InWater(Vector3 point)
     {
@@ -123,7 +130,7 @@ public static class Underworld
             GameObject torch = Shapes.Root("Dungeon torch", root, centre + spot);
             Atmosphere.PointLight(torch, new Color(1f, 0.55f, 0.25f), 9f, 3.5f, true);
             torch.AddComponent<Flicker>();
-            Shapes.Part(PrimitiveType.Sphere, "Flame", torch.transform, Vector3.zero, Vector3.one * 0.18f, Art.Glow(new Color(1f, 0.5f, 0.15f), 5f));
+            Firelight.HangingBowl(torch.transform, height - spot.y, 1.14f);
         }
         Shapes.Jar(root, centre + new Vector3(-5.5f, 0, 5.5f), 1f);
         Shapes.Jar(root, centre + new Vector3(5.5f, 0, 5.5f), 0.9f);

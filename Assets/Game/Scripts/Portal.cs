@@ -72,10 +72,10 @@ public class Portal : MonoBehaviour
             foreach (float x in new[] { -HalfWidth + 0.2f, HalfWidth - 0.2f })
             {
                 float h = Mathf.Min(top, Mathf.Max(0f, (z - start) / Run) * Rise) + 2.6f;
-                GameObject torch = Shapes.Root("Stair torch", root, new Vector3(x, h, z));
+                GameObject torch = Shapes.Root("Stair torch", root, new Vector3(x * .87f, h, z));
                 Atmosphere.PointLight(torch, new Color(1f, 0.6f, 0.3f), 8f, 3f, false);
                 torch.AddComponent<Flicker>();
-                Shapes.Part(PrimitiveType.Sphere, "Flame", torch.transform, Vector3.zero, Vector3.one * 0.16f, Art.Glow(new Color(1f, 0.5f, 0.15f), 5f));
+                Firelight.HangingBowl(torch.transform, Ceiling - h);
             }
 
         // The portal gateway on the landing, facing back down the stair.

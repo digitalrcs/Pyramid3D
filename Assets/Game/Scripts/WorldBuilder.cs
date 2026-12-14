@@ -23,7 +23,7 @@ public static class WorldBuilder
 {
     public const float CellSize = 26f;   // Distance between room centres (room for winding passages).
     const float WallThickness = 1f;
-    const float DoorWidth = 3f;
+    internal const float DoorWidth = 3f;
     const float DoorHeight = 3.6f;       // Also the corridor height.
 
     static readonly Dictionary<string, int> spotsUsed = new Dictionary<string, int>();
@@ -42,7 +42,14 @@ public static class WorldBuilder
         alcoves.Clear();
         alcoveExits.Clear();
         layoutSeed = seed + level.number * 7919;
+        PassageSurface = level.number switch
+        {
+            2 or 5 => "BlueFaience",
+            3 or 6 => "Aswan",
+            _ => "Registry"
+        };
         NetIds.Reset();
+        WorldKeys.Begin(level.number);
         NetIds.Building = true;          // Things made now get the same numbers on both PCs (co-op).
         Mummy.NextNet = 0;
         Layout.Plan(level, layoutSeed);
@@ -52,11 +59,18 @@ public static class WorldBuilder
         view.root = new GameObject("Level " + level.number).transform;
 
         foreach (RoomData room in level.rooms)
+        {
+            WorldKeys.Area = "room/" + room.id;
             BuildRoom(level, room, view.root);
+        }
         foreach (ExitData exit in level.exits)
+        {
+            WorldKeys.Area = "passage/" + exit.from + "/" + exit.to;
             BuildCorridor(level, exit, view.root);
+        }
         foreach (SecretPlan secret in secrets)
         {
+            WorldKeys.Area = "secret/" + secret.kind + "/" + secret.room + "/" + secret.side + "/" + secret.passageTo;
             RoomData room = LevelLoader.FindRoom(level, secret.room);
             if (secret.kind == "dungeon") Underworld.BuildDungeon(level, room, secret, view.root, WallThickness);
             else if (secret.kind == "water") Underworld.BuildGrotto(level, room, secret, view.root, WallThickness);
@@ -64,7 +78,10 @@ public static class WorldBuilder
             if (!secret.inCorridor) Taken(room.id).Add(secret.origin - secret.outward * 1.5f);
         }
         foreach (HotspotData hotspot in level.hotspots)
+        {
+            WorldKeys.Area = "hotspot/" + hotspot.id;
             BuildHotspot(level, hotspot, view);
+        }
 
         PlaceItems(level, view.root);
 
@@ -74,6 +91,7 @@ public static class WorldBuilder
         HashSet<string> newKinds = new HashSet<string>();
         foreach (SpawnData spawn in level.spawns)
         {
+            WorldKeys.Area = "spawn/" + spawn.room + "/" + spawn.kind;
             RoomData room = LevelLoader.FindRoom(level, spawn.room);
             if (room == null) continue;
             if (spawn.kind == "ankh") { PlaceAnkh(room, view.root); continue; }
@@ -106,7 +124,11 @@ public static class WorldBuilder
             if (spawn.kind == "scarabs")
             {
                 // Version 2.17: the first swarm's room on each level also holds a pair of scarab bombs.
-                if (!placedScarabBombs && room != level.rooms[0]) { placedScarabBombs = true; PlaceUntagged("scarab bombs", NextSpot(room), view.root); }
+                if (!placedScarabBombs && room != level.rooms[0])
+                {
+                    placedScarabBombs = true;
+                    NetIds.TagExtra(PlaceUntagged("scarab bombs", NextSpot(room), view.root));
+                }
                 Vector3 nest = NextSpot(room);
                 int swarm = Difficulty.MaxAttackers + 1;
                 for (int i = 0; i < swarm; i++)
@@ -115,16 +137,19 @@ public static class WorldBuilder
         }
 
         // Shrines of Ra: a checkpoint in the central hall and the gallery.
+        WorldKeys.Area = "shrines";
         foreach (RoomData room in level.rooms)
             if (room.id == "hub" || room.id == "gallery") Shrine.Build(NextSpot(room), view.root);
 
         foreach (TrapData trap in level.traps)
         {
+            WorldKeys.Area = "trap/" + trap.kind + "/" + trap.room + "/" + trap.from + "/" + trap.to;
             Trap.Build(trap, level, view.root);
             if (!string.IsNullOrEmpty(trap.room)) Taken(trap.room).Add(Center(LevelLoader.FindRoom(level, trap.room)));
         }
 
         // Version 2.8: the trader's stall in the camp, where coins buy weapons and supplies.
+        WorldKeys.Area = "shop";
         Shop.BuildStall(level.rooms[0], view.root, Taken(level.rooms[0].id));
 
         // Furnishings go in last, so they keep clear of everything placed above.
@@ -133,6 +158,7 @@ public static class WorldBuilder
             RoomData room = level.rooms[i];
             List<Vector3> occupied = Taken(room.id);
             if (i == 0) occupied.Add(Center(room) + new Vector3(0, 0, -room.depth / 2f + 2.5f)); // The player's starting spot.
+            WorldKeys.Area = "decor/" + room.id;
             Decor.Furnish(level, room, i, view.root, occupied);
         }
 
@@ -222,15 +248,23 @@ public static class WorldBuilder
         float w = room.width, d = room.depth, h = room.height;
         GameObject roomObject = Shapes.Root(room.name, parent, Center(room));
         Transform r = roomObject.transform;
+        float span = Mathf.Min(w, d);
+        Atmosphere.Bounce(r, new Vector3(0, Mathf.Min(h - 0.7f, 4.4f), 0.07f * d),
+            room.lit ? new Color(0.58f, 0.78f, 1f) : new Color(0.46f, 0.7f, 0.9f),
+            Mathf.Clamp(span, 8, 17), room.lit ? 10f : 1.6f);
 
         // Floor and ceiling extend under and over the walls.
         Material floor = room.lit ? Art.Sand(new Vector2(w / 4f, d / 4f)) : Art.Floor(new Vector2(w / 4f, d / 4f));
         Box("Floor", r, new Vector3(0, -0.25f, 0), new Vector3(w + 2, 0.5f, d + 2), floor);
-        if (room.lit) BuildOpenCeiling(room, r);
-        else Box("Ceiling", r, new Vector3(0, h + 0.25f, 0), new Vector3(w + 2, 0.5f, d + 2), Art.Ceiling(new Vector2(w / 4f, d / 4f)));
+        if (room.lit)
+        {
+            TombDetails.Procession(r, d);
+            BuildOpenCeiling(room, r);
+        }
+        else Box("Ceiling", r, new Vector3(0, h + 0.25f, 0), new Vector3(w + 2, 0.5f, d + 2), Art.Carving("Nut", new Vector2((w + 2) / 5f, (d + 2) / 5f)));
 
         // Walls, with their doorways (several per wall where passages lead different ways).
-        string portalSide = LevelLoader.Load(level.number + 1) != null ? Portal.SideFor(level, room.id) : null;
+        string portalSide = level.number < 6 ? Portal.SideFor(level, room.id) : null;
         foreach (string side in new[] { "north", "south", "east", "west" })
             BuildWall(room, r, side, Layout.DoorsOn(room.id, side), Secrets.Find(secrets, room.id, side), side == portalSide);
         if (portalSide != null) Portal.Build(room, portalSide, parent);
@@ -260,8 +294,9 @@ public static class WorldBuilder
                 {
                     float length = d * 0.3f - 1.4f;
                     Vector3 middle = new Vector3(sideX * w * 0.3f, 1.4f, sideZ * (1.4f + length / 2f));
-                    Box("Screen wall", r, middle, new Vector3(0.6f, 2.8f, length), Art.Carving("glyphs_column", new Vector2(1, 1)));
-                    Shapes.Part(PrimitiveType.Cube, "Screen cap", r, middle + Vector3.up * 1.45f, new Vector3(0.75f, 0.1f, length + 0.1f), Art.Gold());
+                    Box("Screen wall", r, middle, new Vector3(0.6f, 2.8f, length), Art.Carving("Registry", new Vector2(length / 3.7f, .76f)));
+                    Shapes.Part(PrimitiveType.Cube, "Screen cap", r, middle + Vector3.up * 1.45f, new Vector3(.75f, .1f, length + .1f), Art.Gold());
+                    Shapes.Part(PrimitiveType.Cube, "Painted dado", r, middle - Vector3.up * 1.21f, new Vector3(.66f, .38f, length + .08f), Art.Carving("glyphs_frieze", Vector2.one));
                 }
         HashSet<string> usedSlots = new HashSet<string>();
         foreach (HotspotData hotspot in level.hotspots) if (hotspot.room == room.id) usedSlots.Add(hotspot.slot);
@@ -284,6 +319,22 @@ public static class WorldBuilder
         zone.AddComponent<RoomZone>().roomId = room.id;
     }
 
+    internal static string PassageSurface { get; private set; } = "Registry";
+
+    // A recurring material ties each level to its passages. The shrines,
+    // archives and gate halls keep their own recognizable accent walls.
+    internal static string WallSurface(RoomData room, string side)
+    {
+        bool axial = side == "north" || side == "south";
+        if (room.id == "study" || room.id == "west-shrine" || room.id == "x-store")
+            return axial ? "BlueFaience" : "Registry";
+        if (room.id == "throne" || room.id == "gate" || room.id == "x-guard" || room.id == "x-vault")
+            return axial ? "Aswan" : "Registry";
+        if (axial) return PassageSurface;
+        if (room.lit || room.id == "gallery") return PassageSurface == "BlueFaience" ? "Registry" : "BlueFaience";
+        return PassageSurface == "Aswan" ? "Registry" : "Aswan";
+    }
+
     // One wall, split around its doorways and any hidden opening, with the gold frieze on its inner face.
     static void BuildWall(RoomData room, Transform r, string side, List<Door> doors, SecretPlan secret = null, bool portal = false)
     {
@@ -294,7 +345,6 @@ public static class WorldBuilder
         float innerLength = runsAlongX ? w : d;
         float length = runsAlongX ? w + 2 * WallThickness : d;
         float inner = runsAlongX ? d / 2f : w / 2f;
-        Vector3 center = outward * (inner + WallThickness / 2f) + Vector3.up * (h / 2f);
 
         // Openings along the wall, left to right: (offset, width, height, doorway?).
         List<(float offset, float width, float height, bool door)> openings = new List<(float, float, float, bool)>();
@@ -303,42 +353,60 @@ public static class WorldBuilder
         if (portal) openings.Add((0f, Portal.OpeningWidth, Portal.OpeningHeight, false));     // Behind the gate: the stair to the portal.
         openings.Sort((p, q) => p.offset.CompareTo(q.offset));
 
+        var stone = new PassageStone.Builder(Shapes.Root("Masonry " + side, r, Vector3.zero).transform, WallSurface(room, side));
         float cursor = -length / 2f;
-        void Piece(float from, float to, float bottom, float top, Material material)
+        void Piece(float from, float to, float bottom, float top)
         {
             if (to - from < 0.02f || top - bottom < 0.02f) return;
             Vector3 middle = outward * (inner + WallThickness / 2f) + Vector3.up * ((bottom + top) / 2f) + along * ((from + to) / 2f);
-            Box("Wall " + side, r, middle, AlongSize(along, to - from, WallThickness, top - bottom), material);
+            stone.Wall(middle, AlongSize(along, to - from, WallThickness, top - bottom), 0);
         }
         foreach (var opening in openings)
         {
             float left = opening.offset - opening.width / 2f, right = opening.offset + opening.width / 2f;
-            Piece(cursor, left, 0f, h, Art.Carving("glyphs_wall", new Vector2((left - cursor) / 4.5f, h / 4.5f)));
-            Piece(left, right, opening.height, h, Art.Carving("glyphs_wall", new Vector2(opening.width / 4.5f, (h - opening.height) / 4.5f)));
+            Piece(cursor, left, 0, h);
+            Piece(left, right, opening.height, h);
             if (opening.door)
             {
-                Vector3 trim = outward * (inner - 0.05f) + Vector3.up * (DoorHeight + 0.15f) + along * opening.offset;
-                Shapes.Part(PrimitiveType.Cube, "Door trim", r, trim, AlongSize(along, DoorWidth + 0.6f, 0.15f, 0.3f), Art.Gold());
+                TombDetails.Doorway(r, outward, along, outward * inner + along * opening.offset,
+                    DoorWidth, DoorHeight, h >= 5.2f && (room.lit || room.id == "gate" || room.id == "throne"));
             }
             cursor = right;
         }
-        Piece(cursor, length / 2f, 0f, h, Art.Carving("glyphs_wall", new Vector2((length / 2f - cursor) / 4.5f, h / 4.5f)));
+        Piece(cursor, length / 2f, 0, h);
+        stone.Finish();
 
-        // Frieze band using this room's gold relief illustration (3:1 image).
-        float bandHeight = 1.2f;
-        float bandY = Mathf.Min(h - 0.9f, 4.4f);
-        Vector3 bandCenter = outward * (inner - 0.03f) + Vector3.up * bandY;
-        Shapes.Part(PrimitiveType.Cube, "Frieze " + side, r, bandCenter, AlongSize(along, innerLength, 0.04f, bandHeight),
-                    Art.Frieze(room.art, innerLength / (bandHeight * 3f)));
-        Shapes.Part(PrimitiveType.Cube, "Trim high " + side, r, bandCenter + Vector3.up * (bandHeight / 2f + 0.06f), AlongSize(along, innerLength, 0.08f, 0.12f), Art.Gold());
-        Shapes.Part(PrimitiveType.Cube, "Trim low " + side, r, bandCenter - Vector3.up * (bandHeight / 2f + 0.06f), AlongSize(along, innerLength, 0.08f, 0.12f), Art.Gold());
+        // The inside of a Unity Quad faces its local -Z. Orient each panel
+        // into the room, with +Y up on all four walls. Never span the stair.
+        bool marsh = room.lit || room.id == "study" || room.id == "west" || room.id == "west-shrine" ||
+            room.id == "hub" || room.id == "x-store" || room.id == "x-chamber";
+        void Band(float offset, float width)
+        {
+            if (width < .4f) return;
+            var middle = outward * (inner - .05f) + Vector3.up * 4.4f + along * offset;
+            var panel = Shapes.Part(PrimitiveType.Quad, "Frieze " + side, r, middle,
+                new Vector3(width, 1.2f, 1), Art.TempleBand(marsh, width, 1.2f));
+            panel.transform.localRotation = Quaternion.LookRotation(outward, Vector3.up);
+            panel.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            foreach (float y in new[] { -.65f, .65f })
+                Shapes.Part(PrimitiveType.Cube, "Gilt border", r, middle + Vector3.up * y,
+                    AlongSize(along, width, .11f, .1f), Art.Named("gilt"));
+        }
+        if (portal)
+        {
+            const float gap = Portal.OpeningWidth + .93f;
+            float end = (innerLength + gap) / 4;
+            Band(-end, (innerLength - gap) / 2);
+            Band(end, (innerLength - gap) / 2);
+        }
+        else Band(0, innerLength);
     }
 
     // The threshold has a broken seal overhead: daylight falls through a square opening.
     static void BuildOpenCeiling(RoomData room, Transform r)
     {
         float w = room.width + 2, d = room.depth + 2, h = room.height, hole = 4f;
-        Material ceiling = Art.Ceiling(new Vector2(w / 4f, d / 8f));
+        Material ceiling = Art.Carving("Nut", new Vector2(w / 5f, (d - hole) / 10f));
         float strip = (d - hole) / 2f;
         Box("Ceiling N", r, new Vector3(0, h + 0.25f, hole / 2f + strip / 2f), new Vector3(w, 0.5f, strip), ceiling);
         Box("Ceiling S", r, new Vector3(0, h + 0.25f, -hole / 2f - strip / 2f), new Vector3(w, 0.5f, strip), ceiling);
@@ -350,7 +418,7 @@ public static class WorldBuilder
 
         GameObject sun = Shapes.Root("Sunlight", r, new Vector3(0, h + 3f, 0));
         sun.transform.localEulerAngles = new Vector3(90, 0, 0);
-        Atmosphere.SpotLight(sun, new Color(1f, 0.88f, 0.68f), h + 12f, 95f, 60f, true);
+        Atmosphere.SpotLight(sun, new Color(1f, 0.91f, 0.76f), h + 12f, 85f, 32f, true);
     }
 
     // ----- Corridors -----
@@ -383,16 +451,16 @@ public static class WorldBuilder
         float gap = 4f;
 
         // Floor (split around the shaft if there is one).
-        Material floor = Art.Floor(new Vector2(1, length / 4f));
+        var stone = new PassageStone.Builder(c);
         if (!chasm)
         {
-            Box("Floor", c, new Vector3(0, -0.25f, 0), AlongSize(dir, length, DoorWidth + 2, 0.5f), floor);
+            stone.Course("Floor", new Vector3(0, -.25f, 0), AlongSize(dir, length, DoorWidth + 2, .5f), false);
         }
         else
         {
             float piece = (length - gap) / 2f;
-            Box("Floor A", c, -dir * (gap / 2f + piece / 2f) + Vector3.down * 0.25f, AlongSize(dir, piece, DoorWidth + 2, 0.5f), floor);
-            Box("Floor B", c, dir * (gap / 2f + piece / 2f) + Vector3.down * 0.25f, AlongSize(dir, piece, DoorWidth + 2, 0.5f), floor);
+            stone.Course("Floor A", -dir * (gap / 2 + piece / 2) + Vector3.down * .25f, AlongSize(dir, piece, DoorWidth + 2, .5f), false);
+            stone.Course("Floor B", dir * (gap / 2 + piece / 2) + Vector3.down * .25f, AlongSize(dir, piece, DoorWidth + 2, .5f), false);
             Box("Shaft bottom", c, new Vector3(0, -10f, 0), AlongSize(dir, gap, DoorWidth, 0.5f), Art.Basalt());
             Material dark = Art.DarkStone();
             Box("Shaft wall A", c, across * (DoorWidth / 2f + 0.5f) + Vector3.down * 5f, AlongSize(dir, gap, 1f, 10f), dark);
@@ -400,12 +468,16 @@ public static class WorldBuilder
             Box("Shaft end A", c, -dir * (gap / 2f + 0.25f) + Vector3.down * 5.25f, AlongSize(dir, 0.5f, DoorWidth, 9.5f), dark);
             Box("Shaft end B", c, dir * (gap / 2f + 0.25f) + Vector3.down * 5.25f, AlongSize(dir, 0.5f, DoorWidth, 9.5f), dark);
         }
-        Box("Ceiling", c, new Vector3(0, DoorHeight + 0.25f, 0), AlongSize(dir, length, DoorWidth + 2, 0.5f), Art.Ceiling(new Vector2(1, length / 4f)));
-        Material walls = Art.Sandstone(new Vector2(length / 3f, DoorHeight / 3f));
-        Box("Wall A", c, across * (DoorWidth / 2f + 0.5f) + Vector3.up * (DoorHeight / 2f), AlongSize(dir, length, 1f, DoorHeight), walls);
-        Box("Wall B", c, -across * (DoorWidth / 2f + 0.5f) + Vector3.up * (DoorHeight / 2f), AlongSize(dir, length, 1f, DoorHeight), walls);
+        stone.Course("Ceiling", Vector3.up * (DoorHeight + .25f), AlongSize(dir, length, DoorWidth + 2, .5f), true);
+        stone.Wall(across * (DoorWidth / 2 + .5f) + Vector3.up * (DoorHeight / 2), AlongSize(dir, length, 1, DoorHeight), 0);
+        stone.Wall(-across * (DoorWidth / 2 + .5f) + Vector3.up * (DoorHeight / 2), AlongSize(dir, length, 1, DoorHeight), 0);
+        stone.Finish();
 
-        if (string.IsNullOrEmpty(exit.requiresFlag)) return;
+        if (string.IsNullOrEmpty(exit.requiresFlag))
+        {
+            if (!chasm && length > 7f && !HasAnyCorridorTrap(level, exit)) Passages.LightWay(c, Vector3.zero, false);
+            return;
+        }
 
         // Sealed passages.
         if (exit.block == "door")
@@ -506,7 +578,18 @@ public static class WorldBuilder
         foreach (RoomData room in level.rooms)
             foreach (string item in room.items)
             {
-                if (!ShouldScatter(item, room, start, startWeapon, tools)) { PlaceItem(item, room, parent); continue; }
+                WorldKeys.Area = "items/" + room.id;
+                if (!ShouldScatter(item, room, start, startWeapon, tools))
+                {
+                    GameObject pickup = PlaceItem(item, room, parent);
+                    // Reserve its original number for older saves, even on a restart with a lamp.
+                    if (item == "lamp" && GameController.Instance.State.Has(item))
+                    {
+                        SaveGame.NotePersonal(NetIds.IdOf(pickup));
+                        pickup.SetActive(false);
+                    }
+                    continue;
+                }
                 usedIn.TryGetValue(item, out string useRoom);
                 object place = PickPlace(level, places, random, room.id, useRoom) ?? FallbackRoom(places, room, start, useRoom);
                 if (place is RoomData target) PlaceItem(item, target, parent);
@@ -518,6 +601,7 @@ public static class WorldBuilder
                 }
             }
         // Leftover alcoves get a healing ankh (version 2.17: sealed in a jar, see HideAnkhInJar).
+        WorldKeys.Area = "alcove";
         foreach (object place in places)
             if (place is Vector3 spot && random.NextDouble() < 0.5) { HideAnkhInJar(spot, parent); places.RemoveAll(p => p is Vector3 v && v == spot); break; }
     }
@@ -797,14 +881,23 @@ public static class WorldBuilder
                 // Light beyond the gate, hidden until the leaves slide apart.
                 if (LevelLoader.Load(level.number + 1) == null)
                     Shapes.Part(PrimitiveType.Cube, "Light beyond", t, new Vector3(0, 2.8f, -1.75f), new Vector3(3.8f, 5.4f, 0.1f), Art.Glow(new Color(1f, 0.85f, 0.55f), 3f));
-                view.gateLeft = GateLeaf("Gate left", t, new Vector3(-1f, 0, -1.5f), room.art);
-                view.gateRight = GateLeaf("Gate right", t, new Vector3(1f, 0, -1.5f), room.art);
-                Shapes.Part(PrimitiveType.Cube, "Gate lintel", t, new Vector3(0, 5.85f, -1.5f), new Vector3(4.8f, 0.5f, 0.6f), Art.Gold());
-                for (int i = 0; i < 3; i++)
+                view.gateLeft = GateLeaf("Gate left", t, new Vector3(-1f, 0, -1.5f));
+                view.gateRight = GateLeaf("Gate right", t, new Vector3(1f, 0, -1.5f));
+                TombDetails.Doorway(t, Vector3.back, Vector3.right, new Vector3(0, 0, -1.36f), 4f, 5.6f, false);
+                for (int i = 0; i < level.relics.Length; i++)
                 {
-                    Vector3 spot = i == 1 ? new Vector3(0, 0, 4.5f) : new Vector3(i == 0 ? -3.6f : 3.6f, 0, 0.8f);   // Kept clear of the way through the gate.
-                    Shapes.Part(PrimitiveType.Cylinder, "Hollow " + i, t, spot + new Vector3(0, 0.45f, 0), new Vector3(0.6f, 0.45f, 0.6f), Art.Stone(), true);
-                    GameObject glow = Shapes.Part(PrimitiveType.Sphere, "Hollow light " + i, t, spot + new Vector3(0, 1f, 0), new Vector3(0.3f, 0.3f, 0.3f), Art.Glow(new Color(1f, 0.75f, 0.3f), 4f));
+                    Vector3 spot = i == 1 ? new Vector3(0, 0, 4.5f) : new Vector3(i == 0 ? -3.6f : 3.6f, 0, .8f);
+                    var plinth = Shapes.Root("Hollow " + i, t, spot);
+                    TombDetails.Pedestal(plinth.transform, false, false);
+                    plinth.transform.localScale = new Vector3(1.08f, 1.48f, 1.08f);
+                    var block = plinth.AddComponent<BoxCollider>();
+                    block.center = Vector3.up * .305f;
+                    block.size = new Vector3(.53f, .61f, .53f);
+                    GameObject glow = Shapes.ItemModel(level.relics[i], t);
+                    glow.transform.localPosition = spot + Vector3.up * .905f;
+                    glow.transform.localScale = Vector3.one * 1.15f;
+                    Atmosphere.PointLight(Shapes.Root("Offering", glow.transform, new Vector3(0, .5f, .58f)),
+                        new Color(1f, .84f, .51f), 2.6f, .43f, false);
                     glow.SetActive(false);
                     view.gateLights.Add(glow);
                 }
@@ -816,14 +909,12 @@ public static class WorldBuilder
         }
     }
 
-    // One leaf of the buried gate: dark stone with a gold relief band.
-    static Transform GateLeaf(string name, Transform parent, Vector3 position, string art)
+    // Both leaves slide behind the wall when the gate opens.
+    static Transform GateLeaf(string name, Transform parent, Vector3 position)
     {
         GameObject leaf = Shapes.Root(name, parent, position);
         Shapes.Part(PrimitiveType.Cube, "Slab", leaf.transform, new Vector3(0, 2.8f, 0), new Vector3(2f, 5.6f, 0.4f), Art.DarkStone());
-        Shapes.Part(PrimitiveType.Cube, "Relief", leaf.transform, new Vector3(0, 3.4f, 0.21f), new Vector3(1.8f, 0.6f, 0.02f), Art.Frieze(art, 1));
-        Shapes.Part(PrimitiveType.Cube, "Band", leaf.transform, new Vector3(0, 1.4f, 0.21f), new Vector3(1.8f, 0.1f, 0.02f), Art.Gold());
-        Shapes.Part(PrimitiveType.Cube, "Band", leaf.transform, new Vector3(0, 4.4f, 0.21f), new Vector3(1.8f, 0.1f, 0.02f), Art.Gold());
+        TombDetails.DoorFace(leaf.transform, position.x > 0f);
         return leaf.transform;
     }
 
@@ -848,10 +939,16 @@ public static class WorldBuilder
     public static GameObject PlaceItemAt(string item, Vector3 position, Transform parent, bool plinth = true)
     {
         GameObject root = Shapes.Root("Item " + item, parent, position);
-        if (plinth) Shapes.Part(PrimitiveType.Cylinder, "Plinth", root.transform, new Vector3(0, 0.25f, 0), new Vector3(0.6f, 0.25f, 0.6f), Art.Stone());
+        bool relic = GameController.Instance != null && GameController.Instance.Level != null && IsRelic(item, GameController.Instance.Level);
+        bool starter = item == "lamp" || item == "bronze khopesh";
+        if (plinth) TombDetails.Pedestal(root.transform, relic, starter);
         GameObject model = Shapes.ItemModel(item, root.transform);
-        model.transform.localPosition = new Vector3(0, plinth ? 0.5f : 0.15f, 0);
-        model.AddComponent<Hover>();
+        model.transform.localPosition = new Vector3(0, plinth ? .63f : .15f, 0);
+        if (plinth && (relic || item == "lamp")) model.transform.localScale *= 1.32f;
+        model.AddComponent<Hover>().FaceExplorer = relic;
+        if (relic)
+            foreach (var piece in model.GetComponentsInChildren<Renderer>(true))
+                piece.renderingLayerMask = Atmosphere.RelicLayer;
 
         NetIds.Tag(root);
         Interactable pickup = root.AddComponent<Interactable>();
@@ -863,8 +960,10 @@ public static class WorldBuilder
         collider.size = new Vector3(0.7f, 1.2f, 0.7f);
 
         // A faint golden glow helps the player spot relics in the dark.
-        if (GameController.Instance != null && IsRelic(item, GameController.Instance.Level))
-            AddGlow(root.transform, new Color(1f, 0.75f, 0.35f), 3f);
+        if (relic)
+            Atmosphere.Bounce(root.transform, new Vector3(-0.28f, 1.25f, -0.22f), new Color(1f, 0.81f, 0.47f), 2.3f, 0.18f);
+        else if (plinth && starter)
+            Atmosphere.Bounce(root.transform, new Vector3(.21f, 1.4f, -.22f), new Color(1f, .77f, .37f), 2.7f, .35f);
         return root;
     }
 

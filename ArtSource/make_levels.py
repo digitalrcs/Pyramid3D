@@ -3,18 +3,14 @@
 # game's World.cs (room names, descriptions, items, relics, puzzles and
 # answers), adding the 3D details: where each puzzle prop stands, how each
 # sealed passage looks, choice puzzles, and Mummy placement and strength.
-#
-#   python ArtSource/make_levels.py
-#
-# Level 1 is written by hand (level1.json) and is not touched.
+# The hand-authored opening level is in level1_base.json. Run this script or
+# rebuild_levels.py to check the complete campaign without changing live data.
 
 import ast
-import json
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORLD = os.path.join(ROOT, "ArtSource", "TextGameReference", "World.cs")
-OUT = os.path.join(ROOT, "Assets", "Resources", "Levels")
 
 IDS = ["camp", "hub", "west", "west-shrine", "east", "east-shrine", "gallery", "study", "north-shrine", "gate"]
 GRID = {"camp": (0, 0), "hub": (0, 1), "west": (-1, 1), "west-shrine": (-1, 2), "east": (1, 1), "east-shrine": (1, 2),
@@ -61,7 +57,7 @@ LEVELS_3D = {
         "blocks": {"west": ("door", "The mask vault is sealed. The bell above must sound in the right order."),
                    "east": ("door", "The musician's tomb is sealed. Only a reed may answer a reed."),
                    "north": ("chasm", "Nothing but a faint hum spans the ravine. Make the bridge sing before crossing.")},
-        "bridge": "light", "mummies": ["west", "west-shrine", "east", "east-shrine", "gallery", "gallery", "study", "north-shrine", "gate"],
+        "bridge": "light", "mummies": ["west", "west-shrine", "east", "east-shrine", "gallery", "study", "north-shrine", "gate"],
         "ankhs": ["hub", "east", "study", "gallery", "gate"], "strength": 1.45,
     },
     5: {
@@ -73,7 +69,7 @@ LEVELS_3D = {
         "blocks": {"west": ("door", "The jade sanctuary is sealed. The scales must balance first."),
                    "east": ("door", "A stone veil hangs over the crypt. Above it is written NEMA."),
                    "north": ("guard", "A stone serpent blocks the way east. Let the watcher behold itself.")},
-        "mummies": ["west", "west-shrine", "east", "east-shrine", "gallery", "gallery", "study", "north-shrine", "gate", "hub"],
+        "mummies": ["west", "west-shrine", "east", "east-shrine", "gallery", "study", "north-shrine", "gate", "hub"],
         "ankhs": ["hub", "west", "east", "study", "gate", "north-shrine"], "strength": 1.6,
     },
     6: {
@@ -84,7 +80,7 @@ LEVELS_3D = {
         "blocks": {"west": ("door", "The feather shrine is sealed. The scales want stone."),
                    "east": ("door", "The chamber of ages is sealed. The ankh mechanism lacks a conductor."),
                    "north": ("door", "The solar passage is dark. The iris faces the wrong way.")},
-        "mummies": ["west", "west-shrine", "east", "east-shrine", "gallery", "gallery", "study", "north-shrine", "gate", "gate", "hub"],
+        "mummies": ["west", "west-shrine", "east", "east-shrine", "gallery", "study", "north-shrine", "gate", "gate", "hub"],
         "ankhs": ["hub", "west", "east", "study", "gate", "gallery"], "strength": 1.8,
     },
 }
@@ -92,19 +88,19 @@ LEVELS_3D = {
 
 # Version 1.1: weapons and supplies, extra enemies and traps for each level.
 COMBAT = {
-    2: {"items": {"hub": ["spear"], "study": ["healing potion"]},
+    2: {"items": {"hub": ["spear"]},
         "guardians": ["gallery", "east-shrine"], "scarabs": ["west"],
         "traps": [("spikes", "hub"), ("darts", "camp", "hub"), ("floor", "gallery", "study")]},
-    3: {"items": {"study": ["bow", "arrows"], "camp": ["healing potion"]},
+    3: {"items": {"study": ["bow", "arrows"]},
         "guardians": ["gallery", "north-shrine"], "scarabs": ["west-shrine", "study"],
         "traps": [("firejet", "hub"), ("spikes", "gallery"), ("boulder", "hub", "gallery"), ("darts", "gallery", "gate")]},
-    4: {"items": {"hub": ["war axe"], "camp": ["arrows", "healing potion"], "study": ["fire flasks"]},
+    4: {"items": {"hub": ["war axe"], "camp": ["arrows"], "study": ["fire flasks"]},
         "guardians": ["west-shrine", "gallery", "gate"], "scarabs": ["east", "north-shrine"],
         "traps": [("floor", "hub", "west"), ("firejet", "east"), ("spikes", "study"), ("darts", "gallery", "study"), ("boulder", "hub", "gallery")]},
-    5: {"items": {"hub": ["fire flasks"], "camp": ["arrows", "healing potion"], "study": ["healing potion"]},
+    5: {"items": {"hub": ["fire flasks"], "camp": ["arrows"]},
         "guardians": ["gallery", "study", "east-shrine"], "scarabs": ["west", "north-shrine", "hub"],
         "traps": [("spikes", "hub"), ("firejet", "west"), ("floor", "hub", "east"), ("boulder", "hub", "gallery"), ("darts", "camp", "hub")]},
-    6: {"items": {"camp": ["arrows", "fire flasks", "healing potion"], "hub": ["healing potion"]},
+    6: {"items": {"camp": ["arrows", "fire flasks"]},
         "guardians": ["west", "east", "gallery", "north-shrine"], "scarabs": ["west-shrine", "east-shrine", "study"],
         "traps": [("spikes", "hub"), ("firejet", "gallery"), ("floor", "hub", "west"), ("darts", "gallery", "study"), ("boulder", "hub", "gallery")]},
 }
@@ -115,7 +111,8 @@ SKELETONS = {2: ["east", "study"], 3: ["west", "study"], 4: ["hub", "west"], 5: 
 
 
 def load_world():
-    text = open(WORLD, encoding="utf-8").read()
+    with open(WORLD, encoding="utf-8") as source:
+        text = source.read()
     start = text.index("return [") + len("return ")
     end = text.index("];", start) + 1
     return ast.literal_eval(text[start:end].replace("Make(", "(").replace("new(", "("))
@@ -189,9 +186,5 @@ def build(level):
 
 
 if __name__ == "__main__":
-    for level in load_world()[1:]:
-        data = build(level)
-        path = os.path.join(OUT, "level%d.json" % data["number"])
-        with open(path, "w", encoding="utf-8") as file:
-            json.dump(data, file, indent=2)
-        print("Wrote", path, "-", data["name"], "- riddle:", data["riddle"])
+    from rebuild_levels import main
+    main()

@@ -1,63 +1,155 @@
-// Sound.cs
-// Plays the sound effects in Assets/Resources/Sounds (made by
-// ArtSource/build_sounds.py). Sounds with a position are 3D, so a Mummy's
-// groan comes from where the Mummy is; sounds without one play at full
-// volume in both ears.
-
+// Spatial one-shots share a bounded pool. Changing the effects level also
+// affects sounds already in flight. Pitch never consumes the gameplay RNG.
 using System.Collections.Generic;
 using UnityEngine;
 
 public static class Sound
 {
+    public static readonly bool Muted = RunOptions.Has("-noaudio");
+    public static float Effects => Muted ? 0 : Settings.Current.effects;
     static readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
-    static AudioSource ambience;
+    static readonly System.Random pitch = new System.Random();
+    static readonly AudioSource[] sources = new AudioSource[20];
+    static readonly float[] gains = new float[sources.Length];
+    static readonly bool[] interfaceSound = new bool[sources.Length];
+    static readonly string[] sand = { "sand0", "sand1", "sand2", "sand3" };
+    static readonly string[] slab = { "slab0", "slab1", "slab2", "slab3" };
+    static int next;
+    static Transform holder;
+    static TombAudio room;
+    static float lastPage = -1;
+    static Rect hovered;
+    static int hoverFrame = -1, clickedFrame = -1;
+    static float nextFocus = .35f;
 
-    static AudioClip Clip(string name)
+    internal static AudioClip Clip(string name)
     {
         if (!clips.TryGetValue(name, out AudioClip clip))
         {
             clip = Resources.Load<AudioClip>("Sounds/" + name);
+            if (!clip) Debug.LogWarning("[Sound] Missing effect " + name);
             clips[name] = clip;
         }
         return clip;
     }
 
-    // A sound heard everywhere (pickups, the player's own actions).
-    public static void Play(string name, float volume = 1f, float pitchVariation = 0.05f)
+    static float Trim(string name) => name switch
     {
+        "bat_screech" => .19f,
+        "cobra_hiss" or "priest_chant" => .29f,
+        "wraith_wail" or "dial_click" or "charm" or "resolve" => .39f,
+        "satchel" or "dynamite_fuse" or "mace_hit" or "axe_hit" or "spear_hit" or "wick" => .45f,
+        "death" or "parry" or "kill_confirm" or "impact" or "wraith_vanish" or "punch_hit" or "mace_swing" => .52f,
+        "gates" or "counterweight" or "offering" or "renew" or "boss_roar" => .55f,
+        "find" or "turn" or "exchange" or "dynamite_boom" or "pistol_shot" or "fireball" => .64f,
+        _ => .8f
+    };
+
+    public static void Play(string name, float volume = 1f, float pitchVariation = .05f) =>
         PlayAt(name, Vector3.zero, volume, pitchVariation, false);
-    }
 
-    // A sound coming from a place in the world.
-    public static void PlayAt(string name, Vector3 position, float volume = 1f, float pitchVariation = 0.05f, bool spatial = true)
+    public static void PlayAt(string name, Vector3 position, float volume = 1f, float pitchVariation = .05f, bool spatial = true)
     {
+        if (Effects <= 0 || volume <= 0 || IntroFilm.Playing || string.IsNullOrEmpty(name)) return;
+        bool ui = name is "seal" or "inlay" or "folio";
+        var game = GameController.Instance;
+        if (!ui && game && game.TitleOpen) return;
+        name = name switch
+        {
+            "relic" or "find_important" => "find", "puzzle" => "turn", "find_coin" => "exchange",
+            "gate_open" => "gates", "door_grind" => "counterweight", "mummy_wake" => "awaken",
+            "mummy_groan1" => "breath1", "mummy_groan2" => "breath2", "mummy_groan3" => "breath3",
+            "mummy_death" => "lastbreath", "pickup" => "satchel", "lamp" => "wick",
+            "player_hurt" or "enemy_hit" => "impact", "shrine_activate" => "offering", "ankh_heal" => "renew",
+            "combo_up" => "resolve", "find_small" => "charm", _ => name
+        };
         AudioClip clip = Clip(name);
-        if (clip == null) return;
-        GameObject holder = new GameObject("Sound " + name);
-        holder.transform.position = position;
-        AudioSource source = holder.AddComponent<AudioSource>();
-        source.clip = clip;
-        source.volume = volume * Settings.Current.effects;
-        source.pitch = 1f + Random.Range(-pitchVariation, pitchVariation);
-        source.spatialBlend = spatial ? 1f : 0f;
-        source.minDistance = 2f;
-        source.maxDistance = 30f;
-        source.rolloffMode = AudioRolloffMode.Linear;
-        source.Play();
-        Object.Destroy(holder, clip.length / source.pitch + 0.1f);
+        if (!clip) return;
+        int index = next;
+        for (int i = 0; i < sources.Length; i++)
+        {
+            int k = (next + i) % sources.Length;
+            if (!sources[k] || !sources[k].isPlaying) { index = k; break; }
+        }
+        next = (index + 1) % sources.Length;
+        var src = sources[index];
+        if (!src)
+        {
+            if (!holder) holder = new GameObject("Effects").transform;
+            src = sources[index] = new GameObject("One shot " + index).AddComponent<AudioSource>();
+            src.transform.SetParent(holder);
+            src.playOnAwake = false;
+            src.dopplerLevel = 0;
+            src.minDistance = 1.8f;
+            src.maxDistance = 26f;
+            src.rolloffMode = AudioRolloffMode.Linear;
+        }
+        src.Stop();
+        src.transform.position = position;
+        src.clip = clip;
+        src.priority = ui ? 45 : spatial ? 118 : 65;
+        src.spatialBlend = spatial ? 1f : 0f;
+        src.pitch = 1f + (float)(pitch.NextDouble() * 2 - 1) * Mathf.Min(.4f, Mathf.Abs(pitchVariation));
+        interfaceSound[index] = ui;
+        gains[index] = Mathf.Clamp01(volume * Trim(name));
+        src.volume = gains[index] * Effects;
+        src.Play();
     }
 
-    // The looping tomb ambience, attached to the player.
+    internal static void Button(Rect area, bool active, bool clicked)
+    {
+        if (Muted || !GUI.enabled) return;
+        int frame = Time.frameCount;
+        if (clicked && clickedFrame != frame)
+        {
+            clickedFrame = frame;
+            nextFocus = Time.unscaledTime + .24f;
+            Play("seal", .27f, .025f);
+        }
+        else if (active && Event.current.type == EventType.Repaint)
+        {
+            // A sliding panel can move every repaint. Quantise the target and
+            // only sound the first visit, never the held state.
+            if ((hovered.center - area.center).sqrMagnitude > 100 || frame > hoverFrame + 1)
+            {
+                if (Time.unscaledTime > nextFocus) Play("inlay", .115f, .044f);
+                nextFocus = Time.unscaledTime + .105f;
+            }
+            hoverFrame = frame;
+            hovered = area;
+        }
+    }
+
+    internal static void Page()
+    {
+        if (Time.unscaledTime - lastPage < .15f) return;
+        lastPage = Time.unscaledTime;
+        Play("folio", .23f);
+    }
+
+    internal static void Step(int variant, bool running, Vector3 position)
+    {
+        if (Muted) return;
+        bool outside = TombAudio.InCamp(GameController.Instance, position);
+        Play((outside ? sand : slab)[variant % 4], running ? .49f : .34f, .076f);
+    }
+
     public static void StartAmbience(Transform listener)
     {
-        if (ambience != null) return;
-        AudioClip clip = Clip("ambience");
-        if (clip == null) return;
-        ambience = listener.gameObject.AddComponent<AudioSource>();
-        ambience.clip = clip;
-        ambience.loop = true;
-        ambience.volume = 0.3f;   // Kept low under the music.
-        ambience.spatialBlend = 0f;
-        ambience.Play();
+        if (Muted || !listener) return;
+        if (!room) room = new GameObject("Acoustics").AddComponent<TombAudio>();
+        room.StartListening(listener);
+    }
+
+    internal static void Tick(GameController game, float dt)
+    {
+        for (int i = 0; i < sources.Length; i++)
+        {
+            var src = sources[i];
+            if (!src || !src.isPlaying) continue;
+            if (IntroFilm.Playing || game.TitleOpen && !interfaceSound[i]) src.Stop();
+            else src.volume = gains[i] * Effects;
+        }
+        if (room) room.Mix(game, dt);
     }
 }

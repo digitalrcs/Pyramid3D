@@ -20,9 +20,7 @@ public static class Passages
     {
         GameObject root = Shapes.Root("Passage " + route.exit.from + " to " + route.exit.to, parent, Vector3.zero);
         Transform t = root.transform;
-        Material floor = Art.Floor(new Vector2(1, 1));
-        Material ceiling = Art.Ceiling(new Vector2(1, 1));
-        Material stone = Art.Sandstone(new Vector2(2, 1));
+        var stone = new PassageStone.Builder(t);
         bool stairs = false;
 
         // Floor and ceiling, merged along each row of squares at one height.
@@ -45,8 +43,8 @@ public static class Passages
                 float length = xs[k] - first + 1;
                 float h = pair.Key.h;
                 Vector3 centre = new Vector3(first + length / 2f, h, pair.Key.row + 0.5f);
-                Block("Floor", t, centre + Vector3.down * 0.5f, new Vector3(length, 1f, 1f), floor);
-                Block("Ceiling", t, centre + Vector3.up * (Height + 0.25f), new Vector3(length, 0.5f, 1f), ceiling);
+                stone.Course("Floor", centre + Vector3.down * 0.5f, new Vector3(length, 1f, 1f), false);
+                stone.Course("Ceiling", centre + Vector3.up * (Height + 0.25f), new Vector3(length, 0.5f, 1f), true);
             }
         }
 
@@ -66,24 +64,36 @@ public static class Passages
             float bottom = pair.Value.x, top = pair.Value.y;
             if (route.gaps.TryGetValue(pair.Key, out float gapTop)) bottom = gapTop;   // Only the part above a hidden chamber's opening.
             if (top - bottom < 0.05f) continue;
-            Block("Wall", t, new Vector3(pair.Key.x + 0.5f, (bottom + top) / 2f, pair.Key.y + 0.5f), new Vector3(1f, top - bottom, 1f), stone);
-        }
-
-        // Stairways get a pair of wall torches so the steps can be seen.
-        if (stairs && route.line.Count > 8)
-            foreach (int index in new[] { route.line.Count / 3, route.line.Count * 2 / 3 })
+            int visible = 0;
+            for (int i = 0; i < Sides.Length; i++)
             {
-                Vector2Int cell = route.line[index];
-                float h = route.floor[cell];
-                GameObject torch = Shapes.Root("Stair torch", t, Layout.CellCentre(cell, h) + Vector3.up * 2.8f);
-                Atmosphere.PointLight(torch, new Color(1f, 0.6f, 0.3f), 7f, 2.5f, false);
-                torch.AddComponent<Flicker>();
-                Shapes.Part(PrimitiveType.Sphere, "Flame", torch.transform, Vector3.zero, Vector3.one * 0.14f, Art.Glow(new Color(1f, 0.5f, 0.15f), 5f));
+                var adjacent = pair.Key + Sides[i];
+                if (route.floor.ContainsKey(adjacent) || !walls.ContainsKey(adjacent) || route.gaps.ContainsKey(adjacent))
+                    visible |= 1 << i;
             }
+            stone.Wall(new Vector3(pair.Key.x + .5f, (bottom + top) / 2, pair.Key.y + .5f),
+                new Vector3(1, top - bottom, 1), pair.Value.x + 1, visible);
+        }
+        stone.Finish();
+
+        // Two pools of light on stairs. Leave darkness between pools on long
+        // passages so the handheld lamp still matters and alcoves stay hidden.
+        int count = stairs ? (route.line.Count > 8 ? 2 : 0) : Mathf.Min(3, (route.line.Count + 6) / 14);
+        for (int i = 0; i < count; i++)
+        {
+            int index = (i + 1) * route.line.Count / (count + 1);
+            Vector2Int cell = route.line[index];
+            if (route.floor.TryGetValue(cell, out float h))
+                LightWay(t, Layout.CellCentre(cell, h), stairs);
+        }
     }
 
-    static void Block(string name, Transform parent, Vector3 centre, Vector3 size, Material material)
+    internal static void LightWay(Transform parent, Vector3 floor, bool stairs)
     {
-        Shapes.Part(PrimitiveType.Cube, name, parent, centre, size, material, true);
+        var torch = Shapes.Root(stairs ? "Stair light" : "Passage light", parent, floor + Vector3.up * 2.8f);
+        var light = Atmosphere.PointLight(torch, new Color(1f, .66f, .36f), stairs ? 7f : 5.9f, stairs ? 2.5f : 1.12f, false);
+        if (!stairs) Atmosphere.NoHaze(light);
+        torch.AddComponent<Flicker>();
+        Firelight.HangingBowl(torch.transform, Height - 2.8f, stairs ? .82f : .72f);
     }
 }

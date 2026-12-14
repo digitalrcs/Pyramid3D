@@ -4,7 +4,7 @@
 //   1. Sunset over the Great Sand Sea: the camera rises over a dune and finds the pyramid.
 //   2. Oklahoma Smith's camp at dusk: the map, the lamp, the fire.
 //   3. At the pyramid's foot, the sealed entrance free of the sand.
-//   4. Torchlight on the pharaoh's treasure... and green eyes opening in the dark.
+//   4. Torchlight on the pharaoh’s gold and the jackal guarding it.
 //   5. The title, over the pyramid in the last light.
 // The set is built far from the tomb levels (at X = 5000) from Blender models made by
 // ArtSource/build_intro.py.
@@ -20,6 +20,7 @@
 //   - reflections of the torchlight in the treasure (a reflection probe in the chamber)
 //
 // Testing and trailer aids (command line):
+//   -playintro              play once with sound, optionally measure each cut with -perfbench
 //   -captureintro <folder>   saves two stills from every shot, then quits
 //   -recordintro <folder>    saves every frame at a steady 60 a second (-fps N to change),
 //                            then quits; Tools/record-intro.ps1 makes the video from them
@@ -38,6 +39,8 @@
 
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -45,23 +48,40 @@ using UnityEngine.Rendering.HighDefinition;
 
 public class IntroFilm : MonoBehaviour
 {
-    public static bool Playing { get; private set; }
+    static IntroFilm current;
+    // While the final cover fades, the simulation and HUD already belong to
+    // the player. Keep ownership of the cover until the fade actually ends.
+    public static bool Playing => current != null && !current.revealing;
+    internal static string CurrentShot { get; private set; }
+    internal static bool PreparingPlayer { get; private set; }
+    double nextCut;
+    GUIStyle captionStyle, skipStyle;
+    Vector3[] flightPath, flightTargets;
 
     static readonly Vector3 SetOrigin = new Vector3(5000f, 0f, 0f);
     const float SunLux = 110000f;          // Real sunlight; the sky's air dims and reddens it near the horizon.
 
     // Testing and trailer aids (see the top of the file).
     string captureFolder, recordFolder;
-    bool noCaptions;
-    int recordedFrames;
+    bool noCaptions, frameReady, captureFailed;
+    int recordedFrames, fps;
     string stillRequest;
+    Transform camp;
+    GameObject campActor, campFire;
+    Fingers leftHand, rightHand;
+    VistaSet vista;
+    AudioSource air;
 
     Transform set;
     Camera filmCamera;
     Light sun;
     HDAdditionalLightData sunData;
     Volume look;
+    VolumeProfile filmLook;
+    readonly System.Collections.Generic.List<Material> mapInk = new System.Collections.Generic.List<Material>(6);
     Exposure exposure;
+    IndirectLightingController indirect;
+    bool returning, revealing;
     Fog fog;
     DepthOfField focus;
     VolumetricClouds clouds;
@@ -71,9 +91,15 @@ public class IntroFilm : MonoBehaviour
     string caption = "";
     float captionAlpha, fade = 1f, titleAlpha, dim;
     bool skipped;
+#if PYRAMID_QA
+    internal bool ScoreAt(float volume) => music && music.isPlaying && Mathf.Abs(music.volume - volume) < .001f;
+    internal bool AirAt(float volume) => air && air.isPlaying && Mathf.Abs(air.volume - volume) < .001f;
+    internal void SkipForTest() => skipped = true;
+#endif
 
     public static void Play(GameObject host, Action onFinished)
     {
+        if (current) return;
         IntroFilm film = host.AddComponent<IntroFilm>();
         film.finished = onFinished;
         film.StartCoroutine(film.Run());
@@ -82,7 +108,7 @@ public class IntroFilm : MonoBehaviour
     // Version 2.13: the ending film.
     public static void PlayEnding(GameObject host, Action onFinished)
     {
-        if (Playing) return;
+        if (current) return;
         IntroFilm film = host.AddComponent<IntroFilm>();
         film.ending = true;
         film.finished = onFinished;
@@ -90,16 +116,17 @@ public class IntroFilm : MonoBehaviour
     }
 
     bool ending;
-    string titleText = "PYRAMID", subtitleText = "The Chamber of the Gods";
+    string titleText = "PYRAMID 3D", subtitleText = "The Chamber of the Gods";
 
     float started;
 
     IEnumerator Run()
     {
-        Playing = true;
+        CurrentShot = "preparing";
+        current = this;
         started = Time.time;
         string[] args = Environment.GetCommandLineArgs();
-        int fps = 60;
+        fps = 60;
         for (int i = 0; i < args.Length; i++)
         {
             string next = i + 1 < args.Length ? args[i + 1] : null;
@@ -112,28 +139,35 @@ public class IntroFilm : MonoBehaviour
         if (recordFolder != null)
         {
             System.IO.Directory.CreateDirectory(recordFolder);
-            Time.captureFramerate = Mathf.Clamp(fps, 24, 120);   // Game time steps exactly one frame, however long saving takes.
+            fps = Mathf.Clamp(fps, 6, 120);
+            Time.captureFramerate = fps;
         }
         if (captureFolder != null || recordFolder != null) StartCoroutine(SaveFrames());
 
         BuildSet();
         Debug.Log("[Intro] set built");
         Camera playerCamera = GameController.Instance.Player != null ? GameController.Instance.Player.view : null;
-        if (playerCamera != null) playerCamera.enabled = false;
+        if (playerCamera != null) playerCamera.enabled = false;  // Restored on skip as well as natural completion.
 
-        // The score: its own 2D source at full volume, heard through the film camera
-        // (the player's ear is switched off while the film runs, so only one listens).
         AudioListener playerEar = playerCamera != null ? playerCamera.GetComponent<AudioListener>() : null;
         if (playerEar != null) playerEar.enabled = false;
-        GameObject musicHolder = new GameObject("Intro score");
-        musicHolder.transform.SetParent(set, false);
-        music = musicHolder.AddComponent<AudioSource>();
-        music.clip = Resources.Load<AudioClip>("Music/music_intro");
-        music.spatialBlend = 0f;
-        music.priority = 0;
-        music.volume = Mathf.Clamp(Music.Volume * 1.4f, 0.5f, 1f);
-        if (music.clip != null) { music.clip.LoadAudioData(); music.Play(); }
+        // A separate stereo bed follows the ambience slider. Load both before
+        // starting the shot so the sound of each cut stays on the same beat.
+        music = Track("Film score", Sound.Muted ? null : Resources.Load<AudioClip>(
+            Settings.Current.classicMusic ? "Music/music_intro" : ending ? "Music/return" : "Music/threshold"), FilmVolume);
+        air = Track("Location sound", Sound.Muted ? null : Sound.Clip(ending ? "departure_air" : "arrival_air"), AirVolume);
+        if (!ending && !skipped) yield return PrepareOpening(playerCamera);
+        float deadline = Time.realtimeSinceStartup + 8;
+        while ((Loading(music) || Loading(air)) && !skipped && Time.realtimeSinceStartup < deadline) yield return null;
+        if (!Sound.Muted && !skipped)
+        {
+            double start = AudioSettings.dspTime + .1;
+            if (Loaded(music)) music.PlayScheduled(start);
+            if (Loaded(air)) air.PlayScheduled(start);
+            while (AudioSettings.dspTime < start && !skipped && Time.realtimeSinceStartup < deadline) yield return null;
+        }
 
+        nextCut = Time.unscaledTimeAsDouble;
         if (ending)
         {
             yield return EndShot1Dawn();
@@ -153,27 +187,208 @@ public class IntroFilm : MonoBehaviour
 
         if (captureFolder != null || recordFolder != null)
         {
-            Debug.Log("[Intro] finished; frames saved " + recordedFrames);
-            yield return null;      // Let the last still be saved.
+            yield return null;
             Time.captureFramerate = 0;
-            Application.Quit();
+            while (writers.Count > 0)
+            {
+                if (!writers.Peek().IsCompleted) { yield return null; continue; }
+                try { writers.Dequeue().GetAwaiter().GetResult(); }
+                catch (Exception e) { CaptureError(e); }
+            }
+            if (recordFolder != null && recordedFrames != 63 * fps)
+            {
+                Debug.LogError("[Intro] Incomplete capture. Expected " + 63 * fps + " frames.");
+                captureFailed = true;
+            }
+            Debug.Log("[Intro] finished; frames saved " + recordedFrames);
+            Application.Quit(captureFailed ? 3 : 0);
             yield break;
         }
 
         // Fade the music, tidy up and hand over to the game.
-        for (float t = 0; t < 1f && music.isPlaying; t += Time.unscaledDeltaTime) { music.volume *= 0.95f; yield return null; }
+        float tail = skipped ? .16f : 1f;
+        fadingScore = true;
+        for (float t = 0; t < tail && (music.isPlaying || air.isPlaying); t += Time.unscaledDeltaTime)
+        {
+            music.volume = FilmVolume * (1f - t / tail);
+            air.volume = AirVolume * (1f - t / tail);
+            yield return null;
+        }
+        music.Stop();
+        air.Stop();
+        // Switch cameras behind black and let HDRP drain the queued frames.
+        // The first active tick can initialise controls, AI, HUD and audio.
+        // Run it before the reveal instead of on the first uncovered frame.
+        CurrentShot = "handoff";
+        returning = true;
+        fade = 1f;
+        if (set) set.gameObject.SetActive(false);
         if (playerCamera != null) playerCamera.enabled = true;
         if (playerEar != null) playerEar.enabled = true;
-        Destroy(set.gameObject);
-        Playing = false;
+        yield return null;
+        ClearSet();
+        yield return null;
+        yield return null;
+        if (!ending) GameController.Instance.ResumeAfterOpening();
+        revealing = true;
+        yield return null;
+        yield return null;
+        CurrentShot = "reveal";
+        float reveal = skipped ? .12f : .35f;
+        for (float elapsed = 0; elapsed < reveal; elapsed += Time.unscaledDeltaTime)
+        {
+            fade = 1f - Mathf.SmoothStep(0f,1f,elapsed/reveal);
+            yield return null;
+        }
+        current = null;
+        CurrentShot = null;
         finished?.Invoke();
         Destroy(this);
     }
 
+    // Do the one-time camera, font and cubemap work before the score starts.
+    // Keep the first gameplay image behind the opaque transition. The treasure
+    // chamber needs six views for its reflection probe, never on a camera cut.
+    IEnumerator PrepareOpening(Camera playerCamera)
+    {
+        if (playerCamera && recordFolder == null && captureFolder == null)
+        {
+            PreparingPlayer = true;
+            filmCamera.enabled = look.enabled = sun.enabled = false;
+            playerCamera.enabled = true;
+            for (int i = 0; i < 3 && !skipped; i++) yield return null;
+            playerCamera.enabled = false;
+            filmCamera.enabled = look.enabled = true;
+            PreparingPlayer = false;
+        }
+        if (skipped) yield break;
+        ChamberLight();
+        var c = new Vector3(0, -60, -150);
+        filmCamera.transform.localPosition = c + new Vector3(2.64f, 1.15f, 4.05f);
+        filmCamera.transform.LookAt(set.TransformPoint(c + new Vector3(.35f, 1.14f, -.7f)));
+        treasureReflections.RequestRenderNextUpdate();
+        for (int i = 0; i < 3 && !skipped; i++) yield return null;
+        if (skipped) yield break;
+        // Prime the hero set under cover as well, including the rigged grip
+        // and lamp. Keep this actor with the gate until its own shot.
+        Evening(true);
+        vista.Gate.gameObject.SetActive(true);
+        var actor = Explorer(vista.Local(new Vector3(1.85f,.044f,10.09f)),213,"idle");
+        if (actor)
+        {
+            actor.transform.SetParent(vista.Gate, true);
+            vista.Carry(actor);
+        }
+        leftHand = rightHand = null;
+        filmCamera.transform.localPosition = vista.Local(new Vector3(-.23f,2.29f,-2.2f));
+        filmCamera.transform.LookAt(set.TransformPoint(vista.Local(new Vector3(0,3.8f,110))));
+        for (int i = 0; i < 2 && !skipped; i++) yield return null;
+        vista.Clear();
+        if (skipped) yield break;
+
+        // The first camp view needs the landscape, a skinned character,
+        // fire and depth of field together. This is a different shader mix
+        // from both the desert and the interior.
+        CampLight();
+        campActor = Explorer(Above(-.44f,.13f,0), 238f, "idle");
+        campFire = FilmSet.CampLight(camp);
+        filmCamera.transform.localPosition = Above(3.72f,6.54f,2.15f);
+        filmCamera.transform.LookAt(set.TransformPoint(Above(-.67f,.62f,1.64f)));
+        for (int i = 0; i < 3 && !skipped; i++) yield return null;
+        if (campActor) campActor.SetActive(false);
+        campFire.SetActive(false);
+        Evening();
+        flightPath = new[] { Above(148,76,3.8f), Above(126,57,11f), Above(115,28,25f), Above(123,6,31f) };
+        flightTargets = new[] { new Vector3(68,25,-99), new Vector3(35,30,-117), new Vector3(14,34,-150), new Vector3(0,41,-150) };
+        // Sample a wide and a low view under black to prepare terrain,
+        // foliage, birds and silhouettes before they cross the frame.
+        for (int i = 0; i < 8 && !skipped; i++)
+        {
+            float k = i < 2 ? .8f : i < 4 ? .2f : 0f;
+            vista.Glide(0,false);
+            filmCamera.transform.localPosition = Curve(flightPath,k);
+            filmCamera.transform.LookAt(set.TransformPoint(Curve(flightTargets,k)));
+            yield return null;
+        }
+        // On D3D12 the first moving view queues additional work after the
+        // initial static view. Visit the first two seconds under cover too.
+        // Cap this short rehearsal for slower machines and offline captures.
+        if (skipped || captureFolder != null || recordFolder != null ||
+            SystemInfo.graphicsDeviceType != GraphicsDeviceType.Direct3D12) yield break;
+        double startedAt = Time.realtimeSinceStartupAsDouble;
+        for (int i = 0; i < 60 && !skipped; i++)
+        {
+            float elapsed = (float)(Time.realtimeSinceStartupAsDouble - startedAt);
+            if (elapsed >= .58f) break;
+            float time = 2f * Mathf.Sin(Mathf.PI * elapsed / .58f);
+            vista.Glide(time, false);
+            Aim(flightPath, flightTargets, Mathf.SmoothStep(0, 1, time / 18f), time, .15f);
+            yield return null;
+        }
+        vista.Glide(0, false);
+        Aim(flightPath, flightTargets, 0f, 0f, .15f);
+    }
+
+    void ClearSet()
+    {
+        if (set) Destroy(set.gameObject);
+        set = null;
+        // The volume unregisters itself. Its runtime assets and the map's
+        // custom materials belong to this screening, including on skip.
+        if (filmLook)
+        {
+            var parts = filmLook.components;
+            Destroy(filmLook);
+            foreach (var part in parts) if (part) Destroy(part);
+            filmLook = null;
+        }
+        foreach (var material in mapInk) if (material) Destroy(material);
+        mapInk.Clear();
+    }
+
+    void OnDestroy()
+    {
+        if (set || filmLook) ClearSet();
+        if (current == this)
+        {
+            current = null;
+            CurrentShot = null;
+            PreparingPlayer = false;
+            if (recordFolder != null) Time.captureFramerate = 0;
+        }
+    }
+
+    AudioSource Track(string label, AudioClip clip, float volume)
+    {
+        AudioSource src = Shapes.Root(label, set, Vector3.zero).AddComponent<AudioSource>();
+        src.playOnAwake = false;
+        src.spatialBlend = 0;
+        src.priority = 0;
+        src.volume = volume;
+        src.clip = clip;
+        if (clip && clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();
+        return src;
+    }
+
+    static bool Loading(AudioSource src) => src.clip && src.clip.loadState == AudioDataLoadState.Loading;
+    static bool Loaded(AudioSource src) => src.clip && src.clip.loadState == AudioDataLoadState.Loaded;
+    bool fadingScore;
+    float FilmVolume => Sound.Muted ? 0f : Music.Volume * (Settings.Current.classicMusic ? .67f : .9f);
+    float AirVolume => Sound.Muted ? 0f : Settings.Current.ambience;
+
+    void LateUpdate()
+    {
+        leftHand?.Close("relax");
+        rightHand?.Close("relax");
+        vista?.Pose();
+    }
+
     void Update()
     {
+        if (music && !fadingScore) music.volume = FilmVolume;
+        if (air && !fadingScore) air.volume = AirVolume;
         if (!Playing || skipped || Time.time - started < 1f) return;   // Ignore the click that started the film.
-        if (recordFolder != null || captureFolder != null) return;      // Recording: play it all.
+        if (recordFolder != null || captureFolder != null || RunOptions.Benchmark) return;
         bool pressed = (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame)
                        || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                        || (Gamepad.current != null && (Gamepad.current.startButton.wasPressedThisFrame || Gamepad.current.buttonSouth.wasPressedThisFrame));
@@ -199,9 +414,17 @@ public class IntroFilm : MonoBehaviour
         if (ending && pyramid != null)          // The ending walks the explorer down its steps.
             foreach (MeshFilter part in pyramid.GetComponentsInChildren<MeshFilter>())
                 part.gameObject.AddComponent<MeshCollider>().sharedMesh = part.sharedMesh;
-        Place("intro_camp", new Vector3(0, 0, 0), 0f);
-        Models.Spawn("intro_treasure", set, new Vector3(0, -60, -150), 1f, 0f);   // Underground, in its own dark chamber.
-        BuildTreasureRoom(new Vector3(0, -60, -150));
+        if (pyramid) FilmSet.Porch(set);
+        Physics.SyncTransforms();
+        vista = new VistaSet(set, GroundY);
+        var site = Place("intro_camp", Vector3.zero, 0f);
+        camp = site ? site.transform : set;
+        if (!ending)
+        {
+            Vector3 cellar = new Vector3(0, -60, -150);
+            Models.Spawn("intro_treasure", set, cellar);
+            BuildTreasureRoom(cellar);
+        }
 
         // The film camera: a 35 mm lens look, smoothed edges, the player's quality settings.
         GameObject cameraObject = new GameObject("Film camera");
@@ -227,7 +450,11 @@ public class IntroFilm : MonoBehaviour
         sunData = sunObject.AddComponent<HDAdditionalLightData>();
         sunData.affectsVolumetric = true;
         sunData.interactsWithSky = true;
-        sunData.angularDiameter = 1.1f;          // Bigger than the real sun, as a long lens shows it.
+        sunData.angularDiameter = .68f;
+        sunData.flareSize = .84f;
+        sunData.flareMultiplier = .14f;
+        sunData.surfaceTint = new Color(.48f,.44f,.39f);
+        sunData.volumetricDimmer = .71f;
         sunData.SetShadowResolutionOverride(true);
         sunData.SetShadowResolution(4096);
         SetSun(4f, 20f);
@@ -239,8 +466,10 @@ public class IntroFilm : MonoBehaviour
         look.isGlobal = true;
         look.priority = 100f;
         VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
-        look.profile = profile;
+        filmLook = profile;
+        look.sharedProfile = profile;
 
+        indirect = profile.Add<IndirectLightingController>(true);
         exposure = profile.Add<Exposure>(true);
         exposure.mode.Override(ExposureMode.Fixed);
         exposure.fixedExposure.Override(13f);
@@ -249,26 +478,42 @@ public class IntroFilm : MonoBehaviour
         environment.skyType.Override((int)SkyType.PhysicallyBased);
         environment.skyAmbientMode.Override(SkyAmbientMode.Dynamic);
         PhysicallyBasedSky sky = profile.Add<PhysicallyBasedSky>(true);
-        sky.aerosolDensity.Override(0.09f);                         // Fine desert dust in the air...
-        sky.aerosolTint.Override(new Color(0.95f, 0.8f, 0.62f));    // ...which is sand-coloured.
-        sky.aerosolAnisotropy.Override(0.85f);                      // A bright glow around the sun.
-        sky.groundTint.Override(new Color(0.55f, 0.4f, 0.27f));     // Light bounced up from the sand.
+        sky.aerosolDensity.Override(.026f);
+        sky.aerosolTint.Override(new Color(1f,.81f,.61f));
+        sky.aerosolAnisotropy.Override(.55f);
+        sky.groundTint.Override(new Color(.65f,.50f,.36f));
+        sky.exposure.Override(.39f);
+        sky.colorSaturation.Override(1.14f);
+        sky.zenithTint.Override(new Color(.39f,.84f,1f));
+        sky.horizonTint.Override(new Color(1f,.945f,.84f));
+        sky.horizonZenithShift.Override(-.66f);
 
         clouds = profile.Add<VolumetricClouds>(true);
         clouds.enable.Override(Settings.Current.preset != 0);       // Real clouds cost time: not on Low.
+        // Thin, broken streaks catch the last light instead of a field of
+        // identical puffs. Keep the sky and the sun disk in the same volume.
+        if (Settings.Current.preset >= 2)
+            clouds.cloudSimpleMode.Override(VolumetricClouds.CloudSimpleMode.Quality);
         clouds.cloudPreset = VolumetricClouds.CloudPresets.Sparse;
-        clouds.bottomAltitude.Override(2200f);
+        clouds.cloudPreset = VolumetricClouds.CloudPresets.Custom;
+        clouds.bottomAltitude.Override(2970f);
+        clouds.altitudeRange.Override(540f);
+        clouds.densityMultiplier.Override(.32f);
+        clouds.shapeFactor.Override(.845f);
+        clouds.shapeScale.Override(8.4f);
+        clouds.erosionFactor.Override(.91f);
+        clouds.erosionScale.Override(126f);
         clouds.globalWindSpeed.Override(new WindParameter.WindParamaterValue { mode = WindParameter.WindOverrideMode.Custom, customValue = 30f });
 
         fog = profile.Add<Fog>(true);
         fog.enabled.Override(true);
-        fog.meanFreePath.Override(900f);
+        fog.meanFreePath.Override(218f);
         fog.baseHeight.Override(0f);
-        fog.maximumHeight.Override(60f);
-        fog.albedo.Override(new Color(1f, 0.82f, 0.62f));
+        fog.maximumHeight.Override(51f);
+        fog.albedo.Override(new Color(1f,.89f,.76f));
         fog.enableVolumetricFog.Override(Settings.Current.volumetricFog);
         fog.depthExtent.Override(500f);
-        fog.anisotropy.Override(0.75f);
+        fog.anisotropy.Override(.22f);
 
         HDShadowSettings shadows = profile.Add<HDShadowSettings>(true);
         shadows.maxShadowDistance.Override(700f);                   // The pyramid's shadow reaches far at sunset.
@@ -277,19 +522,19 @@ public class IntroFilm : MonoBehaviour
         Tonemapping tone = profile.Add<Tonemapping>(true);
         tone.mode.Override(TonemappingMode.ACES);
         Bloom bloom = profile.Add<Bloom>(true);
-        bloom.intensity.Override(0.22f);
-        bloom.scatter.Override(0.75f);
+        bloom.intensity.Override(.042f);
+        bloom.scatter.Override(.56f);
         ColorAdjustments grade = profile.Add<ColorAdjustments>(true);
-        grade.contrast.Override(8f);
+        grade.contrast.Override(2f);
         grade.saturation.Override(6f);
         Vignette vignette = profile.Add<Vignette>(true);
-        vignette.intensity.Override(0.28f);
+        vignette.intensity.Override(.155f);
         vignette.smoothness.Override(0.5f);
         FilmGrain grain = profile.Add<FilmGrain>(true);
         grain.type.Override(FilmGrainLookup.Thin1);
-        grain.intensity.Override(0.18f);
+        grain.intensity.Override(.095f);
         MotionBlur blur = profile.Add<MotionBlur>(true);
-        blur.intensity.Override(0.35f);
+        blur.intensity.Override(Settings.Current.preset == 0 ? 0f : .14f);
         focus = profile.Add<DepthOfField>(true);
         focus.focusMode.Override(DepthOfFieldMode.Off);
     }
@@ -334,21 +579,21 @@ public class IntroFilm : MonoBehaviour
     void BuildTreasureRoom(Vector3 centre)
     {
         Transform room = Shapes.Root("Treasure room", set, centre).transform;
-        Material walls = Art.Carving("glyphs_painted", new Vector2(3, 1));
-        Shapes.Part(PrimitiveType.Cube, "Floor", room, new Vector3(0, -0.25f, 0), new Vector3(14, 0.5f, 14), Art.Floor(new Vector2(3, 3)), true);
-        Shapes.Part(PrimitiveType.Cube, "Roof", room, new Vector3(0, 6.25f, 0), new Vector3(14, 0.5f, 14), Art.Ceiling(new Vector2(3, 3)), true);
-        Shapes.Part(PrimitiveType.Cube, "Back", room, new Vector3(0, 3, 6.5f), new Vector3(14, 6, 1), walls, true);
-        Shapes.Part(PrimitiveType.Cube, "Front", room, new Vector3(0, 3, -6.5f), new Vector3(14, 6, 1), walls, true);
-        Shapes.Part(PrimitiveType.Cube, "Left", room, new Vector3(-6.5f, 3, 0), new Vector3(1, 6, 14), walls, true);
-        Shapes.Part(PrimitiveType.Cube, "Right", room, new Vector3(6.5f, 3, 0), new Vector3(1, 6, 14), walls, true);
-        Shapes.Brazier(room, new Vector3(-4, 0, 3), 12f);
-        Shapes.Brazier(room, new Vector3(4, 0, 3), 12f);
+        Material walls = Art.Inlay("Weighing");
+        Shapes.Part(PrimitiveType.Cube, "Floor", room, new Vector3(0, -.25f, 0), new Vector3(14, .5f, 14), Art.Floor(new Vector2(3, 3)));
+        Shapes.Part(PrimitiveType.Cube, "Vault", room, new Vector3(0, 6.25f, 0), new Vector3(14,.5f,14), Art.Inlay("Nut"));
+        foreach (int sign in new[] { -1, 1 })
+        {
+            Shapes.Part(PrimitiveType.Cube, "Chamber", room, new Vector3(0,3,6.5f * sign), new Vector3(14,6,1), walls);
+            Shapes.Part(PrimitiveType.Cube, "Procession", room, new Vector3(6.5f * sign,3,0), new Vector3(1,6,14), Art.Inlay("Procession"));
+        }
+        FilmSet.Treasury(room);
         // The treasure faces +Z, so the guardian waits in a back corner, facing the camera.
         GameObject mummy = Models.Spawn("anim_mummy", room, new Vector3(-4.3f, 0, -4.3f), 1f, 20f) ?? Models.Spawn("mummy", room, new Vector3(-4.3f, 0, -4.3f), 1f, 20f);
         if (mummy != null) { mummy.name = "Waiting mummy"; CharacterAnimation.Attach(mummy)?.Loop("idle"); }
 
         // Version 2.10: a reflection probe, so the gold mirrors the torchlit chamber instead of
-        // a black void. It is drawn once the torches are lit (Shot4Treasure).
+        // a black void. Render the probe once in PrepareOpening, while loading.
         GameObject probeObject = new GameObject("Treasure reflections");
         probeObject.transform.SetParent(room, false);
         probeObject.transform.localPosition = new Vector3(0, 2.2f, 0);
@@ -368,24 +613,44 @@ public class IntroFilm : MonoBehaviour
     // movement, in degrees. The camera never dips below 1.2 m above the sand.
     IEnumerator Fly(Vector3[] path, Vector3[] looks, float seconds, float sway, string shot, Action<float> during = null)
     {
+        CurrentShot = shot;
+        if (RunOptions.Automated) Debug.Log("[Intro] Shot " + shot + " at " + Time.realtimeSinceStartupAsDouble);
         bool stillA = false, stillB = false;
-        for (float t = 0; t < seconds && !skipped; t += Time.deltaTime)
+        int frame = 0;
+        // Live shots share an unscaled timeline. A slow frame cannot shift
+        // every subsequent cut relative to the music. Offline rendering uses
+        // exact frame indices and is independent of wall-clock speed.
+        double start = ending ? Time.unscaledTimeAsDouble : nextCut;
+        nextCut = start + seconds;
+        for (float t = 0; t < seconds && !skipped;
+            t = recordFolder != null ? ++frame / (float)fps : (float)(Time.unscaledTimeAsDouble - start))
         {
-            float k = Mathf.SmoothStep(0f, 1f, t / seconds);
-            Vector3 position = Curve(path, k);
-            if (position.y > -20f) position.y = Mathf.Max(position.y, GroundY(position) + 1.2f);   // Outdoors only.
-            Vector3 target = Curve(looks, k);
-            filmCamera.transform.position = set.TransformPoint(position);
-            Quaternion aim = Quaternion.LookRotation(set.TransformPoint(target) - filmCamera.transform.position);
-            float sx = (Mathf.PerlinNoise(t * 0.35f, 1.7f) - 0.5f) * 2f * sway;
-            float sy = (Mathf.PerlinNoise(4.2f, t * 0.3f) - 0.5f) * 2f * sway;
-            filmCamera.transform.rotation = aim * Quaternion.Euler(sx, sy, sx * 0.3f);
-            fade = Mathf.Clamp01(1f - Mathf.Min(t, seconds - t) / 0.9f);     // Fade in and out of each shot.
+            Aim(path, looks, Mathf.SmoothStep(0f, 1f, t / seconds), t, sway);
+            // A recording samples [0, seconds). Land exactly on black at both ends.
+            float left = recordFolder == null ? seconds - t : (seconds * fps - frame - 1) / fps;
+            fade = Mathf.Clamp01(1f - Mathf.Min(t, left) / .9f);
+            captionAlpha = 0;
             during?.Invoke(t);
-            if (!stillA && t > seconds * 0.3f) { stillA = true; stillRequest = shot + "-a"; }
-            if (!stillB && t > seconds * 0.75f) { stillB = true; stillRequest = shot + "-b"; }
+            frameReady = recordFolder != null;
+            if (captureFolder != null)
+            {
+                if (!stillA && t > seconds * .3f) { stillA = true; stillRequest = shot + "-a"; }
+                if (!stillB && t > seconds * .75f) { stillB = true; stillRequest = shot + "-b"; }
+            }
             yield return null;
         }
+    }
+
+    void Aim(Vector3[] path, Vector3[] looks, float k, float t, float sway)
+    {
+        Vector3 position = Curve(path, k);
+        if (position.y > -20f) position.y = Mathf.Max(position.y, GroundY(position) + 1.2f);   // Outdoors only.
+        Vector3 target = Curve(looks, k);
+        filmCamera.transform.position = set.TransformPoint(position);
+        Quaternion aim = Quaternion.LookRotation(set.TransformPoint(target) - filmCamera.transform.position);
+        float sx = (Mathf.PerlinNoise(t * .35f, 1.7f) - .5f) * 2f * sway;
+        float sy = (Mathf.PerlinNoise(4.2f, t * .3f) - .5f) * 2f * sway;
+        filmCamera.transform.rotation = aim * Quaternion.Euler(sx, sy, sx * .3f);
     }
 
     // A point on a smooth curve (Catmull-Rom) through all the points, k from 0 to 1.
@@ -406,40 +671,63 @@ public class IntroFilm : MonoBehaviour
         captionAlpha = Mathf.Clamp01(Mathf.Min(t - start, end - t) / 0.6f);
     }
 
+    void Evening(bool overlook = false)
+    {
+        sun.enabled = true;
+        // The disk in the sky, light across the dunes and every cast shadow
+        // all come from this same transform, including during the title move.
+        sun.shadows = LightShadows.Soft;
+        sun.intensity = SunLux;
+        sunData.angularDiameter = .68f;
+        sunData.affectsVolumetric = true;
+        SetSun(overlook ? 4.54f : 8.15f, overlook ? 20.7f : -3.7f);
+        exposure.fixedExposure.Override(overlook ? 12.33f : 12.88f);
+        // Bright sand lifts the unlit masonry, without a second direction of
+        // hard light. More dust settles in the valley than on the overlook.
+        indirect.indirectDiffuseLightingMultiplier.Override(overlook ? 2.36f : 1.86f);
+        indirect.reflectionLightingMultiplier.Override(overlook ? 2.5f : 1.35f);
+        fog.meanFreePath.Override(overlook ? 161f : 211f);
+        fog.maximumHeight.Override(overlook ? 82f : 56f);
+        clouds.enable.Override(Settings.Current.preset != 0);
+        fog.enabled.Override(true);
+        FarBlur(0f,0f);
+    }
+
     IEnumerator Shot1Desert()
     {
-        // Low over the sand at sunset; the camera rises over the dunes and finds the pyramid,
-        // dark against the sun.
-        SetSun(4f, 20f);
-        exposure.fixedExposure.Override(13.5f);
-        FarBlur(0f, 0f);
-        Vector3[] path = { Above(70, 270, 1.5f), Above(56, 228, 5f), Above(34, 160, 16f), Above(14, 80, 22f) };
-        Vector3[] looks = { Above(58, 236, 0.8f), new Vector3(30, 18, 60), new Vector3(0, 40, -150), new Vector3(0, 42, -150) };
-        yield return Fly(path, looks, 18f, 0.15f, "1-desert", t =>
+        Evening();
+        yield return Fly(flightPath, flightTargets, 18f, 0.15f, "1-desert", t =>
         {
+            vista.Glide(t, false);
             Caption(t, 1.2f, 5.2f, "EGYPT, 1936");
-            Caption(t, 6f, 17f, "For eleven years, Oklahoma Smith chased a legend: a pyramid swallowed by the Great Sand Sea, raised for a pharaoh whose name was cut from every monument.");
+            Caption(t, 6f, 11.3f, "For eleven years, Oklahoma Smith searched the Great Sand Sea for a lost pyramid.");
+            Caption(t, 11.47f, 17.25f, "Its pharaoh’s name had been chiseled from every monument.");
         });
+        vista.Clear();
+    }
+
+    void CampLight()
+    {
+        // The camp is north of the pyramid. Light it across the valley
+        // so the monument does not put the entire camp in shadow.
+        SetSun(5.6f, -54f);
+        exposure.fixedExposure.Override(11.86f);
+        indirect.indirectDiffuseLightingMultiplier.Override(1.6f);
+        indirect.reflectionLightingMultiplier.Override(1f);
+        fog.meanFreePath.Override(230f);
+        fog.maximumHeight.Override(56f);
+        FarBlur(14f, 70f);
     }
 
     IEnumerator Shot2Camp()
     {
-        // Dusk at the camp: the explorer studies his map by lamplight; the pyramid stands
-        // black against the afterglow beyond.
-        SetSun(1.2f, 20f);
-        exposure.fixedExposure.Override(10.6f);
-        FarBlur(14f, 70f);
-        float ground = GroundY(new Vector3(1.5f, 0, 1.5f));
-        GameObject smith = (ExplorerModel.Spawn(set, new Vector3(1.5f, ground, 1.5f), 1f, 200f) ?? Models.Spawn("player_oklahoma", set, new Vector3(1.5f, ground, 1.5f), 1f, 200f));
-        CharacterAnimation.Attach(smith)?.Loop("idle");
-        GameObject fire = Shapes.Root("Campfire light", set, new Vector3(-2.5f, ground + 0.8f, 3f));
-        Atmosphere.PointLight(fire, new Color(1f, 0.55f, 0.25f), 18f, 250f, true);
-        GameObject lampGlow = Shapes.Root("Table lamp light", set, new Vector3(0.5f, ground + 1.4f, 0.5f));
-        Atmosphere.PointLight(lampGlow, new Color(1f, 0.75f, 0.45f), 8f, 60f, false);
-        fire.AddComponent<Flicker>();
-        Vector3[] path = { Above(10, 9, 2.6f), Above(7, 6.5f, 2.1f), Above(4.6f, 5.2f, 1.75f) };
-        // Start looking up into the palms, then come down to the explorer at his map.
-        Vector3[] looks = { new Vector3(2.5f, ground + 7.5f, 3f), new Vector3(1.4f, ground + 2.2f, 1.4f), new Vector3(0.6f, ground + 1.4f, 0.4f) };
+        CampLight();
+        if (campActor) campActor.SetActive(true);
+        campFire.SetActive(true);
+        float ground = GroundY(new Vector3(-.44f, 0, .13f));
+        Vector3[] path = { Above(10, 9, 2.6f), Above(4.34f, 7.33f, 1.97f), Above(1.94f, 7.22f, 1.58f) };
+        Vector3[] looks = { new Vector3(2.5f, ground + 3.4f, 2.2f), new Vector3(-.67f, ground + 1.41f, .62f),
+            new Vector3(-.91f, ground + .82f, .49f) };
         yield return Fly(path, looks, 10f, 0.25f, "2-camp", t =>
         {
             // The palms are sharp while the camera looks up at them; the focus pulls in to the
@@ -448,73 +736,77 @@ public class IntroFilm : MonoBehaviour
             FarBlur(Mathf.Lerp(120f, 14f, pull), Mathf.Lerp(400f, 70f, pull));
             Caption(t, 1.2f, 9f, "Then the dunes shifted.");
         });
-        Destroy(smith);
-        Destroy(fire);
-        Destroy(lampGlow);
+        Destroy(campActor);
+        Destroy(campFire);
     }
 
     IEnumerator Shot3Entrance()
     {
         // At the foot of the pyramid: the explorer walks toward the uncovered entrance, and the
         // camera rises up the weathered casing. Low sun across the face picks out every block.
-        SetSun(16f, 215f);
-        exposure.fixedExposure.Override(14.3f);
+        SetSun(14.2f, 238f);
+        exposure.fixedExposure.Override(13.16f);
+        indirect.indirectDiffuseLightingMultiplier.Override(1.2f);
         FarBlur(0f, 0f);
         float ground = GroundY(new Vector3(-2, 0, -55));
-        GameObject smith = (ExplorerModel.Spawn(set, new Vector3(-2, ground, -55), 1f, 180f) ?? Models.Spawn("player_oklahoma", set, new Vector3(-2, ground, -55), 1f, 180f));
-        CharacterAnimation.Attach(smith)?.Loop("walk");
-        Vector3 walkFrom = new Vector3(-2, ground, -55), walkTo = new Vector3(-2, ground, -68);
-        Vector3[] path = { new Vector3(6, ground + 1.3f, -47), new Vector3(5, ground + 3.5f, -44), new Vector3(3, ground + 9f, -41) };
-        Vector3[] looks = { new Vector3(-2, ground + 1.6f, -57), new Vector3(-1.5f, ground + 4f, -66), new Vector3(0, 18f, -92) };
+        GameObject smith = Explorer(new Vector3(-2, ground, -55), 180, "walk");
+        Vector3 walkFrom = new Vector3(-2, ground, -55), walkTo = new Vector3(-2, ground, -72);
+        Vector3[] path = { new Vector3(2.6f, ground + 1.38f, -49.3f), new Vector3(2f, ground + 3.4f, -57f), new Vector3(.6f, ground + 14f, -70f) };
+        Vector3[] looks = { new Vector3(-2, ground + 1.44f, -57), new Vector3(-1.6f, ground + 5.96f, -72), new Vector3(0, 20.42f, -90) };
         yield return Fly(path, looks, 14f, 0.2f, "3-entrance", t =>
         {
-            if (smith != null) smith.transform.position = set.TransformPoint(Vector3.Lerp(walkFrom, walkTo, t / 14f));
-            Caption(t, 1f, 13.2f, "Its gold still lies within. So do its guardians. The priests of Anubis bound the dead to the treasure, and broke the order of the five gods to seal it.");
+            if (smith)
+            {
+                Vector3 next = Vector3.Lerp(walkFrom, walkTo, t / 14f);
+                next.y = GroundY(next);
+                smith.transform.position = set.TransformPoint(next);
+            }
+            Caption(t, 1f, 6f, "The gold still lay within. So did its guardians.");
+            Caption(t, 6.24f, 13.24f, "The priests of Anubis bound the dead to the treasure and scattered the names of five gods.");
         });
         Destroy(smith);
     }
 
-    IEnumerator Shot4Treasure()
+    void ChamberLight()
     {
-        // Torchlight sliding across the pharaoh's gold... then eyes in the dark.
-        exposure.fixedExposure.Override(5.5f);
+        exposure.fixedExposure.Override(5.13f);
+        indirect.indirectDiffuseLightingMultiplier.Override(1f);
+        indirect.reflectionLightingMultiplier.Override(1f);
         sun.enabled = false;
         clouds.enable.Override(false);
         fog.enabled.Override(false);
-        FarBlur(9f, 22f);
+        FarBlur(5f, 14f);
+    }
+
+    IEnumerator Shot4Treasure()
+    {
+        ChamberLight();
         Vector3 c = new Vector3(0, -60, -150);
-        // Warm torchlight raking across the gold.
-        foreach (Vector3 spot in new[] { new Vector3(-3.5f, 3.5f, 1.5f), new Vector3(3.5f, 3f, -1f), new Vector3(0f, 4.5f, -4f) })
-        {
-            GameObject glow = Shapes.Root("Treasure light", set, c + spot);
-            Atmosphere.PointLight(glow, new Color(1f, 0.62f, 0.3f), 12f, 12f, true);
-            glow.AddComponent<Flicker>();
-        }
-        treasureReflections.RequestRenderNextUpdate();
-        Vector3[] path = { c + new Vector3(3.5f, 1.3f, 5f), c + new Vector3(1.6f, 1.5f, 4.2f), c + new Vector3(-0.5f, 1.7f, 3f) };
-        Vector3[] looks = { c + new Vector3(0, 0.8f, -0.5f), c + new Vector3(-1.5f, 1.1f, -2f), c + new Vector3(-4.3f, 1.8f, -4.3f) };
+        Vector3[] path = { c + new Vector3(2.64f, 1.15f, 4.05f), c + new Vector3(.53f, .95f, 3.44f),
+            c + new Vector3(-1.31f, 1.68f, 1.39f) };
+        Vector3[] looks = { c + new Vector3(.35f, 1.14f, -.7f), c + new Vector3(-.77f, 1.08f, -1.3f),
+            c + new Vector3(-2.10f, 1.82f, -1.15f) };
         yield return Fly(path, looks, 12f, 0.15f, "4-treasure", t =>
         {
-            Caption(t, 0.8f, 11.5f, "Whoever enters must restore that order before dawn... or join the dead who guard it.");
+            Caption(t, .8f, 6.64f, "Set the five names in their sacred order before dawn.");
+            Caption(t, 7f, 11.53f, "Or join the dead who guard them.");
         });
     }
 
     IEnumerator Shot5Title()
     {
-        // The title over the pyramid in the last light of the day.
+        // Recreate the menu composition in the live set. Track past the
+        // dark pylon, keeping the lettering off the lit slope and capstone.
         caption = "";
-        sun.enabled = true;
-        SetSun(0.6f, 24f);
-        exposure.fixedExposure.Override(10.2f);
-        clouds.enable.Override(Settings.Current.preset != 0);
-        fog.enabled.Override(true);
-        FarBlur(0f, 0f);
-        Vector3[] path = { Above(-60, 250, 3f), Above(-50, 215, 4.5f) };
-        Vector3[] looks = { new Vector3(0, 38, -150), new Vector3(0, 40, -150) };
-        yield return Fly(path, looks, 9f, 0.08f, "5-title", t =>
+        Evening(true);
+        vista.Gate.gameObject.SetActive(true);
+        Vector3[] path = { vista.Local(new Vector3(-.23f,2.29f,-2.2f)), vista.Local(new Vector3(.27f,2.37f,.85f)) };
+        Vector3[] looks = { vista.Local(new Vector3(0,3.8f,110)), vista.Local(new Vector3(.27f,3.12f,110)) };
+        yield return Fly(path, looks, 9f, .04f, "5-title", t =>
         {
-            titleAlpha = Mathf.Clamp01(Mathf.Min(t - 1f, 8.5f - t) / 1.2f);
-            dim = titleAlpha * 0.35f;
+            vista.Glide(t,true);
+            titleAlpha = Mathf.Clamp01(Mathf.Min(t - .86f, 8.38f - t) / 1.17f);
+            dim = 0;
         });
     }
 
@@ -524,6 +816,9 @@ public class IntroFilm : MonoBehaviour
     GameObject Explorer(Vector3 local, float yaw, string clip)
     {
         GameObject smith = (ExplorerModel.Spawn(set, local, 1f, yaw) ?? Models.Spawn("player_oklahoma", set, local, 1f, yaw));
+        bool rigged = ExplorerModel.IsRealistic(smith);
+        leftHand = rigged ? new Fingers(smith, true) : null;
+        rightHand = rigged ? new Fingers(smith, false) : null;
         CharacterAnimation.Attach(smith)?.Loop(clip);
         return smith;
     }
@@ -540,9 +835,12 @@ public class IntroFilm : MonoBehaviour
         // First light on the north face. The explorer steps out of the dark doorway onto the
         // sill, 15 m up, and looks out over the desert toward his camp.
         SetSun(7f, 235f);
-        exposure.fixedExposure.Override(13.8f);
+        exposure.fixedExposure.Override(13.25f);
+        // Sunlight reflected from the pale sill onto the recessed doorway.
+        Light morning = Atmosphere.Bounce(set, new Vector3(-1.1f, 17.3f, -88.1f),
+            new Color(.86f, .91f, 1f), 8.7f, 1820f);
         FarBlur(0f, 0f);
-        Vector3 inside = new Vector3(0f, 15f, -93.2f), sill = new Vector3(0f, 15f, -89.9f);
+        Vector3 inside = new Vector3(0f, 15f, -93.2f), sill = new Vector3(0f, 15.25f, -89.17f);
         GameObject smith = Explorer(inside, 0f, "walk");
         CharacterAnimation acting = smith != null ? smith.GetComponent<CharacterAnimation>() : null;
         Vector3[] path = { new Vector3(4.5f, 14.2f, -80f), new Vector3(3.2f, 15.2f, -82.5f), new Vector3(2.2f, 15.9f, -84.5f) };
@@ -550,10 +848,16 @@ public class IntroFilm : MonoBehaviour
         bool stopped = false;
         yield return Fly(path, looks, 10f, 0.12f, "e1-dawn", t =>
         {
-            if (smith != null) smith.transform.position = set.TransformPoint(Vector3.Lerp(inside, sill, Mathf.Clamp01(t / 4.5f)));
+            if (smith != null)
+            {
+                var step = Vector3.Lerp(inside, sill, Mathf.Clamp01(t / 4.5f));
+                step.y = Mathf.SmoothStep(inside.y, sill.y, Mathf.InverseLerp(-89.74f, -89.26f, step.z));
+                smith.transform.position = set.TransformPoint(step);
+            }
             if (!stopped && t > 4.5f) { stopped = true; acting?.Loop("idle", 0.4f); }
             Caption(t, 1f, 9.4f, "At dawn the five names became one, and the pyramid let its explorer go.");
         });
+        Destroy(morning.gameObject);
         Destroy(smith);
     }
 
@@ -562,7 +866,7 @@ public class IntroFilm : MonoBehaviour
         // A wide view across the face: a small figure climbs down the broken courses of the
         // core, step by step, to the sand. His path follows the stone (found by looking down).
         SetSun(11f, 235f);
-        exposure.fixedExposure.Override(14.1f);
+        exposure.fixedExposure.Override(13.69f);
         FarBlur(0f, 0f);
         const int samples = 40;
         Vector3[] route = new Vector3[samples];
@@ -597,7 +901,7 @@ public class IntroFilm : MonoBehaviour
             if (lowering != climbing) { climbing = lowering; acting?.Loop(climbing ? (acting.Has("use") ? "use" : "idle") : "walk", 0.2f); }
             if (heading.sqrMagnitude > 0.001f)
                 smith.transform.rotation = Quaternion.Slerp(smith.transform.rotation, set.rotation * Quaternion.LookRotation(heading), Time.deltaTime * 6f);
-            Caption(t, 1f, 13f, "He climbed down the broken courses of the north face, with nothing in his pack but the dust of three thousand years.");
+            Caption(t, 1f, 13f, "He carried out only the dust of three thousand years.");
         });
         Destroy(smith);
     }
@@ -605,17 +909,17 @@ public class IntroFilm : MonoBehaviour
     IEnumerator EndShot3Camp()
     {
         // Golden evening light at the camp. He walks in past the palms and back to his tent.
-        SetSun(2.4f, 300f);
-        exposure.fixedExposure.Override(11.4f);
+        SetSun(4.9f, 300f);
+        exposure.fixedExposure.Override(11.32f);
         FarBlur(16f, 80f);
-        Vector3 from = Above(9f, 13f, 0f), to = Above(-1.8f, -1.2f, 0f);
+        Vector3 from = Above(9f, 13f, 0f), to = Above(-.45f, .13f, 0f);
         Vector3 heading = to - from;
         heading.y = 0;
         GameObject smith = Explorer(from, Quaternion.LookRotation(heading).eulerAngles.y, "walk");
-        GameObject fire = Shapes.Root("Campfire light", set, Above(-2.5f, 3f, 0.8f));
-        Atmosphere.PointLight(fire, new Color(1f, 0.55f, 0.25f), 18f, 250f, true);
-        fire.AddComponent<Flicker>();
+        GameObject fire = FilmSet.CampLight(camp);
         float seconds = 12f;
+        var acting = smith ? smith.GetComponent<CharacterAnimation>() : null;
+        bool stopped = false;
         Vector3[] path = { Above(15f, 6f, 2.2f), Above(12f, 3f, 2f), Above(8f, 1.5f, 1.8f) };
         Vector3[] looks = { from + Vector3.up * 1.4f, Vector3.Lerp(from, to, 0.5f) + Vector3.up * 1.4f, to + Vector3.up * 1.2f };
         yield return Fly(path, looks, seconds, 0.2f, "e3-camp", t =>
@@ -626,8 +930,14 @@ public class IntroFilm : MonoBehaviour
                 Vector3 here = Vector3.Lerp(from, to, k);
                 here.y = GroundY(here);
                 smith.transform.position = set.TransformPoint(here);
+                if (!stopped && k >= 1f)
+                {
+                    stopped = true;
+                    acting?.Loop("idle", .32f);
+                }
             }
-            Caption(t, 1f, 11f, "By evening he was back at his camp. The lamp was lit, the tent was where he had left it, and the gold still lay where it belonged.");
+            Caption(t, 1f, 5.7f, "By evening he could see his lamp burning.");
+            Caption(t, 6f, 11f, "The gold still lay where it belonged.");
         });
         Destroy(smith);
         Destroy(fire);
@@ -641,10 +951,11 @@ public class IntroFilm : MonoBehaviour
     static Vector3 MapPoint(float longitude, float latitude) =>
         MapCentre + new Vector3(((longitude + 115f) / 160f - 0.5f) * MapWidth, 0f, ((latitude - 5f) / 60f - 0.5f) * MapHeight);
 
-    static Material Unlit(Color colour, Texture2D picture = null)
+    Material Unlit(Color colour, Texture2D picture = null)
     {
         Material source = Resources.Load<Material>("Materials/BaseUnlit");
         Material material = source != null ? new Material(source) : new Material(Shader.Find("HDRP/Unlit"));
+        mapInk.Add(material);
         material.SetColor("_UnlitColor", colour);
         if (picture != null) material.SetTexture("_UnlitColorMap", picture);
         return material;
@@ -702,8 +1013,10 @@ public class IntroFilm : MonoBehaviour
             filmCamera.transform.position = set.TransformPoint(Vector3.Lerp(overview, follow, near));
             Vector3 lookAt = Vector3.Lerp(MapCentre, at, near);
             filmCamera.transform.rotation = Quaternion.LookRotation(set.TransformPoint(lookAt) - filmCamera.transform.position);
-            fade = Mathf.Clamp01(1f - Mathf.Min(t, seconds - t) / 0.9f);
-            Caption(t, 1f, 14f, "Then home: by Gibraltar, the Azores and Bermuda, to Oklahoma. Eleven years of searching, and one long flight.");
+            fade = Mathf.Clamp01(1f - Mathf.Min(t, seconds - t) / .9f);
+            captionAlpha = 0;
+            Caption(t, 1f, 7.4f, "West over Gibraltar and the Azores.");
+            Caption(t, 7.6f, 14f, "After eleven years, one last flight home to Oklahoma.");
             if (!stillA && t > seconds * 0.3f) { stillA = true; stillRequest = "e4-flight-a"; }
             if (!stillB && t > seconds * 0.75f) { stillB = true; stillRequest = "e4-flight-b"; }
             yield return null;
@@ -752,33 +1065,87 @@ public class IntroFilm : MonoBehaviour
 
     // Testing and trailer aids: saves stills (-captureintro) or every frame (-recordintro)
     // once the frame is fully drawn.
+    // GPU readback stays on Unity's thread. Encode and write on workers, with
+    // a bounded number of reusable pixel buffers. Wait only during an offline
+    // render that has caught up to the encoder. A failed worker fails the take.
+    readonly Queue<Task<byte[]>> writers = new Queue<Task<byte[]>>(4);
+
+    void CaptureError(Exception error)
+    {
+        Debug.LogError("[Intro] Capture failed. " + error);
+        captureFailed = skipped = true;
+    }
+
     IEnumerator SaveFrames()
     {
-        while (true)
+        var end = new WaitForEndOfFrame();
+        while (Playing && !captureFailed)
         {
-            yield return new WaitForEndOfFrame();
-            if (recordFolder != null && Playing)
+            yield return end;
+            // A coroutine hand-off or waiting for audio is not a camera frame.
+            if (!frameReady && stillRequest == null) continue;
+            Texture2D frame = null;
+            try
             {
-                Texture2D frame = ScreenCapture.CaptureScreenshotAsTexture();
-                System.IO.File.WriteAllBytes(System.IO.Path.Combine(recordFolder, "frame_" + recordedFrames.ToString("00000") + ".png"), frame.EncodeToPNG());
-                Destroy(frame);
-                recordedFrames++;
-            }
-            if (captureFolder != null && stillRequest != null)
-            {
-                Debug.Log("[Intro] still " + stillRequest);
-                Texture2D image = ScreenCapture.CaptureScreenshotAsTexture();
-                System.IO.File.WriteAllBytes(System.IO.Path.Combine(captureFolder, "intro-" + stillRequest + ".png"), image.EncodeToPNG());
-                Destroy(image);
+                frame = ScreenCapture.CaptureScreenshotAsTexture();
+                var format = frame.graphicsFormat;
+                uint width = (uint)frame.width, height = (uint)frame.height;
+                var raw = frame.GetRawTextureData<byte>();
+                int capacity = Mathf.Clamp(48000000 / raw.Length, 1, 4);
+                byte[] pixels = writers.Count >= capacity ? writers.Dequeue().GetAwaiter().GetResult() : null;
+                if (pixels == null || pixels.Length != raw.Length) pixels = new byte[raw.Length];
+                raw.CopyTo(pixels);
+                string sequence = frameReady ? "frame_" + recordedFrames.ToString("00000") : null;
+                string still = stillRequest;
+                string movieDir = recordFolder, stillDir = captureFolder;
+                writers.Enqueue(Task.Run(() =>
+                {
+                    var png = ImageConversion.EncodeArrayToPNG(pixels, format, width, height);
+                    if (png == null || png.Length < 32) throw new System.IO.IOException("Empty frame");
+                    if (sequence != null) WriteFrame(movieDir, sequence, png);
+                    if (still != null) WriteFrame(stillDir, "intro-" + still, png);
+                    return pixels;
+                }));
+                if (frameReady) recordedFrames++;
+                frameReady = false;
+                if (still != null) Debug.Log("[Intro] still " + still);
                 stillRequest = null;
             }
+            catch (Exception e) { CaptureError(e); }
+            finally { if (frame) Destroy(frame); }
         }
+    }
+
+    static void WriteFrame(string folder, string name, byte[] png)
+    {
+        using (var stream = new System.IO.FileStream(System.IO.Path.Combine(folder, name + ".png"),
+            System.IO.FileMode.CreateNew, System.IO.FileAccess.Write, System.IO.FileShare.None))
+            stream.Write(png, 0, png.Length);
     }
 
     // Black bars, captions and the title.
     void OnGUI()
     {
-        if (!Playing) return;
+        if (current != this || Event.current.type != EventType.Repaint) return;
+        GUI.depth = -120;
+        if (returning)
+        {
+            GUI.color = new Color(0,0,0,fade);
+            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
+            return;
+        }
+        if (CurrentShot == "preparing")
+        {
+            float size = Mathf.Min(Screen.height / 1080f, Screen.width / 1600f);
+            TitleText.PrepareInlay(Screen.width * .323f, titleText, 108 * size);
+            if (!noCaptions && captionStyle == null)
+            {
+                captionStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter,
+                    wordWrap = true, fontStyle = FontStyle.Normal, fontSize = Mathf.Max(12, Mathf.RoundToInt(33 * size)) };
+                GUI.color = Color.black;
+                GUI.Label(new Rect(0, 0, Screen.width, Screen.height), "EGYPT, 1936", captionStyle);
+            }
+        }
         float bar = Screen.height * 0.11f;
         GUI.color = Color.black;
         GUI.DrawTexture(new Rect(0, 0, Screen.width, bar), Texture2D.whiteTexture);
@@ -786,8 +1153,10 @@ public class IntroFilm : MonoBehaviour
         GUI.color = new Color(0, 0, 0, Mathf.Max(fade, dim));
         GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
 
-        float scale = Screen.height / 1080f;
-        GUIStyle style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontSize = Mathf.RoundToInt(30 * scale), fontStyle = FontStyle.Italic };
+        float scale = Mathf.Min(Screen.height / 1080f, Screen.width / 1600f);
+        captionStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontStyle = FontStyle.Normal };
+        GUIStyle style = captionStyle;
+        style.fontSize = Mathf.Max(12, Mathf.RoundToInt(33 * scale));
         if (!noCaptions && !string.IsNullOrEmpty(caption) && captionAlpha > 0f)
         {
             style.normal.textColor = new Color(1f, 0.92f, 0.75f, captionAlpha);
@@ -796,16 +1165,19 @@ public class IntroFilm : MonoBehaviour
         }
         if (titleAlpha > 0f)
         {
+            GUI.color = new Color(1, 1, 1, titleAlpha);
+            Rect plate = ending ? new Rect(0,Screen.height * .29f,Screen.width,170 * scale)
+                : new Rect(Screen.width * .031f,Screen.height * .345f,Screen.width * .323f,126 * scale);
+            TitleText.Inlaid(plate,titleText, (ending ? 137 : 108) * scale);
             GUI.color = Color.white;
-            // Version 2.15: the title in the Egyptian title font with a warm glow (TitleText.cs).
-            // The ankhs only go beside the game's name, not beside "THE END".
-            TitleText.Glowing(new Rect(0, Screen.height * 0.32f, Screen.width, 140 * scale), titleText, 110 * scale,
-                new Color(0.95f, 0.72f, 0.3f, titleAlpha), titleText == "PYRAMID");
-            style.normal.textColor = new Color(1f, 0.92f, 0.75f, titleAlpha);
-            GUI.Label(new Rect(0, Screen.height * 0.32f + 140 * scale, Screen.width, 60 * scale), subtitleText, style);
+            style.fontSize = Mathf.RoundToInt((ending ? 33 : 29) * scale);
+            style.normal.textColor = new Color(1f,.92f,.75f,titleAlpha);
+            GUI.Label(new Rect(plate.x,plate.yMax,plate.width,60*scale),subtitleText,style);
         }
-        if (noCaptions || recordFolder != null) return;
-        GUIStyle hint = new GUIStyle(style) { fontSize = Mathf.RoundToInt(18 * scale), fontStyle = FontStyle.Normal, alignment = TextAnchor.LowerRight };
+        if (noCaptions || recordFolder != null || captureFolder != null) return;
+        skipStyle ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Normal, alignment = TextAnchor.LowerRight };
+        GUIStyle hint = skipStyle;
+        hint.fontSize = Mathf.Max(10, Mathf.RoundToInt(18 * scale));
         hint.normal.textColor = new Color(1, 1, 1, 0.5f);
         GUI.color = Color.white;
         GUI.Label(new Rect(0, Screen.height - 40 * scale, Screen.width - 30 * scale, 34 * scale), "Press any key to skip", hint);

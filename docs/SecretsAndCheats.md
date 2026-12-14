@@ -1,6 +1,6 @@
-# Pyramid 3D — Secrets and Cheats
+# Pyramid 3D | Secrets and Cheats
 
-**Addendum to the Player Guide · Version 2.14.2** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Player Guide addendum · Windows 2.17.1** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -171,20 +171,18 @@ Speak **ETERNITY** at the throne first, then set all five niches and invoke the 
 
 ---
 
-## 6. Cheats: the developer console
+## 6. Developer tools
 
-Pyramid 3D has a hidden **developer console** built for testing. It is a real, working cheat system.
+Gameplay assists mark the expedition and its score **Assisted**. To keep a regular run separate, create a second explorer or use an isolated test run.
 
-### Unlocking it
+### Opening the tools
 
-Either:
+Open the pause menu with **Esc** and type **khufu**, or start the game with `Pyramid3D.exe -dev`. Family settings can lock the tools. Press the key left of **1** (tilde on a US keyboard) to open or close them.
 
-- Start the game with `-dev` on the command line, for example `Pyramid3D.exe -dev` (add it to a desktop shortcut's Target), **or**
-- Open the pause menu (**Esc**) and type the word **`khufu`**.
-
-Parental controls (Player Guide, section 11) can lock the console: then neither the word nor `-dev` unlocks it.
-
-Then press **`~`** (the key left of **1**) to open or close the console. Type `help` for the list. **Up** and **Down** recall earlier commands.
+- Choose **Inspect**, **Assists**, **Travel**, **Puzzles**, **View**, **Co-op** or **Game**. Use the search box to narrow the list.
+- Select a command to put it in the input box. Check the arguments before choosing **Run** or pressing **Enter**.
+- Use **Tab** to complete a command and **Up / Down** for history. **Page Up / Page Down** scroll the log.
+- Try `fps` or `rooms` to inspect the current game. Use `normal` to clear active assists and restore the HUD. This preserves the Assisted label.
 
 ### Commands
 
@@ -246,20 +244,21 @@ Then press **`~`** (the key left of **1**) to open or close the console. Type `h
 | --- | --- |
 | `-dev` | Unlock the console |
 | `-run "cmd; cmd; wait N; ..."` | Run console commands at start-up (also unlocks the console). Runs started this way do not overwrite the saved game. |
-| `-level N` | Start a new expedition at level N with the lamp and a sword |
+| `-level N` | Select a starting level for an automated run |
+| `-playintro` | Play the intro once with an isolated profile |
+| `-showtest` | Bring an automated run to the foreground |
 | `-preset low/medium/high/ultra` | Start with a graphics preset |
 | `-nomic` | Never open the microphone (for voice chat tests) |
-| `-parentaltest` | Keep parental-control tests apart from the real settings (and allow the `ptest` console command) |
+| `-captureintro FOLDER` | Save two pictures from each shot of the intro and quit |
+| `-captureending FOLDER` | With `-run "ending"`, save two pictures from each shot of the ending and quit |
 
-| `-captureending FOLDER` | With `-run "ending"`: save two pictures from every shot of the ending film, then quit |
-
-Example: `Pyramid3D.exe -dev -run "level 4; god; reveal"`
+For example, launch `Pyramid3D.exe -showtest -run "level 4; god; reveal"` to inspect the fourth level.
 
 Seeing the finale quickly: `Pyramid3D.exe -dev -run "finale; god"` (the last fight), `Pyramid3D.exe -dev -run "ending"` (the ending film), `Pyramid3D.exe -dev -run "anubis"` (Anubis rising on level 1).
 
-### Fair play note
+### Fair play
 
-Using the console does **not** currently mark a run or keep it off the high-score table. If scores ever need to be trusted (for example Steam leaderboards or achievements), the console should flag the run or be disabled in store builds.
+Viewing the command list does not mark an expedition. Changing gameplay with an assist does. The marker travels with the save and appears next to the score. In co-op a shared assist affects both explorers. Automated command runs use a separate test folder.
 
 ---
 

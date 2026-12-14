@@ -22,7 +22,8 @@
 //     shields, armour and healing ankhs; see Weapons.IsPersonal): taking it does not
 //     take it from the other explorer, so nobody is left in the dark or unarmed.
 //
-// Messages are lines of text: TYPE|field|field...
+// Messages are lines of text: TYPE|field|field... . Gameplay messages
+// include the level as the final field because object IDs repeat at a portal.
 //
 // Version 2.14: chat. CHAT carries a text message, CAPS says whether text and
 // voice chat are on at each end, VTOKEN gives the joining PC the number that
@@ -46,10 +47,10 @@ public enum CoopMode { Off, Host, Client }
 public class Coop : MonoBehaviour
 {
     public const int DefaultPort = 47515, DiscoveryPort = 47516;
-    public const string Version = "1";
+    public static readonly string Version = "3-" + WorldKeys.Revision.ToString(CultureInfo.InvariantCulture);
     public static Coop Instance;
     public static CoopMode Mode = CoopMode.Off;
-    public static bool Active => Mode != CoopMode.Off && Instance != null && Instance.connected;
+    public static bool Active => Mode != CoopMode.Off && Instance != null && Instance.connected && Instance.welcomed;
     public static bool IsHost => Mode == CoopMode.Host;
     public static bool IsClient => Mode == CoopMode.Client;
 
@@ -58,16 +59,23 @@ public class Coop : MonoBehaviour
     public static RemoteExplorer Partner;
     public static IPAddress RemoteIp;            // The other PC's address (for voice chat).
     int linkPort;
+    volatile int generation;
+    readonly ConcurrentQueue<(int generation, TcpClient socket, string error)> connections = new ConcurrentQueue<(int, TcpClient, string)>();
+    float lastMessage;
+#if PYRAMID_QA
+    internal static readonly HashSet<string> Signals = new HashSet<string>();
+#endif
+    public static bool LocalTest => RunOptions.Automated && RunOptions.Has("-localcoop");
+    public static bool Internet { get; private set; }
 
     TcpListener listener;
     TcpClient link;
     StreamWriter writer;
     Thread reader, acceptor;
     volatile bool connected, stopping;
-    readonly ConcurrentQueue<string> inbox = new ConcurrentQueue<string>();
+    readonly ConcurrentQueue<(int generation, string line)> inbox = new ConcurrentQueue<(int, string)>();
     float nextSend, nextEnemySend;
     UdpClient discovery;
-    readonly HashSet<string> firstOfKind = new HashSet<string>();
     bool welcomed;                    // Joining PC: the host's level has been built here.
 
     static readonly CultureInfo Num = CultureInfo.InvariantCulture;
@@ -84,7 +92,7 @@ public class Coop : MonoBehaviour
 
     // ----- Starting and stopping -----
 
-    public void Host(int port)
+    public void Host(int port, bool internet = false)
     {
         Stop();
         if (Parental.Blocks(Parental.Lock.Coop)) { Status = "Co-op play is turned off by parental controls."; return; }
@@ -93,52 +101,72 @@ public class Coop : MonoBehaviour
         stopping = false;
         try
         {
-            listener = new TcpListener(IPAddress.Any, port);
+            listener = new TcpListener(LocalTest ? IPAddress.Loopback : IPAddress.Any, port);
             listener.ExclusiveAddressUse = true;      // A clear error if another program already uses the port.
             listener.Start();
         }
         catch (Exception problem) { Status = "Could not open port " + port + ": " + problem.Message; Mode = CoopMode.Off; return; }
         Status = "Hosting on port " + port + ". Waiting for a second explorer...";
+        int session = generation;
+        var server = listener;
         acceptor = new Thread(() =>
         {
             try
             {
-                TcpClient client = listener.AcceptTcpClient();
-                Attach(client);
+                TcpClient client = server.AcceptTcpClient();
+                Ready(session, client);
             }
             catch (Exception) { }
         }) { IsBackground = true };
         acceptor.Start();
-        Upnp.OpenAsync(port);
-        StartDiscoveryResponder(port);
+        Internet = internet && !LocalTest;
+        if (Internet) Upnp.OpenAsync(port);
+        if (!LocalTest) StartDiscoveryResponder(port);
     }
 
     public void Join(string address, int port)
     {
         Stop();
+        if (LocalTest) address = "127.0.0.1";
         if (Parental.Blocks(Parental.Lock.Coop)) { Status = "Co-op play is turned off by parental controls."; return; }
         linkPort = port;
         Mode = CoopMode.Client;
         stopping = false;
         Status = "Connecting to " + address + ":" + port + "...";
+        int session = generation;
         new Thread(() =>
         {
+            TcpClient client = null;
             try
             {
-                TcpClient client = new TcpClient();
+                client = new TcpClient();
                 IAsyncResult attempt = client.BeginConnect(address, port, null, null);
-                if (!attempt.AsyncWaitHandle.WaitOne(8000)) { client.Close(); Status = "No answer from " + address + ":" + port + ". Check the address, the port and the host's router."; Mode = CoopMode.Off; return; }
+                using (var wait = attempt.AsyncWaitHandle)
+                    if (!wait.WaitOne(8000)) throw new TimeoutException("No response. Check the address and port.");
                 client.EndConnect(attempt);
-                Attach(client);
-                Send("HELLO", Version, Profiles.CurrentSafe);
+                Ready(session, client);
             }
-            catch (Exception problem) { Status = "Could not connect: " + problem.Message; Mode = CoopMode.Off; }
+            catch (Exception problem)
+            {
+                client?.Close();
+                connections.Enqueue((session, null, "Could not connect. " + problem.Message));
+            }
         }) { IsBackground = true }.Start();
     }
 
-    void Attach(TcpClient client)
+    // Only the main thread replaces the live link. A cancelled connect can finish later.
+    void Ready(int session, TcpClient client)
     {
+        if (generation != session || stopping) { client.Close(); return; }
+        connections.Enqueue((session, client, null));
+    }
+
+    bool Attach(TcpClient client, int session)
+    {
+        if (stopping || generation != session) { client.Close(); return false; }
         client.NoDelay = true;
+        client.SendTimeout = 2000;
+        lastMessage = Time.realtimeSinceStartup;
         link = client;
         try { RemoteIp = ((IPEndPoint)client.Client.RemoteEndPoint).Address; if (RemoteIp.IsIPv4MappedToIPv6) RemoteIp = RemoteIp.MapToIPv4(); } catch (Exception) { RemoteIp = null; }
         writer = new StreamWriter(client.GetStream(), new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
@@ -149,16 +177,20 @@ public class Coop : MonoBehaviour
             {
                 StreamReader input = new StreamReader(client.GetStream(), Encoding.UTF8);
                 string line;
-                while (!stopping && (line = input.ReadLine()) != null) inbox.Enqueue(line);
+                while (generation == session && (line = input.ReadLine()) != null)
+                    if (generation == session) inbox.Enqueue((session, line));
             }
-            catch (Exception problem) { Debug.LogWarning("[Coop] Link closed: " + problem.Message); }
-            if (!stopping) inbox.Enqueue("BYE");
+            catch (Exception) { /* Read interrupted by disconnect. Report it once below. */ }
+            if (generation == session) inbox.Enqueue((session, "BYE"));
         }) { IsBackground = true };
         reader.Start();
+        return true;
     }
 
     public void Stop()
     {
+        bool wasHost = IsHost, hadPeer = welcomed;
+        generation++;
         stopping = true;
         if (connected) { try { Send("BYE"); } catch (Exception) { } }
         connected = false;
@@ -167,9 +199,14 @@ public class Coop : MonoBehaviour
         try { listener?.Stop(); } catch (Exception) { }
         try { discovery?.Close(); } catch (Exception) { }
         link = null; listener = null; writer = null; discovery = null;
-        if (Mode == CoopMode.Host) Upnp.CloseAsync();
+        if (Mode == CoopMode.Host && Internet) Upnp.CloseAsync();
+        Internet = false;
+        while (inbox.TryDequeue(out _)) { }
+        while (connections.TryDequeue(out var pending)) pending.socket?.Close();
+        if (hadPeer && GameController.Instance != null) GameController.Instance.PartnerLeft(wasHost);
         Mode = CoopMode.Off;
-        if (Partner != null) Destroy(Partner.gameObject);
+        PartnerName = "";
+        if (Partner != null) { Partner.gameObject.SetActive(false); Destroy(Partner.gameObject); }
         Partner = null;
         RemoteIp = null;
         if (VoiceChat.Instance != null) VoiceChat.Instance.StopNet();
@@ -181,18 +218,30 @@ public class Coop : MonoBehaviour
 
     // ----- Sending -----
 
+    static bool LocalToLevel(string message) => message switch
+    {
+        "SYNC" or "EN" or "ACT" or "SPAWN" or "HIT" or "HURT" or "FLAG" or "CLAIM" or "GRANT" or "RECEIVED"
+            or "RETURN" or "TAKE" or "NICHE" or "DEFEATED" or "BANK" or "WALL" or "JAR" or "DROP" or "GATE" or "WIN" => true,
+        _ => false
+    };
+
     public static void Send(params object[] fields)
     {
         if (Instance == null || Instance.writer == null || !Instance.connected) return;
+        int session = Instance.generation;
         StringBuilder line = new StringBuilder();
         for (int i = 0; i < fields.Length; i++)
         {
             if (i > 0) line.Append('|');
             object field = fields[i];
-            line.Append(field is float f ? f.ToString("0.###", Num) : Convert.ToString(field, Num)?.Replace("|", "/").Replace("\n", " "));
+            line.Append(field is float f ? f.ToString("0.###", Num) : Convert.ToString(field, Num)?.Replace("|", "/").Replace("\n", " ").Replace("\r", " "));
         }
-        try { lock (Instance.writer) Instance.writer.WriteLine(line.ToString()); }
-        catch (Exception problem) { Debug.LogWarning("[Coop] Send failed: " + problem.Message); Instance.inbox.Enqueue("BYE"); }
+        if (fields.Length != 0 && LocalToLevel(fields[0] as string))
+            line.Append('|').Append(GameController.Instance.State.level);
+        var output = Instance.writer;
+        if (output == null) return;
+        try { lock (output) output.WriteLine(line.ToString()); }
+        catch (Exception) { Instance.inbox.Enqueue((session, "BYE")); }
     }
 
     static float F(string text) => float.Parse(text, Num);
@@ -202,7 +251,27 @@ public class Coop : MonoBehaviour
 
     void Update()
     {
-        while (inbox.TryDequeue(out string line)) Handle(line);
+        while (connections.TryDequeue(out var result))
+        {
+            if (result.generation != generation || stopping) { result.socket?.Close(); continue; }
+            if (result.error != null) { Stop(); Status = result.error; continue; }
+            try
+            {
+                if (Attach(result.socket, generation) && IsClient) Send("HELLO", Version, Profiles.CurrentSafe);
+            }
+            catch (Exception) { result.socket?.Close(); Handle("BYE"); }
+        }
+        for (int i = 0; i < 128 && inbox.TryDequeue(out var packet); i++)
+        {
+            if (packet.generation != generation) continue;
+            lastMessage = Time.realtimeSinceStartup;
+            Handle(packet.line);
+        }
+        if (connected && Time.realtimeSinceStartup - lastMessage > (welcomed ? 45f : 15f))
+        {
+            Handle("BYE");
+            Status = "Connection timed out. Check both players have the same update.";
+        }
         GameController game = GameController.Instance;
         if (!Active || game == null || game.Player == null || game.TitleOpen) return;
 
@@ -210,7 +279,10 @@ public class Coop : MonoBehaviour
         {
             nextSend = Time.unscaledTime + 1f / 15f;
             Transform me = game.Player.transform;
-            Send("POS", me.position.x, me.position.y, me.position.z, me.eulerAngles.y, game.State.weapon, game.State.level, game.DeathTimer > 0f ? 1 : 0);
+            int pose = (game.State.Has("lamp") ? RemoteExplorer.Carry : 0) | (game.State.lampOn ? RemoteExplorer.Lit : 0)
+                | (game.Player.Blocking ? RemoteExplorer.Guard : 0) | (game.Player.BowDraw > 0 ? RemoteExplorer.Draw : 0);
+            Send("POS", me.position.x, me.position.y, me.position.z, me.eulerAngles.y, game.State.weapon,
+                game.State.level, game.DeathTimer > 0f ? 1 : 0, pose);
         }
         if (IsHost && Time.unscaledTime >= nextEnemySend)
         {
@@ -231,21 +303,56 @@ public class Coop : MonoBehaviour
     {
         string[] f = line.Split('|');
         GameController game = GameController.Instance;
+        if (LocalToLevel(f[0]) && (f.Length < 2 || !int.TryParse(f[f.Length - 1], out int floor)
+            || game?.State == null || floor != game.State.level)) return;
         // Chat and voice are private: never written to the log.
-        bool privateMessage = f[0] == "CHAT" || f[0] == "VO" || f[0] == "VTOKEN";
-        if (!privateMessage && ((f[0] != "POS" && f[0] != "EN") || firstOfKind.Add(f[0]))) Debug.Log("[Coop] received " + (line.Length > 120 ? line.Substring(0, 120) + "..." : line));
+        if (!welcomed && f[0] != "HELLO" && f[0] != "WELCOME" && f[0] != "VERSION" && f[0] != "BYE") return;
         try
         {
             switch (f[0])
             {
+#if PYRAMID_QA
+                case "QA": if (RunOptions.Regression && LocalTest && f.Length == 2) Signals.Add(f[1]); break;
+#endif
                 case "HELLO":       // A second explorer arrives at the host.
+                    if (!IsHost || welcomed) break;
+                    if (f.Length < 3 || f[1] != Version)
+                    {
+                        Send("VERSION", Version);
+                        bool internet = Internet;
+                        Host(linkPort, internet);
+                        Status = "Different game versions. Both players need the same update.";
+                        break;
+                    }
+                    welcomed = true;
                     PartnerName = f.Length > 2 ? f[2] : "Explorer";
                     Status = PartnerName + " has joined. Play together!";
                     game.Say(PartnerName + " joins the expedition.", true);
                     SendWelcome();
-                    VoiceChat.Instance?.StartHost(RemoteIp, linkPort);
+                    if (!LocalTest) VoiceChat.Instance?.StartHost(RemoteIp, linkPort);
+                    break;
+                case "VERSION":
+                    Stop();
+                    Status = "Different game versions. Both players need the same update.";
                     break;
                 case "WELCOME":     // The host tells the joining explorer where the expedition stands.
+                    if (!IsClient || welcomed) break;
+                    if (f.Length < 9 || f[8] != Version)
+                    {
+                        Stop();
+                        Status = "Different game versions. Both players need the same update.";
+                        break;
+                    }
+                    string[] gods = f[4].Split(',');
+                    if (!int.TryParse(f[1], out int stage) || stage < 1 || stage > 6 ||
+                        !int.TryParse(f[2], out int seed) || seed < 0 ||
+                        !int.TryParse(f[3], out int difficulty) || difficulty < 0 || difficulty > 2 ||
+                        gods.Length != 5 || !new HashSet<string>(gods).SetEquals(GameController.GodNames))
+                    {
+                        Stop();
+                        Status = "The host sent an invalid expedition. Try hosting a new game.";
+                        break;
+                    }
                     PartnerName = f[6];
                     bool peaceful = f.Length > 7 && f[7] == "1";
                     // Version 2.14: a parent's "no fighting" lock only joins Peaceful expeditions.
@@ -257,21 +364,25 @@ public class Coop : MonoBehaviour
                         break;
                     }
                     Status = "Joined " + PartnerName + "'s expedition.";
-                    game.StartCoopExpedition(I(f[1]), I(f[2]), I(f[3]), f[4].Split(','), peaceful);
+                    game.StartCoopExpedition(stage, seed, difficulty, gods, peaceful);
                     welcomed = true;
                     foreach (string flag in f[5].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) game.ApplyRemoteFlag(flag);
                     break;
                 case "SYNC":        // What has already happened on this level.
+                    if (!IsClient) break;
                     foreach (string id in f[1].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) NetIds.RemoveTaken(I(id));
                     foreach (string relic in f[2].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) game.ApplyRemoteBank(relic);
                     foreach (string id in f[3].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) NetIds.OpenWall(I(id));
                     if (f.Length > 4 && f[4] == "1") game.ApplyRemoteGate();
                     break;
                 case "POS":
-                    if (IsClient && !welcomed) break;
-                    if (Partner == null) Partner = RemoteExplorer.Create(PartnerName);
-                    if (I(f[6]) == game.State.level) Partner.SetTarget(new Vector3(F(f[1]), F(f[2]), F(f[3])), F(f[4]), f[5], f[7] == "1");
-                    else Partner.Hide();
+                    if ((IsClient && !welcomed) || f.Length < 8) break;
+                    if (I(f[6]) != game.State.level) { if (Partner) Partner.Hide(); break; }
+                    Vector3 at = new Vector3(F(f[1]), F(f[2]), F(f[3]));
+                    float yaw = F(f[4]);
+                    if (!(at.sqrMagnitude < 1e8f) || !(Mathf.Abs(yaw) < 1e5f)) break;
+                    if (!Partner) Partner = RemoteExplorer.Create(PartnerName);
+                    Partner.SetTarget(at, yaw, f[5], f[7] == "1", f.Length >= 9 ? I(f[8]) & 15 : 0);
                     break;
                 case "ACT": if (Partner != null) Partner.Act(f[1]); break;
                 case "EN":
@@ -297,17 +408,30 @@ public class Coop : MonoBehaviour
                 case "HURT":        // An enemy's blow reached this explorer.
                     game.Player.ReceiveHit(F(f[1]), new Vector3(F(f[2]), F(f[3]), F(f[4])), f[5] == "1", null);
                     break;
+                case "ASSIST": game.State.cheated = true; game.SaveSoon(); break;
                 case "FLAG": game.ApplyRemoteFlag(f[1]); break;
+                case "CLAIM": game.GrantPickup(I(f[1])); break;
+                case "GRANT": game.ReceivePickup(I(f[1]), f[2]); break;
+                case "RECEIVED": case "RETURN": game.ResolveClaim(I(f[1]), f[0] == "RECEIVED"); break;
                 case "TAKE": NetIds.RemoveTaken(I(f[1])); break;
+                case "NICHE": game.SyncNiche(I(f[1]), f[2]); break;
+                case "DEFEATED":
+                    if (IsClient)
+                        foreach (string token in f[1].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            Mummy fallen = Mummy.FindNet(I(token));
+                            if (fallen != null) { fallen.gameObject.SetActive(false); Destroy(fallen.gameObject); }
+                        }
+                    break;
                 case "BANK": game.ApplyRemoteBank(f[1]); break;
                 case "WALL": NetIds.OpenWall(I(f[1])); break;
                 case "JAR": NetIds.BreakJar(I(f[1])); break;
-                case "DROP": game.ApplyRemoteDrop(f[1], new Vector3(F(f[2]), F(f[3]), F(f[4])), I(f[5])); break;   // Loot an enemy dropped at the host.
-                case "JOURNAL": if (!game.State.journal.Contains(f[1])) game.State.journal.Add(f[1]); break;
+                case "DROP": if (IsClient) game.ApplyRemoteDrop(f[1], new Vector3(F(f[2]), F(f[3]), F(f[4])), I(f[5])); break;
+                case "JOURNAL": game.ReceiveJournal(f[1]); break;
                 case "GATE": game.ApplyRemoteGate(); break;
                 case "PORTAL": game.ApplyRemotePortal(I(f[1])); break;
-                case "WIN": game.ApplyRemoteWin(); break;
-                case "INVQ": case "INV": case "GIVE": case "ASK": case "KEEP": PartnerTrade.Handle(game, f); break;   // Trading (PartnerTrade.cs).
+                case "WIN": if (game.State.level == 6) game.ApplyRemoteWin(); break;
+                case "INVQ": case "INV": case "GIVE": case "RECEIPT": case "ASK": case "KEEP": PartnerTrade.Handle(game, f); break;
                 case "CHAT": Chat.Receive(f[1]); break;                                       // Version 2.14: text chat.
                 case "CAPS": VoiceChat.PartnerText = f[1] == "1"; VoiceChat.PartnerVoice = f[2] == "1"; break;
                 case "VTOKEN": if (IsClient) VoiceChat.Instance?.StartClient(RemoteIp, linkPort, I(f[1])); break;
@@ -315,16 +439,17 @@ public class Coop : MonoBehaviour
                 case "SAY": game.Say("<color=#9FD8FF>" + PartnerName + ":</color> " + f[1], true); break;
                 case "BYE":
                     if (!connected && Mode == CoopMode.Off) break;
-                    PartnerTrade.Reset();
                     game.Say((PartnerName.Length > 0 ? PartnerName : "The other explorer") + " has left the expedition.", true);
                     bool wasHost = IsHost;
-                    int port = Settings.Current.coopPort;
+                    bool reopen = Internet;
+                    int port = linkPort;
                     Stop();
-                    if (wasHost) Host(port);       // Keep hosting so they can come back.
+                    if (wasHost) Host(port, reopen);
+                    else Status = "The host left. Your own expedition is unchanged.";
                     break;
             }
         }
-        catch (Exception problem) { Debug.LogWarning("[Coop] Bad message '" + line + "': " + problem.Message); }
+        catch (Exception problem) { Debug.LogWarning("[Coop] Could not process message: " + problem.GetType().Name); }
     }
 
     // The host tells a new arrival (or both, after a new level) everything needed to build the same level.
@@ -334,8 +459,10 @@ public class Coop : MonoBehaviour
         GameController game = GameController.Instance;
         GameState s = game.State;
         Debug.Log("[Coop] sending welcome for level " + s.level);
-        Send("WELCOME", s.level, s.layoutSeed, s.difficulty, string.Join(",", s.gods), string.Join(",", s.flags), Profiles.CurrentSafe, s.peaceful ? 1 : 0);
+        Send("WELCOME", s.level, s.layoutSeed, s.difficulty, string.Join(",", s.gods), string.Join(",", s.flags), Profiles.CurrentSafe, s.peaceful ? 1 : 0, Version);
+        if (s.cheated) Send("ASSIST");
         Send("SYNC", string.Join(",", NetIds.Taken), string.Join(",", s.banked), string.Join(",", NetIds.OpenedWalls), game.LevelFinished ? 1 : 0);
+        game.SendLateJoinState();
     }
 
     // ----- Finding games on the home network -----
@@ -392,6 +519,7 @@ public class Coop : MonoBehaviour
     public static List<Found> Search()
     {
         List<Found> found = new List<Found>();
+        if (LocalTest) return found;
         // Also listen for hosts announcing themselves (port shared with a host on this PC).
         UdpClient hear = null;
         try
@@ -427,8 +555,9 @@ public class Coop : MonoBehaviour
                         {
                             IPEndPoint from = new IPEndPoint(IPAddress.Any, 0);
                             string[] reply = Encoding.UTF8.GetString(socket.Receive(ref from)).Split('|');
-                            if (reply[0] != "PYRAMID3D!" || IsThisPc(from.Address)) continue;
-                            Found game = new Found { address = from.Address.ToString(), port = int.Parse(reply[1]), name = reply.Length > 2 ? reply[2] : "Explorer", id = reply.Length > 3 ? reply[3] : from.Address.ToString() };
+                            if (reply.Length < 2 || reply[0] != "PYRAMID3D!" || IsThisPc(from.Address) ||
+                                !int.TryParse(reply[1], out int port) || port < 1024 || port > 65535) continue;
+                            Found game = new Found { address = from.Address.ToString(), port = port, name = reply.Length > 2 ? reply[2] : "Explorer", id = reply.Length > 3 ? reply[3] : from.Address.ToString() };
                             int same = found.FindIndex(g => g.id == game.id);
                             // One host heard on several networks: keep the address on this PC's home network.
                             if (same < 0) found.Add(game);
@@ -441,7 +570,7 @@ public class Coop : MonoBehaviour
         }
         catch (Exception problem) { Debug.LogWarning("[Coop] Search failed: " + problem.Message); }
         try { hear?.Close(); } catch (Exception) { }
-        Debug.Log("[Coop] Search found " + found.Count + " game(s)" + (found.Count > 0 ? ": " + string.Join(", ", found.ConvertAll(g => g.address)) : ""));
+        Debug.Log("[Coop] Search found " + found.Count + " game(s).");
         return found;
     }
 
@@ -508,14 +637,25 @@ public static class NetIds
     public static readonly List<int> Taken = new List<int>();
     public static readonly List<int> OpenedWalls = new List<int>();
 
-    public static void Reset() { next = 0; objects.Clear(); Taken.Clear(); OpenedWalls.Clear(); }
+    static int extra;
+    public static void Reset() { next = 0; extra = 750000; nextDrop = 1000000; objects.Clear(); Taken.Clear(); OpenedWalls.Clear(); }
 
     public static int Assign(GameObject target)
     {
         if (!Building || target == null) return 0;
         int id = ++next;
         objects[id] = target;
+        WorldKeys.Object(id, target.name);
         return id;
+    }
+
+    // Added pickups use a separate range to preserve legacy network indices for migration.
+    public static void TagExtra(GameObject target)
+    {
+        int id = ++extra;
+        objects.Add(id, target);
+        WorldKeys.Object(id, target.name);
+        target.AddComponent<NetTag>().id = id;
     }
 
     public static GameObject Find(int id) => objects.TryGetValue(id, out GameObject found) ? found : null;
@@ -545,7 +685,7 @@ public static class NetIds
     {
         if (!Taken.Contains(id)) Taken.Add(id);
         GameObject thing = Find(id);
-        if (thing != null) UnityEngine.Object.Destroy(thing);
+        if (thing != null) { thing.SetActive(false); UnityEngine.Object.Destroy(thing); }
     }
 
     public static void OpenWall(int id)

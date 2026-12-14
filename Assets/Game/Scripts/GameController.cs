@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-public class GameController : MonoBehaviour
+public partial class GameController : MonoBehaviour
 {
     public static GameController Instance { get; private set; }
 
@@ -19,6 +19,7 @@ public class GameController : MonoBehaviour
 
     // On-screen state read by the Hud.
     public readonly List<Message> Messages = new List<Message>();
+    public int MessageRevision { get; private set; }
     public bool MenuOpen, JournalOpen, WordPromptOpen, LevelFinished;
     public bool TitleOpen = true;   // The title screen shown when the game starts.
     public bool ConsoleOpen;
@@ -26,10 +27,10 @@ public class GameController : MonoBehaviour
     public bool ShopOpen;           // The trader's stall (version 2.8, see Shop.cs).
     int shopOpened;                 // The frame it opened on (so the same key press does not close it).
     public int MenuClosedFrame = -1;  // The frame B closed a screen (so the explorer does not also dodge).
-    public bool MapOpen;            // The map (M) is drawn over the game; play continues.
+    public bool MapOpen;            // The map pauses solo play. A co-op partner can keep moving.
     // Version 2.17: the end-of-level summary (see Codex.cs), shown for a few seconds when the gate opens,
     // and the hidden chambers of this level (a false wall each; opened ones are in NetIds.OpenedWalls).
-    public Codex.Summary LastSummary;
+    [System.NonSerialized] public Codex.Summary LastSummary;
     public float SummaryUntil;
     public const float SummarySeconds = 14f;
     public int SecretsTotal;
@@ -42,6 +43,12 @@ public class GameController : MonoBehaviour
     public string ChoiceTitle = "";
     public string[] ChoiceOptions = new string[0];
     public readonly List<string> ChoiceEntries = new List<string>();
+    public string ChoiceFeedback { get; private set; }
+    public int ChoiceSteps => choicePuzzle?.answer?.Length ?? 1;
+    public string WordFeedback { get; private set; }
+    public int WordSession { get; private set; }
+    public bool HasRiddle => State.flags.Contains("word") ||
+        (State.level == 6 ? State.flags.Contains("archive-read") : State.journal.Contains(TabletText(State.level)));
     PuzzleData choicePuzzle;
     int choiceNiche;      // 1 to 5 when choosing a god for a niche, otherwise 0.
 
@@ -49,9 +56,9 @@ public class GameController : MonoBehaviour
     public float HurtFlash;           // Red screen tint after taking a blow (seconds left).
     public float ArmourFlash;         // Blue shimmer when the magic armour absorbs a blow.
     public float DeathTimer;          // Counts down while the player is fallen.
-    public bool Paused => IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || ShopOpen || PartnerTrade.Open || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || Chat.Typing || DeathTimer > 0f;
+    public bool Paused => (State != null && State.won) || MapOpen || IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || ShopOpen || PartnerTrade.Open || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || Chat.Typing || DeathTimer > 0f;
 
-    public struct Message { public string text; public float time; public bool important; }
+    public struct Message { public string text; public float time; public bool important, logOnly; }
 
     const float AnkhHealing = 40f;
     // Version 2.17: a potion heals 50 over two seconds (not at once). Version 2.17: the belt
@@ -78,6 +85,7 @@ public class GameController : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        TraceLoad("Startup");
         Settings.Load();
         gameObject.AddComponent<Hud>();
         gameObject.AddComponent<SettingsScreen>();
@@ -91,33 +99,60 @@ public class GameController : MonoBehaviour
         gameObject.AddComponent<DevConsole>();
         Debug.Log("[Graphics] " + SystemInfo.graphicsDeviceName + ", ray tracing supported: " + SystemInfo.supportsRayTracing);
         // Automated runs skip the title screen.
-        foreach (string arg in System.Environment.GetCommandLineArgs())
-            if (arg == "-playtest" || arg == "-capture") TitleOpen = false;
+        if (RunOptions.Playtest || RunOptions.Benchmark || RunOptions.Has("-capture")) TitleOpen = false;
+        if (RunOptions.Automated) Application.runInBackground = true;
+        if (RunOptions.ShowTest) TestPresentation.Present();
         CaptureTour.StartIfRequested(gameObject);
         PlayTest.StartIfRequested(gameObject);
     }
 
+    AudioListener titleEar;
+
     void Start()
     {
-        NewGame();
-        // Testing aid: "-captureintro <folder>" (a few stills) or "-recordintro <folder>" (every
-        // frame, for the Steam trailer) plays the opening film straight away.
-        string[] startArgs = System.Environment.GetCommandLineArgs();
-        if (System.Array.IndexOf(startArgs, "-captureintro") >= 0 || System.Array.IndexOf(startArgs, "-recordintro") >= 0)
+        // The illustrated title, profiles, options and join dialog are 2D.
+        // Building and drawing an unused HDRP dungeon stalls the first menu
+        // on a cold driver cache. Keep initial game data, defer the scene.
+        bool menuOnly = !RunOptions.Automated || RunOptions.Has("-fronttest") && RunOptions.Has("-run") ||
+                        RunOptions.Regression;
+        if (menuOnly)
+        {
+            State = new GameState();
+            Level = LevelLoader.Load(1);
+            titleEar = gameObject.AddComponent<AudioListener>();
+            Settings.Apply();
+            TraceLoad("Menu ready");
+        }
+        else NewGame();
+        if (RunOptions.Has("-regression"))
+        {
+#if PYRAMID_QA
+            if (RunOptions.Regression) { StartCoroutine(RunChecks()); return; }
+#endif
+            Debug.LogError("[QA] A test build and a fresh, isolated test profile are required.");
+            Application.Quit(2);
+            return;
+        }
+        // A screening takes the same path as an expedition. Test profiles are
+        // isolated, and playback has no screenshot readbacks or disk writes.
+        if (RunOptions.IntroOnly || RunOptions.Has("-captureintro") || RunOptions.Has("-recordintro"))
         {
             TitleOpen = false;
-            IntroFilm.Play(gameObject, null);
+            IntroFilm.Play(gameObject, RunOptions.IntroOnly && !RunOptions.Benchmark ? () => Application.Quit(0) : null);
         }
     }
 
     public void NewGame(int difficulty = 1, bool peaceful = false)
     {
         State = new GameState();
+        ResetForExpedition();
         State.difficulty = difficulty;
         // Version 2.14: Peaceful has no enemies; parental controls can make every expedition Peaceful.
         State.peaceful = peaceful || Parental.Blocks(Parental.Lock.Fighting);
         Voice.NewExpedition();
-        State.layoutSeed = Random.Range(1, 1000000);
+        State.layoutSeed = RunOptions.Automated && RunOptions.Seed > 0 ? RunOptions.Seed : Random.Range(1, 1000000);
+        if (RunOptions.Automated) Random.InitState(State.layoutSeed);
+        if (RunOptions.Playtest || RunOptions.Benchmark) Debug.Log("[Run] Layout seed " + State.layoutSeed);
         // Shuffle the five gods, as each new expedition in the text game does.
         for (int i = State.gods.Length - 1; i > 0; i--)
         {
@@ -133,133 +168,33 @@ public class GameController : MonoBehaviour
         LoadLevel(start);
     }
 
-    // Continues a saved expedition where the explorer left it (version 2.16; saves from
-    // before 2.16 continue from the start of the level they reached).
-    public void ContinueGame()
+    void ResetForExpedition()
     {
-        GameState saved = SaveGame.Load();
-        if (saved == null) { NewGame(); return; }
-        State = saved;
-        if (Parental.Blocks(Parental.Lock.Fighting)) State.peaceful = true;
-        pendingPlace = SaveGame.LoadPlace();
-        bool midLevel = pendingPlace != null;
-        LoadLevel(State.level);
-        Say(midLevel ? "Expedition continued where you left it." : "Expedition continued.", true);
-    }
-
-    // ----- Version 2.16: autosave -----
-    // The expedition saves at the start of each level, soon after anything important
-    // (SaveSoon), every 20 seconds of play, when the pause menu opens and when the game
-    // closes. Nothing is saved behind the title screen (the game builds level 1 there as
-    // a backdrop), in automated test runs, after the pyramid is won, while fallen, or
-    // when this explorer joined someone else's co-op expedition.
-    const float AutosaveSeconds = 20f;
-    float nextAutosave;
-    bool saveSoon, menuWasOpen;
-    public float LastSaved = -100f;            // When the HUD last said "Progress saved".
-    SaveGame.Place pendingPlace;               // The place to restore when Continue loads the level.
-    readonly List<GameObject> drops = new List<GameObject>();     // Loot dropped on this level...
-    readonly List<string> dropItems = new List<string>();         // ...and what each one is.
-
-    public void SaveSoon() { saveSoon = true; }
-
-    bool CanSave => (!IsAutomatedRun() || Profiles.SaveTest) && !TitleOpen && State != null && !State.joinedPartner && !State.won
-        && Player != null && View != null && Level != null && DeathTimer <= 0f && advanceTimer <= 0f;
-
-    // Things built with the level have numbers below a million; loot dropped while playing
-    // is numbered from a million up and is saved separately (see NetIds.TagDrop).
-    static bool BuiltId(int id) => id > 0 && id < 1000000;
-
-    // Saves the expedition and the place in the level now. "announce" shows "Progress saved".
-    public void SaveNow(bool announce = false)
-    {
-        saveSoon = false;
-        nextAutosave = Time.unscaledTime + AutosaveSeconds;
-        if (!CanSave) return;
-        SaveGame.Place place = new SaveGame.Place
-        {
-            position = SafeSpot, facing = Player.transform.eulerAngles.y, checkpoint = Checkpoint,
-            health = State.health, room = State.room, levelFinished = LevelFinished,
-            flags = new List<string>(State.flags), banked = new List<string>(State.banked), visited = new List<string>(State.visited),
-            shared = NetIds.Taken.FindAll(BuiltId), personal = SaveGame.Personal.FindAll(BuiltId),
-            broken = SaveGame.Broken.FindAll(BuiltId), walls = new List<int>(NetIds.OpenedWalls), defeated = new List<int>(SaveGame.Defeated),
-            trail = new List<Vector3>(Trail),
-        };
-        foreach (KeyValuePair<int, string> niche in State.niches) { place.nicheNumbers.Add(niche.Key); place.nicheGods.Add(niche.Value); }
-        for (int i = 0; i < drops.Count; i++)
-            if (drops[i] != null) { place.looseItems.Add(dropItems[i]); place.loosePlaces.Add(drops[i].transform.position); }
-        SaveGame.Save(State, place);
-        if (announce) LastSaved = Time.unscaledTime;
-    }
-
-    // Puts the level back the way the save left it: called by LoadLevel just after the
-    // level is built. Returns false when there is nothing to restore.
-    bool RestorePlace(int number)
-    {
-        SaveGame.Place place = pendingPlace;
+        highestLevelThisRun = State.level;
+        currentExplorerId = Profiles.CurrentId;
+        MenuOpen = false;
+        saveSoon = menuWasOpen = false;
+        restoreFailed = false;
         pendingPlace = null;
-        if (place == null || number != State.level) return false;
-        foreach (string flag in place.flags) State.flags.Add(flag);
-        State.banked.AddRange(place.banked);
-        foreach (string room in place.visited) State.visited.Add(room);
-        for (int i = 0; i < place.nicheNumbers.Count && i < place.nicheGods.Count; i++) State.niches[place.nicheNumbers[i]] = place.nicheGods[i];
-        foreach (int id in place.shared) NetIds.RemoveTaken(id);
-        foreach (int id in place.personal) { Remove(NetIds.Find(id)); SaveGame.NotePersonal(id); }
-        foreach (int id in place.broken) { Remove(NetIds.Find(id)); SaveGame.NoteBroken(id); }
-        foreach (int id in place.walls)
-        {
-            GameObject wall = NetIds.Find(id);
-            if (wall != null) wall.SetActive(false);           // As an opened wall ends up.
-            if (!NetIds.OpenedWalls.Contains(id)) NetIds.OpenedWalls.Add(id);
-        }
-        foreach (int id in place.defeated)
-        {
-            Mummy enemy = Mummy.FindNet(id);
-            if (enemy != null) Remove(enemy.gameObject);
-            SaveGame.NoteDefeated(id);
-        }
-        for (int i = 0; i < place.looseItems.Count && i < place.loosePlaces.Count; i++) Drop(place.looseItems[i], place.loosePlaces[i]);
-        Trail.AddRange(place.trail);
-        State.health = Mathf.Clamp(place.health, 1f, State.maxHealth);
-        if (!string.IsNullOrEmpty(place.room)) State.room = place.room;
-        Checkpoint = place.checkpoint;
-        SafeSpot = place.position;
-        Player.TeleportTo(place.position);
-        Player.transform.rotation = Quaternion.Euler(0f, place.facing, 0f);
-        if (place.levelFinished)
-        {
-            LevelFinished = true;
-            gateOpenTimer = 0f;
-            if (Portal.Current != null) Portal.Current.Open();
-            else advanceTimer = LevelLoader.Load(number + 1) != null ? 5f : -1f;
-        }
-        Debug.Log("[Save] continued level " + number + " at " + place.position.ToString("F1") + " in " + State.room + ": " + place.shared.Count + " shared and "
-            + place.personal.Count + " personal items gone, " + place.broken.Count + " broken, " + place.walls.Count + " walls open, "
-            + place.defeated.Count + " enemies defeated, " + place.looseItems.Count + " loose items, " + place.flags.Count + " flags, " + place.banked.Count + " relics banked");
-        return true;
+        DeathTimer = 0;
+        gameOver = false;
+        Messages.Clear();
+        ChoiceOpen = JournalOpen = WordPromptOpen = InventoryOpen = ShopOpen = MapOpen = false;
+        Combo = 0;
+        HurtFlash = ArmourFlash = 0;
+        LastSaved = LastSaveFailure = -100f;
+        met.Clear();
+        DevConsole.ResetAssists();
     }
-
-    // Takes something out of the rebuilt level at once (so this frame's checks no longer see it).
-    static void Remove(GameObject thing)
-    {
-        if (thing == null) return;
-        thing.SetActive(false);
-        Destroy(thing);
-    }
-
-    void Autosave()
-    {
-        if (MenuOpen && !menuWasOpen) SaveNow(true);           // The pause menu opened.
-        menuWasOpen = MenuOpen;
-        if (saveSoon) SaveNow(true);
-        else if (!Paused && Time.unscaledTime > nextAutosave) SaveNow();
-    }
-
-    void OnApplicationQuit() => SaveNow();
 
     void LoadLevel(int number)
     {
-        if (View != null) Destroy(View.root.gameObject);
+        if (View != null) Remove(View.root.gameObject);
+        guestItems.Clear();
+        guestClaims.Clear();
+        PartnerTrade.Reset(!Coop.Active);
+        if (WordPromptOpen) CloseWord();
+        if (ChoiceOpen) CloseChoice();
         Level = LevelLoader.Load(number);
         State.level = number;
         State.flags.Clear();
@@ -278,15 +213,29 @@ public class GameController : MonoBehaviour
 
         SetAtmosphere();
         Art.TextureSet = number % 2 == 0 ? 1 : 0;      // Even levels are built from a different stone.
+        TraceLoad("Building level " + number);
         View = WorldBuilder.Build(Level, State.layoutSeed);
+        TraceLoad("Rooms ready");
+        if (titleEar)
+        {
+            titleEar.enabled = false;
+            Destroy(titleEar);
+            titleEar = null;
+        }
         if (Player == null) Player = PlayerController.Spawn(View.playerStart);
-        else Player.TeleportTo(View.playerStart);
+        else
+        {
+            Player.view.enabled = true;
+            Player.TeleportTo(View.playerStart);
+        }
 
+        TraceLoad("Character ready");
         SafeSpot = View.playerStart;
         Checkpoint = View.playerStart;
         FallsThisLevel = 0;
         potionHealingLeft = 0f;
         bool resumed = RestorePlace(number);        // Version 2.16: Continue puts the explorer back where they were.
+        if (restoreFailed) return;
         SecretsTotal = View.root.GetComponentsInChildren<HiddenWall>(true).Length;
         LastSummary = null;
         lastPurse = State.purse;
@@ -296,14 +245,20 @@ public class GameController : MonoBehaviour
         highestLevelThisRun = Mathf.Max(highestLevelThisRun, number);
         RefreshWorld();
         Sound.StartAmbience(Player.transform);
-        if (CanSave) { SaveNow(number > 1); Profiles.Record(State); if (number > 1 && !resumed) Sound.Play("save_chime", 0.5f, 0f); }
         Settings.Apply();
-        Say("LEVEL " + number + ": " + Level.name.ToUpperInvariant(), true);
-        Say(Level.objective);
+        Say("LEVEL " + number + ": " + Level.name.ToUpperInvariant(), true, true);
+        Say(Level.objective, logOnly: true);
         // Version 2.6.1: remind the player of the idol's vision when it is waiting.
         if (State.peekLevel == number && !State.peekUsed)
             Say("The idol's vision is with you: open the map (" + Controls.Name("Map") + ") to see every chamber of this level, once.", true);
         EnterRoom(resumed ? State.room : Level.rooms[0].id);
+        TraceLoad("Simulation ready");
+        if (CanSave && !resumed)
+        {
+            bool saved = SaveNow(number > 1);
+            Profiles.Record(State);
+            if (saved && number > 1) Sound.Play("save_chime", 0.5f, 0f);
+        }
     }
 
     // Developer console: jump straight to a level, with the lamp and a sword.
@@ -333,7 +288,7 @@ public class GameController : MonoBehaviour
     void ShowSummary()
     {
         if (Level == null || LastSummary != null) return;
-        if (State.journal.Contains(TabletText(State.level)) || State.flags.Contains("word")) Codex.TabletRead(State, State.level);
+        if (HasRiddle) Codex.TabletRead(State, State.level);
         LastSummary = Codex.Build(State, Level, SecretsFound, SecretsTotal);
         SummaryUntil = Time.unscaledTime + SummarySeconds;
         if (LastSummary.stars > Codex.BestStars(State, State.level)) State.score += LastSummary.bonus;
@@ -349,13 +304,36 @@ public class GameController : MonoBehaviour
         // (made by Editor/PyramidSetup.cs); nothing to set here.
     }
 
+    bool firstUpdate = true, initialFrameComplete;
+    static void TraceLoad(string step)
+    {
+        if (RunOptions.Automated) Debug.Log("[Loading] " + step + " at " + Time.realtimeSinceStartup.ToString("F3") + " s");
+    }
+
     void Update()
     {
+        if (firstUpdate) { firstUpdate = false; TraceLoad("First update"); }
+        else if (!initialFrameComplete) { initialFrameComplete = true; TraceLoad("Second update"); }
         PadInput.Tick(Paused);
         PhotoKeys();
         UpdateMenus();
         UpdateCursor();
-        Time.timeScale = Time.unscaledTime < hitStopUntil ? 0.05f : Time.unscaledTime < slowUntil ? 0.3f : 1f;
+        if (!Coop.Active && IntroFilm.Playing)
+        {
+            Time.timeScale = 1f;
+            return;
+        }
+        if (TitleOpen && !IntroFilm.Playing)
+        {
+            Time.timeScale = 1f;
+            return;
+        }
+        // Freeze the whole solo simulation while reading, shopping or adjusting
+        // settings. Recovery timers, films and networked partners must still run.
+        bool stopped = !Coop.Active && !TitleOpen && !State.won && !IntroFilm.Playing && DeathTimer <= 0f && Paused;
+        Time.timeScale = stopped ? 0f : Time.unscaledTime < hitStopUntil ? 0.05f : Time.unscaledTime < slowUntil ? 0.3f : 1f;
+        if (State.won) return;
+        if (stopped) { Autosave(); return; }
         if (Combo > 0 && Time.time - lastComboHit > 3f) Combo = 0;
         HurtFlash = Mathf.Max(0f, HurtFlash - Time.deltaTime);
         ArmourFlash = Mathf.Max(0f, ArmourFlash - Time.deltaTime);
@@ -457,7 +435,7 @@ public class GameController : MonoBehaviour
         return State.journal.Contains(TabletText(State.level)) || State.flags.Contains("word");   // The riddle read, or its answer already spoken.
     }
 
-    static bool InsideRoom(RoomData room, Vector3 position)
+    internal static bool InsideRoom(RoomData room, Vector3 position)
     {
         if (room == null) return false;
         Vector3 offset = position - WorldBuilder.Center(room);
@@ -471,7 +449,7 @@ public class GameController : MonoBehaviour
         foreach (string relic in Level.relics)
             if (!State.banked.Contains(relic)) { State.inventory.Remove(relic); State.banked.Add(relic); Coop.Send("BANK", relic); }
         if (FindHotspotKind("throne") != "") { if (!State.flags.Contains("word")) { State.flags.Add("word"); Coop.Send("FLAG", "word"); } }
-        else if (!State.journal.Contains(TabletText(State.level))) State.journal.Add(TabletText(State.level));
+        else if (!State.journal.Contains(TabletText(State.level))) RecordTablet(TabletText(State.level), true);
         RefreshWorld();
     }
 
@@ -526,46 +504,88 @@ public class GameController : MonoBehaviour
         if (keys.f12Key.wasPressedThisFrame) StartCoroutine(SavePhoto());
     }
 
-    System.Collections.IEnumerator SavePhoto()
+    public System.Collections.IEnumerator SavePhoto(string requested = null, System.Action<string> report = null)
     {
-        yield return new WaitForEndOfFrame();                 // The frame is fully drawn.
-        string folder = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyPictures), "Pyramid 3D");
-        System.IO.Directory.CreateDirectory(folder);
-        string file = System.IO.Path.Combine(folder, "Pyramid3D-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".png");
-        Texture2D picture = ScreenCapture.CaptureScreenshotAsTexture();
-        System.IO.File.WriteAllBytes(file, picture.EncodeToPNG());
-        Destroy(picture);
-        Debug.Log("[Photo] saved " + file);
-        if (!Hud.Hidden) Say("Picture saved to your Pictures folder, in Pyramid 3D.");
+        yield return new WaitForEndOfFrame();
+        Texture2D picture = null;
+        string message;
+        try
+        {
+            string folder = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyPictures), "Pyramid 3D");
+            string file = string.IsNullOrWhiteSpace(requested)
+                ? System.IO.Path.Combine(folder, "Pyramid3D-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".png")
+                : System.IO.Path.GetFullPath(requested);
+            if (!file.EndsWith(".png", System.StringComparison.OrdinalIgnoreCase)) file += ".png";
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file));
+            picture = ScreenCapture.CaptureScreenshotAsTexture();
+            if (picture == null) throw new System.IO.IOException("No frame was available.");
+            byte[] png = picture.EncodeToPNG();
+            if (png == null || png.Length == 0) throw new System.IO.IOException("The captured frame was empty.");
+            using (var output = new System.IO.FileStream(file, System.IO.FileMode.CreateNew))
+                output.Write(png, 0, png.Length);
+            Debug.Log("[Photo] saved " + file);
+            message = report == null ? "Picture saved in Pictures / Pyramid 3D." : "Saved " + file;
+        }
+        catch (System.Exception problem)
+        {
+            message = "Screenshot failed. " + problem.Message;
+            Debug.LogWarning("[Photo] " + message);
+        }
+        finally { if (picture != null) Destroy(picture); }
+        if (report != null) report(message);
+        else if (!Hud.Hidden) Say(message);
     }
 
     void UpdateMenus()
     {
+        if (MenuClosedFrame == Time.frameCount) return;
         Keyboard keys = Keyboard.current;
         Gamepad pad = Gamepad.current;
         bool escape = (keys != null && keys.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame);
-        if (TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open) return;
+        if (ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || IntroFilm.Playing) return;
+        if (TitleOpen || MenuOpen || State.won)
+        {
+            if ((escape || PadInput.Back()) && GetComponent<Hud>().GoBack())
+            {
+                MenuClosedFrame = Time.frameCount;
+                return;
+            }
+            if (TitleOpen || State.won) return;
+        }
         if (Chat.Typing) return;            // The chat line has the keyboard (Esc closes it there).
         // B (Circle) closes whatever is open; in play it is the dodge button, so it is only
         // taken here while a screen is open, and the explorer ignores it that frame.
         bool overlay = InventoryOpen || ShopOpen || PartnerTrade.Open || WordPromptOpen || ChoiceOpen || JournalOpen || MenuOpen;
-        if (overlay && PadInput.Back()) { escape = true; MenuClosedFrame = Time.frameCount; }
-        if (escape)
+        if (escape || (overlay || MapOpen) && PadInput.Back())
         {
-            if (InventoryOpen) InventoryOpen = false;
-            else if (ShopOpen) ShopOpen = false;
+            if (InventoryOpen || ShopOpen || JournalOpen) GetComponent<Hud>().ClosePage();
+            else if (PartnerTrade.Open && PartnerTrade.PickKey != "") PartnerTrade.CancelPicker();
             else if (PartnerTrade.Open) PartnerTrade.Close();
-            else if (WordPromptOpen) WordPromptOpen = false;
+            else if (WordPromptOpen) CloseWord();
             else if (ChoiceOpen) CloseChoice();
-            else if (JournalOpen) JournalOpen = false;
+            else if (MapOpen && !MenuOpen) CloseMap();
             else MenuOpen = !MenuOpen;
+            UiStyle.ChangedScreen();
+            MenuClosedFrame = Time.frameCount;
+            return;
+        }
+        if (MapOpen)
+        {
+            if (Controls.Pressed("Map") || pad != null && pad.selectButton.wasPressedThisFrame) CloseMap();
+            else GetComponent<Hud>().ReadMapKeys(keys, pad);
+            return;
+        }
+        if (InventoryOpen || JournalOpen)
+        {
+            GetComponent<Hud>().ReadPageKeys(keys, pad);
+            return;
         }
         if (ChoiceOpen)
         {
             if (keys == null) return;
             // Number keys pick a choice.
             for (int i = 0; i < ChoiceOptions.Length && i < 9; i++)
-                if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) Choose(i);
+                if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) { Choose(i); break; }
             return;
         }
         if (ShopOpen)
@@ -574,7 +594,7 @@ public class GameController : MonoBehaviour
             // Number keys buy; E or the inventory key closes the stall.
             for (int i = 0; i < Shop.Goods.Length && i < 9; i++)
                 if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) Shop.Buy(this, Shop.Goods[i].id);
-            if ((Controls.Pressed("Use") || Controls.Pressed("Inventory")) && Time.frameCount > shopOpened) ShopOpen = false;
+            if ((Controls.Pressed("Use") || Controls.Pressed("Inventory")) && Time.frameCount > shopOpened) GetComponent<Hud>().ClosePage();
             return;
         }
         if (PartnerTrade.Open)
@@ -587,10 +607,19 @@ public class GameController : MonoBehaviour
                 if (keys.leftArrowKey.wasPressedThisFrame) PartnerTrade.Nudge(-1);
                 if (keys.upArrowKey.wasPressedThisFrame) PartnerTrade.Nudge(10);
                 if (keys.downArrowKey.wasPressedThisFrame) PartnerTrade.Nudge(-10);
-                if (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame) PartnerTrade.Confirm(this);
+                if (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)
+                {
+                    PartnerTrade.Confirm(this);
+                    MenuClosedFrame = Time.frameCount;
+                    return;
+                }
             }
-            if ((Controls.Pressed("Use") || Controls.Pressed("Inventory")) && Time.frameCount > PartnerTrade.OpenedFrame) PartnerTrade.Close();
-            if (!Coop.Active) PartnerTrade.Close();
+            if (!Coop.Active || (Controls.Pressed("Use") || Controls.Pressed("Inventory")) && Time.frameCount > PartnerTrade.OpenedFrame)
+            {
+                PartnerTrade.Close();
+                MenuClosedFrame = Time.frameCount;
+                UiStyle.ChangedScreen();
+            }
             return;
         }
         if (WordPromptOpen || MenuOpen) return;
@@ -599,28 +628,45 @@ public class GameController : MonoBehaviour
         bool padMap = pad != null && pad.selectButton.wasPressedThisFrame;
         // Version 2.14: a tap of D-pad down asks for a hint; holding it is push to talk in co-op voice chat.
         bool padHint = pad != null && pad.dpad.down.wasReleasedThisFrame && !VoiceChat.PadTalkedRecently;
-        if (Controls.Pressed("Journal") || padJournal) { JournalOpen = !JournalOpen; InventoryOpen = false; }
-        if (Controls.Pressed("Inventory") || (keys != null && keys.tabKey.wasPressedThisFrame) || padInventory) { InventoryOpen = !InventoryOpen; JournalOpen = false; }
+        if (Controls.Pressed("Journal") || padJournal) { GetComponent<Hud>().OpenPage(3); return; }
+        if (Controls.Pressed("Inventory") || (keys != null && keys.tabKey.wasPressedThisFrame) || padInventory)
+        { GetComponent<Hud>().OpenPage(0); return; }
         if (Controls.Pressed("Map") || padMap)
         {
-            if (MapOpen && State.peekLevel == State.level) State.peekUsed = true;   // The idol's vision fades.
-            MapOpen = !MapOpen;
+            MapOpen = true;
+            Sound.Page();
+            UiStyle.ChangedScreen();
+            return;
         }
-        if ((Controls.Pressed("Hint") || padHint) && !JournalOpen) GiveHint();
+        if (Controls.Pressed("Hint") || padHint) GiveHint();
+    }
+
+    internal void CloseMap()
+    {
+        if (MapOpen && State.peekLevel == State.level && !State.peekUsed)
+        {
+            State.peekUsed = true;
+            SaveSoon();
+        }
+        MapOpen = false;
+        MenuClosedFrame = Time.frameCount;
+        UiStyle.ChangedScreen();
     }
 
     void UpdateCursor()
     {
-        bool free = TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || ShopOpen || PartnerTrade.Open || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
-        Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
-        Cursor.visible = free;
+        bool free = RunOptions.ShowTest || MapOpen || TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || ShopOpen || PartnerTrade.Open || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || (State != null && State.won);
+        CursorLockMode wanted = free ? CursorLockMode.None : CursorLockMode.Locked;
+        if (Cursor.lockState != wanted) Cursor.lockState = wanted;
+        if (Cursor.visible != free) Cursor.visible = free;
     }
 
     // ----- Messages -----
 
-    public void Say(string text, bool important = false)
+    public void Say(string text, bool important = false, bool logOnly = false)
     {
-        Messages.Add(new Message { text = text, time = Time.time, important = important });
+        MessageRevision++;
+        Messages.Add(new Message { text = text, time = Time.time, important = important, logOnly = logOnly });
         Debug.Log("[Game] " + text);
         if (Messages.Count > 40) Messages.RemoveAt(0);
     }
@@ -635,13 +681,13 @@ public class GameController : MonoBehaviour
         State.room = roomId;
         if (State.visited.Add(roomId))
         {
-            Say(room.name.ToUpperInvariant(), true);
-            Say(room.description);
+            Say(room.name.ToUpperInvariant(), true, true);
+            Say(room.description, logOnly: room == Level.rooms[0]);
             State.score += 2;
         }
-        else Say(room.name);
+        else Say(room.name, logOnly: true);
         if (!room.lit && !State.lampOn)
-            Say(State.Has("lamp") ? "It is pitch dark. Press L to light your lamp." : "It is pitch dark. The lamp waits at the threshold.");
+            Say(State.Has("lamp") ? "Press " + Controls.Name("Lamp") + " to light your lamp." : "It is pitch dark. The lamp waits at the threshold.");
     }
 
     public RoomData CurrentRoom => LevelLoader.FindRoom(Level, State.room);
@@ -681,6 +727,7 @@ public class GameController : MonoBehaviour
 
     public void Interact(Interactable target)
     {
+        if (target == null || !target.isActiveAndEnabled) return;
         switch (target.kind)
         {
             case InteractKind.Item: PickUp(target); break;
@@ -688,7 +735,7 @@ public class GameController : MonoBehaviour
             case InteractKind.Sealed: Say(target.message); break;
             case InteractKind.Shrine: target.GetComponent<Shrine>().Light(); break;
             case InteractKind.Hotspot: UseHotspot(target.hotspotId); break;
-            case InteractKind.Shop: ShopOpen = true; shopOpened = Time.frameCount; Sound.Play("weapon_pickup", 0.5f, 0.1f); break;
+            case InteractKind.Shop: Shop.LastSale = ""; UiStyle.ChangedScreen(); ShopOpen = true; shopOpened = Time.frameCount; Sound.Play("weapon_pickup", 0.5f, 0.1f); break;
             case InteractKind.Partner: PartnerTrade.Show(); break;
             case InteractKind.History: HistoryStones.ReadStone(this, target); break;
         }
@@ -696,13 +743,21 @@ public class GameController : MonoBehaviour
 
     void PickUp(Interactable target)
     {
+        if (!target.gameObject.activeInHierarchy) return;
+        if (Coop.IsClient && Coop.Active && QuestItems.Required(Level, target.itemName))
+        {
+            if (PartnerTrade.PackSpace(State) == 0) { Say("Your satchel is full. Visit the altar first."); return; }
+            int claim = NetIds.IdOf(target.gameObject);
+            if (claim > 0) Coop.Send("CLAIM", claim);
+            return;
+        }
         if (TakeItem(target.itemName))
         {
             int id = NetIds.IdOf(target.gameObject);
             if (id != 0 && !Weapons.IsPersonal(target.itemName)) { NetIds.Taken.Add(id); Coop.Send("TAKE", id); }      // Gone for the other explorer too (basic gear stays for them).
             else SaveGame.NotePersonal(id);                 // Version 2.16: still gone when the expedition continues.
             FoundEffect.Play(target.gameObject, target.itemName, Level);
-            Destroy(target.gameObject);
+            Remove(target.gameObject);
             SaveSoon();
         }
     }
@@ -710,27 +765,28 @@ public class GameController : MonoBehaviour
     // Takes an item (from the world, or given by the developer console). False if the satchel is full.
     public bool TakeItem(string item)
     {
-        if (item == "healing potion" && State.potions >= MaxPotions)
+        if (item == "lamp" && State.Has("lamp")) { Say("You already have a lamp."); return false; }
+        if (item == "healing potion" && PartnerTrade.BeltSpace(State) == 0)
         {
             Say("Your belt holds only " + MaxPotions + " potions. Drink one (" + Controls.Name("Potion") + ") to make room.");
             return false;
         }
         if (Weapons.IsSupply(item)) { TakeSupply(item); return true; }
-        if (State.inventory.Count >= GameState.SatchelSize)
+        if (PartnerTrade.PackSpace(State) == 0)
         {
             Say("Your satchel holds eight objects. Lay your relics on the altar first.");
             return false;
         }
         State.inventory.Add(item);
-        Say("Taken: " + item + ".");
+        Say("Taken: " + item + ".", logOnly: item == "lamp");
         Sound.Play(IsRelic(item) ? "relic" : "pickup", 0.8f, 0f);
-        if (item == "lamp") Say("A steady brass lamp. Press L to light it.");
+        if (item == "lamp") Say("Press " + Controls.Name("Lamp") + " to light your lamp.", logOnly: State.visited.Count <= 1);
         if (item == "bronze khopesh") { Say("A curved bronze sword. Click to strike."); Sound.Play("sword_draw", 0.8f, 0f); }
         foreach (ReadableData readable in Level.readables)
             if (readable.item == item)
             {
                 Say(readable.text, true);
-                if (!State.journal.Contains(readable.text)) State.journal.Add(readable.text);
+                RecordNote(readable.text, true);
             }
         if (IsRelic(item))
         {
@@ -750,7 +806,7 @@ public class GameController : MonoBehaviour
         {
             // Version 2.17: at full strength the ankh is taken all the same, and its healing kept
             // for later as a potion on the belt (if the belt has room).
-            if (State.potions >= MaxPotions) { Say("You are at full strength and your belt is full (" + MaxPotions + " potions). The ankh will wait."); return; }
+            if (PartnerTrade.BeltSpace(State) == 0) { Say("You are at full strength and your belt is full (" + MaxPotions + " potions). The ankh will wait."); return; }
             State.potions++;
             SaveGame.NotePersonal(NetIds.IdOf(target.gameObject));
             Destroy(target.gameObject);
@@ -803,15 +859,15 @@ public class GameController : MonoBehaviour
 
         List<string> missing = new List<string>();
         foreach (string item in puzzle.needs) if (!State.Has(item)) missing.Add(item);
-        if (missing.Count > 0) { Voice.ForHotspot(hotspot.kind, "need"); Say("You need to carry: " + string.Join(", ", missing) + ". Press H for a hint."); return; }
-        if (!State.FlagsSet(puzzle.requires)) { Say("Something must be prepared first. Press H for a hint."); return; }
+        if (missing.Count > 0) { Voice.ForHotspot(hotspot.kind, "need"); Say("You need to carry: " + string.Join(", ", missing) + ". Press " + Controls.Name("Hint") + " for a hint."); return; }
+        if (!State.FlagsSet(puzzle.requires)) { Say("Something must be prepared first. Press " + Controls.Name("Hint") + " for a hint."); return; }
         if (puzzle.IsChoice) { OpenChoice(puzzle); return; }
         SolvePuzzle(puzzle);
     }
 
     void SolvePuzzle(PuzzleData puzzle)
     {
-        State.flags.Add(puzzle.flag);
+        if (!State.flags.Add(puzzle.flag)) return;
         Coop.Send("FLAG", puzzle.flag);
         State.score += 25;
         // The key stays in its lock and the weight on its plate, freeing a place in the satchel.
@@ -844,14 +900,56 @@ public class GameController : MonoBehaviour
     {
         string clue = TabletText(State.level);
         Say("The scribe's riddle: '" + Level.riddle + "'", true);
-        if (!State.journal.Contains(TabletText(State.level))) Coop.Send("JOURNAL", TabletText(State.level));
-        if (!State.journal.Contains(clue))
-        {
-            State.journal.Add(clue);
-            Say(clue + " Copied into your journal (press J).");
-        }
+        if (RecordTablet(clue, true)) Say(clue + " Copied into your journal (press " + Controls.Name("Journal") + ").");
         else Say(clue);
-        Codex.TabletRead(State, State.level);
+    }
+
+    static string CrystalNote(LevelData level) =>
+        "Crystal of Thoth: the answer at the gate of " + level.name + " is " + level.word.ToUpperInvariant() + ".";
+
+    void RecordNote(string text, bool share)
+    {
+        if (State.journal.Contains(text)) return;
+        State.journal.Add(text);
+        if (share) Coop.Send("JOURNAL", text);
+        else Say("A new note from your partner is in the journal.", logOnly: true);
+        SaveSoon();
+    }
+
+    internal void ReceiveJournal(string clue)
+    {
+        if (string.IsNullOrEmpty(clue) || State.journal.Contains(clue) || RecordTablet(clue, false)) return;
+        // Late joins also receive readable items and the crystal's inscription.
+        for (int number = State.level; number > 0; --number)
+        {
+            LevelData level = number == State.level ? Level : LevelLoader.Load(number);
+            if (level == null) continue;
+            if (clue == CrystalNote(level))
+            {
+                State.crystalLevel = Mathf.Max(State.crystalLevel, number);
+                RecordNote(clue, false);
+                return;
+            }
+            foreach (var note in level.readables)
+                if (clue == note.text) { RecordNote(clue, false); return; }
+        }
+    }
+
+    bool RecordTablet(string clue, bool share)
+    {
+        if (string.IsNullOrEmpty(clue) || State.journal.Contains(clue)) return false;
+        // A partner can send tablets from previous levels during a late join.
+        for (int number = 1; number <= Mathf.Min(State.level, 5); ++number)
+        {
+            if (clue != TabletText(number)) continue;
+            State.journal.Add(clue);
+            Codex.TabletRead(State, number);
+            if (share) Coop.Send("JOURNAL", clue);
+            else Say("Your partner copied a tablet into the journal.");
+            SaveSoon();
+            return true;
+        }
+        return false;
     }
 
     // The five tablets describe the order of the gods for the final chamber.
@@ -871,24 +969,55 @@ public class GameController : MonoBehaviour
     void UseGate()
     {
         if (LevelFinished) return;
-        if (!State.flags.Contains("word")) { WordPromptOpen = true; Voice.Speak("gate_ask"); return; }
+        if (!State.flags.Contains("word")) { OpenWord(); return; }
         TryAscend();
     }
 
-    // Called by the Hud when the player types an answer at the gate.
-    public void SubmitWord(string answer)
+    void OpenWord()
+    {
+        WordFeedback = "";
+        WordSession++;
+        WordPromptOpen = true;
+        UiStyle.ChangedScreen();
+        Voice.Speak("gate_ask");
+    }
+
+    public void CloseWord()
     {
         WordPromptOpen = false;
-        if (answer.Trim().ToLowerInvariant() == Level.word)
+        WordFeedback = "";
+        MenuClosedFrame = Time.frameCount;
+        UiStyle.ChangedScreen();
+    }
+
+    public void SubmitWord(string answer)
+    {
+        if (!WordPromptOpen) return;
+        if (State.flags.Contains("word")) { CloseWord(); return; }
+        if (string.IsNullOrWhiteSpace(answer))
         {
-            State.flags.Add("word");
-            Coop.Send("FLAG", "word");
-            State.score += 25;
-            Say("The ancient word is accepted.", true);
-            if (FindHotspotKind("throne") != "") { Voice.Speak("gods_throne"); Say("Now set the five gods in their niches and invoke them at the throne."); }
-            else TryAscend();
+            WordFeedback = "Enter one word before you speak.";
+            return;
         }
-        else { Voice.Speak("gate_wrong"); Say("Silence answers you. The riddle in the study holds the answer."); }
+        if (!string.Equals(answer.Trim(), Level.word, System.StringComparison.OrdinalIgnoreCase))
+        {
+            WordFeedback = HasRiddle ? "The stone stays silent. Try another word." : "The stone stays silent. The study holds a clue.";
+            WordSession++;
+            Voice.Speak("gate_wrong");
+            return;
+        }
+        CloseWord();
+        if (!State.flags.Add("word")) return;
+        Coop.Send("FLAG", "word");
+        State.score += 25;
+        SaveSoon();
+        Say("The ancient word is accepted.", true);
+        if (FindHotspotKind("throne") != "")
+        {
+            Voice.Speak("gods_throne");
+            Say("Now set the five gods in their niches and invoke them at the throne.");
+        }
+        else TryAscend();
     }
 
     void TryAscend()
@@ -941,6 +1070,8 @@ public class GameController : MonoBehaviour
     public void StartCoopExpedition(int level, int seed, int difficulty, string[] gods, bool peaceful = false)
     {
         State = new GameState { difficulty = difficulty, layoutSeed = seed, peaceful = peaceful, joinedPartner = true };
+        ResetForExpedition();
+        highestLevelThisRun = level;
         if (gods.Length == 5) State.gods = gods;
         if (level > 1) { State.inventory.Add("lamp"); GiveWeapon("khopesh"); State.lampOn = true; }
         TitleOpen = false;
@@ -951,7 +1082,20 @@ public class GameController : MonoBehaviour
 
     public void ApplyRemoteFlag(string flag)
     {
+        bool tablet = flag == "archive-read" && State.level == 6;
+        bool word = flag == "word";
+        if (!tablet && !word && !System.Array.Exists(Level.puzzles, p => p.flag == flag)) return;
+        if (word && WordPromptOpen) CloseWord();
+        if (ChoiceOpen && choicePuzzle?.flag == flag) CloseChoice();
         if (!State.flags.Add(flag)) return;
+        if (tablet)
+        {
+            Codex.TabletRead(State, 6);
+            Say("Your partner copied the last riddle into the journal.");
+            SaveSoon();
+            return;
+        }
+        guestItems.RemoveWhere(item => QuestItems.Consumed(Level, item, State.flags));
         foreach (PuzzleData puzzle in Level.puzzles) if (puzzle.flag == flag) Say("<color=#9FD8FF>" + Coop.PartnerName + "</color>: " + puzzle.response, true);
         Sound.Play("puzzle", 0.6f, 0f);
         RefreshWorld();
@@ -959,7 +1103,8 @@ public class GameController : MonoBehaviour
 
     public void ApplyRemoteBank(string relic)
     {
-        if (State.banked.Contains(relic)) return;
+        if (!IsRelic(relic) || State.banked.Contains(relic)) return;
+        guestItems.Remove(relic);
         State.inventory.Remove(relic);
         State.banked.Add(relic);
         Codex.RelicFound(State, relic);
@@ -980,21 +1125,12 @@ public class GameController : MonoBehaviour
 
     public void ApplyRemotePortal(int level)
     {
-        if (State.level != level || !LevelFinished) { if (State.level == level) { LevelFinished = true; } else return; }
+        if (State.level != level || !LevelFinished || Portal.Current == null) return;
         Say(Coop.PartnerName + " stepped through the portal. You rise with them.", true);
         AdvanceLevel();
     }
 
-    public void ApplyRemoteWin()
-    {
-        if (State.won) return;
-        State.won = true;
-        LevelFinished = true;
-        State.score += 250;
-        Profiles.Record(State);
-        if (!State.joinedPartner && !IsAutomatedRun()) SaveGame.Clear();     // Version 2.16: the pyramid is won; Continue has nothing left to resume.
-        StartCoroutine(EndingSoon());
-    }
+    public void ApplyRemoteWin() => CompleteExpedition(false);
 
     // Developer console: opens the gate without solving the level.
     public void ForceOpenGate()
@@ -1009,6 +1145,7 @@ public class GameController : MonoBehaviour
     // Walking through the portal behind the gate.
     public void EnterPortal()
     {
+        if (PartnerTrade.Pending) { Say("Finish your trade before entering the portal."); return; }
         if (!LevelFinished) return;
         Coop.Send("PORTAL", State.level);       // Both explorers rise together.
         Sound.Play("find_important", 0.9f, 0f);
@@ -1040,7 +1177,7 @@ public class GameController : MonoBehaviour
             }
         }
         for (int i = 0; i < View.gateLights.Count; i++)
-            View.gateLights[i].SetActive(i < State.banked.Count);
+            View.gateLights[i].SetActive(i < Level.relics.Length && State.banked.Contains(Level.relics[i]));
         foreach (NicheView niche in FindObjectsByType<NicheView>())
         {
             State.niches.TryGetValue(niche.number, out string god);
@@ -1066,7 +1203,7 @@ public class GameController : MonoBehaviour
         ChoiceTitle = puzzle.action;
         ChoiceOptions = puzzle.options;
         ChoiceEntries.Clear();
-        ChoiceOpen = true;
+        BeginChoice();
     }
 
     void OpenNicheChoice(int niche)
@@ -1076,7 +1213,14 @@ public class GameController : MonoBehaviour
         ChoiceTitle = "Which god stands in niche " + niche + "?";
         ChoiceOptions = GodNames;
         ChoiceEntries.Clear();
+        BeginChoice();
+    }
+
+    void BeginChoice()
+    {
+        ChoiceFeedback = "";
         ChoiceOpen = true;
+        UiStyle.ChangedScreen();
     }
 
     public void CloseChoice()
@@ -1084,6 +1228,9 @@ public class GameController : MonoBehaviour
         ChoiceOpen = false;
         choicePuzzle = null;
         choiceNiche = 0;
+        ChoiceFeedback = "";
+        MenuClosedFrame = Time.frameCount;
+        UiStyle.ChangedScreen();
     }
 
     // Called when the player picks option number "index" (from the Hud or a number key).
@@ -1098,6 +1245,7 @@ public class GameController : MonoBehaviour
             foreach (int other in new List<int>(State.niches.Keys))
                 if (State.niches[other] == picked) State.niches.Remove(other);
             State.niches[choiceNiche] = picked;
+            Coop.Send("NICHE", choiceNiche, picked);
             Say(picked + " now stands in niche " + choiceNiche + ".");
             Sound.Play("pickup", 0.6f, 0f);
             CloseChoice();
@@ -1106,13 +1254,15 @@ public class GameController : MonoBehaviour
         }
 
         PuzzleData puzzle = choicePuzzle;
+        if (puzzle == null || State.flags.Contains(puzzle.flag)) { CloseChoice(); return; }
+        ChoiceFeedback = "";
         ChoiceEntries.Add(picked);
         bool levers = puzzle.hotspot == "levers";
         Sound.Play(levers ? "dial_click" : puzzle.options.Length == 3 ? "bell_strike" : "dial_click", 0.8f, 0.02f);
         int step = ChoiceEntries.Count - 1;
         if (step >= puzzle.answer.Length || ChoiceEntries[step] != puzzle.answer[step])
         {
-            Say(picked + "... nothing happens. The mechanism settles back.");
+            ChoiceFeedback = picked + (ChoiceSteps > 1 ? " resets the sequence. Start again." : " has no effect. Try another choice.");
             ChoiceEntries.Clear();
             return;
         }
@@ -1130,17 +1280,23 @@ public class GameController : MonoBehaviour
 
     void ReadArchive()
     {
+        if (State.flags.Add("archive-read"))
+        {
+            Coop.Send("FLAG", "archive-read");
+            Codex.TabletRead(State, 6);
+            SaveSoon();
+        }
         Say("Five gods belong in five niches, numbered 1 to 5 from left to right. The five tablets describe a single possible order.", true);
         Say("The final riddle: '" + Level.riddle + "' Speak its answer at the throne, set the five gods, then invoke them.");
         int tablets = 0;
         foreach (string entry in State.journal) if (entry.StartsWith("TABLET")) tablets++;
-        Say("Your journal holds " + tablets + " of 5 tablets. Press J to read them.");
+        Say("Your journal holds " + tablets + " of 5 tablets. Press " + Controls.Name("Journal") + " to read them.");
     }
 
     void UseThrone()
     {
         if (State.won) return;
-        if (!State.flags.Contains("word")) { WordPromptOpen = true; return; }
+        if (!State.flags.Contains("word")) { OpenWord(); return; }
         int missingRelics = 0;
         foreach (string relic in Level.relics) if (!State.banked.Contains(relic)) missingRelics++;
         if (missingRelics > 0) { Say("The gods will not hear you until " + missingRelics + " more offering" + (missingRelics == 1 ? " rests" : "s rest") + " at the threshold."); return; }
@@ -1154,18 +1310,20 @@ public class GameController : MonoBehaviour
                 Sound.Play("door_grind", 0.5f, 0f);
                 return;
             }
+        CompleteExpedition(true);
+    }
+
+    void CompleteExpedition(bool local)
+    {
+        if (State.won) return;
         State.won = true;
         LevelFinished = true;
         ShowSummary();
-        Coop.Send("WIN");
-        State.score += 250;
-        Profiles.Record(State);
-        if (!State.joinedPartner && !IsAutomatedRun()) SaveGame.Clear();     // Version 2.16: the pyramid is won; Continue has nothing left to resume.
-        if (State.coins >= Secrets.TotalCoins && State.idols >= Secrets.IdolLevels)
-        {
-            State.score += 2000;
+        if (local) Coop.Send("WIN");
+        if (ExpeditionScore.AwardVictory(State))
             Say("Every hidden coin and idol is yours: the Keeper of Hidden Gold bonus, 2000 points!", true);
-        }
+        Profiles.Record(State);
+        if (!State.joinedPartner && !IsAutomatedRun()) SaveGame.Clear();
         Sound.Play("gate_open", 1f, 0f);
         Say("THE FIVE NAMES BECOME ONE. Stone gives way to morning. You have returned every offering, restored the divine order, and won the pyramid.", true);
         StartCoroutine(EndingSoon());
@@ -1175,9 +1333,11 @@ public class GameController : MonoBehaviour
     // the victory screen follows. The automatic playtest goes straight on.
     System.Collections.IEnumerator EndingSoon()
     {
-        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-playtest") >= 0) yield break;
-        yield return new WaitForSeconds(4f);
-        IntroFilm.PlayEnding(gameObject, null);
+        if (RunOptions.Playtest || RunOptions.Regression) yield break;
+        var winner = State;
+        yield return new WaitForSecondsRealtime(4f);
+        if (winner == State && State.won && !TitleOpen && !IntroFilm.Playing)
+            IntroFilm.PlayEnding(gameObject, null);
     }
 
     // ----- Hints -----
@@ -1199,7 +1359,7 @@ public class GameController : MonoBehaviour
         else if (FindHotspotKind("gate") == State.room) Say(SealedBoss() != null
                 ? "Hint: Anubis rises when " + AnubisWaitsFor() + (State.peaceful ? ". He will let you pass" : ". Defeat him") + ", then speak the answer to the tablet's riddle here."
                 : "Hint: Bring all relics to the altar, read the tablet in the study, then speak the answer to its riddle here.");
-        else if (FindHotspotKind("throne") == State.room) Say("Hint: Read every tablet in your journal (J). Tablet I names the god who belongs in niche 3. Speak the final answer, set all five niches, then invoke.");
+        else if (FindHotspotKind("throne") == State.room) Say("Hint: Read every tablet in your journal (" + Controls.Name("Journal") + "). Tablet I names the god who belongs in niche 3. Speak the final answer, set all five niches, then invoke.");
         else Say("Hint: Explore every branch. Carry tools between rooms; each mechanism needs something found elsewhere.");
     }
 
@@ -1244,9 +1404,19 @@ public class GameController : MonoBehaviour
         {
             State.lives = Mathf.Max(0, State.lives - 1);
             gameOver = State.lives == 0;
-            CollapseTitle = gameOver ? "EXPEDITION LOST" : "A LIFE IS LOST";
+            bool returnToCamp = gameOver && Coop.Active;
+            if (returnToCamp)
+            {
+                // Both players keep the shared world. Only the fallen player returns to camp.
+                State.lives = StartLives;
+                gameOver = false;
+                Checkpoint = View.playerStart;
+                Say("Out of lives. You return to camp with three lives. Shared progress is safe.", true);
+            }
+            CollapseTitle = returnToCamp ? "RETURN TO CAMP" : gameOver ? "EXPEDITION LOST" : "A LIFE IS LOST";
             DeathTimer = 3f;
-            Say(message + (gameOver ? " No lives left: the level begins again." : " Lives left: " + State.lives + "."), true);
+            if (!returnToCamp)
+                Say(message + (gameOver ? " No lives left. The level begins again." : " Lives left " + State.lives + "."), true);
         }
         else
         {
@@ -1525,7 +1695,8 @@ public class GameController : MonoBehaviour
             bool isNew = !State.weapons.Contains(weapon);
             GiveWeapon(weapon);
             if (weapon == "bow") State.arrows += 10;
-            Say(isNew ? "You take up the " + Weapons.Get(weapon).display.ToLowerInvariant() + ". Press " + (State.weapons.IndexOf(weapon) + 1) + " to wield it." : "Another " + item + ".", true);
+            string slot = PadInput.Active ? Controls.Name("Weapon wheel (hold)") : PlayerController.SlotLabel(State.weapons.IndexOf(weapon));
+            Say(isNew ? Weapons.Get(weapon).display + " added. Select with " + slot + "." : "Another " + item + ".", true);
             if (weapon == "khopesh") Sound.Play("sword_draw", 0.8f, 0f);
             if (weapon == "shotgun" && isNew)
             {
@@ -1567,8 +1738,7 @@ public class GameController : MonoBehaviour
         if (item == "crystal of thoth")
         {
             State.crystalLevel = State.level;
-            string answer = "Crystal of Thoth: the answer at the gate of " + Level.name + " is " + Level.word.ToUpperInvariant() + ".";
-            if (!State.journal.Contains(answer)) State.journal.Add(answer);
+            RecordNote(CrystalNote(Level), true);
             Sound.Play("relic", 0.8f, 0f);
             Say("The Crystal of Thoth glows in your hand, and a word forms in your mind: " + Level.word.ToUpperInvariant() + ". (Saved in your journal.)", true);
             return;
@@ -1581,7 +1751,7 @@ public class GameController : MonoBehaviour
             State.peekLevel = State.level + 1;
             State.peekUsed = false;
             Sound.Play("gate_open", 0.6f, 0f);
-            Say("The golden idol of Horus! Its eyes show you the way: on the next level, open the map (M) to see every chamber, once.", true);
+            Say("The golden idol of Horus reveals every chamber the first time you open the map (" + Controls.Name("Map") + ") on the next level.", true);
             Banner("GOLDEN IDOL OF HORUS", "A vision of the next level: open the map (" + Controls.Name("Map") + ") there to see every chamber, once");
             return;
         }
@@ -1659,24 +1829,19 @@ public class GameController : MonoBehaviour
 
     public bool BossAlive()
     {
-        foreach (Mummy enemy in FindObjectsByType<Mummy>())
+        foreach (Mummy enemy in Mummy.All)
             if (enemy.IsBoss && !enemy.IsDead) return true;
         return false;
     }
 
     public Mummy HuntingBoss()
     {
-        foreach (Mummy enemy in FindObjectsByType<Mummy>())
+        foreach (Mummy enemy in Mummy.All)
             if (enemy.IsBoss && enemy.IsHunting && Player != null && Vector3.Distance(enemy.transform.position, Player.transform.position) < 30f) return enemy;
         return null;
     }
 
-    public static bool IsAutomatedRun()
-    {
-        foreach (string arg in System.Environment.GetCommandLineArgs())
-            if (arg == "-playtest" || arg == "-capture" || arg == "-captureintro" || arg == "-recordintro" || arg == "-run") return true;
-        return false;
-    }
+    public static bool IsAutomatedRun() => RunOptions.Automated;
 
     public void OnPlayerAttack(bool hitSomething, bool armed)
     {
@@ -1689,7 +1854,7 @@ public class GameController : MonoBehaviour
 
     public void QuitGame()
     {
-        if (CanSave) { SaveNow(); Profiles.Record(State); }      // Version 2.16: the place is kept for Continue.
+        if (CanSave) Profiles.Record(State); // OnApplicationQuit writes once, after pending transfers are settled.
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #else

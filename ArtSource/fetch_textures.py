@@ -1,7 +1,7 @@
 # fetch_textures.py
 # Downloads photo-scanned CC0 textures from Poly Haven (https://polyhaven.com,
-# public domain, no attribution required) into Assets/Resources/Textures,
-# and writes the list of sources to ArtSource/LICENSES.md.
+# public domain, no attribution required) into a review folder under Builds.
+# The tracked scans and hand-maintained licence notes remain untouched.
 #
 #   python ArtSource/fetch_textures.py
 #
@@ -16,7 +16,7 @@ import urllib.request
 from PIL import Image, ImageOps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "Assets", "Resources", "Textures")
+OUT = os.path.join(ROOT, "Builds", "TextureReview")
 HEADERS = {"User-Agent": "Pyramid3D-texture-fetch/1.0"}
 
 # Game name -> Poly Haven asset id.
@@ -57,10 +57,22 @@ def fetch(name, asset):
     return "| %s | [%s](https://polyhaven.com/a/%s) | %s | CC0 |" % (name, info.get("name", asset), asset, authors)
 
 
+def exterior(name, asset, resolution):
+    # Use the original JPEG bytes at the same scale as the shipped material.
+    for source, suffix in (("diff", "diff"), ("nor_gl", "nor")):
+        filename = f"{asset}_{source}_{resolution}.jpg"
+        payload = get(f"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/{resolution}/{asset}/{filename}")
+        with Image.open(io.BytesIO(payload)) as image:
+            image.verify()
+        with open(os.path.join(OUT, f"{name}_{suffix}.jpg"), "wb") as output:
+            output.write(payload)
+    print("Saved", name, "from", asset)
+
+
 if __name__ == "__main__":
-    os.makedirs(OUT, exist_ok=True)
-    rows = [fetch(name, asset) for name, asset in TEXTURES.items()]
-    with open(os.path.join(ROOT, "ArtSource", "LICENSES-textures.md"), "w", encoding="utf-8") as file:
-        file.write("# Texture sources\n\nAll textures are CC0 (public domain) from Poly Haven.\n\n")
-        file.write("| Game texture | Source | Authors | Licence |\n| --- | --- | --- | --- |\n")
-        file.write("\n".join(rows) + "\n")
+    os.makedirs(OUT, exist_ok=False)
+    exterior("drift", "aerial_beach_01", "2k")
+    exterior("datebark", "palm_tree_bark", "1k")
+    for name, asset in TEXTURES.items():
+        print(fetch(name, asset))
+    print("Review the maps in", OUT, "and check ArtSource/LICENSES-textures.md before installing them.")

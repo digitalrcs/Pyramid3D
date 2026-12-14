@@ -35,17 +35,18 @@ public static class Shop
 {
     public const int GoldCoin = 10, ChestCoins = 60;
 
+    public static string LastSale = "";
     public static readonly ShopItem[] Goods =
     {
-        new ShopItem { id = "potion", display = "Healing potion", price = 25, about = "A clay vial of honey, wine and herbs. Drink with R, even mid-fight. The belt holds three." },
+        new ShopItem { id = "potion", display = "Healing potion", price = 25, about = "A clay vial of honey, wine and herbs. Drink it to restore health over time. The belt holds six." },
         new ShopItem { id = "arrows", display = "Ten arrows", price = 20, about = "Reed arrows with bronze heads, for the bow." },
-        new ShopItem { id = "flasks", display = "Three fire flasks", price = 45, about = "Oil flasks with a wick: thrown, they burst into flame." },
+        new ShopItem { id = "flasks", display = "Three fire flasks", price = 45, about = "Oil flasks that burst into flame." },
         new ShopItem { id = "scarabbombs", display = "Two scarab bombs", price = 30, about = "Sealed pots of natron and incense. The smoke kills every scarab near the burst." },
         new ShopItem { id = "shield", display = "Hide shield", price = 60, about = "Ox-hide on a wooden frame. Blocking stops almost every blow." },
-        new ShopItem { id = "armour", display = "Magic armour", price = 120, about = "Scale armour of the old kings: turns aside the next three blows." },
+        new ShopItem { id = "armour", display = "Magic armour", price = 120, about = "Royal scale armour turns aside three blows." },
         new ShopItem { id = "mace", display = "Bronze mace", price = 90, about = "A flanged bronze head on an old wooden haft. Cracks bone and shell." },
-        new ShopItem { id = "rifle", display = "Hunting rifle", price = 450, about = "A heavy single-shot rifle. Slow to reload; never runs dry." },
-        new ShopItem { id = "dynamite", display = "Dynamite, three sticks", price = 480, about = "Light and throw. The blast clears a whole room; stand well back." },
+        new ShopItem { id = "rifle", display = "Hunting rifle", price = 450, about = "A rare item from the trader’s private collection." },
+        new ShopItem { id = "dynamite", display = "Dynamite, three sticks", price = 480, about = "A bundle of three sticks. Each takes one space in your supply count." },
     };
 
     // Coins in the purse for a collected treasure (0 for amulets and the rest).
@@ -92,7 +93,7 @@ public static class Shop
     {
         if (item.id == "arrows" && !state.weapons.Contains("bow")) return "needs a bow";
         if (item.id == "shield" && state.hasShield) return "owned";
-        if (item.id == "potion" && state.potions >= GameController.MaxPotions) return "belt full (" + GameController.MaxPotions + ")";
+        if (item.id == "potion" && PartnerTrade.BeltSpace(state) == 0) return "belt full (" + GameController.MaxPotions + ")";
         if ((item.id == "mace" || item.id == "rifle") && state.weapons.Contains(item.id)) return "owned";
         if (state.purse < item.price) return "need " + (item.price - state.purse) + " more";
         return "";
@@ -104,7 +105,13 @@ public static class Shop
         ShopItem item = System.Array.Find(Goods, g => g.id == id);
         if (item == null) return;
         string why = Unavailable(state, item);
-        if (why != "") { game.Say(item.display + ": " + why + "."); Sound.Play("stamina_empty", 0.5f); return; }
+        if (why != "")
+        {
+            LastSale = item.display + " unavailable. " + WorldBuilder.Capitalise(why) + ".";
+            game.Say(LastSale);
+            Sound.Play("stamina_empty", 0.5f);
+            return;
+        }
         state.purse -= item.price;
         switch (id)
         {
@@ -118,8 +125,9 @@ public static class Shop
             default: game.GiveWeapon(id); break;     // The mace and the rifle.
         }
         Sound.Play(id == "rifle" || id == "mace" ? "sword_draw" : "weapon_pickup", 0.8f, 0.05f);
-        int slot = state.weapons.IndexOf(id == "scarabbombs" ? "scarabbomb" : id) + 1;
-        game.Say("Bought: " + item.display.ToLowerInvariant() + " for " + item.price + " coins." + (slot > 0 ? " Press " + slot + " to wield it." : "") + " Purse: " + state.purse + ".", true);
+        LastSale = "Bought " + item.display.ToLowerInvariant() + " for " + item.price + " coins.";
+        game.Say(LastSale, true);
+        game.SaveSoon();
     }
 
     // ----- The stall -----
@@ -177,6 +185,13 @@ public static class Shop
         counter.center = new Vector3(0, 0.6f, 0);
         counter.size = new Vector3(4.2f, 1.2f, 1.2f);
 
+        // A recessed panel between the raised rails. The standard quad faces
+        // -Z so reverse the yaw on the customer's (+Z) side.
+        var panel = Shapes.Part(PrimitiveType.Quad, "Sun panel", root.transform,
+            new Vector3(0, .465f, .546f), new Vector3(2.15f, .651f, 1), Art.SunLintel());
+        panel.transform.localRotation = Quaternion.Euler(0, 180, 0);
+        panel.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
         // Wares on the counter (local +Z is the customer's side).
         Lay(root.transform, "hunting rifle", new Vector3(-0.55f, 1.01f, 0.18f), Quaternion.Euler(0, 90, 90), 1f);
         Lay(root.transform, "bronze mace", new Vector3(-0.95f, 1.03f, 0.42f), Quaternion.Euler(0, -10, -90), 1f);
@@ -187,7 +202,8 @@ public static class Shop
         // A lantern hanging under the awning, so the stall can be seen across the camp.
         GameObject lantern = Shapes.Root("Stall lantern", root.transform, Vector3.zero);
         lantern.transform.localPosition = new Vector3(0, 1.95f, 0.1f);
-        Atmosphere.PointLight(lantern, new Color(1f, 0.72f, 0.42f), 6f, 6f, true);
+        Firelight.HangingBowl(lantern.transform, .337f, .68f);
+        Atmosphere.PointLight(lantern, new Color(1f, .75f, .49f), 5.1f, 2.35f, true);
         lantern.AddComponent<Flicker>();
 
         Interactable use = root.AddComponent<Interactable>();

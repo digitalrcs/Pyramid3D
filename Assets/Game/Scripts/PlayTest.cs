@@ -14,36 +14,51 @@ public class PlayTest : MonoBehaviour
 {
     public static void StartIfRequested(GameObject host)
     {
-        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-playtest") >= 0)
+        if (RunOptions.Playtest)
             host.AddComponent<PlayTest>();
     }
 
     GameController game;
+    float deadline;
+    bool finished;
+
+    void Update()
+    {
+        if (finished || deadline <= 0f || Time.realtimeSinceStartup < deadline) return;
+        finished = true;
+        Debug.LogError("PLAYTEST FAIL: timed out on level " + game.State.level);
+        Application.Quit(2);
+    }
 
     IEnumerator Start()
     {
+        if (!RunOptions.Playtest) yield break;
         game = GameController.Instance;
+        deadline = Time.realtimeSinceStartup + 150f;
         yield return new WaitForSeconds(1f);
 
         for (int level = 1; level <= 6; level++)
         {
-            while (game.State.level != level) yield return new WaitForSeconds(0.5f);
+            while (game.State.level != level) yield return new WaitForSecondsRealtime(0.5f);
+            deadline = Time.realtimeSinceStartup + 150f;
             yield return new WaitForSeconds(0.5f);
             Debug.Log("PLAYTEST level " + level + ": " + game.Level.name);
             string failure = null;
             // Every passage must be walkable from room to room (not only by teleporting).
             System.Collections.Generic.List<string> blocked = Layout.CheckWalkable();
             foreach (string problem in blocked) Debug.Log("PLAYTEST blocked passage: " + problem);
-            if (blocked.Count > 0) { Debug.Log("PLAYTEST FAIL: level " + level + ": " + blocked.Count + " blocked passage(s)"); Application.Quit(); yield break; }
+            if (blocked.Count > 0) { Debug.Log("PLAYTEST FAIL: level " + level + ": " + blocked.Count + " blocked passage(s)"); finished = true; Application.Quit(1); yield break; }
             yield return PlayLevel(message => failure = message);
-            if (failure != null) { Debug.Log("PLAYTEST FAIL: level " + level + ": " + failure); Application.Quit(); yield break; }
+            if (failure != null) { Debug.Log("PLAYTEST FAIL: level " + level + ": " + failure); finished = true; Application.Quit(1); yield break; }
         }
         Debug.Log(game.State.won ? "PLAYTEST PASS: all six levels, score " + game.State.score : "PLAYTEST FAIL: the gods were not invoked");
-        Application.Quit();
+        finished = true;
+        Application.Quit(game.State.won ? 0 : 1);
     }
 
-    IEnumerator PlayLevel(System.Action<string> fail)
+    internal IEnumerator PlayLevel(System.Action<string> fail, bool stopAtGate = false)
     {
+        game = GameController.Instance;
         LevelData level = game.Level;
 
         // Version 2.4: play as a player must. Only items in rooms that are open can be
@@ -125,6 +140,7 @@ public class PlayTest : MonoBehaviour
         }
         if (!game.LevelFinished) { fail("the gate did not open"); yield break; }
         if (Portal.Current == null) { fail("no portal behind the gate"); yield break; }
+        if (stopAtGate) yield break;
         yield return new WaitForSeconds(3.5f);    // The gate leaves slide apart.
         // Nothing may block the way from the gate room up the stair to the portal.
         Vector3 foot = Portal.Current.Foot, portal = Portal.Current.Centre;

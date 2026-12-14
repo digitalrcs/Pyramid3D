@@ -193,7 +193,7 @@ public class VoiceStream
 // Plays a VoiceStream through Unity's audio, on its own 2D audio source.
 public class VoicePlayer : MonoBehaviour
 {
-    public VoiceStream Stream;
+    [System.NonSerialized] public VoiceStream Stream;
     public volatile float Volume = 1f;
     int outputRate;
     double position;

@@ -299,7 +299,11 @@ public class Mummy : MonoBehaviour
         enemy.armRight = armRight;
         enemy.acting = acting;
         enemy.hunted = GameController.Instance != null && GameController.Instance.Player != null ? GameController.Instance.Player.transform : null;
-        if (NetIds.Building) enemy.netId = ++NextNet;
+        if (NetIds.Building)
+        {
+            enemy.netId = ++NextNet;
+            WorldKeys.Enemy(enemy.netId, kind);
+        }
         else if (Coop.IsHost && Coop.Active)
         {
             enemy.netId = ++NextNet;      // Made during play (Anubis's scarabs): tell the other PC.

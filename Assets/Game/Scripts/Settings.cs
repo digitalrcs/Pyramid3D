@@ -50,7 +50,8 @@ public class SettingsData
     public int showFps = 0;              // Performance overlay: 0 off, 1 frame rate, 2 detailed.
 
     // Audio.
-    public float master = 1f, music = 0.6f, effects = 1f, voice = 1f;
+    public float master = 1f, music = 0.6f, effects = 1f, voice = 1f, ambience = .8f;
+    public bool classicMusic;
     public bool subtitles = true;
 
     // Gameplay and controls.
@@ -97,32 +98,97 @@ public static class Settings
     static string FilePath => Path.Combine(Profiles.Folder, "settings.json"); // Each explorer has their own (see Profiles.cs).
 
     // ----- Loading and saving -----
+    public static string Notice { get; private set; } = "";
+    public static bool SaveFailed { get; private set; }
+    static bool archiveOnSave;
 
     public static void Load()
     {
+        Current = new SettingsData();
+        SaveFailed = archiveOnSave = false;
+        Notice = "";
         try
         {
-            if (File.Exists(FilePath)) Current = JsonUtility.FromJson<SettingsData>(File.ReadAllText(FilePath)) ?? new SettingsData();
+            if (File.Exists(FilePath)) Current = ReadOptions(FilePath);
+            else if (File.Exists(FilePath + ".bak")) Current = ReadOptions(FilePath + ".bak");
         }
-        catch (Exception problem) { Debug.LogWarning("Could not read settings: " + problem.Message); Current = new SettingsData(); }
-        if (!File.Exists(FilePath)) Current = new SettingsData();     // A new explorer starts from the defaults.
+        catch (Exception problem)
+        {
+            archiveOnSave = true;
+            Debug.LogWarning("Could not read settings: " + problem.Message);
+            try { Current = ReadOptions(FilePath + ".bak"); Notice = "Using your previous settings."; }
+            catch (Exception) { Notice = "Couldn’t read settings. Using defaults for this explorer."; }
+        }
+        Current.actions ??= new List<string>();
+        Current.keys ??= new List<string>();
         string[] args = Environment.GetCommandLineArgs();
         for (int i = 0; i < args.Length - 1; i++)
             if (args[i] == "-preset") { int chosen = Array.IndexOf(new[] { "low", "medium", "high", "ultra" }, args[i + 1].ToLowerInvariant()); if (chosen >= 0) SetPreset(chosen); }
         if (Current.preset < 0)
         {
             SetPreset(DetectPreset());
-            Save();
+            Controls.Load(Current);
+            if (!archiveOnSave) Save();
         }
-        Controls.Load(Current);
+        else Controls.Load(Current);
         Debug.Log("[Settings] Preset " + Presets[Current.preset] + ", " + SystemInfo.graphicsDeviceName + " (" + SystemInfo.graphicsMemorySize + " MB), ray tracing " + (SystemInfo.supportsRayTracing ? "available" : "not available"));
+    }
+
+    static SettingsData ReadOptions(string file)
+    {
+        // Overwrite a default instance so an older options file retains the
+        // intended values of new controls (especially the ambience slider).
+        var s = new SettingsData();
+        JsonUtility.FromJsonOverwrite(File.ReadAllText(file), s);
+        float Limit(float v, float min, float max, float other) => float.IsFinite(v) ? Mathf.Clamp(v, min, max) : other;
+        s.preset = s.preset < 0 || s.preset > 4 ? -1 : s.preset;
+        s.renderScale = Limit(s.renderScale, 0.5f, 1f, 1f);
+        s.master = Limit(s.master, 0f, 1f, 1f);
+        s.music = Limit(s.music, 0f, 1f, 0.6f);
+        s.voice = Limit(s.voice, 0f, 1f, 1f);
+        s.effects = Limit(s.effects, 0f, 1f, 1f);
+        s.ambience = Limit(s.ambience, 0f, 1f, .8f);
+        s.mouseSensitivity = Limit(s.mouseSensitivity, 0.02f, 0.4f, 0.1f);
+        s.stickSensitivity = Limit(s.stickSensitivity, 60f, 300f, 140f);
+        s.fieldOfView = Limit(s.fieldOfView, 55f, 100f, 70f);
+        s.micVolume = Limit(s.micVolume, 0.25f, 3f, 1f);
+        s.openMicLevel = Limit(s.openMicLevel, -65f, -20f, -42f);
+        s.partnerVolume = Limit(s.partnerVolume, 0f, 2f, 1f);
+        s.shadows = Mathf.Clamp(s.shadows, 0, 3);
+        s.textures = Mathf.Clamp(s.textures, 0, 2);
+        s.antialiasing = Mathf.Clamp(s.antialiasing, 0, 3);
+        s.upscaler = Mathf.Clamp(s.upscaler, 0, 3);
+        s.syncMode = Mathf.Clamp(s.syncMode, -1, 4);
+        s.windowMode = Mathf.Clamp(s.windowMode, 0, 2);
+        s.showFps = Mathf.Clamp(s.showFps, 0, 2);
+        s.voiceMode = Mathf.Clamp(s.voiceMode, 0, 1);
+        s.gore = Mathf.Clamp(s.gore, 0, 2);
+        s.aimAssist = Mathf.Clamp(s.aimAssist, 0, 2);
+        s.crosshairSize = Mathf.Clamp(s.crosshairSize, 0, 2);
+        s.crosshairColour = Mathf.Clamp(s.crosshairColour, 0, Hud.CrosshairColourNames.Length - 1);
+        if (s.frameCap < 20 || s.frameCap > 1000) s.frameCap = 0;
+        if (s.coopPort < 1024 || s.coopPort > 65535) s.coopPort = Coop.DefaultPort;
+        if (s.width < 640 || s.height < 480 || s.width > 16384 || s.height > 16384) s.width = s.height = 0;
+        return s;
     }
 
     public static void Save()
     {
+        if (Profiles.ReadOnly) { Notice = Profiles.Notice; SaveFailed = true; return; }
         Controls.Store(Current);
-        try { File.WriteAllText(FilePath, JsonUtility.ToJson(Current, true)); }
-        catch (Exception problem) { Debug.LogWarning("Could not save settings: " + problem.Message); }
+        try
+        {
+            if (archiveOnSave) GameFiles.Archive(FilePath, "damaged");
+            GameFiles.Write(FilePath, JsonUtility.ToJson(Current, true), !archiveOnSave);
+            SaveFailed = archiveOnSave = false;
+            Notice = "";
+        }
+        catch (Exception problem)
+        {
+            Notice = "Settings couldn’t be saved. Check folder access and disk space.";
+            SaveFailed = true;
+            Debug.LogWarning("Could not save settings: " + problem.Message);
+        }
     }
 
     // Picks a preset to suit the graphics card.
@@ -162,19 +228,18 @@ public static class Settings
         SettingsData s = Current;
         Smoothness.Apply();          // Vertical sync, frame limit, resolution and upscaler (version 2.15).
         QualitySettings.globalTextureMipmapLimit = Mathf.Clamp(s.textures, 0, 2);
-        AudioListener.volume = s.master;
+        AudioListener.volume = Sound.Muted ? 0f : s.master;
         Music.SetVolume(s.music);
         foreach (Camera camera in Camera.allCameras) ApplyToCamera(camera);
         ApplyToVolume();
     }
 
-    public static void ApplyDisplay()
+    public static void ApplyDisplay(int requestedWidth, int requestedHeight, int windowMode)
     {
-        SettingsData s = Current;
-        FullScreenMode mode = s.windowMode == 1 ? FullScreenMode.ExclusiveFullScreen : s.windowMode == 2 ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
-        int width = s.width > 0 ? s.width : Display.main.systemWidth;
-        int height = s.height > 0 ? s.height : Display.main.systemHeight;
-        if (s.windowMode == 2 && s.width <= 0) { width = Mathf.RoundToInt(width * 0.8f); height = Mathf.RoundToInt(height * 0.8f); }
+        FullScreenMode mode = windowMode == 1 ? FullScreenMode.ExclusiveFullScreen : windowMode == 2 ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
+        int width = requestedWidth > 0 ? requestedWidth : Display.main.systemWidth;
+        int height = requestedHeight > 0 ? requestedHeight : Display.main.systemHeight;
+        if (windowMode == 2 && requestedWidth <= 0) { width = Mathf.RoundToInt(width * 0.8f); height = Mathf.RoundToInt(height * 0.8f); }
         Screen.SetResolution(width, height, mode);
     }
 
@@ -197,7 +262,7 @@ public static class Settings
             data.renderingPathCustomFrameSettings.SetEnabled(field, on);
         }
         Feature(FrameSettingsField.RayTracing, s.rayTracing && SystemInfo.supportsRayTracing);
-        Feature(FrameSettingsField.SSR, s.reflections || s.rayTracing);
+        Feature(FrameSettingsField.SSR, s.reflections || (s.rayTracing && SystemInfo.supportsRayTracing));
         Feature(FrameSettingsField.SSAO, s.ambientOcclusion);
         Feature(FrameSettingsField.Volumetrics, s.volumetricFog);
         Feature(FrameSettingsField.ShadowMaps, s.shadows > 0);
@@ -248,7 +313,17 @@ public static class Controls
 
     public static Key KeyFor(string action) => bound.TryGetValue(action, out Key key) ? key : Defaults[Mathf.Max(0, Array.IndexOf(Actions, action))];
 
-    public static void Bind(string action, Key key) => bound[action] = key;
+    public static string Rebind(string action, Key key)
+    {
+        if (key == Key.None || key == Key.Escape || key == Key.Backquote || key == Key.Tab || key == Key.F10 || key == Key.F12)
+            return "That key is reserved. Choose a different key.";
+        Key previous = KeyFor(action);
+        if (key == previous) return "";
+        string other = Array.Find(Actions, item => KeyFor(item) == key);
+        if (other != null) bound[other] = previous;
+        bound[action] = key;
+        return other == null ? action + " now uses " + KeyLabel(key) + "." : "Swapped keys for " + action + " and " + other + ".";
+    }
 
     public static void ResetAll() => bound.Clear();
 
@@ -266,13 +341,25 @@ public static class Controls
 
     // What to press for an action, for prompts: the key, or the pad button while a
     // controller is in use (PadInput.Active).
-    public static string Name(string action) => PadInput.Active ? PadInput.Label(action) : KeyFor(action).ToString();
+    static readonly Dictionary<Key, string> labels = new Dictionary<Key, string>();
+    public static string KeyLabel(Key key)
+    {
+        if (!labels.TryGetValue(key, out string text))
+        {
+            text = key.ToString();
+            if (text.Length > 1) text = System.Text.RegularExpressions.Regex.Replace(text, @"(?<=[a-z])(?=[A-Z])", " ");
+            labels[key] = text;
+        }
+        return text;
+    }
+    public static string Name(string action) => PadInput.Active ? PadInput.Label(action) : KeyLabel(KeyFor(action));
 
     public static void Load(SettingsData data)
     {
         bound.Clear();
         for (int i = 0; i < data.actions.Count && i < data.keys.Count; i++)
-            if (Enum.TryParse(data.keys[i], out Key key)) bound[data.actions[i]] = key;
+            if (Array.IndexOf(Actions, data.actions[i]) >= 0 && Enum.TryParse(data.keys[i], out Key key)
+                && key != Key.None && Enum.IsDefined(typeof(Key), key)) bound[data.actions[i]] = key;
     }
 
     public static void Store(SettingsData data)

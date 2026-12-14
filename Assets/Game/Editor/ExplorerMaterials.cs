@@ -32,7 +32,9 @@ public static class ExplorerMaterials
         ("explorer_hair", 0.35f, true, false),
         ("explorer_brows", 0.2f, true, false),
         ("explorer_lashes", 0.2f, true, false),
-        ("explorer_eyes", 0.9f, false, false),
+        // The MPFB high-poly eye has an outer shell mapped to the clear
+        // corner of the texture. Drawing that shell opaque hides the iris.
+        ("explorer_eyes", 0.7f, true, false),
         ("explorer_teeth", 0.6f, false, false),
         ("explorer_tongue", 0.5f, false, true),
     };
@@ -64,7 +66,7 @@ public static class ExplorerMaterials
             material.SetFloat("_Smoothness", part.smooth);
             material.SetFloat("_AlphaCutoffEnable", part.clipped ? 1f : 0f);
             material.SetFloat("_AlphaCutoff", 0.4f);
-            material.SetFloat("_DoubleSidedEnable", part.clipped ? 1f : 0f);
+            material.SetFloat("_DoubleSidedEnable", part.clipped && part.name != "explorer_eyes" ? 1f : 0f);
             if (part.skin && skin != null)
             {
                 material.SetMaterialType(MaterialId.LitSSS);

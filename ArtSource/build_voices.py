@@ -1,30 +1,30 @@
-# build_voices.py
-# Speaks the game's voice lines with Piper, an offline text-to-speech engine,
-# then gives each character its own sound (pitch, echo) with ffmpeg. Writes
-# Assets/Resources/Voices/<id>.ogg and Assets/Resources/Voices/lines.json
-# (the subtitles), and lists sources in ArtSource/LICENSES-voices.md.
-#
-#   pip install piper-tts
-#   python ArtSource/build_voices.py
-#
-# Only voices whose training recordings are public domain or CC0 are used,
-# so the audio can be published with the game:
-#   ljspeech (public domain, LJ Speech), norman (public domain, LibriVox),
-#   joe (CC0, OHF voice datasets).
-# The voice models are downloaded to ArtSource/VoiceModels (not committed).
-
+"""Render the Pyramid 3D cast into Builds/VoiceTakes with offline Piper.
+Use --install to update all voice assets and subtitles after listening.
+Dependencies: piper-tts, NumPy, SciPy, FFmpeg with libvorbis.
+"""
+import argparse
+import hashlib
+import io
 import json
-import os
-import subprocess
-import tempfile
-import urllib.request
+from pathlib import Path
+import shutil
+import sys
+from urllib.request import urlopen
 import wave
 
-from piper import PiperVoice
+import numpy as np
+import onnxruntime
+from piper import PiperVoice, SynthesisConfig
+from scipy import signal
+from scipy.io import wavfile
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODELS = os.path.join(ROOT, "ArtSource", "VoiceModels")
-OUT = os.path.join(ROOT, "Assets", "Resources", "Voices")
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "ArtSource" / "score"))
+from sampler import Score, HZ, ramp, filter_wave
+
+MODELS = ROOT / "ArtSource" / "VoiceModels"
+OUT = ROOT / "Builds" / "VoiceTakes"
+TARGET = ROOT / "Assets" / "Resources" / "Voices"
 HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/"
 
 VOICES = {
@@ -33,81 +33,123 @@ VOICES = {
     "joe": ("en_US/joe/medium/en_US-joe-medium", "OHF voice datasets", "CC0"),
 }
 
-# Character -> (voice, pitch in semitones, speaking rate, echo filter or "")
+
+SHA256 = {
+    "en_US-joe-medium.onnx": "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2",
+    "en_US-joe-medium.onnx.json": "9b91a652090ffa8a49e36569afa9acc8ead2b3a22a950e8e6ca11914f3e85d56",
+    "en_US-ljspeech-high.onnx": "5d4f08ba6a2a48c44592eed3ce56bf85e9de3dd4e20df90541ae68a8310c029a",
+    "en_US-ljspeech-high.onnx.json": "7e1f4634af596d83cca997fb7a931ba80b70f8a316a2655ee69c55365e0ace14",
+    "en_US-norman-medium.onnx": "b9739443232a80a59c7d18810dd856899bf16a7964725f5ab81ea49b1351cb71",
+    "en_US-norman-medium.onnx.json": "6c2db7f558a4a8deb9fe822583c1c5105f6c4e834dd0f9de8ad17a888ee9fe1d"
+}
+
+# Model, pitch shift (semitones), length multiplier, reverb mix, decay.
+# Discrete echoes obscure consonants. Each setting has the same direct
+# centre voice with a short early return and a diffuse stereo tail.
 CHARACTERS = {
-    "Sacred ibis": ("ljspeech", 4.0, 1.05, "aecho=0.8:0.6:40:0.25"),
-    "Stone serpent": ("norman", -2.0, 0.92, "aecho=0.8:0.7:70|140:0.3|0.2"),
-    "Anubis": ("joe", -5.0, 0.88, "aecho=0.8:0.75:90|180:0.4|0.25"),
-    "Voice of the gate": ("norman", -3.5, 0.9, "aecho=0.85:0.8:120|240:0.45|0.3"),
-    "Ra": ("ljspeech", -1.0, 0.95, "aecho=0.8:0.7:60|130:0.35|0.25,chorus=0.6:0.9:50:0.4:0.25:2"),
+    "Sacred ibis": ("ljspeech", 1.25, .96, .22, 1.43),
+    "Stone serpent": ("norman", -2.5, 1.09, .32, 2.22),
+    "Anubis": ("joe", -2.6, 1.12, .37, 2.93),
+    "Voice of the gate": ("norman", -.85, 1.045, .33, 2.67),
+    "Ra": ("ljspeech", -.68, 1.02, .34, 2.84),
 }
 
 # Line id -> (character, text). The game plays these by id (see Voice.cs).
 LINES = {
-    "ibis_greet": ("Sacred ibis", "Kraa! I am the sacred ibis of Thoth. None pass beneath my arch while I am hungry."),
-    "ibis_need": ("Sacred ibis", "Grain, seeker. Bring me grain from the fields of Osiris, and the arch is yours."),
-    "ibis_thanks": ("Sacred ibis", "Ahh, the grain of the river fields. Pass, seeker, and walk in wisdom."),
-    "serpent_greet": ("Stone serpent", "Ssso. A living thing. I am the watcher of this hall. Nothing passes my gaze."),
+    "ibis_greet": ("Sacred ibis", "I am the sacred ibis of Thoth. Feed me, and I will let you pass."),
+    "ibis_need": ("Sacred ibis", "Bring me grain from the fields of Osiris, and I will open the arch."),
+    "ibis_thanks": ("Sacred ibis", "You brought me grain. My arch is open to you."),
+    "serpent_greet": ("Stone serpent", "A living soul. I watch over this hall. Nothing escapes my gaze."),
     "serpent_need": ("Stone serpent", "Show me something worthy of my eyes, and perhaps I will look away."),
-    "serpent_thanks": ("Stone serpent", "What is this? It is... me. Go, then. I have seen enough."),
-    "anubis_wake": ("Anubis", "Who dares climb the stair of the dead? Your heart will be weighed!"),
-    "anubis_fall": ("Anubis", "The scales... favour you. The stair is yours."),
-    "gate_ask": ("Voice of the gate", "Speak the word that was written, and the way will open."),
+    "serpent_thanks": ("Stone serpent", "My own reflection? I have seen enough. The path is yours."),
+    "anubis_wake": ("Anubis", "Who dares climb the stair of the dead? I will weigh your heart."),
+    "anubis_fall": ("Anubis", "The scales favour you. The stair is yours."),
+    "gate_ask": ("Voice of the gate", "Speak the ancient word, and the way will open."),
     "gate_wrong": ("Voice of the gate", "That is not the word. Read the riddle again."),
-    "gate_need": ("Voice of the gate", "Not yet. The relics must rest on the altar, and the guardian must fall."),
-    "gate_open": ("Voice of the gate", "The word is true. Climb the stair, seeker, and pass through the light."),
+    "gate_need": ("Voice of the gate", "The gate is still sealed. Your task is not yet complete."),
+    "gate_open": ("Voice of the gate", "The gate opens. Climb the stairs, and pass through the light."),
     "ra_rest": ("Ra", "Rest in my light, child of the sun. If you fall, here you will rise again."),
     "gods_throne": ("Voice of the gate", "Set the five gods in their rightful places, and call upon them at the throne."),
 }
 
 
-def download(name, path):
+
+def model_path(name):
+    remote = VOICES[name][0]
     for ext in (".onnx", ".onnx.json"):
-        target = os.path.join(MODELS, os.path.basename(path) + ext)
-        if not os.path.exists(target):
-            print("Downloading", name, ext)
-            urllib.request.urlretrieve(HF + path + ext, target)
-    return os.path.join(MODELS, os.path.basename(path) + ".onnx")
+        path = MODELS / (Path(remote).name + ext)
+        if not path.is_file():
+            with urlopen(HF + remote + ext, timeout=60) as r:
+                content = r.read(128 * 1024 * 1024)
+            if hashlib.sha256(content).hexdigest() != SHA256[path.name]:
+                raise ValueError(f"Unexpected model from {remote}")
+            MODELS.mkdir(parents=True, exist_ok=True)
+            with path.open("xb") as stream:
+                stream.write(content)
+        if hashlib.sha256(path.read_bytes()).hexdigest() != SHA256[path.name]:
+            raise ValueError(f"Unexpected model file, left untouched: {path}")
+    return MODELS / (Path(remote).name + ".onnx")
+
+
+def render(model, key, character, text):
+    _, semitones, duration, wet, tail = CHARACTERS[character]
+    pitch = 2 ** (semitones / 12)
+    config = SynthesisConfig(length_scale=duration*pitch, noise_scale=.53, noise_w_scale=.62)
+    raw = io.BytesIO()
+    with wave.open(raw, "wb") as wav:
+        model.synthesize_wav(text, wav, config)
+    raw.seek(0)
+    rate, voice = wavfile.read(raw)
+    # Rational approximation avoids a huge FIR filter for non-integral tunings.
+    from fractions import Fraction
+    ratio = Fraction(HZ / (rate*pitch)).limit_denominator(750)
+    x = signal.resample_poly(voice.astype("f") / 32768, ratio.numerator, ratio.denominator)
+    x = filter_wave(filter_wave(x, 64, "highpass"), 9210)
+    if character in ("Anubis", "Stone serpent"):
+        x += .13 * filter_wave(x, 289)
+    x += .086 * filter_wave(filter_wave(x, 1400, "highpass"), 3580)
+    x = ramp(x, .006, .03)
+    score = Score(.028 + len(x)/HZ + tail*.43, sum(map(ord, character)), False)
+    score.put(.028, x)
+    score.write(OUT/(key+".ogg"), -18.4, wet, tail, 10200, fade=.098)
+
+
+def install():
+    for key in LINES:
+        if not (TARGET / (key + ".ogg.meta")).is_file() or not (OUT / (key + ".ogg")).is_file():
+            raise FileNotFoundError(key)
+    lines = [{"id": key, "speaker": role, "text": text} for key, (role, text) in LINES.items()]
+    if json.loads((OUT / "lines.json").read_text(encoding="utf-8")) != {"lines": lines}:
+        raise ValueError("Render all takes after changing the dialogue")
+    for name in [key + ".ogg" for key in LINES] + ["lines.json"]:
+        shutil.copyfile(OUT / name, TARGET / name)
 
 
 def main():
-    os.makedirs(MODELS, exist_ok=True)
-    os.makedirs(OUT, exist_ok=True)
-    voices = {name: PiperVoice.load(download(name, spec[0])) for name, spec in VOICES.items()}
-    subtitles = {}
-    for line_id, (character, text) in LINES.items():
-        voice_name, semitones, rate, echo = CHARACTERS[character]
-        voice = voices[voice_name]
-        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as temp:
-            raw = temp.name
-        with wave.open(raw, "wb") as wav:
-            voice.synthesize_wav(text, wav)
-        with wave.open(raw, "rb") as wav:
-            rate_hz = wav.getframerate()
-        # Pitch: play faster/slower (changes pitch), then correct the speed; then the speaking rate.
-        factor = 2 ** (semitones / 12.0)
-        tempo = rate / factor
-        tempos = []
-        while tempo > 2.0: tempos.append("atempo=2.0"); tempo /= 2.0
-        while tempo < 0.5: tempos.append("atempo=0.5"); tempo /= 0.5
-        tempos.append("atempo=%.4f" % tempo)
-        chain = ["asetrate=%d" % int(rate_hz * factor), "aresample=44100"] + tempos
-        if echo: chain.append(echo)
-        chain += ["highpass=f=70", "loudnorm=I=-16:TP=-1.5", "apad=pad_dur=0.3"]
-        target = os.path.join(OUT, line_id + ".ogg")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-af", ",".join(chain), "-c:a", "libvorbis", "-q:a", "6", target], check=True)
-        os.remove(raw)
-        subtitles[line_id] = {"speaker": character, "text": text}
-        print("Spoke", line_id)
-    with open(os.path.join(OUT, "lines.json"), "w", encoding="utf-8") as file:
-        json.dump({"lines": [{"id": k, "speaker": v["speaker"], "text": v["text"]} for k, v in subtitles.items()]}, file, indent=2)
-    with open(os.path.join(ROOT, "ArtSource", "LICENSES-voices.md"), "w", encoding="utf-8") as file:
-        file.write("# Voices\n\nSpoken by Piper (https://github.com/rhasspy/piper, MIT licence), an offline text-to-speech engine, "
-                   "using voice models trained only on public domain or CC0 recordings. Lines written for this game.\n\n")
-        file.write("| Piper voice | Recordings | Licence | Used for |\n| --- | --- | --- | --- |\n")
-        for name, (path, source, licence) in VOICES.items():
-            used = ", ".join(c for c, spec in CHARACTERS.items() if spec[0] == name)
-            file.write("| %s | %s | %s | %s |\n" % (os.path.basename(path), source, licence, used))
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("--install", action="store_true")
+    args.add_argument("lines", nargs="*")
+    options = args.parse_args()
+    if options.install:
+        if options.lines:
+            args.error("Install a complete recording session")
+        install()
+        return
+    if set(options.lines) - LINES.keys():
+        args.error("Unknown line ID")
+    onnxruntime.set_seed(8963)
+    speakers = {}
+    subtitles = []
+    for key, (role, text) in LINES.items():
+        if options.lines and key not in options.lines:
+            continue
+        model = CHARACTERS[role][0]
+        if model not in speakers:
+            speakers[model] = PiperVoice.load(model_path(model))
+        render(speakers[model], key, role, text)
+        subtitles.append({"id": key, "speaker": role, "text": text})
+    if len(subtitles) == len(LINES):
+        (OUT / "lines.json").write_text(json.dumps({"lines": subtitles}, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

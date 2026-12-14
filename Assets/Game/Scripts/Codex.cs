@@ -32,6 +32,8 @@ public static class Codex
 
     // ----- Entries -----
 
+    public static bool IsRelic(string name) => name != null && relicLore.ContainsKey(name);
+
     static readonly Dictionary<string, string> relicLore = new Dictionary<string, string>
     {
         { "golden scarab", "Khepri's beetle, who rolls the sun up out of the night. Laid on the heart of the dead so the heart would not speak against them." },

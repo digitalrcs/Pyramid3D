@@ -4,10 +4,7 @@
 # between them become stairways), some walls have two doorways, and the new
 # enemies join the levels one kind at a time.
 #
-# Run after make_levels.py (it edits level1.json to level6.json in place):
-#
-#   python ArtSource/make_levels.py
-#   python ArtSource/apply_layouts.py
+# Imported by rebuild_levels.py. Running this file checks the whole campaign.
 #
 # Positions are in metres (x east, z north) and floor heights in metres.
 # Exits list: from, side of "from" room, to, side of "to" room. Trapped
@@ -18,7 +15,6 @@ import json
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEVELS = os.path.join(ROOT, "Assets", "Resources", "Levels")
 CELL = 26
 
 STANDARD_EXITS = ["camp>hub", "hub>west", "hub>east", "hub>gallery", "west>west-shrine", "east>east-shrine",
@@ -147,8 +143,8 @@ def sides_between(a, b):
 
 
 def add_extras(data, number):
-    import json as _json
-    texts = {L["level"]: L for L in _json.load(open(os.path.join(ROOT, "ArtSource", "extra_rooms.json"), encoding="utf-8"))["levels"]}
+    with open(os.path.join(ROOT, "ArtSource", "extra_rooms.json"), encoding="utf-8") as source:
+        texts = {entry["level"]: entry for entry in json.load(source)["levels"]}
     text = texts[number]
     # Undo an earlier run (put a moved tool back first).
     for room in data["rooms"]:
@@ -197,7 +193,7 @@ def add_extras(data, number):
             dx, dz = rooms[rid][0] - rooms[parent][0], rooms[rid][1] - rooms[parent][1]
             other = (("east", "west") if dx > 0 else ("west", "east")) if abs(dx) < abs(dz) else (("north", "south") if dz > 0 else ("south", "north"))
             if other[0] not in used: side, to_side = other
-            else: print("  warning: %s shares the %s wall of %s" % (rid, side, parent))
+            # Some hub walls have two doors. Layout.cs separates them in the game.
         exit = {"from": parent, "direction": side, "to": rid, "toSide": to_side}
         if flag:
             exit.update({"requiresFlag": flag, "block": "door",
@@ -255,9 +251,8 @@ def add_extras(data, number):
         room["x-treasury"]["items"].append(moved[0])
         room["x-treasury"]["movedFrom"], room["x-treasury"]["movedTool"] = moved[1], moved[0]
         room["x-treasury"]["keepItems"] = True
-    room["x-treasury"]["items"] += ["healing potion"]
-    room["x-vault"]["items"] += ["magic armor" if number % 2 == 1 else "fire flasks", "healing potion"]
-    room["x-chamber"]["items"] += ["arrows", "healing potion"]
+    room["x-vault"]["items"].append("magic armor" if number % 2 == 1 else "fire flasks")
+    room["x-chamber"]["items"].append("arrows")
     for rid in ("x-treasury", "x-vault", "x-chamber"): room[rid]["keepItems"] = True
 
     # Who lives there.
@@ -265,12 +260,10 @@ def add_extras(data, number):
     data["spawns"] += [{"kind": "scarabs", "room": "x-store"}, {"kind": "skeletons", "room": "x-levers"},
                        {"kind": "keyguard", "room": "x-guard"}, {"kind": "mummy", "room": "x-vault"},
                        {"kind": newest, "room": "x-chamber"}, {"kind": "ankh", "room": "x-treasury"}]
-    print("  extra rooms:", ", ".join("%s at %s" % (rid, rooms[rid][:2]) for rid, *_ in EXTRA), "| tool in treasury:", moved)
 
 
-def apply(number):
-    path = os.path.join(LEVELS, "level%d.json" % number)
-    data = json.load(open(path, encoding="utf-8"))
+def apply(data):
+    number = data["number"]
     layout = LAYOUTS[number]
     for room in data["rooms"]:
         if room["id"] not in layout["rooms"]: continue
@@ -292,12 +285,8 @@ def apply(number):
             spawns.append({"kind": kind, "room": room})
     data["spawns"] = spawns
     add_extras(data, number)
-    spawns = data["spawns"]
-    with open(path, "w", encoding="utf-8") as file:
-        json.dump(data, file, indent=2)
-    print("Level", number, "laid out:", len(data["rooms"]), "rooms,", len(spawns), "spawns")
 
 
 if __name__ == "__main__":
-    for n in LAYOUTS:
-        apply(n)
+    from rebuild_levels import main
+    main()

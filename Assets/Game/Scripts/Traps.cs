@@ -82,12 +82,13 @@ public class Trap : MonoBehaviour
         Trap trap = Make("firejet", centre, parent, strength);
         if (Models.Spawn("trap_firejet", trap.transform, Vector3.zero, 1f) == null)
             Shapes.Part(PrimitiveType.Cylinder, "Vent", trap.transform, new Vector3(0, 0.15f, 0), new Vector3(0.7f, 0.15f, 0.7f), Art.Bronze());
-        GameObject column = Shapes.Part(PrimitiveType.Capsule, "Flame", trap.transform, new Vector3(0, 1.6f, 0), new Vector3(0.9f, 1.5f, 0.9f), Art.Glow(new Color(1f, 0.45f, 0.1f), 8f));
+        GameObject column = Firelight.Plume(trap.transform, new Vector3(0, .19f, 0), 1.42f, 3.54f, .96f, 1.9f, 50);
         column.SetActive(false);
         trap.moving = column.transform;
         GameObject light = Shapes.Root("Fire light", trap.transform, new Vector3(0, 1.8f, 0));
         trap.glow = Atmosphere.PointLight(light, new Color(1f, 0.5f, 0.15f), 10f, 0f, false);
         trap.loop = trap.gameObject.AddComponent<AudioSource>();
+        trap.loop.playOnAwake = false;
         trap.loop.clip = Resources.Load<AudioClip>("Sounds/fire_loop");
         trap.loop.loop = true;
         trap.loop.spatialBlend = 1f;
@@ -123,10 +124,16 @@ public class Trap : MonoBehaviour
         boulder.transform.SetParent(holder.transform, false);
         holder.SetActive(false);
         trap.moving = holder.transform;
-        trap.loop = trap.gameObject.AddComponent<AudioSource>();
+        // A moving emitter on the root used to move the entire trap along
+        // with its child. Keep the corridor origin fixed between runs.
+        trap.loop = holder.AddComponent<AudioSource>();
+        trap.loop.playOnAwake = false;
         trap.loop.clip = Resources.Load<AudioClip>("Sounds/boulder_roll");
         trap.loop.loop = true;
-        trap.loop.spatialBlend = 0.6f;
+        trap.loop.spatialBlend = 1f;
+        trap.loop.dopplerLevel = .3f;
+        trap.loop.maxDistance = 34f;
+        trap.loop.rolloffMode = AudioRolloffMode.Linear;
     }
 
     static void CollapsingFloor(Vector3 start, Vector3 end, Transform parent)
@@ -162,6 +169,7 @@ public class Trap : MonoBehaviour
     void Update()
     {
         GameController game = GameController.Instance;
+        if (loop) loop.volume = game && !game.Paused ? Sound.Effects * .72f : 0;
         if (game == null || game.Player == null || game.Paused) return;
         damageCooldown -= Time.deltaTime;
         Vector3 player = game.Player.transform.position;
@@ -213,14 +221,15 @@ public class Trap : MonoBehaviour
         moving.gameObject.SetActive(burning || (t >= quiet && Mathf.Sin(t * 50f) > 0.6f));
         if (burning)
         {
-            moving.localScale = new Vector3(0.9f, 1.5f + Mathf.Sin(Time.time * 20f) * 0.1f, 0.9f);
-            glow.intensity = Atmosphere.Brightness(25f);
-            if (!loop.isPlaying && loop.clip != null) loop.Play();
+            moving.localScale = Vector3.one;
+            glow.intensity = Atmosphere.Brightness(8.7f + Mathf.PerlinNoise(Time.time * 9f, 0) * 3);
+            if (!loop.isPlaying && loop.clip != null && !Sound.Muted) loop.Play();
             if (Near(player, transform.position, 1.1f, 3.5f)) Hurt(game, 12f, transform.position, false);
         }
         else
         {
-            glow.intensity = Atmosphere.Brightness(t >= quiet ? 4f : 0f);
+            moving.localScale = new Vector3(.35f, .19f, .35f);
+            glow.intensity = Atmosphere.Brightness(t >= quiet ? 1.4f : 0f);
             if (loop.isPlaying) loop.Stop();
         }
     }
@@ -255,22 +264,22 @@ public class Trap : MonoBehaviour
         Vector3 offset = player - transform.position;
         float into = Vector3.Dot(offset, along);
         float side = Vector3.Dot(offset, new Vector3(along.z, 0, -along.x));
-        if (phase == 0 && timer <= 0f && into > 3f && into < 9f && Mathf.Abs(side) < 2f && player.y < 3f)
+        if (phase == 0 && timer <= 0f && into > 3f && into < 9f && Mathf.Abs(side) < 2f && offset.y > -1.5f && offset.y < 3f)
         {
             phase = 1;
             moving.gameObject.SetActive(true);
             moving.position = transform.position + along * (length - 1.2f) + Vector3.up * 0.9f;
-            if (loop.clip != null) loop.Play();
+            if (loop.clip != null && !Sound.Muted) loop.Play();
             game.Say("A deep rumble... something is rolling toward you!", true);
             game.Shake(0.2f);
         }
         if (phase != 1) return;
         moving.position -= along * 6.5f * Time.deltaTime;
         moving.Rotate(Vector3.Cross(Vector3.up, -along), 6.5f / 0.9f * Mathf.Rad2Deg * Time.deltaTime, Space.World);
-        loop.transform.position = moving.position;
         Vector3 gap = player - moving.position;
+        bool atHeight = gap.y > -2.2f && gap.y < 1.6f;
         gap.y = 0;
-        if (gap.magnitude < 1.4f && player.y < 2.5f)
+        if (gap.sqrMagnitude < 1.4f * 1.4f && atHeight)
         {
             Hurt(game, 35f, moving.position, false);
         }
@@ -279,12 +288,24 @@ public class Trap : MonoBehaviour
             // It rolls out into the room and crumbles.
             phase = 0;
             timer = 14f;
-            moving.gameObject.SetActive(false);
             loop.Stop();
+            moving.gameObject.SetActive(false);
             Sound.PlayAt("floor_crack", moving.position, 1f, 0.05f);
             game.Shake(0.3f);
         }
     }
+
+#if PYRAMID_QA
+    internal static Trap CheckRoll(Transform parent, Vector3 start)
+    {
+        Boulder(start, start + Vector3.forward * 14, parent, 1f);
+        var trap = parent.GetComponentInChildren<Trap>();
+        trap.timer = 0f;
+        return trap;
+    }
+    internal bool Rolling => phase == 1 && moving.gameObject.activeSelf && loop.transform == moving;
+    internal bool ResetRoll => phase == 0 && !moving.gameObject.activeSelf && timer > 0f && !loop.isPlaying;
+#endif
 
     // Tiles crack 0.45 s after being stepped on, fall, and return after 6 s.
     void RunFloor(GameController game, Vector3 player)

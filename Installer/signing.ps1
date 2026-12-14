@@ -70,41 +70,54 @@ function Test-CodeSigning {
     foreach ($key in "Endpoint", "CodeSigningAccountName", "CertificateProfileName") {
         if (-not $cfg.$key -or $cfg.$key -match "<") { throw "signing.json: set $key." }
     }
-    Write-Host "Account : $($cfg.CodeSigningAccountName) / $($cfg.CertificateProfileName) at $($cfg.Endpoint)"
+    Write-Host "Azure Artifact Signing configuration present."
     Write-Host "SignTool: $(Find-SignTool)"
     Write-Host "Dlib    : $(Find-SigningDlib)"
+}
+
+# Match the same timestamp and publisher checks as the in-game updater.
+function Assert-GameSignature {
+    param([Parameter(Mandatory)][string]$Path)
+    $signature = Get-AuthenticodeSignature -LiteralPath $Path
+    if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate) {
+        throw "Invalid or untimestamped signature on $Path ($($signature.Status))."
+    }
+    $cert = $signature.SignerCertificate
+    $name = 'Daniel Roberts Jr.'
+    $dn = $cert.SubjectName.Decode([System.Security.Cryptography.X509Certificates.X500DistinguishedNameFlags]::UseNewLines)
+    if ($cert.GetNameInfo('SimpleName', $false) -cne $name -or ($dn -split '\r?\n') -cnotcontains "O=$name") {
+        throw "Unexpected publisher for $Path."
+    }
 }
 
 # Signs one or more files in a single signtool call, then checks each signature.
 function Invoke-CodeSign {
     param([Parameter(Mandatory, ValueFromRemainingArguments)][string[]]$Path)
-    $files = $Path | ForEach-Object { (Resolve-Path $_).Path }
+    $files = $Path | ForEach-Object { (Resolve-Path -LiteralPath $_).Path }
     $signtool = Find-SignTool
     $dlib = Find-SigningDlib
-    & $signtool sign /v /fd SHA256 /tr $script:TimestampUrl /td SHA256 /dlib $dlib /dmdf $script:SigningConfig $files
+    & $signtool sign /q /fd SHA256 /tr $script:TimestampUrl /td SHA256 /dlib $dlib /dmdf $script:SigningConfig $files
     if ($LASTEXITCODE -ne 0) { throw "signtool failed ($LASTEXITCODE). Run 'az login' and check the Certificate Profile Signer role." }
     foreach ($f in $files) {
-        $sig = Get-AuthenticodeSignature $f
-        if ($sig.Status -ne "Valid" -or -not $sig.TimeStamperCertificate) { throw "Signature check failed for ${f}: $($sig.Status) $($sig.StatusMessage)" }
-        Write-Host "Signed  : $f  ($($sig.SignerCertificate.Subject))"
+        Assert-GameSignature -Path $f
+        Write-Host "Verified signed file $f"
     }
 }
 
-# Signs the files in a Unity Windows build that are ours and unsigned: the
-# game EXE and native DLLs outside Pyramid3D_Data\Managed (for example
-# lib_burst_generated.dll, or GameAssembly.dll in an IL2CPP build).
-# Unity's and NVIDIA's own binaries are already signed and are left alone.
-# -IncludeManaged also signs the unsigned managed DLLs (about 60 more
-# signatures per build, out of the 5,000 a month in the Basic plan).
+# Do not put our publisher identity on an arbitrary DLL found in a build.
+# Unity's runtime and all other third-party binaries retain their signatures.
 function Invoke-GameSigning {
-    param([Parameter(Mandatory)][string]$BuildFolder, [switch]$IncludeManaged)
-    $files = Get-ChildItem $BuildFolder -Recurse -File -Include *.exe, *.dll |
-        Where-Object { $_.FullName -notmatch "DoNotShip|DontShip" } |
-        Where-Object { $IncludeManaged -or $_.FullName -notmatch "\\Managed\\" } |
-        Where-Object { (Get-AuthenticodeSignature $_.FullName).Status -ne "Valid" } |
-        ForEach-Object { $_.FullName }
-    if (-not $files) { Write-Host "Nothing to sign in $BuildFolder."; return }
-    Invoke-CodeSign $files
+    param([Parameter(Mandatory)][string]$BuildFolder)
+    $files = foreach ($relative in 'Pyramid3D.exe','Pyramid3D_Data/Plugins/x86_64/lib_burst_generated.dll') {
+        $target = Get-Item -LiteralPath (Join-Path $BuildFolder $relative)
+        if ($target.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected link at $relative" }
+        if ((Get-AuthenticodeSignature -LiteralPath $target.FullName).Status -eq 'NotSigned') {
+            $target.FullName
+        } else {
+            Assert-GameSignature -Path $target.FullName
+        }
+    }
+    if ($files) { Invoke-CodeSign -Path $files }
 }
 
 # The ISCC switch that defines the "pyramid" sign tool used by Pyramid3D.iss

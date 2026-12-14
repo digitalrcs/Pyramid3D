@@ -1,14 +1,14 @@
-# Pyramid 3D — Player Guide
+# Pyramid 3D | Player Guide
 
-**Version 2.14.2** · © 2026 DigitalRCS. All rights reserved. · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.1** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
-> This guide explains how to play without giving away puzzle answers. Solutions, hidden places and the developer console are in the separate **Secrets and Cheats** addendum.
+> This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
 ---
 
 ## 1. The expedition
 
-You are **Oklahoma Smith**, a 1930s desert archaeologist, exploring a buried pyramid of six levels. Each level is a set of sixteen rooms joined by passages and stairways cut through the rock. To climb to the next level you must:
+You are **Oklahoma Smith**, an archaeologist in the Great Sand Sea in 1936. Six levels lie under the sand. Each has sixteen rooms linked by passages and stairs. Four tasks open the way up.
 
 1. **Find the level's three relics** and lay them on the **relic altar** in the first room.
 2. **Read the scribe's tablet** in the level's study (it is copied into your journal).
@@ -17,7 +17,7 @@ You are **Oklahoma Smith**, a 1930s desert archaeologist, exploring a buried pyr
 
 When the gate opens, a stair behind it climbs to a glowing portal. Walk through it to rise to the next level. On the last level, the Chamber of the Gods, you must also place five gods in the order the five tablets describe and invoke them at the throne.
 
-### The hall of Anubis (version 2.13)
+### The hall of Anubis
 
 Each level's gate stands at the head of a great columned hall, far larger and taller than the other rooms, with colossal jackal shrines, carved walls and fallen stones. **Anubis sleeps beneath the dais** until you are ready: once all three relics rest on the altar and the scribe's riddle is in your journal, he rises the moment you step into the hall (speaking the gate's answer also counts as having read the riddle). Until then, walking into the hall shows exactly what is still to do. On level 6 he rises when every offering is on the altar and you have spoken the final word at the throne.
 
@@ -42,19 +42,26 @@ Room positions, passages and where puzzle tools are hidden change with every new
 
 ## 2. Getting started
 
-### Title screen
+### Your first visit
 
-| Button | What it does |
+1. Run **Pyramid3D-Setup-2.17.1.exe** from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.1). Open **Pyramid 3D** from Start.
+2. Choose **Play solo**, enter an explorer name and choose a difficulty. Try **Peaceful** to learn the rooms without enemies. Traps still work.
+3. The opening film runs for about a minute. Press a key, click or press **Start** on a controller to skip it.
+4. Aim the centre dot at the lamp. Press **E** to pick it up and **L** to light it. Use **H** for a hint and **M** to get your bearings.
+
+### Main menu
+
+| Choose | What happens |
 | --- | --- |
-| **Continue the expedition** | Resumes your saved game at the start of the level you reached. |
-| **Begin / New expedition** | Starts over. You choose a difficulty first. |
-| **Update** | Appears only when a newer version is published. Downloads and installs it. |
-| **Settings** | Graphics, display, audio, controls, gameplay, co-op chat and parental controls. |
-| **Explorers and high scores** | Choose or create an explorer profile; see the high-score table. |
-| **Play together (co-op)** | Host or join a two-player game. |
-| **Quit** | Leaves the game. |
-
-A short intro film plays at the start of each new expedition. Press any key to skip it.
+| **Continue expedition** | Return to the last safe spot that was saved. |
+| **Recover expedition** | Review options if the current save cannot load. |
+| **Play solo** or **New expedition** | Begin a solo game. If you have a save, you can keep it or confirm **Start over**. |
+| **Play co-op** | Invite a second explorer or join a friend. |
+| **Explorers & scores** | Choose, add or restore an explorer and see the best runs. |
+| **How to play** | Review your current controls and the steps for opening a gate. |
+| **Settings** | Adjust the picture, sound, controls, gameplay, chat and family options. |
+| **Update to** | Review a newer release when one is available. |
+| **Quit game** | Close the game. |
 
 ### Difficulty
 
@@ -63,22 +70,24 @@ A short intro film plays at the start of each new expedition. Press any key to s
 | **Explorer** (easy) | About half the enemies, weaker blows, only one enemy attacks at a time, faster healing. |
 | **Adventurer** (normal) | A fair fight. At most two enemies attack at once. |
 | **Legend** (hard) | Every enemy, stronger blows, tougher enemies, up to three attackers at once, slower healing. |
-| **Peaceful** (version 2.14) | No enemies at all: explore, solve the puzzles and find the treasure in peace. A guardian that carries a key leaves the key behind, and Anubis rises, bows and lets you pass. Traps still work, so watch your step. |
+| **Peaceful** | No enemies. Guardians leave required keys behind. Anubis bows and lets you pass. |
 
 Enemies that are not attacking circle and wait their turn.
 
-### Saving
+### Saving and recovery
 
-The game saves automatically at the **start of each level**. Choose **Continue the expedition** to resume. The level itself starts fresh when you continue; your weapons, supplies, journal, score and hidden treasure count are kept.
+Pyramid 3D saves at the start of a level, after important actions, about every 20 seconds during play and when you pause or leave. Wait for **Progress saved**. In co-op the host saves the shared expedition.
 
-Each explorer profile has its own save and settings, stored in:
-`%USERPROFILE%\AppData\LocalLow\DigitalRCS\Pyramid 3D\profiles\<name>\`
+- Choose **Continue expedition** to return to the last safe spot. The game remembers the rooms you visited, your gear, puzzles and the items you collected.
+- If a save fails, check for free disk space and write access. Open the pause menu and choose **Retry save** before leaving.
+- If loading fails, **Restore backup** uses the previous autosave when available. **Restart this level** resets the current floor and keeps your earlier levels. Go back to the main menu to leave the save alone.
+- To back up every explorer, close the game and copy the **Pyramid 3D** folder under `%USERPROFILE%\AppData\LocalLow\DigitalRCS\`. The `explorers` folders use unique IDs. Keep the index files with them.
 
 ---
 
 ## 3. Controls
 
-All keyboard keys below are defaults and can be changed in **Settings > Controls**. Xbox, PlayStation and most other controllers work too. As soon as you touch the controller, the prompts on screen name its buttons (PlayStation controllers show Cross, Circle, Square and Triangle).
+The table shows the default keys. Choose **Settings > Controls** to change the listed bindings for your explorer. Xbox, PlayStation and most other controllers work too. As soon as you touch the controller, the prompts on screen name its buttons (PlayStation controllers show Cross, Circle, Square and Triangle).
 
 | Action | Keyboard and mouse | Gamepad |
 | --- | --- | --- |
@@ -129,7 +138,7 @@ Running, attacking, blocking and dodging use **stamina**. It recovers quickly wh
 
 ### Map (M)
 
-The map draws the rooms you have visited and the path you walked. Hidden chambers never appear on it.
+The map shows visited rooms and your trail. Select a known room to centre the map. Use the mouse wheel or **+ / -** to zoom. Drag or use **W A S D** to pan. On a controller, use **LB / RB** to zoom and the right stick to pan. **Fit map** brings the whole explored area back into view. Solo play pauses while you read. In co-op the world keeps moving.
 
 ### Journal (J)
 
@@ -140,7 +149,7 @@ Holds every tablet, riddle and clue you have read. Read it when you are stuck. T
 - **Relics:** each relic is written up the first time you pick it up.
 - **Foes:** each kind of enemy is written up when you defeat the first one.
 - **Hieroglyphs:** each level teaches one sacred sign (the ankh, the djed pillar and so on) when you read its tablet.
-- **History stones (version 2.17):** each stone you read adds a true piece of pyramid history, from Djoser's Step Pyramid to the discovery of Tutankhamun's tomb.
+- **History stones** add a story about ancient Egypt to your journal.
 
 At the top it shows how complete the current level is, counting its relics, its hieroglyph, the kinds of foe that live on it (not in peaceful expeditions), its hidden chambers and its history stones. A small chime and a line on screen tell you when a new entry is added. The codex is saved with your expedition. Scroll it with the mouse wheel.
 
@@ -169,11 +178,11 @@ Press H in a room with an unsolved puzzle for a hint about it. Press again for a
 ## 5. Exploring
 
 - **Darkness.** Most rooms are pitch dark. The **lamp** waits at the threshold of Level 1. Press **L** to light it. Its light comes from the flame in Oklahoma's hand, a warm glow without glare, so you can see what is ahead.
-- **The first room** holds only the lamp and the bronze khopesh. Everything else, including every puzzle tool, arrows and potions, must be found deeper in the level or bought at the trader's stall.
+- **Your camp** has a lamp, a bronze khopesh, the altar and a trader. Take the lamp before you leave. Return to the altar with each relic.
 - **Puzzle tools** (a bottle, grain, rope, cogs, weights, mirrors and so on) are hidden in rooms and passage alcoves, never in the first room. Each mechanism needs something found elsewhere. Carry tools between rooms in your satchel.
 - **Readables.** Tablets and scratched verses hold clues. They are copied into your journal.
-- **History stones (version 2.17).** Every level has at least four round-topped stelae with a soft gold glow, never in the first room. Look at one and press **E** to read a true piece of pyramid history; it is added to the codex in your journal. Read every stone on a level for a **100 point** bonus, shown in the end-of-level summary.
-- **Wall paintings and royal treasures (version 2.17).** Chambers are painted with scenes in the style of the tombs and papyri: the weighing of the heart, a king in the blue crown before a goddess, offering bearers, the sky goddess Nut and the sun boat of Ra. Gold coffins, gold masks on pedestals, the great balance of judgement and statues of Ammit the Devourer stand among the furnishings.
+- **History stones.** Every level has at least four round-topped stelae with a soft gold glow, never in the first room. Look at one and press **E** to read a true piece of pyramid history; it is added to the codex in your journal. Read every stone on a level for a **100 point** bonus, shown in the end-of-level summary.
+- **Wall paintings and royal treasures.** Chambers are painted with scenes in the style of the tombs and papyri: the weighing of the heart, a king in the blue crown before a goddess, offering bearers, the sky goddess Nut and the sun boat of Ra. Gold coffins, gold masks on pedestals, the great balance of judgement and statues of Ammit the Devourer stand among the furnishings.
 - **Clay jars.** Break them (strike or shoot). About two in three hold something: coins, amulets, figurines, rings, Book of the Dead scrolls, canopic jars, and rarely a gold coffinette or a gold funerary mask, healing herbs, arrows or scarab bombs. Walk over spilled items to gather them.
 - **Jars with a gold seal** on the lid hold a **healing ankh**. Healing no longer lies in the open: break the sealed jar (a blow or a shot) to free the ankh, then take it with **E**. At full health you can still take it: its healing goes on your belt as a potion, if the belt has room.
 - **Breakable things.** Statues, chests, urns, braziers and coffins also break. Big ones take a few blows.
@@ -307,9 +316,9 @@ Difficulty changes how fast you heal over time and where your second wind stops.
 
 Below 25 health you hear your **heartbeat** and the edges of the screen pulse red: drink a potion or find an ankh. While a potion works, the edges glow green.
 
-**You never die.** When your health runs out you black out and wake beside the last shrine of Ra you lit, or at the level's first room, with half your health (or your second wind, if that is more). Your satchel stays with you.
+**Recovery.** When your health runs out, you wake beside your last lit shrine of Ra or at the camp. Your satchel stays with you.
 
-**Lives (optional).** Turn on **Settings > Gameplay > Lives** for a classic challenge: you start with **3 lives** (shown beside your potions). Each black-out costs one. You earn an extra life on reaching each new level and every **1500 points** (up to 9). Lose the last one and the level starts again from its first room, with 3 lives.
+**Limited lives.** Enable this under **Settings > Gameplay** to start with three lives. Each blackout costs one. Reaching a new level or crossing another 1,500 points earns a life, up to nine. At zero, solo play restarts the level. In co-op you return to camp and your partner keeps playing.
 
 ---
 
@@ -319,30 +328,30 @@ Open **Settings** from the title screen or the pause menu. Settings are saved pe
 
 ### Graphics presets
 
-On first run the game picks a preset to suit the graphics card:
+The standard Windows shortcut uses DirectX 11. For ray tracing on a supported card, open **Pyramid 3D (DirectX 12)** from Start. The first launch can take longer while your PC prepares the graphics. On first use the game selects a preset.
 
 | Preset | Chosen when | Render scale | Main differences |
 | --- | --- | --- | --- |
-| **Low** | Under 3.5 GB video memory | 67% | Half-resolution textures, few shadows, no fog, no ambient occlusion, FXAA |
+| **Low** | Integrated graphics or under 3.5 GB video memory | 67% | Half-resolution textures, reduced shadows, FXAA |
 | **Medium** | 3.5 GB or more | 85% | Fog, reflections, ambient occlusion, SMAA |
 | **High** | Ray tracing card, or 7 GB or more | 100% | Full shadows, TAA |
 | **Ultra** | Ray tracing card with 10 GB or more | 100% | Ray-traced reflections and ambient occlusion |
 
-Changing any single option turns the preset into **Custom**.
+Turn on **Hold frame rate** under **Graphics** to let the game reduce rendering resolution during demanding scenes. Under **Display**, the **Performance overlay** shows your frame rate. Vertical sync takes priority over a manual frame limit.
 
 | Page | Options |
 | --- | --- |
-| **Graphics** | Preset, render scale, NVIDIA DLSS, ray tracing, reflections, shadows, volumetric fog, ambient occlusion, texture quality, anti-aliasing, bloom / film grain / vignette |
-| **Display** | Resolution, window mode (borderless, exclusive full screen, window), vertical sync, frame rate limit |
-| **Audio** | Master, music, sound effects, voices, subtitles |
-| **Controls** | Rebind every keyboard action; reset to defaults |
-| **Gameplay** | Mouse sensitivity, invert mouse, field of view, camera shake, damage numbers, aiming dot size and colour, carnage level |
+| **Graphics** | Preset, scale, upscaler, Hold frame rate, lighting and surface effects |
+| **Display** | Resolution, window mode, vertical sync, frame rate limit, low latency and performance overlay |
+| **Audio** | Pick **Chamber orchestra** for a score that follows the action or **Classic** for the earlier music. Adjust effects, wind, water, hearths, voices and subtitles separately. Use the samples to compare. |
+| **Controls** | Change a keyboard binding or restore defaults |
+| **Gameplay** | Mouse, controller, field of view, camera shake, finishing camera, limited lives, feedback and combat effects |
 | **Chat** | Co-op text chat, word filter, hiding your partner's messages; voice chat, push to talk or open mic, microphone, microphone volume, automatic level, noise suppression, open mic sensitivity, level meter, microphone test, partner's volume, mute (see section 10) |
 | **Family** | Parental controls (see section 11) |
 
 ### Carnage (gore)
 
-**Settings > Gameplay > Carnage when fighting**: **Off**, **Normal** or **High**.
+In **Settings > Gameplay > Combat effects**, choose **Off**, **Normal** or **High**.
 
 - **Off** — no blood, splashes or marks.
 - **Normal** — creatures that bleed spray droplets, carry wound marks and leave pools. Mummies bleed old dark blood; scarabs and scorpions green ichor; skeletons, wraiths and priests throw out bone, mist and embers.
@@ -354,7 +363,7 @@ Parental controls can lock Carnage off (section 11).
 
 ## 9. Explorers and high scores
 
-Several people can play on one PC, each as their own **explorer** with their own saved expedition and settings. Choose **Explorers and high scores** on the title screen to add or switch explorers. The high-score table lists the best expeditions of every explorer on the PC, with the level reached and difficulty.
+Choose **Explorers & scores**, type a name and select **Add & use**. Each explorer has separate settings and an expedition on this PC. **Archive** hides an explorer while preserving their data. Select **Restore** in the archive to bring them back. Scores from runs that used gameplay assists carry an **Assisted** label.
 
 ### Scoring
 
@@ -382,34 +391,32 @@ Several people can play on one PC, each as their own **explorer** with their own
 
 ## 10. Play together (co-op)
 
-Two explorers can share one pyramid over the network. One PC **hosts** (it is the server) and the other **joins**.
+Two explorers can share a pyramid. Install the same version on both PCs. One explorer hosts and keeps the shared save. Joining someone else's game leaves your solo save alone.
 
 ### Hosting
 
-1. Open **Play together (co-op)** from the title screen or pause menu.
-2. Choose **Host a new expedition** (any difficulty) or **Host my saved expedition**.
-3. The screen shows your address on the home network, and, if the router allowed it, the internet address to give a friend.
-4. If Windows asks whether Pyramid 3D may use the network, choose **Allow**.
+1. Open **Play co-op** on the main menu.
+2. Choose **Host saved expedition**, or pick a difficulty and select **Host new expedition**. During solo play, open **Play co-op** from the pause menu and choose **Host this expedition**.
+3. Tell your partner the home address and port on the waiting screen. Stay in the game while they join.
 
 ### Joining
 
-1. Open **Play together (co-op)**.
-2. Choose **Find games on my home network**, or type the host's address (for example `192.168.1.20` or an internet address).
-3. You arrive on the same level with the same layout as the host.
+1. Open **Play co-op** on your PC and select **Find games on this network**.
+2. Select your friend's game. If the search is empty, enter their home address or computer name and choose **Join**.
+3. Wait for the host's level to load. Your partner's name and progress appear in the game.
 
-### Network details
+### Connection settings
 
-| Item | Value |
+| Setting | How it works |
 | --- | --- |
-| Game port | **TCP 47515** (can be changed on the co-op screen) |
-| Home network discovery | UDP 47516. The joining PC asks on every network it is on, and a waiting host announces itself every second. |
-| Windows Firewall | The installer offers to allow the game in on home networks. The co-op screen also shows whether it is allowed, with an **Allow through the firewall** button (Windows asks for permission). |
-| Voice chat | UDP 47515 (the same number as the game port). If UDP cannot get through, the voice travels over the TCP game link instead, so it always works. |
-| Internet play | The host's game asks the router to open the port automatically (UPnP), for TCP and UDP, and shows whether it worked. If not, forward TCP 47515 (and UDP 47515 for the smoothest voice) to the host PC in the router's settings. |
+| Network port | The default is 47515. Both players need the same number. The main connection uses TCP. Voice can use UDP on the same port. |
+| Home network discovery | Searches for a waiting host on UDP 47516. You can also type the host's address. |
+| Windows Firewall | Setup leaves the firewall alone. If hosting on a trusted home network is blocked, look for **Allow on private networks** under **Connection settings**. |
+| Ask router to open this port | Leave this off for home play. Enabling it requests an internet connection through the host's router using UPnP. Only play with people you trust. |
 
 ### What is shared
 
-Both explorers see each other and share the enemies (which hunt whichever explorer is nearer), puzzles, relics, doors, hidden walls, jars and the gate, and rise through the portal together. Enemy drops, including the vault key, appear for both. Relics, keys, tablets and treasure are taken by whoever reaches them first.
+The host keeps track of shared puzzle items, doors, hidden walls, enemies and relics on the altar. The portal takes both explorers to the next level. If a guest leaves while carrying an item the party still needs, the host can recover it at camp.
 
 ### Your own gear
 
@@ -421,14 +428,14 @@ Look at your partner and press **E** (**A** on a controller) to open the trade s
 
 | Side | What it does |
 | --- | --- |
-| **Give** | Hands over an item from your satchel, a weapon or your shield at once. For coins, arrows, potions, fire flasks and dynamite you first choose how many (the buttons, or the arrow keys and Enter). |
-| **Ask for** | Lists what your partner carries, with how many of each. Picking one (and how many) sends a request; your partner sees it as a message and on their own trade screen, and chooses **Give it** or **Keep it**. Nothing is taken without their say. |
+| **Give** | Select an item. For supplies, choose a quantity and confirm. Wait for the transfer to finish. |
+| **Ask for** | Request an item from your partner. They decide whether to share. |
 
-Whoever receives is told their new total, and it shows at once on the screen and in the inventory. Every explorer keeps their fists and pistol. An item cannot be given to a full satchel; it goes back to the giver.
+Check the inventory for your new total. A full belt can limit how many potions you receive. Wait until a pending trade finishes before leaving the expedition.
 
-### Chat (version 2.14)
+### Chat
 
-The two explorers can talk by text and by voice. Chat goes **straight between the two PCs** over the co-op connection: nothing is recorded or stored, nothing passes through a server, and the game's log file never holds what was said. Set it up in **Settings > Chat**.
+Text and voice travel over the co-op connection between the two PCs. Choose who you play with carefully. Open **Settings > Chat** to adjust your controls.
 
 **Text chat** is on by default. Press **Enter** to open the chat line, type, and press **Enter** to send (**Esc** closes it, **Up** brings back your last message). Messages appear on the left of the screen and fade after a while.
 
@@ -451,7 +458,7 @@ The two explorers can talk by text and by voice. Chat goes **straight between th
 
 ---
 
-## 11. Parental controls (version 2.14)
+## 11. Parental controls
 
 A parent can lock options with a **PIN** in **Settings > Family**. The controls apply to **every explorer on the PC**, so making a new explorer does not get round them.
 
@@ -481,22 +488,18 @@ A parent can lock options with a **PIN** in **Settings > Family**. The controls 
 
 ## 12. Safety and security
 
-Pyramid 3D is built to be safe to install and safe to play together.
-
-- **Signed by its publisher.** The game, its installer and its uninstaller are code-signed (verified publisher: Daniel Roberts Jr., DigitalRCS), so Windows shows who made them and that they have not been changed.
-- **Safe updates.** Updates come only from the game's official GitHub Releases page. Before an update runs, the game checks the download against GitHub's SHA-256 checksum, and Windows confirms the installer's signature and publisher. A download that fails either check is deleted and nothing is installed.
-- **Private chat.** Co-op text and voice go straight between the two PCs. Nothing is recorded, stored or sent to a server, and chat never goes into the game's log.
-- **Players in control.** Voice chat is off until you turn it on. You can mute your partner, hide their messages, turn on the word filter, or turn chat off entirely.
-- **Parental controls with a PIN** (section 11): blood and gore, fighting, text chat, voice chat, co-op play and cheats.
-- **No strangers.** Co-op has no public lobbies or matchmaking. You only play with someone whose address you give or who finds your game on your own home network.
-- **Careful with your network.** The firewall rule the game asks for covers home and work networks only, never public networks, and Windows asks you first.
-- **No accounts and no tracking.** The game has no sign-in and no analytics. Explorer names, scores, saves and settings stay on your PC. The only thing it fetches from the internet is the update check on GitHub (store builds skip even that).
+- Download Windows releases from [digitalrcs/Pyramid3D](https://github.com/digitalrcs/Pyramid3D/releases). The expected Windows publisher is **Daniel Roberts Jr.**
+- The in-game updater checks the size and SHA-256 digest supplied by GitHub, the timestamped Windows signature and the publisher before running Setup. If a check fails, leave the update closed.
+- Voice chat starts off. You can mute your partner, hide text messages, use the word filter or turn chat off.
+- Use **Settings > Family** to limit fighting, combat effects, text and voice chat, co-op or cheats.
+- Co-op uses a direct connection. Only host on networks you trust. Your partner can see your explorer name. Avoid sharing personal information.
+- Your saves, high scores and settings stay on your PC. The Windows version can contact GitHub to check for updates.
 
 ---
 
 ## 13. Updates
 
-When a newer version is published, the title screen and pause menu show an **Update** button. It downloads the new installer, checks its checksum and signature, and restarts the game. Your saves and settings are kept.
+Choose **Update to** on the main menu to review an available version. Finish your expedition session and confirm the update. After verification, Setup closes the game and installs the new files. Restart from the standard shortcut if the game does not reopen. Your explorer folders stay in place.
 
 ---
 
@@ -504,17 +507,17 @@ When a newer version is published, the title screen and pause menu show an **Upd
 
 | Problem | What to try |
 | --- | --- |
-| Low frame rate | Settings > Graphics: choose a lower preset, lower render scale, or turn on DLSS (NVIDIA cards). |
+| Low frame rate | Use **Pyramid 3D** from Start. In **Settings > Graphics**, choose a lower preset or enable **Hold frame rate**. Check **Settings > Display > Performance overlay**. |
 | Screen tearing | Settings > Display: turn on vertical sync. |
 | Mouse too fast or slow | Settings > Gameplay: mouse sensitivity. |
 | Cannot see the aiming dot | Settings > Gameplay: larger size or another colour. |
-| Pink or black screen on a laptop | Update to 2.11.2 or later. Laptops with Intel graphics start on DirectX 11 automatically; the Start menu also has a **Pyramid 3D (safe mode)** shortcut. |
-| Starting the game again just shows the open window | Only one copy of Pyramid 3D runs on a PC at a time; the second brings the first to the front. |
-| Find games on my home network shows nothing | Make sure the host is waiting on the co-op screen, both PCs are on a network set to **Private** in Windows, and the host shows "allowed" for the Windows Firewall on its co-op screen. Typing the host's address always works. |
-| Friend cannot join over the internet | Forward TCP 47515 to the host PC, check the Windows firewall prompt was allowed, and give the friend the internet address shown on the host's co-op screen. |
+| Slow first launch or black picture | Try the standard DirectX 11 shortcut. **Pyramid 3D (safe mode)** also selects the Low preset. |
+| Starting again shows the open window | Only one normal copy runs at once. The second brings the first to the front. |
+| Cannot find a host | Check that both players have this version and the same port. Enter the home address shown by the waiting host. Check **Connection settings** on the host. |
+| Lost connection | Return to the co-op screen and rejoin the same host. The host should check camp for required items. |
 | Partner cannot hear me | Both of you need voice chat on (Settings > Chat). Check the microphone in **Test my microphone**; if the meter does not move, let desktop apps use the microphone in Windows Settings > Privacy > Microphone. In push to talk, hold **B**. |
 | Partner hears an echo of their own voice | You have open mic with speakers: use headphones, or switch to push to talk. |
-| Voice sounds choppy over the internet | It recovers by itself within a second or two. Forwarding UDP 47515 to the host PC helps; without it, voice uses the TCP link, which can stall briefly on a poor connection. |
+| Voice sounds choppy | Check the microphone meter and connection. Voice can fall back to the game connection when UDP is unavailable. |
 | An option says "Locked by parental controls" | A parent can change it in Settings > Family with the PIN. |
 | Stuck on a puzzle | Press H for a hint, read your journal (J), or see the Secrets and Cheats addendum. |
 
@@ -522,8 +525,6 @@ When a newer version is published, the title screen and pause menu show an **Upd
 
 ## Credits and licence
 
-Pyramid 3D is © 2026 DigitalRCS. All rights reserved. Source-available; see `LICENSE.md`.
-
-Music, textures, sounds and voice models are from public-domain or CC0 sources; see the licence files in `ArtSource/`. All models and props are original.
+Pyramid 3D is © 2026 DigitalRCS. All rights reserved. The installed **Licenses** folder includes the game licence, font licences and credits for art, sound, voices and music. Source materials are listed in the project's **ArtSource** folder.
 
 **DigitalRCS** · [digitalrcs.com](https://digitalrcs.com)

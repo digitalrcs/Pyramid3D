@@ -1,6 +1,6 @@
 # Sound sources
 
-Recorded sounds are CC0 (public domain) from Kenney: [Impact Sounds](https://kenney.nl/assets/impact-sounds) and [RPG Audio](https://kenney.nl/assets/rpg-audio). All other sounds are synthesised by `build_sounds.py`.
+The recorded impacts below are CC0 from Kenney, from [Impact Sounds](https://kenney.nl/assets/impact-sounds) and [RPG Audio](https://kenney.nl/assets/rpg-audio). The slab and sand variations layer these recorded steps with generated textures. The [new effects](score/README.md) are rendered by `score/foley.py`. See [the music and creature credits](LICENSES-music.md) for other recordings. `build_sounds.py` generates the remaining legacy sounds.
 
 | Game sound | Pack | File |
 | --- | --- | --- |

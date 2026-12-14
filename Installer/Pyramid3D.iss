@@ -10,7 +10,13 @@
 ;   - starts the game afterwards (also after a silent in-game update).
 
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #error Run Installer/build-installer.ps1 to supply the version and checked file list.
+#endif
+#ifndef SourceFiles
+  #error Missing Windows player file list.
+#endif
+#ifndef TargetDir
+  #error Missing installer output directory.
 #endif
 #define AppName "Pyramid 3D"
 #define AppExe "Pyramid3D.exe"
@@ -31,7 +37,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 LicenseFile=..\LICENSE.md
-OutputDir=..\Builds\Installer
+OutputDir={#TargetDir}
 OutputBaseFilename=Pyramid3D-Setup-{#AppVersion}
 SetupIconFile=..\ArtSource\Branding\Pyramid3D.ico
 UninstallDisplayIcon={app}\{#AppExe}
@@ -61,27 +67,35 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
 
 [Files]
-Source: "..\Builds\Windows\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*_BackUpThisFolder_ButDontShipItWithYourGame*,*_BurstDebugInformation_DoNotShip*"
-; The player guide (built from docs\PlayerGuide.md). The secrets addendum is not shipped.
-Source: "..\docs\Pyramid3D-PlayerGuide.pdf"; DestDir: "{app}"; Flags: ignoreversion
-; The title font's licence (SIL OFL) must ship with the font (ArtSource\LICENSES-fonts.md).
-Source: "..\ArtSource\Fonts\OFL-CinzelDecorative.txt"; DestDir: "{app}\Licenses"; Flags: ignoreversion
-
-[InstallDelete]
-; Remove files from older versions before copying the new ones.
-Type: filesandordirs; Name: "{app}\Pyramid3D_Data"
+; build-installer.ps1 writes one entry per approved payload file.
+; Never recursively ship a build folder or delete a player's whole data directory.
+#include SourceFiles
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "-force-d3d11"; Comment: "Standard graphics with faster startup"
+Name: "{group}\{#AppName} (DirectX 12)"; Filename: "{app}\{#AppExe}"; Parameters: "-force-d3d12"; Comment: "Ray tracing on supported cards. Initial shader setup can take longer."
 Name: "{group}\{#AppName} (safe mode)"; Filename: "{app}\{#AppExe}"; Parameters: "-force-d3d11 -preset low"; Comment: "Starts on DirectX 11 with the lightest graphics"
 Name: "{group}\{#AppName} Player Guide"; Filename: "{app}\Pyramid3D-PlayerGuide.pdf"
 Name: "{group}\DigitalRCS website"; Filename: "https://digitalrcs.com"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: "-force-d3d11"; Tasks: desktopicon
 
 [Run]
-; Co-op: let the game through the Windows Firewall on home networks (Windows asks first).
-Filename: "{cmd}"; Parameters: "/c netsh advfirewall firewall delete rule name=all dir=in program=""{app}\{#AppExe}"" & netsh advfirewall firewall add rule name=""Pyramid 3D"" dir=in action=allow enable=yes profile=private,domain program=""{app}\{#AppExe}"""; Description: "Allow co-op play through Windows Firewall (Windows asks for permission)"; Verb: runas; Flags: postinstall shellexec runhidden waituntilterminated skipifsilent
-Filename: "{app}\{#AppExe}"; Description: "Play {#AppName} now"; Flags: nowait postinstall skipifsilent
-; After an in-game update (a silent install) start the new version straight away.
-Filename: "{app}\{#AppExe}"; Flags: nowait; Check: WizardSilent
+; Opt-in only. Let Windows manage the private-network prompt when hosting.
+; A command-line install can leave the player closed with /NOLAUNCH.
+Filename: "{app}\{#AppExe}"; Parameters: "-force-d3d11"; Description: "Play {#AppName} now"; Flags: nowait postinstall skipifsilent; Check: LaunchAfterSetup
+Filename: "{app}\{#AppExe}"; Parameters: "-force-d3d11"; Flags: nowait skipifnotsilent; Check: LaunchAfterSetup
+
+[Code]
+function LaunchAfterSetup: Boolean;
+var
+  I: Integer;
+begin
+  Result := True;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/NOLAUNCH') = 0 then
+    begin
+      Result := False;
+      Exit;
+    end;
+end;

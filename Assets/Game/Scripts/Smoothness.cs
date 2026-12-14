@@ -49,7 +49,8 @@ public class Smoothness : MonoBehaviour
 
     readonly FrameTiming[] timing = new FrameTiming[1];
     float gpuAverage, cpuAverage, frameAverage;   // Smoothed milliseconds.
-    float lastChange, lateSince = -1f, keepingUpSince;
+    float lateSince = -1f, keepingUpSince;
+    ScaleControl scaleControl;
     int lateFrames;
     LevelData seenLevel;
     int collectAt = -1;
@@ -90,7 +91,10 @@ public class Smoothness : MonoBehaviour
         DynamicResolutionHandler.SetDynamicResScaler(() => percent, DynamicResScalePolicyType.ReturnsPercentage);
         adaptiveSyncOff = false;
         ApplySync();
-        QualitySettings.maxQueuedFrames = s.lowLatency ? 1 : 2;
+        // The Windows batch player can run DX12 without a graphics thread. Its queue
+        // setter can crash natively there, before the first frame is rendered.
+        if (!Application.isBatchMode && SystemInfo.graphicsMultiThreaded)
+            QualitySettings.maxQueuedFrames = s.lowLatency ? 1 : 2;
     }
 
     static void CommandLine(SettingsData s)
@@ -119,6 +123,7 @@ public class Smoothness : MonoBehaviour
             default: QualitySettings.vSyncCount = 0; break;
         }
         int cap = s.frameCap > 0 ? s.frameCap : -1;
+        if (s.syncMode == 2 && cap > 0 && cap < refresh) QualitySettings.vSyncCount = 0;
         if (s.syncMode == 4) cap = cap > 0 ? Mathf.Min(cap, refresh - 3) : refresh - 3;   // Stay inside the monitor's variable range.
         Application.targetFrameRate = cap;        // Ignored by Unity while vertical sync is on.
     }
@@ -162,7 +167,7 @@ public class Smoothness : MonoBehaviour
             SettingsData s = Settings.Current;
             int refresh = RefreshRate;
             int target = s.syncMode == 3 ? refresh / 2 : s.syncMode == 4 ? refresh - 3 : refresh;
-            if (s.frameCap > 0) target = Mathf.Min(target, s.frameCap);
+            if (s.frameCap > 0 && s.syncMode != 1 && s.syncMode != 3) target = Mathf.Min(target, s.frameCap);
             return Mathf.Max(20, target);
         }
     }
@@ -185,7 +190,9 @@ public class Smoothness : MonoBehaviour
 
         CleanAfterLevelLoad();
         float budget = 1000f / TargetFrameRate;
-        if (Settings.Current.dynamicResolution) HoldFrameRate(budget, timed);
+        if (Settings.Current.dynamicResolution && Time.unscaledTime >= settleUntil && GameController.Instance != null && !GameController.Instance.Paused)
+            percent = scaleControl.Step(percent, lowest, highest, frameAverage, cpuAverage,
+                timed ? gpuAverage : 0f, budget, Mathf.Min(Time.unscaledDeltaTime, 0.1f));
         if (Settings.Current.syncMode == 2) AdaptSync(frameMs, budget);
         CountOverlay();
     }
@@ -197,28 +204,44 @@ public class Smoothness : MonoBehaviour
         GameController game = GameController.Instance;
         LevelData level = game != null ? game.Level : null;
         // The first seconds of a level are slow while it settles; Hold frame rate ignores them.
-        if (level != seenLevel) { seenLevel = level; collectAt = Time.frameCount + 3; lastChange = settleUntil = Time.unscaledTime + 6f; }
+        if (level != seenLevel)
+        {
+            seenLevel = level;
+            collectAt = Time.frameCount + 3;
+            settleUntil = Time.unscaledTime + 6f;
+            scaleControl = default;
+            frameAverage = gpuAverage = cpuAverage = 0f;
+        }
         if (Time.frameCount == collectAt) GC.Collect();
     }
 
-    // Lowers the 3D view's resolution when the graphics card runs out of time, and raises
-    // it again slowly when there is time to spare. Pixels drawn go with the square of the
-    // scale, so a frame 20% too slow needs about 10% less scale.
-    void HoldFrameRate(float budget, bool timed)
+    // A whole frame includes waiting for refresh. When GPU timing is unavailable,
+    // a steady, capped frame is success and should never drive scale to the floor.
+    internal struct ScaleControl
     {
-        if (Time.unscaledTime - lastChange < 0.25f) return;
-        // The graphics card's time when Windows reports it; otherwise the whole frame's time.
-        float busy = timed ? gpuAverage : frameAverage;
-        // If the processor is the slow part, a smaller picture would not help.
-        // (The graphics card is the slow part only when it is busy for most of the frame.)
-        bool processorBound = timed && (gpuAverage < frameAverage * 0.8f || (cpuAverage > budget * 0.95f && gpuAverage < cpuAverage * 0.8f));
-        float wanted = percent;
-        if (busy > budget * 0.92f && !processorBound)
-            wanted = percent * Mathf.Clamp(Mathf.Sqrt(budget * 0.85f / busy), 0.94f, 0.98f);   // Small steps: a one-off slow frame can't blur the picture.
-        else if (busy < budget * 0.72f || (!timed && busy < budget * 1.02f && Time.unscaledTime - lastChange > 2f))
-            wanted = percent * 1.03f;
-        wanted = Mathf.Clamp(wanted, lowest, highest);
-        if (Mathf.Abs(wanted - percent) >= 0.5f) { percent = wanted; lastChange = Time.unscaledTime; }
+        float behind, ahead;
+
+        public float Step(float scale, float min, float max, float frame, float cpu, float gpu, float budget, float dt)
+        {
+            bool timed = gpu > 0f;
+            bool cpuBound = timed && (gpu < frame * 0.80f || (cpu > budget && gpu < cpu * 0.80f));
+            bool overloaded = timed ? !cpuBound && gpu > budget * 0.96f : frame > budget * 1.10f;
+            bool spare = timed ? gpu < budget * 0.76f : frame <= budget * 1.025f;
+            behind = overloaded ? behind + dt : 0f;
+            ahead = spare ? ahead + dt : 0f;
+            if (behind >= (timed ? 0.25f : 0.75f))
+            {
+                behind = 0f;
+                float fraction = Mathf.Sqrt(budget * 0.89f / (timed ? gpu : frame));
+                return Mathf.Max(min, scale * Mathf.Clamp(fraction, 0.94f, 0.98f));
+            }
+            if (ahead >= (timed ? 0.65f : 2f))
+            {
+                ahead = 0f;
+                return Mathf.Min(max, scale * 1.03f);
+            }
+            return scale;
+        }
     }
 
     // Adaptive sync: if a quarter of the frames in a second missed the monitor (the PC can't
@@ -233,7 +256,7 @@ public class Smoothness : MonoBehaviour
         {
             if (frameMs > budget * 1.5f) { if (lateFrames == 0) lateSince = now; lateFrames++; }
             if (lateFrames > 0 && now - lateSince > 1f) lateFrames = 0;
-            if (lateFrames >= 15) { adaptiveSyncOff = true; lateFrames = 0; keepingUpSince = now; ApplySync(); }
+            if (lateFrames >= Mathf.Max(5, Mathf.RoundToInt(250f / budget))) { adaptiveSyncOff = true; lateFrames = 0; keepingUpSince = now; ApplySync(); }
         }
         else
         {

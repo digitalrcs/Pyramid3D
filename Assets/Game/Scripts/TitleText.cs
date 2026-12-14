@@ -110,6 +110,33 @@ public static class TitleText
         GUI.Label(area, text, Styled(fitted, colour));
     }
 
+    // Call in a repaint while the screen is still covered. The first visible
+    // title frame should not need to load a font or rasterize its characters.
+    internal static void PrepareInlay(float width, string text, float size)
+    {
+        Load();
+        int fitted = Fit(new Rect(0, 0, width, size * 2), text, size, false);
+        if (font && font.dynamic) font.RequestCharactersInTexture(text, fitted, FontStyle.Normal);
+    }
+
+    // A dark cut in the tablet, a burnished lower edge and the face of the metal.
+    public static void Inlaid(Rect area, string text, float size)
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        Load();
+        int fitted = Fit(area, text, size, false);
+        float e = Mathf.Max(1, size / 58f);
+        void Layer(float dx, float dy, Color shade)
+        {
+            GUI.Label(new Rect(area.x + dx * e, area.y + dy * e, area.width, area.height), text, Styled(fitted, shade));
+        }
+        Layer(0, 3, new Color(0, 0, 0, .85f));
+        Layer(1, 2, new Color32(91, 45, 12, 255));
+        Layer(.5f, .95f, new Color32(175, 98, 32, 255));
+        Layer(-.45f, -.86f, new Color32(255, 234, 167, 255));
+        Layer(0, 0, new Color32(242, 181, 83, 255));
+    }
+
     // Gold letters with a soft warm glow, for the films. The glow is a ring of faint copies.
     public static void Glowing(Rect area, string text, float size, Color colour, bool ankhs = true)
     {

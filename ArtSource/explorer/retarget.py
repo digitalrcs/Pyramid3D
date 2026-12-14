@@ -3,7 +3,7 @@
 # MakeHuman "game_engine" rig of Oklahoma Smith and names them the way the game
 # expects (idle, walk, run, attack_light ...).
 #
-# Used as a module by export_explorer.py:  retarget.bake_all(target_rig)
+# Used as a module by export_explorer.py:  retarget.bake_all(target_rig, source_path)
 #
 # How it works
 # - For every bone pair, the target bone's armature-space rotation follows the
@@ -20,8 +20,6 @@ import math
 import bpy
 from mathutils import Matrix, Vector, Quaternion
 
-UAL = r"E:/Data/SourceCode/Pyramid3d/CharacterKit/ual/Animation Library[Standard]/Unity/AnimationLibrary_Unity_Standard.fbx"
-
 BONES = {
     "DEF-hips": "pelvis", "DEF-spine.001": "spine_01", "DEF-spine.002": "spine_02", "DEF-spine.003": "spine_03",
     "DEF-neck": "neck_01", "DEF-head": "head",
@@ -37,7 +35,7 @@ for s, t in (("L", "l"), ("R", "r")):
         for i in (1, 2, 3):
             BONES["DEF-%s.0%d.%s" % (f, i, s)] = "%s_0%d_%s" % (g, i, t)
 
-# Game clip name: (source action, first frame, last frame or None, seconds in game or None, loop, hold)
+# Game clip name: (source action, first frame, last frame or None, seconds in game or None, loop)
 # A seconds value re-times the move (the game's swings are quicker than the library's).
 CLIPS = {
     "idle":         ("Idle_Loop", 0, None, None, True),
@@ -79,17 +77,28 @@ for t in ("l", "r"):
         CHAIN["%s_02_%s" % (g, t)] = "%s_03_%s" % (g, t)
 
 
-def load_source():
+def load_source(path):
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.fbx(filepath=UAL)
+    if bpy.data.actions:
+        raise ValueError("Open the unanimated MPFB preview in a fresh background session.")
+    bpy.ops.import_scene.fbx(filepath=str(path))
     new = [o for o in bpy.data.objects if o not in before]
-    rig = next(o for o in new if o.type == "ARMATURE")
+    rigs = [o for o in new if o.type == "ARMATURE"]
+    if len(rigs) != 1:
+        raise ValueError("The animation file must contain one skeleton.")
+    rig = rigs[0]
     for o in new:
         if o.type == "MESH":
             bpy.data.objects.remove(o, do_unlink=True)
     actions = {}
     for a in bpy.data.actions:
-        actions[a.name.split("|")[-1]] = a
+        key = a.name.split("|")[-1]
+        if key in actions:
+            raise ValueError("Ambiguous source action " + key)
+        actions[key] = a
+    absent = sorted({c[0] for c in CLIPS.values()} - actions.keys())
+    if absent:
+        raise ValueError("Missing animation clips: " + ", ".join(absent))
     return rig, actions
 
 
@@ -112,10 +121,15 @@ def src_pos(obj, local_point):
     return TURN @ (obj.matrix_world @ local_point)
 
 
-def bake_all(target):
+def bake_all(target, source_path):
     scene = bpy.context.scene
     scene.render.fps = FPS
-    source, actions = load_source()
+    scene.render.fps_base = 1
+    source, actions = load_source(source_path)
+    for arm, names in ((target, BONES.values()), (source, BONES.keys())):
+        absent = sorted(set(names) - set(arm.data.bones.keys()))
+        if absent:
+            raise ValueError("Missing bones on " + arm.name + ": " + ", ".join(absent))
     if source.animation_data is None:
         source.animation_data_create()
 
@@ -123,8 +137,6 @@ def bake_all(target):
     src_ref, tgt_ref = {}, {}
     for s, t in BONES.items():
         sb, tb = source.data.bones.get(s), target.data.bones.get(t)
-        if sb is None or tb is None:
-            continue
         rs = src_rot(source, sb.matrix_local)
         rt = world_rot(target, tb.matrix_local)
         # Turn the target rest so the bone points like the source rest bone. FBX bones
@@ -167,21 +179,21 @@ def bake_all(target):
     made = []
 
     for clip, (src_name, first, last, seconds, loop) in CLIPS.items():
-        act_src = actions.get(src_name)
-        if act_src is None:
-            print("MISSING", src_name)
-            continue
+        act_src = actions[src_name]
         source.animation_data.action = act_src
         if hasattr(source.animation_data, "action_slot") and act_src.slots:
             source.animation_data.action_slot = act_src.slots[0]
         lo, hi = int(act_src.frame_range[0]) + first, int(act_src.frame_range[1]) if last is None else int(act_src.frame_range[0]) + last
         src_len = hi - lo
+        if src_len < 1 or hi > act_src.frame_range[1]:
+            raise ValueError(f"{src_name} has no usable animation for {clip} ({lo}..{hi}).")
         out_frames = max(2, round(seconds * FPS)) if seconds else src_len
         act = bpy.data.actions.new(clip)
         act.use_fake_user = True
         target.animation_data.action = act
         for pb in target.pose.bones:
             pb.rotation_mode = "QUATERNION"
+        previous = {}
         for f in range(out_frames + 1):
             sf = lo + src_len * f / out_frames
             scene.frame_set(int(math.floor(sf)), subframe=sf - math.floor(sf))
@@ -207,6 +219,10 @@ def bake_all(target):
                 arm[b.name] = want
                 basis = rest_rel.inverted() @ parent_arm.inverted() @ want
                 loc, rot, _ = basis.decompose()
+                # Keep adjacent samples on the same quaternion hemisphere.
+                if b.name in previous and rot.dot(previous[b.name]) < 0:
+                    rot.negate()
+                previous[b.name] = rot.copy()
                 pb.rotation_quaternion = rot
                 pb.location = loc if b.name == "pelvis" else Vector()
                 pb.keyframe_insert("rotation_quaternion", frame=f)
@@ -219,7 +235,6 @@ def bake_all(target):
     for pb in target.pose.bones:
         pb.matrix_basis = Matrix.Identity(4)
     bpy.data.objects.remove(source, do_unlink=True)
-    for a in list(bpy.data.actions):
-        if a.name.startswith("Rig|"):
-            bpy.data.actions.remove(a)
+    for a in actions.values():
+        bpy.data.actions.remove(a)
     return made

@@ -2,11 +2,11 @@
 # Turns a built Oklahoma Smith (.blend from build_explorer.py) into the game's
 # animated explorer:
 #
-#   blender -b <look>.blend --python export_explorer.py -- <Game3D folder>
+#   blender -b <look>.blend --python export_explorer.py -- \
+#       --ual <library.fbx> --mpfb-data <data> --stage <new folder>
 #
-# Writes
-#   Assets/Resources/Models/anim_explorer.fbx        rig, 4 levels of detail, all moves
-#   Assets/Resources/Textures/Explorer/*.png         colour and normal maps
+# Writes Models/anim_explorer.fbx and Textures/Explorer/ under the staging
+# folder. explorer.json is written only after a successful FBX round trip.
 #
 # Levels of detail (Unity builds a LODGroup from the _LOD0.._LOD3 names):
 #   LOD0  smoothed once (about 200k triangles): High and Ultra, close up
@@ -23,12 +23,34 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import retarget
 
-args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-GAME = args[0] if args else r"E:/Data/SourceCode/Pyramid3d/Game3D"
-TEX_OUT = os.path.join(GAME, "Assets", "Resources", "Textures", "Explorer")
-FBX_OUT = os.path.join(GAME, "Assets", "Resources", "Models", "anim_explorer.fbx")
-MPFB_DATA = os.path.expandvars(r"%APPDATA%\Blender Foundation\Blender\5.2\extensions\.user\user_default\mpfb\data")
-os.makedirs(TEX_OUT, exist_ok=True)
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from satchel import build_satchel
+
+cli = argparse.ArgumentParser()
+cli.add_argument("--stage", type=Path, required=True)
+cli.add_argument("--ual", type=Path, required=True)
+cli.add_argument("--mpfb-data", type=Path, required=True)
+cli.add_argument("--save-blend", action="store_true")
+args = cli.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+if not bpy.app.background or not bpy.data.filepath:
+    raise ValueError("Run Blender in background with the original character .blend file.")
+stage = args.stage.resolve()
+if stage.exists() or any(p.name.lower() == "assets" for p in (stage, *stage.parents)):
+    raise ValueError("Use a new staging directory outside Unity's Assets tree.")
+ual = args.ual.resolve(strict=True)
+if not ual.is_file() or ual.suffix.lower() != ".fbx":
+    raise ValueError("Expected the Unity version of the Universal Animation Library (.fbx).")
+MPFB_DATA = args.mpfb_data.resolve(strict=True)
+eye = MPFB_DATA / "eyes/materials/brown_eye.png"
+if not eye.is_file():
+    raise ValueError("Missing " + str(eye))
+TEX_OUT = stage / "Textures" / "Explorer"
+FBX_OUT = str(stage / "Models" / "anim_explorer.fbx")
+source = Path(bpy.data.filepath)
+
 MAX_TEX = 2048
 
 # Which piece is which material, and how its colour map is treated.
@@ -65,6 +87,8 @@ def piece_of(obj):
 def load_pixels(path):
     img = bpy.data.images.load(path, check_existing=True)
     w, h = img.size
+    if w < 1 or h < 1:
+        raise ValueError("Unreadable texture " + str(path))
     px = np.empty(w * h * 4, dtype=np.float32)
     img.pixels.foreach_get(px)
     return px.reshape(h, w, 4), img
@@ -108,7 +132,7 @@ def mottled(rgb, size=1024, seed=1):
 
 def first_image(mat, words):
     # Looks through the material and any node groups inside it (the MakeHuman skin uses groups).
-    if not (mat and mat.use_nodes):
+    if not (mat and mat.node_tree):
         return None
     trees, seen = [mat.node_tree], set()
     while trees:
@@ -118,7 +142,18 @@ def first_image(mat, words):
         seen.add(tree)
         for n in tree.nodes:
             if n.type == "TEX_IMAGE" and n.image and any(w in n.image.name.lower() for w in words):
-                return bpy.path.abspath(n.image.filepath)
+                # Resolve original MPFB files also when a preview changes machines.
+                path = Path(bpy.path.abspath(n.image.filepath))
+                parts = str(path).replace("\\", "/").split("/")
+                for i in range(len(parts) - 2, -1, -1):
+                    if parts[i].lower() == "data" and i and parts[i-1].lower() == "mpfb":
+                        rel = parts[i+1:]
+                        if ".." not in rel:
+                            path = MPFB_DATA.joinpath(*rel)
+                        break
+                if not path.is_file():
+                    raise ValueError("Missing material image " + path.name)
+                return str(path)
             if n.type == "GROUP" and n.node_tree:
                 trees.append(n.node_tree)
     return None
@@ -162,29 +197,53 @@ def write_textures(mat, game_name, treat):
 for o in list(bpy.data.objects):
     if o.type in ("LIGHT", "CAMERA") or (o.type == "MESH" and o.parent is None):
         bpy.data.objects.remove(o, do_unlink=True)
-rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+rig, = [o for o in bpy.data.objects if o.type == "ARMATURE"]
 for pb in rig.pose.bones:
     pb.matrix_basis.identity()
 rig.name = "Explorer"
 rig.data.name = "Explorer"
 
-# ----- Moves -----
-made = retarget.bake_all(rig)
+bpy.context.view_layer.update()
+def parts():
+    return [o for o in bpy.data.objects if o.type == "MESH" and o.parent == rig]
 
-# ----- Materials and textures -----
-originals = [o for o in bpy.data.objects if o.type == "MESH" and o.parent == rig]
+# Early preview .blends predate the leather bag. Fit the same two pieces
+# used by build_explorer, after removing the preview shoulder pose.
+def check_pack():
+    return tuple(sum(1 for o in parts() if token in o.name.lower()) for token in ("satchel", "strap"))
+
+if check_pack() == (0, 0):
+    build_satchel()
+if check_pack() != (1, 1):
+    raise ValueError("The explorer needs exactly one satchel and one strap.")
+
+originals = parts()
+expected = {mat for key, mat, _ in PIECES if mat != "explorer_jacket"}
+found = {piece_of(o)[0] for o in originals}
+if "explorer_jacket" in found:
+    expected.remove("explorer_clothes")
+    expected.add("explorer_jacket")
+if found != expected:
+    raise ValueError(f"Missing materials {expected-found}, unexpected {found-expected}")
+if any(not o.material_slots or not o.material_slots[0].material for o in originals):
+    raise ValueError("One or more meshes lack a source material.")
+
+made = retarget.bake_all(rig, ual)
+if set(dict(made)) != set(retarget.CLIPS):
+    raise ValueError("Incomplete animation set")
+stage.mkdir(parents=True, exist_ok=False)
+TEX_OUT.mkdir(parents=True)
+Path(FBX_OUT).parent.mkdir()
 done = {}
 for o in originals:
     game_name, treat = piece_of(o)
-    if game_name is None:
-        print("SKIP", o.name)
-        bpy.data.objects.remove(o, do_unlink=True)
-        continue
     if game_name not in done:
         done[game_name] = write_textures(o.material_slots[0].material, game_name, treat)
     o.data.materials.clear()
     o.data.materials.append(done[game_name])
-originals = [o for o in bpy.data.objects if o.type == "MESH" and o.parent == rig]
+for mat in expected:
+    if not (TEX_OUT / (mat + "_albedo.png")).is_file():
+        raise ValueError("No albedo written for " + mat)
 
 
 # ----- Levels of detail -----
@@ -213,6 +272,8 @@ def bake_mesh(o, subdiv):
                 continue
             m.levels = subdiv
         bpy.context.view_layer.objects.active = c
+        # Keep skinning for runtime. Apply topology in rest space before the armature.
+        bpy.ops.object.modifier_move_to_index(modifier=m.name, index=0)
         bpy.ops.object.modifier_apply(modifier=m.name)
     return c
 
@@ -276,5 +337,47 @@ bpy.ops.export_scene.fbx(
     add_leaf_bones=False, apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y",
     bake_space_transform=True, primary_bone_axis="Y", secondary_bone_axis="X",
     use_armature_deform_only=True, mesh_smooth_type="FACE", use_mesh_modifiers=False, path_mode="STRIP")
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), "previews", "explorer_export.blend"))
-print("EXPORTED", FBX_OUT, len(made), "moves")
+if args.save_blend:
+    bpy.ops.wm.save_as_mainfile(filepath=str(stage / "explorer_export.blend"), copy=True)
+
+# Check the file Unity will actually see. A successful FBX writer alone
+# doesn't prove the exported takes, weighted fingers or LOD materials exist.
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.fbx(filepath=FBX_OUT)
+exported, = [o for o in bpy.data.objects if o.type == "ARMATURE"]
+clips = {a.name.split("|")[-1] for a in bpy.data.actions}
+if len(bpy.data.actions) != len(retarget.CLIPS) or clips != set(retarget.CLIPS):
+    raise ValueError(f"Clip mismatch after FBX import: {clips ^ set(retarget.CLIPS)}")
+if any(a.frame_range[1] <= a.frame_range[0] for a in bpy.data.actions):
+    raise ValueError("Empty animation after FBX import")
+need = set(retarget.BONES.values())
+if need - set(exported.data.bones.keys()):
+    raise ValueError("Missing joints after FBX import")
+counts = []
+for level in range(4):
+    obj = bpy.data.objects["Explorer_LOD%d" % level]
+    want = expected - (set(DROP_AT_LOD2) if level >= 2 else set())
+    if level == 3:
+        want.discard("explorer_lashes")
+    actual = {obj.material_slots[f.material_index].material.name for f in obj.data.polygons}
+    if want != actual or obj.find_armature() != exported:
+        raise ValueError(f"LOD {level} material or rig mismatch: {want ^ actual}")
+    if level == 0:
+        weighted = {obj.vertex_groups[g.group].name for v in obj.data.vertices for g in v.groups if g.weight > 0}
+        missing = {b for b in need if b.startswith(("hand_", "thumb_", "index_", "middle_", "ring_", "pinky_"))} - weighted
+        if missing:
+            raise ValueError(f"Unweighted hand joints: {missing}")
+    count = sum(len(p.vertices)-2 for p in obj.data.polygons)
+    if count < 500 or counts and count >= counts[-1]:
+        raise ValueError("Invalid LOD triangle count")
+    counts.append(count)
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+manifest = {"source": sha(source), "animation_library": sha(ual), "blender": bpy.app.version_string,
+            "materials": sorted(expected), "clips": dict(made), "fps": retarget.FPS, "triangles": counts,
+            "outputs": {p.relative_to(stage).as_posix(): sha(p)
+                        for p in [Path(FBX_OUT), *sorted(TEX_OUT.glob("*.png"))]}}
+(stage / "explorer.json").write_text(json.dumps(manifest, indent=2)+"\n", encoding="utf-8")
+print("VERIFIED", FBX_OUT, len(made), "moves,", counts, "triangles per LOD")

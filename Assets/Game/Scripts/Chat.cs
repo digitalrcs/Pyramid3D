@@ -119,7 +119,8 @@ public class Chat : MonoBehaviour
     {
         GameController game = GameController.Instance;
         if (game == null || game.State == null || IntroFilm.Playing || game.TitleOpen || SettingsScreen.Open || CoopScreen.Open) return;
-        if (Hud.Hidden && !Typing) return;
+        if (!Typing && (Hud.Hidden || game.Paused || Event.current.type != EventType.Repaint ||
+            lines.Count == 0 || Time.unscaledTime - lines[lines.Count - 1].time >= 18f)) return;
         GUI.depth = -10;
         float scale = Mathf.Max(0.75f, Screen.height / 1080f);
         GUIStyle style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(18 * scale), wordWrap = true, richText = true };

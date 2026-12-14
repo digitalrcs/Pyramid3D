@@ -7,19 +7,37 @@ using UnityEngine;
 
 public static class Shapes
 {
-    // Creates one shape as a child of "parent". Colliders are removed unless asked for,
-    // so decorative parts never block the player.
+    // Thousands of decorative parts share this handful of meshes. A deferred
+    // Destroy still leaves colliders in the first physics query of the frame.
+    static readonly System.Collections.Generic.Dictionary<PrimitiveType, Mesh> geometry =
+        new System.Collections.Generic.Dictionary<PrimitiveType, Mesh>();
     public static GameObject Part(PrimitiveType type, string name, Transform parent, Vector3 position, Vector3 scale,
                                   Material material, bool keepCollider = false, Vector3 rotation = default)
     {
-        GameObject part = GameObject.CreatePrimitive(type);
-        part.name = name;
+        GameObject part;
+        if (keepCollider || !geometry.TryGetValue(type, out var mesh) || !mesh)
+        {
+            part = GameObject.CreatePrimitive(type);
+            part.name = name;
+            geometry[type] = part.GetComponent<MeshFilter>().sharedMesh;
+            if (!keepCollider)
+            {
+                Collider temporary = part.GetComponent<Collider>();
+                temporary.enabled = false;
+                Object.Destroy(temporary);
+            }
+        }
+        else
+        {
+            part = new GameObject(name);
+            part.AddComponent<MeshFilter>().sharedMesh = mesh;
+            part.AddComponent<MeshRenderer>();
+        }
         part.transform.SetParent(parent, false);
         part.transform.localPosition = position;
         part.transform.localEulerAngles = rotation;
         part.transform.localScale = scale;
         part.GetComponent<Renderer>().sharedMaterial = material;
-        if (!keepCollider) Object.Destroy(part.GetComponent<Collider>());
         return part;
     }
 
@@ -39,7 +57,6 @@ public static class Shapes
         model = null; scale = 1f;
         switch (item)
         {
-            case "lamp": model = "lamp"; scale = 1.5f; break;
             case "bottle": model = "bottle"; scale = 1.2f; break;
             case "grain": model = "grain"; scale = 1.2f; break;
             case "rope": model = "rope"; break;
@@ -77,17 +94,15 @@ public static class Shapes
 
     public static GameObject ItemModel(string item, Transform parent)
     {
+        if (item == "lamp") return TombDetails.Lamp(parent);
         GameObject root = Root("Model " + item, parent, Vector3.zero);
+        if (Codex.IsRelic(item) && Models.Spawn("Relics/" + item.Replace(' ', '_'), root.transform, Vector3.zero) != null)
+            return root;
         if (BlenderModel(item, out string modelName, out float modelScale) && Models.Spawn(modelName, root.transform, Vector3.zero, modelScale) != null)
             return root;
         Transform t = root.transform;
         switch (item)
         {
-            case "lamp":
-                Part(PrimitiveType.Cylinder, "Base", t, new Vector3(0, 0.05f, 0), new Vector3(0.28f, 0.05f, 0.28f), Art.Bronze());
-                Part(PrimitiveType.Cylinder, "Body", t, new Vector3(0, 0.18f, 0), new Vector3(0.16f, 0.1f, 0.16f), Art.Bronze());
-                Part(PrimitiveType.Sphere, "Flame", t, new Vector3(0, 0.34f, 0), new Vector3(0.08f, 0.12f, 0.08f), Art.Glow(new Color(1f, 0.6f, 0.2f), 3f));
-                break;
             case "bottle":
                 Part(PrimitiveType.Cylinder, "Body", t, new Vector3(0, 0.14f, 0), new Vector3(0.16f, 0.14f, 0.16f), Art.Glass());
                 Part(PrimitiveType.Cylinder, "Neck", t, new Vector3(0, 0.33f, 0), new Vector3(0.06f, 0.06f, 0.06f), Art.Glass());
@@ -195,6 +210,7 @@ public static class Shapes
         if (model != null)
         {
             model.transform.localScale = new Vector3(1f, height / 8f, 1f); // Modelled 8 m tall.
+            TombDetails.Collar(root.transform, height);
             CapsuleCollider collider = root.AddComponent<CapsuleCollider>();
             collider.radius = 0.5f;
             collider.height = height;
@@ -259,9 +275,9 @@ public static class Shapes
         {
         Part(PrimitiveType.Cylinder, "Stand", root.transform, new Vector3(0, 0.5f, 0), new Vector3(0.12f, 0.5f, 0.12f), Art.Bronze(), true);
         Part(PrimitiveType.Cylinder, "Bowl", root.transform, new Vector3(0, 1.05f, 0), new Vector3(0.55f, 0.1f, 0.55f), Art.Bronze());
-        Part(PrimitiveType.Sphere, "Fire", root.transform, new Vector3(0, 1.2f, 0), new Vector3(0.35f, 0.4f, 0.35f), Art.Glow(new Color(1f, 0.45f, 0.1f), 4f));
         }
-        GameObject lightObject = Root("Light", root.transform, new Vector3(0, 1.6f, 0));
+        Firelight.Plume(root.transform, Vector3.up * 1.125f, .82f, .88f);
+        GameObject lightObject = Root("Light", root.transform, new Vector3(0, 1.46f, 0));
         Atmosphere.PointLight(lightObject, new Color(1f, 0.6f, 0.3f), range, 2.5f, true);
         lightObject.AddComponent<Flicker>();
     }

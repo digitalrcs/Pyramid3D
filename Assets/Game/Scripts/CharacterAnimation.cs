@@ -34,6 +34,9 @@ public class CharacterAnimation : MonoBehaviour
             string shortName = (bar >= 0 ? name.Substring(bar + 1) : name).ToLowerInvariant();
             result.clips[shortName] = name;
         }
+        // Re-enabling a parked actor must not let an FBX's default take
+        // replace the explicitly selected idle or movement loop.
+        animation.playAutomatically = false;
         animation.cullingType = AnimationCullingType.AlwaysAnimate;
         return result;
     }
@@ -84,6 +87,15 @@ public class CharacterAnimation : MonoBehaviour
 
     public bool Busy => oneShot != "" && (holding || Time.time < oneShotEnds);
     public string Current => Busy ? oneShot : loop;
+
+    void OnEnable()
+    {
+        if (player && !Busy && clips.TryGetValue(loop, out string clip))
+        {
+            player[clip].wrapMode = WrapMode.Loop;
+            player.Play(clip);
+        }
+    }
 
     void Update()
     {

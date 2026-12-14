@@ -14,57 +14,141 @@ public class SettingsScreen : MonoBehaviour
 {
     public static bool Open;
     static readonly string[] Pages = { "Graphics", "Display", "Audio", "Controls", "Gameplay", "Chat", "Family" };
+    static readonly string[] Help =
+    {
+        "Choose a preset or adjust individual effects.",
+        "Set resolution, window mode and frame pacing.",
+        "Balance music, sound effects, dialogue and subtitles.",
+        "Select an action, then press a new key. Esc cancels.",
+        "Adjust movement, camera, difficulty options and visual feedback.",
+        "Set up co-op messages, microphone and partner volume.",
+        "Manage age-sensitive features for everyone using this PC."
+    };
+    static readonly string[] YesNo = { "Off", "On" };
     int page;
-    public static int Page { set { GameController.Instance.GetComponent<SettingsScreen>().page = value; } }   // Developer console "settings N".
-    string waitingFor;          // Action waiting for a new key.
+    string waitingFor;
     Vector2 scroll;
     float scale;
-    GUIStyle label, value, heading, button, small;
+    GUIStyle label, value, heading, button, small, group, entry;
+    GUISkin lastSkin;
     List<Vector2Int> resolutions;
+    string[] resolutionNames;
     string notice = "";
+    int previewWidth, previewHeight;
+    FullScreenMode previewMode;
+    float keepUntil;
+    int desiredWidth, desiredHeight, desiredMode;
+    bool confirmingReset;
 
-    public static void Show() { Open = true; }
+    public static int FindPage(string text)
+    {
+        if (int.TryParse(text, out int n)) return Mathf.Clamp(n, 0, Pages.Length - 1);
+        return Mathf.Max(0, System.Array.FindIndex(Pages, name => name.Equals(text, System.StringComparison.OrdinalIgnoreCase)));
+    }
+    public static int Page { set => GameController.Instance.GetComponent<SettingsScreen>().SelectPage(value); }
+
+    public static void Show()
+    {
+        var screen = GameController.Instance.GetComponent<SettingsScreen>();
+        Open = true;
+        screen.resolutions = null;
+        screen.SelectPage(0);
+        screen.notice = Settings.Notice;
+    }
+
+    void SelectPage(int next)
+    {
+        if (keepUntil > 0) Revert();
+        StopPreview();
+        page = Mathf.Clamp(next, 0, Pages.Length - 1);
+        scroll = Vector2.zero;
+        waitingFor = null;
+        confirmingReset = false;
+        notice = "";
+        desiredWidth = Settings.Current.width;
+        desiredHeight = Settings.Current.height;
+        desiredMode = Settings.Current.windowMode;
+        if (page != 6)
+        {
+            Parental.Unlocked = false;
+            familyStage = FamilyStage.Normal;
+            pinA = pinB = attempt = recoveryCode = familyNotice = "";
+        }
+        UiStyle.ChangedScreen();
+    }
 
     void Update()
     {
-        if (!Open) return;
-        Keyboard keys = Keyboard.current;
-        if (keys == null) { if (PadInput.Back()) Close(); return; }
-        if (waitingFor != null)
+        if (!Open) { StopPreview(); return; }
+        PreviewingVoice = sample && sample.isPlaying && preview == 2 && PreviewLevel > 0;
+        if (sample && sample.isPlaying)
         {
-            foreach (KeyControl key in keys.allKeys)
-                if (key != null && key.wasPressedThisFrame)
-                {
-                    if (key.keyCode != Key.Escape) { Controls.Bind(waitingFor, key.keyCode); Settings.Save(); }
-                    waitingFor = null;
-                    break;
-                }
+            float left = previewUntil - Time.unscaledTime;
+            if (left <= 0) StopPreview();
+            else sample.volume = PreviewLevel * Mathf.Clamp01(left * 3f);
+        }
+        Keyboard keys = Keyboard.current;
+        bool back = PadInput.Back() || (keys != null && keys.escapeKey.wasPressedThisFrame);
+        if (keepUntil > 0)
+        {
+            if (back || Time.unscaledTime >= keepUntil) Revert();
             return;
         }
-        if (keys.escapeKey.wasPressedThisFrame || PadInput.Back()) Close();
+        if (confirmingReset) { if (back) confirmingReset = false; return; }
+        if (waitingFor != null)
+        {
+            if (back) { waitingFor = null; return; }
+            if (keys == null) return;
+            foreach (KeyControl key in keys.allKeys)
+            {
+                if (key == null || !key.wasPressedThisFrame) continue;
+                notice = Controls.Rebind(waitingFor, key.keyCode);
+                waitingFor = null;
+                return;
+            }
+            return;
+        }
+        if (back) { Close(); return; }
+        var pad = Gamepad.current;
+        if (pad != null && pad.leftShoulder.wasPressedThisFrame) SelectPage((page + Pages.Length - 1) % Pages.Length);
+        if (pad != null && pad.rightShoulder.wasPressedThisFrame) SelectPage((page + 1) % Pages.Length);
+        if (keys == null) return;
+        if (keys.pageUpKey.wasPressedThisFrame) scroll.y = Mathf.Max(0, scroll.y - 460 * scale);
+        if (keys.pageDownKey.wasPressedThisFrame) scroll.y += 460 * scale;
     }
 
     void Close()
     {
-        Open = false;
-        Parental.Unlocked = false;          // The parent's PIN is needed again next time.
-        familyStage = FamilyStage.Normal;
-        pinA = pinB = attempt = recoveryCode = "";
+        if (keepUntil > 0) Revert();
         Settings.Save();
+        if (Settings.SaveFailed && notice != Settings.Notice) { notice = Settings.Notice; return; }
+        StopPreview();
+        Open = false;
+        GameController.Instance.MenuClosedFrame = Time.frameCount;
+        Parental.Unlocked = false;
+        familyStage = FamilyStage.Normal;
+        pinA = pinB = attempt = recoveryCode = familyNotice = "";
+        UiStyle.ChangedScreen();
     }
 
     void Styles()
     {
-        scale = Screen.height / 1080f;
-        label = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(21 * scale), alignment = TextAnchor.MiddleLeft };
-        label.normal.textColor = new Color(0.93f, 0.88f, 0.76f);
-        value = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter };
-        value.normal.textColor = new Color(0.95f, 0.78f, 0.38f);
-        heading = new GUIStyle(label) { fontSize = Mathf.RoundToInt(40 * scale), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-        heading.normal.textColor = new Color(0.88f, 0.69f, 0.29f);
-        small = new GUIStyle(label) { fontSize = Mathf.RoundToInt(16 * scale), wordWrap = true };
-        small.normal.textColor = new Color(0.8f, 0.76f, 0.66f);
-        button = UiStyle.Button(scale, 20);
+        if (lastSkin == GUI.skin && scale == MenuView.Scale && label != null) return;
+        scale = MenuView.Scale;
+        lastSkin = GUI.skin;
+        label = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(11, Mathf.RoundToInt(22 * scale)), alignment = TextAnchor.MiddleLeft };
+        label.normal.textColor = MenuView.Paper;
+        value = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Clip };
+        value.normal.textColor = MenuView.Jade;
+        group = new GUIStyle(label) { fontStyle = FontStyle.Bold };
+        group.normal.textColor = MenuView.Gold;
+        heading = new GUIStyle(group) { fontSize = Mathf.RoundToInt(38 * scale), alignment = TextAnchor.MiddleCenter };
+        small = new GUIStyle(label) { fontSize = Mathf.Max(10, Mathf.RoundToInt(19 * scale)), wordWrap = true };
+        small.normal.textColor = MenuView.Muted;
+        button = new GUIStyle(value) { fontStyle = FontStyle.Bold, padding = new RectOffset(4,4,0,0) };
+        button.normal.background = button.hover.background = button.active.background = Texture2D.whiteTexture;
+        button.normal.textColor = button.hover.textColor = button.active.textColor = MenuView.Ink;
+        entry = new GUIStyle(GUI.skin.textField) { fontSize = Mathf.RoundToInt(24 * scale), alignment = TextAnchor.MiddleCenter };
     }
 
     void OnGUI()
@@ -72,26 +156,23 @@ public class SettingsScreen : MonoBehaviour
         if (!Open) return;
         GUI.depth = -50;
         Styles();
-        GUI.color = new Color(0.02f, 0.015f, 0.01f, 0.96f);
-        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
-        float width = Mathf.Min(Screen.width - 40 * scale, 1100 * scale);
-        Rect area = new Rect((Screen.width - width) / 2f, 30 * scale, width, Screen.height - 60 * scale);
-        GUI.Label(new Rect(area.x, area.y, area.width, 60 * scale), "SETTINGS", heading);
-
-        // Page tabs.
+        MenuView.Background(true);
+        float width = Mathf.Min(Screen.width - 40 * scale, 1520 * scale);
+        Rect area = new Rect((Screen.width - width) / 2f, 24 * scale, width, Screen.height - 48 * scale);
+        MenuView.Panel(area);
+        area.xMin += 48 * scale;
+        area.xMax -= 48 * scale;
+        if (keepUntil > 0 || confirmingReset) { DrawConfirmation(area); return; }
+        MenuView.Text(new Rect(area.x, area.y + 20 * scale, area.width, 56 * scale), "Settings", 40 * scale, MenuView.Gold, true);
+        MenuView.Text(new Rect(area.x, area.y + 80 * scale, area.width, 40 * scale), Help[page], 22 * scale, MenuView.Paper);
         float tab = area.width / Pages.Length;
         for (int i = 0; i < Pages.Length; i++)
-        {
-            GUIStyle style = new GUIStyle(button);
-            if (i == page) { style.normal.background = style.hover.background; style.normal.textColor = style.hover.textColor; }   // The open page looks pressed.
-            if (UiStyle.Button(new Rect(area.x + i * tab + 4, area.y + 70 * scale, tab - 8, 44 * scale), Pages[i], style)) { page = i; waitingFor = null; }
-        }
-
-        Rect body = new Rect(area.x, area.y + 130 * scale, area.width, area.height - 210 * scale);
+            if (MenuView.Button(new Rect(area.x + i * tab, area.y + 139 * scale, tab - 5 * scale, 54 * scale), Pages[i], i == page))
+                SelectPage(i);
+        Rect body = new Rect(area.x, area.y + 213 * scale, area.width, area.height - 326 * scale);
+        int firstRow = UiStyle.ControlCount;
         GUILayout.BeginArea(body);
-        scroll = GUILayout.BeginScrollView(scroll);
+        scroll = GUILayout.BeginScrollView(scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
         switch (page)
         {
             case 0: GraphicsPage(); break;
@@ -104,38 +185,116 @@ public class SettingsScreen : MonoBehaviour
         }
         GUILayout.EndScrollView();
         GUILayout.EndArea();
-
-        GUI.Label(new Rect(area.x, area.yMax - 76 * scale, area.width, 26 * scale), notice, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
-        if (UiStyle.Button(new Rect(area.x + area.width / 2f - 150 * scale, area.yMax - 46 * scale, 300 * scale, 46 * scale), "Done", button)) Close();
+        if (Event.current.type == EventType.Repaint && UiStyle.FocusSince(firstRow, out Rect focus))
+        {
+            float y = GUIUtility.GUIToScreenPoint(body.position).y;
+            // Keep the focused row in the scrolled region in either direction.
+            // Tabs and the fixed footer are outside the scroll group.
+            float move = focus.yMax > y + body.height ? focus.yMax - y - body.height + 8 * scale :
+                         focus.y < y && scroll.y > 0 ? Mathf.Max(-scroll.y, focus.y - y - 8 * scale) : 0;
+            if (move != 0)
+            {
+                scroll.y += move;
+                UiStyle.ScrollFocus(move, firstRow);
+            }
+        }
+        MenuView.Line(area.x, area.yMax - 96 * scale, area.width, MenuView.Rule);
+        string message = notice.Length > 0 ? notice : PadInput.Active ? "Shoulder buttons change tabs. Back saves your settings."
+            : page == 2 ? "Listen as you adjust. Changes save when you close settings." : "Scroll for more options. Changes save when you close settings.";
+        MenuView.Text(new Rect(area.x, area.yMax - 87 * scale, area.width - 320 * scale, 74 * scale), message, 20 * scale,
+            notice.Length > 0 ? MenuView.Gold : MenuView.Muted, false, TextAnchor.MiddleLeft, true);
+        if (MenuView.Button(new Rect(area.xMax - 280 * scale, area.yMax - 78 * scale, 280 * scale, 58 * scale), "Save & back", true)) Close();
     }
 
-    // ----- Row helpers -----
+    void Revert()
+    {
+        Screen.SetResolution(previewWidth, previewHeight, previewMode);
+        keepUntil = 0f;
+        desiredWidth = Settings.Current.width;
+        desiredHeight = Settings.Current.height;
+        desiredMode = Settings.Current.windowMode;
+        notice = "Restored your previous display.";
+    }
 
-    float RowHeight => 46 * scale;
+    void DrawConfirmation(Rect area)
+    {
+        bool display = keepUntil > 0;
+        float x = area.center.x - 435 * scale, y = area.center.y;
+        string question = display ? "Keep these display settings?" : "Reset all keyboard controls?";
+        string detail = display ? "Your previous display returns in " + Mathf.CeilToInt(keepUntil - Time.unscaledTime) + " seconds." :
+            "This replaces your custom keys with the original controls.";
+        MenuView.Text(new Rect(x, y - 164 * scale, 870 * scale, 68 * scale), question, 37 * scale, MenuView.Gold, true);
+        MenuView.Text(new Rect(x, y - 76 * scale, 870 * scale, 65 * scale), detail, 25 * scale, MenuView.Paper);
+        if (MenuView.Button(new Rect(x, y + 54 * scale, 395 * scale, 66 * scale), display ? "Revert" : "Keep my keys"))
+        {
+            if (display) Revert();
+            confirmingReset = false;
+        }
+        else if (MenuView.Button(new Rect(x + 425 * scale, y + 54 * scale, 395 * scale, 66 * scale), display ? "Keep display" : "Reset keys", true))
+        {
+            if (display)
+            {
+                keepUntil = 0;
+                Settings.Current.width = desiredWidth;
+                Settings.Current.height = desiredHeight;
+                Settings.Current.windowMode = desiredMode;
+                notice = "Display settings kept.";
+            }
+            else { confirmingReset = false; Controls.ResetAll(); notice = "Default keyboard controls restored."; }
+            Settings.Save();
+        }
+    }
+
+    float RowHeight => 55 * scale;
+    bool ActionButton(string caption, float width, float height)
+    {
+        Rect r = GUILayoutUtility.GetRect(width * scale, height, GUILayout.Width(width * scale), GUILayout.Height(height));
+        return MenuView.Button(r, caption);
+    }
 
     int Choice(string name, int current, string[] options, string help = null)
     {
-        GUILayout.BeginHorizontal(GUILayout.Height(RowHeight));
+        int last = current;
+        GUILayout.BeginHorizontal(GUILayout.MinHeight(RowHeight));
         GUILayout.Label(name, label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
-        if (UiStyle.LayoutButton("<", button, GUILayout.Width(50 * scale), GUILayout.Height(RowHeight * 0.85f))) current = (current - 1 + options.Length) % options.Length;
-        GUILayout.Label(options[Mathf.Clamp(current, 0, options.Length - 1)], value, GUILayout.Width(300 * scale), GUILayout.Height(RowHeight));
-        if (UiStyle.LayoutButton(">", button, GUILayout.Width(50 * scale), GUILayout.Height(RowHeight * 0.85f))) current = (current + 1) % options.Length;
-        if (help != null) GUILayout.Label(help, small, GUILayout.Height(RowHeight));
+        if (ActionButton("‹", 52, RowHeight * 0.88f)) current = (current - 1 + options.Length) % options.Length;
+        GUILayout.Label(options[Mathf.Clamp(current, 0, options.Length - 1)], value, GUILayout.Width(295 * scale), GUILayout.Height(RowHeight));
+        if (ActionButton("›", 52, RowHeight * 0.88f)) current = (current + 1) % options.Length;
+        GUILayout.Space(22 * scale);
+        if (!string.IsNullOrEmpty(help)) GUILayout.Label(help, small, GUILayout.MinHeight(RowHeight), GUILayout.ExpandWidth(true));
         GUILayout.EndHorizontal();
+        if (current != last) GUI.changed = true;
         return current;
     }
 
-    bool Toggle(string name, bool current, string help = null) => Choice(name, current ? 1 : 0, new[] { "Off", "On" }, help) == 1;
+    bool Toggle(string name, bool current, string help = null)
+    {
+        GUILayout.BeginHorizontal(GUILayout.MinHeight(RowHeight));
+        GUILayout.Label(name, label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
+        bool result = current;
+        for (int i = 0; i < 2; i++)
+        {
+            Rect area = GUILayoutUtility.GetRect(199 * scale, RowHeight * 0.88f, GUILayout.Width(199 * scale), GUILayout.Height(RowHeight * 0.88f));
+            if (MenuView.Button(area, YesNo[i], current == (i == 1))) result = i == 1;
+        }
+        GUILayout.Space(22 * scale);
+        if (!string.IsNullOrEmpty(help)) GUILayout.Label(help, small, GUILayout.MinHeight(RowHeight), GUILayout.ExpandWidth(true));
+        GUILayout.EndHorizontal();
+        if (result != current) GUI.changed = true;
+        return result;
+    }
 
     float Slider(string name, float current, float min, float max, string shown)
     {
         GUILayout.BeginHorizontal(GUILayout.Height(RowHeight));
         GUILayout.Label(name, label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
-        GUILayout.BeginVertical();
-        GUILayout.Space(RowHeight * 0.4f);
-        current = UiStyle.LayoutSlider(current, min, max, GUILayout.Width(400 * scale));
-        GUILayout.EndVertical();
+        Rect track = GUILayoutUtility.GetRect(400 * scale, RowHeight, GUILayout.Width(400 * scale), GUILayout.Height(RowHeight));
+        track.y += 9 * scale;
+        track.height -= 18 * scale;
+        current = UiStyle.Slider(track, current, min, max);
+        GUILayout.Space(22 * scale);
         GUILayout.Label(shown, value, GUILayout.Width(120 * scale), GUILayout.Height(RowHeight));
+        GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
         return current;
     }
@@ -143,7 +302,7 @@ public class SettingsScreen : MonoBehaviour
     void Heading(string text)
     {
         GUILayout.Space(10 * scale);
-        GUILayout.Label(text, new GUIStyle(value) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold }, GUILayout.Height(RowHeight * 0.8f));
+        GUILayout.Label(text, group, GUILayout.Height(RowHeight * 0.8f));
     }
 
     // ----- Pages -----
@@ -151,23 +310,33 @@ public class SettingsScreen : MonoBehaviour
     void GraphicsPage()
     {
         SettingsData s = Settings.Current;
-        int preset = Choice("Quality preset", s.preset, Settings.Presets, "Detected for this PC: " + Settings.Presets[Settings.DetectPreset()]);
-        if (preset != s.preset) { if (preset == 4) preset = 0; Settings.SetPreset(preset); Settings.Apply(); }
+        int preset = Choice("Graphics quality", s.preset, Settings.Presets, "Recommended for this PC · " + Settings.Presets[Settings.DetectPreset()]);
+        if (preset != s.preset)
+        {
+            if (preset == 4) preset = s.preset == 0 ? 3 : 0;
+            Settings.SetPreset(preset);
+            Settings.Apply();
+        }
 
         Heading("Individual settings");
-        SettingsData before = JsonUtility.FromJson<SettingsData>(JsonUtility.ToJson(s));
+        var before = (s.renderScale, s.dynamicResolution, s.upscaler, s.rayTracing, s.reflections, s.shadows, s.volumetricFog,
+            s.ambientOcclusion, s.textures, s.antialiasing, s.filmEffects);
         s.renderScale = Mathf.Round(Slider("Render scale", s.renderScale, 0.5f, 1f, Mathf.RoundToInt(s.renderScale * 100) + "%") * 20f) / 20f;
-        s.dynamicResolution = Toggle("Hold frame rate", s.dynamicResolution, "Lowers the 3D resolution a little when the graphics card falls behind");
-        s.upscaler = Choice("Upscaler", s.upscaler, Smoothness.UpscalerNames, s.upscaler == 1 && !Settings.DlssAvailable ? "DLSS is not supported on this PC: STP is used" : "Rebuilds a sharp picture when the 3D view is drawn smaller");
-        s.rayTracing = Toggle("Ray tracing", s.rayTracing, SystemInfo.supportsRayTracing ? "Reflections and shading (RTX cards)" : "Not supported on this PC (ignored)");
+        s.dynamicResolution = Toggle("Hold frame rate", s.dynamicResolution, "Adjust resolution when the graphics card falls behind.");
+        s.upscaler = Choice("Upscaling", s.upscaler, Smoothness.UpscalerNames, s.upscaler == 1 && !Settings.DlssAvailable ? "DLSS unavailable. Unity STP takes over." : "Keep the image sharp below full resolution.");
+        if (SystemInfo.supportsRayTracing) s.rayTracing = Toggle("Ray tracing", s.rayTracing, "Adds detail to reflections and shadows.");
+        else if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Direct3D11)
+            GUILayout.Label("DirectX 11 active. For ray tracing on supported cards, launch Pyramid 3D (DirectX 12).", small);
+        else GUILayout.Label("Ray tracing is unavailable on this graphics device.", small);
         s.reflections = Toggle("Reflections", s.reflections);
-        s.shadows = Choice("Shadows", s.shadows, new[] { "Off", "Low", "Medium", "High" }, "Applies fully from the next level");
-        s.volumetricFog = Toggle("Volumetric fog and light shafts", s.volumetricFog);
-        s.ambientOcclusion = Toggle("Ambient occlusion", s.ambientOcclusion);
+        s.shadows = Choice("Shadows", s.shadows, new[] { "Off", "Low", "Medium", "High" }, "Some changes take effect on the next level.");
+        s.volumetricFog = Toggle("Fog and light shafts", s.volumetricFog);
+        s.ambientOcclusion = Toggle("Ambient occlusion", s.ambientOcclusion, "Deepen shadows where surfaces meet.");
         s.textures = Choice("Texture quality", s.textures, new[] { "Full", "Half", "Quarter" });
         s.antialiasing = Choice("Anti-aliasing", s.antialiasing, new[] { "Off", "FXAA (fast)", "SMAA", "TAA (best)" });
         s.filmEffects = Toggle("Bloom, film grain and vignette", s.filmEffects);
-        if (JsonUtility.ToJson(before) != JsonUtility.ToJson(s))
+        if (before != (s.renderScale, s.dynamicResolution, s.upscaler, s.rayTracing, s.reflections, s.shadows, s.volumetricFog,
+            s.ambientOcclusion, s.textures, s.antialiasing, s.filmEffects))
         {
             s.preset = 4;
             Settings.Apply();
@@ -185,65 +354,120 @@ public class SettingsScreen : MonoBehaviour
                 Vector2Int size = new Vector2Int(r.width, r.height);
                 if (!resolutions.Contains(size) && r.width >= 1024) resolutions.Add(size);
             }
+            resolutionNames = new string[resolutions.Count];
+            for (int i = 0; i < resolutions.Count; i++)
+                resolutionNames[i] = i == 0 ? "Automatic" : resolutions[i].x + " × " + resolutions[i].y;
         }
-        string[] names = new string[resolutions.Count];
-        for (int i = 0; i < resolutions.Count; i++) names[i] = i == 0 ? "Monitor (" + Display.main.systemWidth + " x " + Display.main.systemHeight + ")" : resolutions[i].x + " x " + resolutions[i].y;
-        int index = Mathf.Max(0, resolutions.IndexOf(new Vector2Int(s.width, s.height)));
-        index = Choice("Resolution", index, names);
-        s.width = resolutions[index].x;
-        s.height = resolutions[index].y;
-        s.windowMode = Choice("Window", s.windowMode, new[] { "Borderless full screen", "Exclusive full screen", "Window" });
+        int index = Mathf.Max(0, resolutions.IndexOf(new Vector2Int(desiredWidth, desiredHeight)));
+        index = Choice("Resolution", index, resolutionNames, "Preview your display before keeping it.");
+        desiredWidth = resolutions[index].x;
+        desiredHeight = resolutions[index].y;
+        desiredMode = Choice("Screen mode", desiredMode, new[] { "Borderless full screen", "Exclusive full screen", "Windowed" });
         GUILayout.BeginHorizontal();
         GUILayout.Space(360 * scale);
-        if (UiStyle.LayoutButton("Apply resolution and window", button, GUILayout.Width(400 * scale), GUILayout.Height(RowHeight * 0.9f)))
+        if (ActionButton("Preview display", 400, RowHeight * 0.9f))
         {
-            Settings.ApplyDisplay();
-            notice = "Display changed.";
+            previewWidth = Screen.width;
+            previewHeight = Screen.height;
+            previewMode = Screen.fullScreenMode;
+            Settings.ApplyDisplay(desiredWidth, desiredHeight, desiredMode);
+            keepUntil = Time.unscaledTime + 15;
+            UiStyle.ChangedScreen();
         }
         GUILayout.EndHorizontal();
 
         Heading("Frame rate");
-        string[] syncHelp = { "Fastest, but the picture can tear", "No tearing; drops to half rate if the PC falls behind", "No tearing while the PC keeps up; never halves the frame rate",
-                              "A steady " + Smoothness.RefreshRate / 2 + " frames a second", "For monitors with variable refresh: no tearing, little delay" };
+        string[] syncHelp = { "Fastest. The picture may tear.", "Match each monitor refresh.", "Allow tearing if frames repeatedly run late.",
+                              "One frame every two refreshes.", "For displays with variable refresh." };
         int sync = Choice("Vertical sync", Mathf.Clamp(s.syncMode, 0, 4), Smoothness.SyncNames, syncHelp[Mathf.Clamp(s.syncMode, 0, 4)]);
         int[] caps = { 0, 30, 60, 90, 120, 144, 165, 240 };
         int cap = Choice("Frame rate limit", Mathf.Max(0, System.Array.IndexOf(caps, s.frameCap)), new[] { "None", "30", "60", "90", "120", "144", "165", "240" },
-            s.syncMode == 1 || s.syncMode == 3 ? "Not used while vertical sync is On or Half rate" : "Steadier frames and a cooler, quieter PC");
-        bool latency = Toggle("Low latency", s.lowLatency, "Quicker response to the mouse; a little less speed");
+            sync == 1 || sync == 3 ? "Vertical sync overrides the frame limit." : "Limit frame rate to reduce power use.");
+        bool latency = Toggle("Low latency", s.lowLatency, "Reduce input delay by queuing fewer frames.");
         s.showFps = Choice("Performance overlay", s.showFps, Smoothness.OverlayNames, "Frame rate at the top of the screen");
         if (sync != s.syncMode || caps[cap] != s.frameCap || latency != s.lowLatency) { s.syncMode = sync; s.frameCap = caps[cap]; s.lowLatency = latency; Settings.Apply(); }
+    }
+
+    static readonly string[] Soundtracks = { "Chamber orchestra", "Classic" };
+    AudioSource sample;
+    float previewUntil;
+    int preview;
+    float PreviewLevel => preview switch
+    {
+        1 => Settings.Current.ambience * .41f,
+        2 => Settings.Current.voice,
+        _ => Sound.Effects * .54f
+    };
+    internal static bool PreviewingVoice { get; private set; }
+
+    void StopPreview()
+    {
+        if (sample && sample.isPlaying) sample.Stop();
+        PreviewingVoice = false;
+    }
+
+    internal void Preview(int kind)
+    {
+        if (Sound.Muted || !Open || page != 2) return;
+        if (!sample)
+        {
+            sample = gameObject.AddComponent<AudioSource>();
+            sample.playOnAwake = false;
+            sample.spatialBlend = 0;
+            sample.priority = 12;
+        }
+        StopPreview();
+        preview = kind;
+        sample.clip = kind == 2 ? Resources.Load<AudioClip>("Voices/gate_ask") :
+            Sound.Clip(kind == 1 ? "reservoir" : "find");
+        if (!sample.clip) return;
+        sample.volume = PreviewLevel;
+        previewUntil = Time.unscaledTime + Mathf.Min(5f, sample.clip.length);
+        sample.Play();
+        PreviewingVoice = kind == 2 && sample.volume > 0;
     }
 
     void AudioPage()
     {
         SettingsData s = Settings.Current;
-        float master = Slider("Master volume", s.master, 0f, 1f, Mathf.RoundToInt(s.master * 100) + "%");
-        float music = Slider("Music", s.music, 0f, 1f, Mathf.RoundToInt(s.music * 100) + "%");
-        float effects = Slider("Sound effects", s.effects, 0f, 1f, Mathf.RoundToInt(s.effects * 100) + "%");
-        float voice = Slider("Voices", s.voice, 0f, 1f, Mathf.RoundToInt(s.voice * 100) + "%");
-        s.subtitles = Toggle("Subtitles for voices", s.subtitles);
-        if (master != s.master || music != s.music || effects != s.effects || voice != s.voice)
-        {
-            s.master = master; s.music = music; s.effects = effects; s.voice = voice;
-            Settings.Apply();
-        }
+        s.classicMusic = Choice("Soundtrack", s.classicMusic ? 1 : 0, Soundtracks,
+            s.classicMusic ? "The original music for each level." : "The orchestra follows the action.") == 1;
+        s.master = Level("Master volume", s.master);
+        s.music = Level("Music", s.music);
+        s.effects = Level("Sound effects", s.effects);
+        s.ambience = Level("Wind, water and hearths", s.ambience);
+        s.voice = Level("Character voices", s.voice);
+        s.subtitles = Toggle("Subtitles for voices", s.subtitles, "Show dialogue even with voices muted.");
+        Heading("Listen to a sample");
+        GUILayout.BeginHorizontal();
+        if (ActionButton("Relic found", 280, RowHeight)) Preview(0);
+        if (ActionButton("Grotto water", 280, RowHeight)) Preview(1);
+        if (ActionButton("Gatekeeper", 280, RowHeight)) Preview(2);
+        if (ActionButton("Stop sample", 253, RowHeight)) StopPreview();
+        GUILayout.EndHorizontal();
+        AudioListener.volume = Sound.Muted ? 0f : s.master;
+        Music.SetVolume(s.music);
+
+        float Level(string name, float value) => Slider(name, value, 0f, 1f, Mathf.RoundToInt(value * 100) + "%");
     }
 
     void ControlsPage()
     {
-        GUILayout.Label("Click an action, then press the new key (Esc cancels). Mouse: click to strike, right click to block. Controller buttons are fixed: see the Gameplay page and the player guide.", small);
+        GUILayout.Label("Left click to attack and right click to block. Reusing an assigned key swaps the two actions.", small);
         foreach (string action in Controls.Actions)
         {
             GUILayout.BeginHorizontal(GUILayout.Height(RowHeight));
             GUILayout.Label(action, label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
-            string shown = waitingFor == action ? "Press a key..." : Controls.KeyFor(action).ToString();
-            if (UiStyle.LayoutButton(shown, button, GUILayout.Width(300 * scale), GUILayout.Height(RowHeight * 0.85f))) waitingFor = action;
+            string shown = waitingFor == action ? "Press a key…" : Controls.KeyLabel(Controls.KeyFor(action));
+            if (ActionButton(shown, 300, RowHeight * 0.85f)) waitingFor = action;
+            GUILayout.Space(36 * scale);
+            GUILayout.Label(PadInput.Label(action), small, GUILayout.Height(RowHeight));
             GUILayout.EndHorizontal();
         }
         GUILayout.Space(10 * scale);
         GUILayout.BeginHorizontal();
         GUILayout.Space(360 * scale);
-        if (UiStyle.LayoutButton("Reset to defaults", button, GUILayout.Width(300 * scale), GUILayout.Height(RowHeight * 0.85f))) { Controls.ResetAll(); Settings.Save(); }
+        if (ActionButton("Reset keyboard", 300, RowHeight * 0.85f)) { confirmingReset = true; UiStyle.ChangedScreen(); }
         GUILayout.EndHorizontal();
     }
 
@@ -260,13 +484,13 @@ public class SettingsScreen : MonoBehaviour
         float fov = Mathf.Round(Slider("Field of view", s.fieldOfView, 55f, 100f, Mathf.RoundToInt(s.fieldOfView) + "°"));
         if (fov != s.fieldOfView) { s.fieldOfView = fov; Settings.Apply(); }
         s.cameraShake = Toggle("Camera shake", s.cameraShake);
-        s.finisherCamera = Toggle("Finishing-move camera", s.finisherCamera, "A moment of slow motion from the side when you fell Anubis, a guardian or scorpion, or the last enemy in a room");
-        s.lives = Toggle("Lives", s.lives, "Off: you never die, you wake at the last shrine. On: 3 lives, extra lives on each new level and every 1500 points; lose them all and the level starts again");
+        s.finisherCamera = Toggle("Finishing camera", s.finisherCamera, "Cut to a slow-motion view at the end of a fight.");
+        s.lives = Toggle("Limited lives", s.lives, "Start with 3 lives. At zero, restart the level solo or return to camp in co-op.");
         s.damageNumbers = Toggle("Damage numbers over enemies", s.damageNumbers);
         s.crosshairSize = Choice("Aiming dot size", s.crosshairSize, new[] { "Small", "Medium", "Large" });
         s.crosshairColour = Choice("Aiming dot colour", s.crosshairColour, Hud.CrosshairColourNames, "Always drawn with a dark outline so it shows on any wall");
         if (Parental.Blocks(Parental.Lock.Carnage)) LockedRow("Carnage when fighting");
-        else s.gore = Choice("Carnage when fighting", s.gore, Carnage.Levels, "Bits, splashes and marks; High breaks the dead apart");
+        else s.gore = Choice("Combat effects", s.gore, Carnage.Levels, "Control the amount of blood and debris.");
     }
 
     void LockedRow(string name)
@@ -282,7 +506,7 @@ public class SettingsScreen : MonoBehaviour
     void ChatPage()
     {
         SettingsData s = Settings.Current;
-        GUILayout.Label("Chat works in co-op, straight between the two PCs. Nothing is recorded or stored, and nothing passes through a server. If either explorer turns a kind of chat off, it is off for both.", small);
+        GUILayout.Label("Chat connects the two players directly. Both players must enable a feature to use it.", small);
         Heading("Text chat");
         if (Parental.Blocks(Parental.Lock.TextChat)) LockedRow("Text chat");
         else
@@ -333,7 +557,7 @@ public class SettingsScreen : MonoBehaviour
         GUILayout.Space(360 * scale);
         string test = VoiceChat.Test == VoiceChat.TestStage.Recording ? "Recording: speak now (" + Mathf.CeilToInt(VoiceChat.TestUntil - Time.unscaledTime) + ")"
             : VoiceChat.Test == VoiceChat.TestStage.Playing ? "Playing it back..." : "Test my microphone";
-        if (UiStyle.LayoutButton(test, button, GUILayout.Width(400 * scale), GUILayout.Height(RowHeight * 0.85f)) && VoiceChat.Test == VoiceChat.TestStage.Off) VoiceChat.StartTest();
+        if (ActionButton(test, 400, RowHeight * 0.85f) && VoiceChat.Test == VoiceChat.TestStage.Off) VoiceChat.StartTest();
         GUILayout.EndHorizontal();
         GUILayout.Label("The test records four seconds, then plays them back the way your partner would hear you.", small);
 
@@ -355,7 +579,7 @@ public class SettingsScreen : MonoBehaviour
     {
         GUILayout.BeginHorizontal(GUILayout.Height(RowHeight));
         GUILayout.Label(name, label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
-        GUIStyle field = new GUIStyle(GUI.skin.textField) { fontSize = Mathf.RoundToInt(24 * scale), alignment = TextAnchor.MiddleCenter };
+        GUIStyle field = entry;
         text = GUILayout.PasswordField(text, '*', length, field, GUILayout.Width(300 * scale), GUILayout.Height(RowHeight * 0.85f));
         GUILayout.EndHorizontal();
         return text;
@@ -365,7 +589,7 @@ public class SettingsScreen : MonoBehaviour
     {
         GUILayout.BeginHorizontal();
         GUILayout.Space(360 * scale);
-        bool pressed = UiStyle.LayoutButton(text, button, GUILayout.Width(400 * scale), GUILayout.Height(RowHeight * 0.85f));
+        bool pressed = ActionButton(text, 400, RowHeight * 0.85f);
         GUILayout.EndHorizontal();
         return pressed;
     }
@@ -398,7 +622,7 @@ public class SettingsScreen : MonoBehaviour
                 Heading("Forgotten PIN");
                 GUILayout.BeginHorizontal(GUILayout.Height(RowHeight));
                 GUILayout.Label("Recovery code", label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
-                GUIStyle field = new GUIStyle(GUI.skin.textField) { fontSize = Mathf.RoundToInt(24 * scale), alignment = TextAnchor.MiddleCenter };
+                GUIStyle field = entry;
                 attempt = GUILayout.TextField(attempt, 11, field, GUILayout.Width(300 * scale), GUILayout.Height(RowHeight * 0.85f));
                 GUILayout.EndHorizontal();
                 if (FamilyButton("Use the recovery code"))

@@ -1,31 +1,29 @@
-# Pyramid 3D — Store page and content survey notes
+# Pyramid 3D store notes
 
-For the Steam store page, the Steam content survey and age ratings (IARC). Version 2.14.0.
+Working copy for Windows 2.17.1. Review the final store build, platform services and regional questionnaires before submitting. This document describes the standalone edition.
 
-## Store page blurb: safety and security
+## Short description
 
-> **Safe to install, safe to play together.** Pyramid 3D is code-signed by its publisher, and every update is checked for its signature and checksum before it runs. Co-op text and voice chat go straight between the two players' PCs: nothing is recorded, stored or sent to a server. Voice chat is off until you turn it on, and you can mute, hide messages, use the word filter, or turn chat off. **Parental controls**, protected by a PIN, can turn off blood and gore, fighting (a Peaceful mode with no enemies), text chat, voice chat, online co-op and cheats. No accounts, no tracking, no public lobbies: you only play with friends you invite.
+The tomb of a forgotten pharaoh has six floors, and someone erased his name from every wall. Explore alone or with a friend, decipher the temple inscriptions and return three relics to each altar. Then face Anubis with the five names you uncovered along the way.
 
-Short version (one line):
+## About the game
 
-> Code-signed, private peer-to-peer chat (nothing recorded), PIN-protected parental controls, and a Peaceful mode with no fighting.
+- Follow Oklahoma Smith from a desert camp to the Chamber of the Gods. Room connections, stairways and supplies can change between expeditions.
+- Switch between first and third person. Read your journal, check the map and follow optional hints when the next inscription has you stuck.
+- Brave the guardians or select Peaceful to explore without enemies. Traps and puzzles remain.
+- Connect two Windows PCs for co-op. One explorer hosts and keeps the expedition. Optional text and voice chat travel directly between players.
+- Choose an adaptive orchestral score or the classic soundtrack. Adjust ambience, speech, music and effects independently.
 
-## Content survey answers
+## Content and player controls
 
-| Question | Answer |
+| Topic | Standalone Windows edition |
 | --- | --- |
-| Can players talk to each other? | **Yes.** Optional text and voice chat between the two players of a co-op game. Players invite each other (address or home-network search); there are no public lobbies, matchmaking or strangers. |
-| Is chat moderated or recorded? | Not recorded or stored anywhere; it goes directly between the two PCs. Player tools: mute, hide messages, word filter (on by default), chat off. Voice chat is off by default. |
-| User-generated content shared with others? | No (chat messages only, between the two players). |
-| Violence | Fantasy combat against mummies, skeletons, animals and the god Anubis, with melee weapons, bows and 1930s firearms. Can be avoided entirely with Peaceful mode. |
-| Blood and gore | Blood and wound marks; on the High setting, defeated creatures break apart. Adjustable: Off, Normal, High. Parents can lock it off. |
-| In-game purchases | None. Coins found in the game buy supplies at an in-game stall. |
-| Personal data | None collected. No accounts, no analytics. Explorer names, scores and saves stay on the PC. |
-| Parental controls | Yes: a PIN (stored only as a salted PBKDF2-SHA256 hash) locks blood and gore, fighting, text chat, voice chat, online co-op and cheats. |
+| Violence | Fantasy combat against supernatural guardians and animals, with close and ranged combat. Optional blood, wounds and dismemberment. Carnage settings are Off, Normal and High. |
+| Interaction | Two players can connect by direct address or discover a waiting host on their local network. No public matchmaking. Use a trusted network and play with people you know. |
+| Chat | Players can send their own text and voice. Voice starts off. The game offers mute, message hiding, a word filter and chat controls. No central moderation service. |
+| Family settings | A PIN can restrict combat, gore, co-op, text chat, voice chat and cheats. Save the recovery code during setup. |
+| Purchases | No purchases for money. Coins found in the expedition buy supplies. |
+| Data and connections | Explorers, settings, scores and saves are stored locally. Co-op shares player names and game state with the peer. Optional chat and network discovery use the network. The Windows updater contacts GitHub for releases. |
+| Created content | Pre-generated artwork and textures were made with OpenAI image generation tools. Dialogue was synthesised offline with Piper and mixed during production. The game plays packaged assets and does not generate new AI imagery or speech at runtime. See [art production](../ArtSource/Art-2.17.1.md), [voices](../ArtSource/LICENSES-voices.md) and [music](../ArtSource/LICENSES-music.md). |
 
-## Age rating questionnaire (IARC) notes
-
-- **Users Interact:** yes (text and voice chat between invited co-op players).
-- **Shares Location:** no.
-- **Digital Purchases:** no.
-- **Violence:** fantasy violence; blood (can be turned off).
+Before publishing on a storefront, review the shipped assets and third-party notices, update the content disclosures for that build and validate the platform-specific install, controller and network flows. Keep the ratings and release dates supplied by the storefront separate from this draft.

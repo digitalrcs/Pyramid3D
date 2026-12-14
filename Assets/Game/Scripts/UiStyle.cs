@@ -1,9 +1,5 @@
-// UiStyle.cs
-// One button look for every menu. Since version 2.9 the menus look like an old carved
-// ivory tablet (art drawn by ArtSource/make_menu_art.py, in Resources/Menu): a button is
-// a plaque cut into the ivory with dark lettering; when the mouse is over it the plaque
-// turns warm gold, and brighter gold when pressed. If the art is missing, the older dark
-// panel with a gold border is made in code instead.
+// Menu interaction shared by the expedition screens and the carved in-game buttons.
+// Only the topmost window owns navigation. Typed text stays with its active field.
 
 using System.Collections.Generic;
 using UnityEngine;
@@ -68,25 +64,44 @@ public static class UiStyle
     // mouse-move event yet.
     // With a controller (PadInput.Active), the picked button shows the gold look instead,
     // and the A button presses it.
+    // New screens draw their own states. Return hover/focus even for a blank label.
+    public static bool Hit(Rect area, out bool highlight)
+    {
+        bool focused = Spot(area, false);
+        highlight = focused || (!Navigating && MouseOver(area));
+        bool click = GUI.Button(area, GUIContent.none, GUIStyle.none) || ConsumePress(focused);
+        Sound.Button(area, highlight, click);
+        return click;
+    }
+
+    static bool ConsumePress(bool focused)
+    {
+        if (!focused || Event.current.type != EventType.Repaint || pressFrame != Time.frameCount) return false;
+        pressFrame = -1;
+        return true;
+    }
+
+    static readonly Dictionary<(GUIStyle, bool), GUIStyle> states = new Dictionary<(GUIStyle, bool), GUIStyle>();
     public static bool Button(Rect area, string label, GUIStyle style)
     {
         bool focused = Spot(area, false);
         GUIStyle look = style;
-        if (focused || (!PadInput.Active && MouseOver(area)))
+        bool lit = focused || (!Navigating && MouseOver(area));
+        if (lit || Navigating)
         {
-            look = new GUIStyle(style);
-            look.normal.background = style.hover.background;
-            look.normal.textColor = style.hover.textColor;
-        }
-        if (PadInput.Active && !focused)
-        {
-            // With a controller, the mouse resting on a button must not light it up too.
-            look = new GUIStyle(look);
-            look.hover.background = look.normal.background;
-            look.hover.textColor = look.normal.textColor;
+            if (!states.TryGetValue((style, lit), out look))
+            {
+                if (states.Count > 64) states.Clear();
+                look = new GUIStyle(style);
+                if (lit) { look.normal.background = style.hover.background; look.normal.textColor = style.hover.textColor; }
+                else { look.hover.background = style.normal.background; look.hover.textColor = style.normal.textColor; }
+                states[(style, lit)] = look;
+            }
         }
         bool clicked = GUI.Button(area, label, look);
-        if (focused && Event.current.type == EventType.Repaint && pressFrame == Time.frameCount) { pressFrame = -1; return true; }
+        if (focused) Ring(area);
+        clicked = clicked || ConsumePress(focused);
+        Sound.Button(area, lit, clicked);
         return clicked;
     }
 
@@ -102,11 +117,27 @@ public static class UiStyle
     public static float Slider(Rect area, float value, float min, float max)
     {
         bool focused = Spot(area, true);
+        // Retain Unity's pointer capture and dragging, then draw a deep
+        // channel with a contrasting metal grip and a filled portion.
+        Color previous = GUI.color;
+        GUI.color = Color.clear;
         value = GUI.HorizontalSlider(area, value, min, max);
+        GUI.color = previous;
         if (focused)
         {
             Ring(area);
             if (Event.current.type == EventType.Repaint && sliderFrame == Time.frameCount) { value = Mathf.Clamp(value + sliderStep * (max - min) / 20f, min, max); sliderFrame = -1; GUI.changed = true; }
+        }
+        if (Event.current.type == EventType.Repaint)
+        {
+            float s = MenuView.Scale;
+            float y = area.center.y;
+            float x = Mathf.Lerp(area.x + 9 * s, area.xMax - 9 * s, Mathf.InverseLerp(min, max, value));
+            MenuView.Line(area.x, y - 4 * s, area.width, new Color32(7, 10, 11, 245), 11 * s);
+            MenuView.Line(area.x, y + 7 * s, area.width, MenuView.Rule, Mathf.Max(1, s));
+            MenuView.Line(area.x + 2 * s, y - 2 * s, x - area.x - 2 * s, MenuView.Gold, 5 * s);
+            StoneMenu.Bar(new Rect(x - 11 * s, y - 16 * s, 22 * s, 32 * s),
+                focused || MouseOver(area) ? StoneMenu.Finish.Limestone : StoneMenu.Finish.Gilt);
         }
         return value;
     }
@@ -139,9 +170,41 @@ public static class UiStyle
     static Rect focus;
     static bool hasFocus, focusIsSlider;
     static float repeatAt;
+    static bool keyboard;
+    static int focusedDepth, suppressUntil;
+    static bool Navigating => PadInput.Active || keyboard;
+    public static bool Focus(out Rect screen) { screen = focus; return hasFocus && Navigating; }
 
-    // The picked control's place on the screen (for scrolling it into view), if any.
-    public static bool Focus(out Rect screen) { screen = focus; return hasFocus && PadInput.Active; }
+    public static int ControlCount => building.Count;
+
+    public static bool FocusSince(int first, out Rect screen)
+    {
+        if (Focus(out screen))
+            for (int i = first; i < building.Count; i++)
+                if (Same(building[i].screen, screen)) return true;
+        return false;
+    }
+
+    public static void ScrollFocus(float move, int first = -1)
+    {
+        focus.y -= move;
+        if (first < 0) return;
+        for (int i = first; i < building.Count; ++i)
+        {
+            var place = building[i];
+            place.screen.y -= move;
+            building[i] = place;
+        }
+    }
+
+    public static void ChangedScreen()
+    {
+        hasFocus = false;
+        pressFrame = sliderFrame = -1;
+        repeatAt = 0f;
+        suppressUntil = Time.frameCount + 1;
+        if (Event.current != null) GUI.FocusControl(null);
+    }
 
     // Notes a control and says whether it is the picked one.
     static bool Spot(Rect area, bool slider)
@@ -152,7 +215,7 @@ public static class UiStyle
             NewFrame();
             building.Add(new Place { screen = screen, depth = GUI.depth, slider = slider });
         }
-        return PadInput.Active && hasFocus && Same(screen, focus);
+        return Navigating && hasFocus && GUI.depth == focusedDepth && Same(screen, focus);
     }
 
     static bool Same(Rect a, Rect b) => Mathf.Abs(a.x - b.x) < 2f && Mathf.Abs(a.y - b.y) < 2f && Mathf.Abs(a.width - b.width) < 2f;
@@ -169,8 +232,16 @@ public static class UiStyle
         if (gap) { shown.Clear(); hasFocus = false; return; }
         int top = int.MaxValue;
         foreach (Place place in shown) top = Mathf.Min(top, place.depth);
-        shown.RemoveAll(place => place.depth != top);
-        if (PadInput.Active) Navigate();
+        for (int i = shown.Count - 1; i >= 0; i--) if (shown[i].depth != top) shown.RemoveAt(i);
+        if (focusedDepth != top) { hasFocus = false; focusedDepth = top; }
+        var keys = Keyboard.current;
+        var mouse = Mouse.current;
+        bool editing = !string.IsNullOrEmpty(GUI.GetNameOfFocusedControl());
+        if (editing || PadInput.Active || (mouse != null && (mouse.delta.ReadValue().sqrMagnitude > 1f || mouse.leftButton.wasPressedThisFrame))) keyboard = false;
+        else if (keys != null && (keys.upArrowKey.wasPressedThisFrame || keys.downArrowKey.wasPressedThisFrame ||
+            keys.leftArrowKey.wasPressedThisFrame || keys.rightArrowKey.wasPressedThisFrame || keys.tabKey.wasPressedThisFrame)) keyboard = true;
+        if (Navigating && Time.frameCount > suppressUntil) Navigate();
+        else hasFocus = false;
     }
 
     static void Navigate()
@@ -188,21 +259,39 @@ public static class UiStyle
             hasFocus = true;
             return;
         }
-        Gamepad pad = Gamepad.current;
-        if (pad == null) return;
-        Vector2 stick = pad.leftStick.ReadValue() + pad.dpad.ReadValue();
+        var pad = Gamepad.current;
+        var keys = Keyboard.current;
         Vector2Int move = Vector2Int.zero;
-        if (stick.magnitude > 0.5f)
+        if (keyboard && keys != null)
         {
-            bool fresh = pad.dpad.up.wasPressedThisFrame || pad.dpad.down.wasPressedThisFrame || pad.dpad.left.wasPressedThisFrame || pad.dpad.right.wasPressedThisFrame;
-            if (fresh || Time.unscaledTime >= repeatAt)
+            if (keys.downArrowKey.wasPressedThisFrame) move.y = 1;
+            if (keys.upArrowKey.wasPressedThisFrame) move.y = -1;
+            if (keys.leftArrowKey.wasPressedThisFrame) move.x = -1;
+            if (keys.rightArrowKey.wasPressedThisFrame) move.x = 1;
+            if (keys.tabKey.wasPressedThisFrame)
             {
-                move = Mathf.Abs(stick.x) > Mathf.Abs(stick.y) ? new Vector2Int(stick.x > 0 ? 1 : -1, 0) : new Vector2Int(0, stick.y > 0 ? -1 : 1);   // Screen y points down.
-                repeatAt = Time.unscaledTime + (fresh ? 0.4f : 0.16f);
+                int next = (current + (keys.shiftKey.isPressed ? -1 : 1) + shown.Count) % shown.Count;
+                focus = shown[next].screen;
+                focusIsSlider = shown[next].slider;
+                return;
             }
+            if (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame) pressFrame = Time.frameCount;
         }
-        else repeatAt = 0f;
-        if (pad.buttonSouth.wasPressedThisFrame) pressFrame = Time.frameCount;
+        else if (pad != null)
+        {
+            Vector2 stick = pad.leftStick.ReadValue() + pad.dpad.ReadValue();
+            if (stick.magnitude > 0.5f)
+            {
+                bool fresh = pad.dpad.up.wasPressedThisFrame || pad.dpad.down.wasPressedThisFrame || pad.dpad.left.wasPressedThisFrame || pad.dpad.right.wasPressedThisFrame;
+                if (fresh || Time.unscaledTime >= repeatAt)
+                {
+                    move = Mathf.Abs(stick.x) > Mathf.Abs(stick.y) ? new Vector2Int(stick.x > 0 ? 1 : -1, 0) : new Vector2Int(0, stick.y > 0 ? -1 : 1);
+                    repeatAt = Time.unscaledTime + (fresh ? 0.4f : 0.16f);
+                }
+            }
+            else repeatAt = 0f;
+            if (pad.buttonSouth.wasPressedThisFrame) pressFrame = Time.frameCount;
+        }
         if (move == Vector2Int.zero) return;
         if (focusIsSlider && move.x != 0) { sliderStep = move.x; sliderFrame = Time.frameCount; return; }
 
@@ -223,7 +312,6 @@ public static class UiStyle
         if (pick < 0) return;
         focus = shown[pick].screen;
         focusIsSlider = shown[pick].slider;
-        Sound.Play("weapon_pickup", 0.15f, 0.2f);
     }
 
     static bool MouseOver(Rect area)

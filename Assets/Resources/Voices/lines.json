@@ -3,22 +3,22 @@
     {
       "id": "ibis_greet",
       "speaker": "Sacred ibis",
-      "text": "Kraa! I am the sacred ibis of Thoth. None pass beneath my arch while I am hungry."
+      "text": "I am the sacred ibis of Thoth. Feed me, and I will let you pass."
     },
     {
       "id": "ibis_need",
       "speaker": "Sacred ibis",
-      "text": "Grain, seeker. Bring me grain from the fields of Osiris, and the arch is yours."
+      "text": "Bring me grain from the fields of Osiris, and I will open the arch."
     },
     {
       "id": "ibis_thanks",
       "speaker": "Sacred ibis",
-      "text": "Ahh, the grain of the river fields. Pass, seeker, and walk in wisdom."
+      "text": "You brought me grain. My arch is open to you."
     },
     {
       "id": "serpent_greet",
       "speaker": "Stone serpent",
-      "text": "Ssso. A living thing. I am the watcher of this hall. Nothing passes my gaze."
+      "text": "A living soul. I watch over this hall. Nothing escapes my gaze."
     },
     {
       "id": "serpent_need",
@@ -28,22 +28,22 @@
     {
       "id": "serpent_thanks",
       "speaker": "Stone serpent",
-      "text": "What is this? It is... me. Go, then. I have seen enough."
+      "text": "My own reflection? I have seen enough. The path is yours."
     },
     {
       "id": "anubis_wake",
       "speaker": "Anubis",
-      "text": "Who dares climb the stair of the dead? Your heart will be weighed!"
+      "text": "Who dares climb the stair of the dead? I will weigh your heart."
     },
     {
       "id": "anubis_fall",
       "speaker": "Anubis",
-      "text": "The scales... favour you. The stair is yours."
+      "text": "The scales favour you. The stair is yours."
     },
     {
       "id": "gate_ask",
       "speaker": "Voice of the gate",
-      "text": "Speak the word that was written, and the way will open."
+      "text": "Speak the ancient word, and the way will open."
     },
     {
       "id": "gate_wrong",
@@ -53,12 +53,12 @@
     {
       "id": "gate_need",
       "speaker": "Voice of the gate",
-      "text": "Not yet. The relics must rest on the altar, and the guardian must fall."
+      "text": "The gate is still sealed. Your task is not yet complete."
     },
     {
       "id": "gate_open",
       "speaker": "Voice of the gate",
-      "text": "The word is true. Climb the stair, seeker, and pass through the light."
+      "text": "The gate opens. Climb the stairs, and pass through the light."
     },
     {
       "id": "ra_rest",

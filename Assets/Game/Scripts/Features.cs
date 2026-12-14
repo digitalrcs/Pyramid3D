@@ -65,9 +65,13 @@ public class FoundEffect : MonoBehaviour
         Sound.Play(important ? "find_important" : coin ? "find_coin" : weapon ? "find_weapon" : "find_small", important ? 1f : 0.8f, 0.03f);
         if (important && item != "golden idol" && (level == null || System.Array.IndexOf(level.relics, item) < 0)) GameController.Instance.Banner(WorldBuilder.Capitalise(item));   // The idol shows its own banner.
 
-        GameObject copy = Instantiate(source, source.transform.position, source.transform.rotation);
-        foreach (Collider part in copy.GetComponentsInChildren<Collider>()) Destroy(part);
-        foreach (MonoBehaviour behaviour in copy.GetComponentsInChildren<MonoBehaviour>()) Destroy(behaviour);
+        // Only the visible model should rise. Copying the entire pickup duplicated
+        // its interaction, network ID, colliders and plinth until the end of the frame.
+        Transform model = source.transform.Find("Model " + item);
+        if (model == null) return;
+        GameObject copy = Instantiate(model.gameObject, model.position, model.rotation);
+        foreach (Collider part in copy.GetComponentsInChildren<Collider>()) { part.enabled = false; Destroy(part); }
+        foreach (Hover hover in copy.GetComponentsInChildren<Hover>()) { hover.enabled = false; Destroy(hover); }
         copy.name = "Found " + item;
         FoundEffect effect = copy.AddComponent<FoundEffect>();
         effect.start = copy.transform.position;
@@ -205,9 +209,10 @@ public class Shrine : MonoBehaviour
         Shapes.Part(PrimitiveType.Cylinder, "Bowl", root.transform, new Vector3(0, 1.25f, 0), new Vector3(0.9f, 0.08f, 0.9f), Art.Gold(), true);
         Shapes.Part(PrimitiveType.Sphere, "Sun disc", root.transform, new Vector3(0, 2.1f, 0), new Vector3(0.45f, 0.45f, 0.08f), Art.Gold());
         Shrine shrine = root.AddComponent<Shrine>();
-        shrine.flame = Shapes.Part(PrimitiveType.Sphere, "Flame", root.transform, new Vector3(0, 1.45f, 0), new Vector3(0.35f, 0.5f, 0.35f), Art.Glow(new Color(1f, 0.6f, 0.2f), 6f));
+        shrine.flame = Shapes.Root("Sacred fire", root.transform, new Vector3(0, 1.61f, 0));
+        Firelight.Plume(shrine.flame.transform, Vector3.down * .29f, .78f, .83f, .84f, 1f, 85);
         shrine.flame.SetActive(false);
-        shrine.glow = Atmosphere.PointLight(shrine.flame, new Color(1f, 0.65f, 0.3f), 9f, 30f, false);
+        shrine.glow = Atmosphere.PointLight(shrine.flame, new Color(1f, 0.65f, 0.3f), 8f, 6.5f, false);
         Interactable use = root.AddComponent<Interactable>();
         use.kind = InteractKind.Shrine;
         use.label = "Shrine of Ra";

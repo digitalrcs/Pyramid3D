@@ -36,7 +36,8 @@ public static class PyramidSetup
     [MenuItem("Pyramid/Build Windows")]
     public static void BuildWindows()
     {
-        Build(BuildPath, new string[0]);
+        bool qa = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-qaChecks") >= 0;
+        Build(BuildPath, qa ? new[] { "PYRAMID_QA" } : new string[0]);
     }
 
     // The Steam build: same game, but STEAM_BUILD turns off the self-updater
@@ -178,14 +179,15 @@ public static class PyramidSetup
         VisualEnvironment environment = profile.Add<VisualEnvironment>(true);
         environment.skyType.Override((int)SkyType.Gradient);
         GradientSky sky = profile.Add<GradientSky>(true);
-        sky.top.Override(new Color(0.06f, 0.045f, 0.03f));
-        sky.middle.Override(new Color(0.05f, 0.035f, 0.025f));
-        sky.bottom.Override(new Color(0.03f, 0.02f, 0.015f));
+        environment.skyAmbientMode.Override(SkyAmbientMode.Dynamic);
+        sky.top.Override(new Color(0.41f, 0.6f, 0.78f));
+        sky.middle.Override(new Color(0.3f, 0.39f, 0.46f));
+        sky.bottom.Override(new Color(0.23f, 0.17f, 0.13f));
 
         Fog fog = profile.Add<Fog>(true);
         fog.enabled.Override(true);
-        fog.meanFreePath.Override(35f);
-        fog.albedo.Override(new Color(0.85f, 0.72f, 0.55f));
+        fog.meanFreePath.Override(48f);
+        fog.albedo.Override(new Color(0.7f, 0.79f, 0.85f));
         fog.baseHeight.Override(-20f);
         fog.maximumHeight.Override(60f);
         fog.enableVolumetricFog.Override(true);
@@ -195,19 +197,19 @@ public static class PyramidSetup
         Tonemapping tone = profile.Add<Tonemapping>(true);
         tone.mode.Override(TonemappingMode.ACES);
         Bloom bloom = profile.Add<Bloom>(true);
-        bloom.intensity.Override(0.25f);
+        bloom.intensity.Override(0.15f);
         bloom.threshold.Override(0.9f);
         bloom.scatter.Override(0.7f);
         ColorAdjustments colour = profile.Add<ColorAdjustments>(true);
-        colour.contrast.Override(14f);
-        colour.saturation.Override(-6f);
-        colour.colorFilter.Override(new Color(1f, 0.94f, 0.84f));
+        colour.contrast.Override(6f);
+        colour.saturation.Override(-3f);
+        colour.colorFilter.Override(new Color(1f, 0.99f, 0.97f));
         Vignette vignette = profile.Add<Vignette>(true);
-        vignette.intensity.Override(0.32f);
+        vignette.intensity.Override(0.23f);
         vignette.smoothness.Override(0.45f);
         FilmGrain grain = profile.Add<FilmGrain>(true);
         grain.type.Override(FilmGrainLookup.Thin1);
-        grain.intensity.Override(0.18f);
+        grain.intensity.Override(0.08f);
         ScreenSpaceAmbientOcclusion occlusion = profile.Add<ScreenSpaceAmbientOcclusion>(true);
         occlusion.intensity.Override(1.2f);
         ContactShadows contact = profile.Add<ContactShadows>(true);
@@ -307,8 +309,8 @@ public static class PyramidSetup
         if (File.Exists("VERSION")) PlayerSettings.bundleVersion = File.ReadAllText("VERSION").Trim();
         Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Branding/icon-256.png");
         if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
-        // DirectX 12 first (needed for ray tracing), DirectX 11 for PCs whose DirectX 12 fails
-        // (see GraphicsFallback.cs, which switches laptop graphics to DirectX 11).
+        // HDRP validates its ray-tracing assets against the first API. The
+        // Windows shortcuts select D3D11 for fast starts or D3D12 for DXR.
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D12, UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 });
         PlayerSettings.colorSpace = ColorSpace.Linear;

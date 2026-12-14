@@ -1,27 +1,15 @@
-// Music.cs
-// Background music that changes with the level and over time.
-//
-// Each level has its own playlist of three calm pieces. One plays, and when
-// it ends (or after about four minutes) it fades into the next, so the music
-// keeps changing as you explore. A tense fight loop blends in while an enemy
-// is hunting the player nearby, and Anubis has his own battle theme. All
-// tracks are CC0 from OpenGameArt (see ArtSource/LICENSES-music.md).
-// The music volume is saved between sessions and can be changed in Settings.
-
+// The chamber score consists of five arrangements of the same 32 bars.
+// One DSP start keeps every downbeat aligned through combat and solo pause.
+// Classic preserves the level playlists and overlaps their last few seconds.
 using UnityEngine;
 
-public class Music : MonoBehaviour
+public sealed class Music : MonoBehaviour
 {
-    public static float Volume = 0.6f;     // 0 to 1, set from the settings.
-
-    const float CalmLevel = 0.35f;         // Calm music volume (before the player's setting).
-    const float DangerLevel = 0.55f;
-    const float BossLevel = 0.7f;
-    const float FadeSpeed = 0.5f;          // Volume change per second when blending.
-    const float CrossfadeSeconds = 5f;
-    const float LongestPiece = 240f;       // Move on after this long even if a piece loops.
-
-    // The calm playlist for each level (Level 1 is index 0).
+    public static float Volume { get; private set; } = .6f;
+    public static void SetVolume(float value) => Volume = Mathf.Clamp01(value);
+    const int Danger = 3, Boss = 4;
+    const float Cycle = 96f;
+    static readonly string[] Arrangements = { "shadow", "cistern", "starlight", "pursuit", "guardian" };
     static readonly string[][] Playlists =
     {
         new[] { "music_tomb", "music_meditation", "music_hidden_temple" },
@@ -32,96 +20,193 @@ public class Music : MonoBehaviour
         new[] { "music_settlement", "music_forgotten_tomb1", "music_tomb" },
     };
 
-    AudioSource calmA, calmB, danger, boss;
-    AudioSource current;                   // The calm source playing now (the other fades out).
-    float threat, bossThreat, target, bossTarget;
-    float nextCheck, pieceStarted;
-    int playingLevel = -1, pieceIndex;
+
+    readonly AudioSource[] parts = new AudioSource[5];
+    readonly float[] trims = new float[5];
+    int level = -1, lead, piece;
+    bool classic, ready;
+    double downbeat;
+    float entry, blend, crossfade, checkAt, threat, boss, quiet = 1f;
+    bool hunting, bossNear;
+
+    // The original playlist spans nearly 25 LU. Trim the hotter recordings
+    // before the mixer so a new piece doesn't force a volume adjustment.
+    static float ClassicGain(string name) => name switch
+    {
+        "music_boss" => .20f, "music_hidden_temple" => .35f,
+        "music_tomb" => .36f, "music_white_limestone" => .40f,
+        "music_meditation" => .52f, "music_settlement" => .54f,
+        "music_desert" => .73f, "music_danger" => .81f,
+        "music_desert_loop" => .91f, "music_caravan" => 2.2f,
+        "music_desert_creep" => 1.8f, _ => 1f
+    };
 
     void Start()
     {
-        Volume = PlayerPrefs.GetFloat("musicVolume", 0.6f);
-        calmA = NewSource(false);
-        calmB = NewSource(false);
-        danger = NewSource(true);
-        boss = NewSource(true);
-        danger.clip = Resources.Load<AudioClip>("Music/music_danger");
-        boss.clip = Resources.Load<AudioClip>("Music/music_boss");
-        danger.volume = boss.volume = 0f;
-        if (danger.clip != null) danger.Play();
-        if (boss.clip != null) boss.Play();
-        current = calmA;
+        SetVolume(Settings.Current.music);
+        if (Sound.Muted) return;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            var source = parts[i] = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.priority = 8;
+            source.volume = source.spatialBlend = 0;
+        }
     }
 
-    AudioSource NewSource(bool loop)
+    void Assign(int index, string id, bool loop)
     {
-        AudioSource source = gameObject.AddComponent<AudioSource>();
-        source.loop = loop;
-        source.spatialBlend = 0f;
-        source.playOnAwake = false;
-        source.volume = 0f;
-        return source;
+        AudioSource src = parts[index];
+        src.Stop();
+        src.volume = 0f;
+        src.loop = loop;
+        src.clip = Resources.Load<AudioClip>("Music/" + id);
+        trims[index] = classic ? ClassicGain(id) : 1f;
+        if (src.clip) src.clip.LoadAudioData();
+        else Debug.LogWarning("[Sound] Missing music cue " + id);
     }
 
-    public static void SetVolume(float value)
+    string Piece(int offset)
     {
-        Volume = Mathf.Clamp01(value);
-        PlayerPrefs.SetFloat("musicVolume", Volume);
+        var list = Playlists[Mathf.Clamp(level - 1, 0, Playlists.Length - 1)];
+        return list[(piece + offset) % list.Length];
     }
 
-    // Starts the next piece of this level's playlist on the idle source; the old one fades out.
-    void NextPiece()
+    void Prepare(int nextLevel)
     {
-        string[] list = Playlists[Mathf.Clamp(playingLevel - 1, 0, Playlists.Length - 1)];
-        AudioClip clip = Resources.Load<AudioClip>("Music/" + list[pieceIndex % list.Length]);
-        pieceIndex++;
-        if (clip == null) return;
-        current = current == calmA ? calmB : calmA;
-        current.clip = clip;
-        current.volume = 0f;
-        current.Play();
-        pieceStarted = Time.time;
+        foreach (var src in parts)
+        {
+            src.Stop();
+            src.volume = 0;
+            src.clip = null;
+        }
+        level = nextLevel;
+        classic = Settings.Current.classicMusic;
+        ready = hunting = bossNear = false;
+        lead = piece = 0;
+        checkAt = threat = boss = blend = entry = 0;
+        if (level == 0) Assign(0, classic ? "music_tomb" : "court", true);
+        else if (classic)
+        {
+            Assign(0, Piece(0), false);
+            Assign(1, Piece(1), false);
+            Assign(Danger, "music_danger", true);
+            Assign(Boss, "music_boss", true);
+        }
+        else for (int i = 0; i < Arrangements.Length; i++) Assign(i, Arrangements[i], true);
+    }
+
+    bool Begin()
+    {
+        foreach (var src in parts)
+            if (src.clip && src.clip.loadState == AudioDataLoadState.Loading) return false;
+        downbeat = AudioSettings.dspTime + .12;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (classic && i == 1) continue;   // Preloaded, waiting for the first transition.
+            var src = parts[i];
+            if (src.clip && src.clip.loadState == AudioDataLoadState.Loaded) src.PlayScheduled(downbeat);
+        }
+        return ready = true;
+    }
+
+    internal static float BlendSeconds(float length) => Mathf.Clamp(length * .5f, 0f, 5f);
+
+    void ClassicMix(float gain, float dt)
+    {
+        var src = parts[lead];
+        var other = parts[1 - lead];
+        float length = src.clip ? Mathf.Min(240f, src.clip.length) : 0;
+        float fade = BlendSeconds(length);
+        if (blend >= 1 && other.clip && other.clip.loadState == AudioDataLoadState.Loaded &&
+            (!src.isPlaying || src.time >= length - fade))
+        {
+            crossfade = src.isPlaying ? fade : .15f;
+            other.Play();
+            lead = 1 - lead;
+            piece++;
+            blend = 0;
+        }
+        if (blend < 1)
+        {
+            blend = Mathf.MoveTowards(blend, 1f, dt / Mathf.Max(.02f, crossfade));
+            if (blend >= 1) Assign(1 - lead, Piece(1), false);
+        }
+        parts[lead].volume = trims[lead] * gain * Mathf.Sin(blend * Mathf.PI * .5f);
+        parts[1 - lead].volume = trims[1 - lead] * gain * Mathf.Cos(blend * Mathf.PI * .5f);
+    }
+
+    void ChamberMix(float gain, double elapsed)
+    {
+        int cycles = (int)(elapsed / Cycle);
+        int now = (cycles + level - 1) % 3;
+        int next = (now + 1) % 3;
+        float local = (float)(elapsed - cycles * Cycle);
+        float change = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Cycle - 6, Cycle, local));
+        for (int i = 0; i < 3; i++)
+            parts[i].volume = gain * (i == now ? 1 - change : i == next ? change : 0);
+    }
+
+    void CheckThreat(GameController game)
+    {
+        if (Time.unscaledTime < checkAt) return;
+        checkAt = Time.unscaledTime + .25f;
+        hunting = bossNear = false;
+        if (level == 0 || !game.Player || game.State.won) return;
+        Vector3 position = game.Player.transform.position;
+        foreach (Mummy enemy in Mummy.All)
+        {
+            if (!enemy || enemy.IsDead || !enemy.IsHunting ||
+                (enemy.transform.position - position).sqrMagnitude > 400f) continue;
+            if (enemy.IsBoss) bossNear = true;
+            else hunting = true;
+        }
     }
 
     void Update()
     {
-        GameController game = GameController.Instance;
-        if (game == null || game.State == null) return;
-
-        // A new level starts its own playlist.
-        if (game.State.level != playingLevel)
+        var game = GameController.Instance;
+        if (!game || game.State == null || Sound.Muted) return;
+        float dt = Mathf.Min(.12f, Time.unscaledDeltaTime);
+        Sound.Tick(game, dt);
+        Voice.Tick(game.TitleOpen || IntroFilm.Playing);
+        // Load the gameplay stems while the opaque opening transition is
+        // already preparing the cameras. They must stay silent until control
+        // returns, even if this film interrupted a playing menu or classic cue.
+        int desired = game.TitleOpen ? 0 : Mathf.Max(1, game.State.level);
+        bool switchTrack = level != desired || classic != Settings.Current.classicMusic;
+        if (IntroFilm.Playing)
         {
-            playingLevel = game.State.level;
-            pieceIndex = 0;
-            NextPiece();
+            if (switchTrack || ready) Prepare(desired);
+            return;
         }
-        // Move on when the piece ends, or after a few minutes.
-        if (current.clip != null && (!current.isPlaying || Time.time - pieceStarted > Mathf.Min(LongestPiece, current.clip.length * 2f) - CrossfadeSeconds))
-            NextPiece();
+        if (switchTrack && entry <= 0) { Prepare(desired); switchTrack = false; }
+        if (!ready && !Begin()) return;
+        double elapsed = AudioSettings.dspTime - downbeat;
+        if (elapsed < 0) return;
 
-        // Twice a second, see whether an enemy is hunting within 20 metres (and whether it is Anubis).
-        if (Time.time > nextCheck)
-        {
-            nextCheck = Time.time + 0.5f;
-            target = bossTarget = 0f;
-            if (game.Player != null)
-                foreach (Mummy enemy in Mummy.All)
-                {
-                    if (!enemy.IsHunting || Vector3.Distance(enemy.transform.position, game.Player.transform.position) > 20f) continue;
-                    if (enemy.IsBoss) bossTarget = 1f; else target = 1f;
-                }
-        }
-        threat = Mathf.MoveTowards(threat, Mathf.Max(target, bossTarget * 0.3f), FadeSpeed * Time.deltaTime);
-        bossThreat = Mathf.MoveTowards(bossThreat, bossTarget, FadeSpeed * Time.deltaTime);
+        CheckThreat(game);
+        entry = Mathf.MoveTowards(entry, switchTrack ? 0 : 1, dt * (switchTrack ? 4f : 1.45f));
+        float duck = Voice.Speaking || SettingsScreen.PreviewingVoice ? .48f : 1f;
+        if (level > 0 && game.Paused && !Coop.Active) duck *= .68f;
+        quiet = Mathf.MoveTowards(quiet, duck, dt * (duck < quiet ? 3.6f : .72f));
+        float mix = Volume * entry * quiet;
+        if (level == 0) { parts[0].volume = .73f * trims[0] * mix; return; }
 
-        float quiet = IntroFilm.Playing ? 0f : 1f;       // The film has its own score.
-        float calmVolume = Volume * CalmLevel * (1f - 0.7f * Mathf.Max(threat, bossThreat)) * quiet;
-        AudioSource other = current == calmA ? calmB : calmA;
-        current.volume = Mathf.MoveTowards(current.volume, calmVolume, Time.deltaTime / CrossfadeSeconds * Mathf.Max(0.05f, Volume));
-        if (current.volume > calmVolume) current.volume = calmVolume;
-        other.volume = Mathf.MoveTowards(other.volume, 0f, Time.deltaTime / CrossfadeSeconds * Mathf.Max(0.05f, Volume));
-        if (other.volume <= 0f && other.isPlaying) other.Stop();
-        danger.volume = Volume * DangerLevel * threat * (1f - bossThreat) * quiet;
-        boss.volume = Volume * BossLevel * bossThreat * quiet;
+        // Classic's first song starts with the entry ramp, no outgoing track.
+        if (classic && piece == 0) blend = 1;
+        threat = Mathf.MoveTowards(threat, hunting ? 1 : 0, dt * (hunting ? .76f : .28f));
+        boss = Mathf.MoveTowards(boss, bossNear ? 1 : 0, dt * (bossNear ? .85f : .32f));
+        float calm = mix * .58f * (1 - Mathf.Max(threat, boss) * (classic ? 1f : .87f));
+        if (classic) ClassicMix(calm, dt);
+        else ChamberMix(calm, elapsed);
+        parts[Danger].volume = trims[Danger] * mix * .65f * threat * (1 - boss);
+        parts[Boss].volume = trims[Boss] * mix * .77f * boss;
     }
+
+#if PYRAMID_QA
+    internal AudioSource Part(int index) => parts[index];
+    internal float Duck => quiet;
+    internal int PieceIndex => piece;
+#endif
 }

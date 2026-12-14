@@ -141,8 +141,12 @@ public static class Secrets
         GameObject slab = Shapes.Root("False wall", root, Vector3.zero);
         slab.transform.localRotation = Quaternion.identity;
         // The same stone as the wall around it, so it only gives itself away up close.
-        Material face = secret.inCorridor ? Art.Sandstone(new Vector2(2, 1)) : Art.Carving("glyphs_wall", new Vector2(OpeningWidth / 4.5f, OpeningHeight / 4.5f));
-        Shapes.Part(PrimitiveType.Cube, "Stone", slab.transform, new Vector3(0, OpeningHeight / 2f, 0), new Vector3(OpeningWidth, OpeningHeight, wallThickness), face, true);
+        var centre = new Vector3(0, OpeningHeight / 2f, 0);
+        var size = new Vector3(OpeningWidth, OpeningHeight, wallThickness);
+        var stone = new PassageStone.Builder(slab.transform,
+            secret.inCorridor ? null : WorldBuilder.WallSurface(room, secret.side));
+        stone.Wall(centre, size, 0);
+        stone.Finish();
         Material crack = Art.Plain("crack", new Color(0.16f, 0.11f, 0.07f), 0f, 0.1f);
         Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(-OpeningWidth / 2f + 0.02f, OpeningHeight / 2f, -wallThickness / 2f - 0.004f), new Vector3(0.006f, OpeningHeight, 0.006f), crack);
         Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(OpeningWidth / 2f - 0.02f, OpeningHeight / 2f, -wallThickness / 2f - 0.004f), new Vector3(0.006f, OpeningHeight, 0.006f), crack);
@@ -155,21 +159,34 @@ public static class Secrets
         // The chamber: floor, ceiling and painted walls.
         float width = 4f, height = 3.2f;
         Vector3 c = new Vector3(0, 0, wallThickness / 2f + Depth / 2f);
-        Material paint = Art.Carving("glyphs_painted", new Vector2(1, 1));
+        Material paint = Art.Carving(secret.idol ? "Aswan" : "BlueFaience", Vector2.one);
         Shapes.Part(PrimitiveType.Cube, "Floor", root, c + new Vector3(0, -0.25f, 0), new Vector3(width + 2, 0.5f, Depth + 0.2f), Art.Floor(new Vector2(1, 1)), true);
-        Shapes.Part(PrimitiveType.Cube, "Ceiling", root, c + new Vector3(0, height + 0.25f, 0), new Vector3(width + 2, 0.5f, Depth + 0.2f), Art.Ceiling(new Vector2(1, 1)), true);
+        Shapes.Part(PrimitiveType.Cube, "Ceiling", root, c + new Vector3(0, height + 0.25f, 0), new Vector3(width + 2, 0.5f, Depth + 0.2f), Art.Carving("Nut", Vector2.one), true);
         Shapes.Part(PrimitiveType.Cube, "Back", root, c + new Vector3(0, height / 2f, Depth / 2f + 0.5f), new Vector3(width + 2, height, 1f), paint, true);
         Shapes.Part(PrimitiveType.Cube, "Left", root, c + new Vector3(-width / 2f - 0.5f, height / 2f, 0), new Vector3(1f, height, Depth), paint, true);
         Shapes.Part(PrimitiveType.Cube, "Right", root, c + new Vector3(width / 2f + 0.5f, height / 2f, 0), new Vector3(1f, height, Depth), paint, true);
 
-        // A warm glow on the treasure.
-        GameObject glow = Shapes.Root("Treasure glow", root, c + new Vector3(0, 2.4f, 0.8f));
-        Atmosphere.PointLight(glow, new Color(1f, 0.75f, 0.35f), 7f, 4f, false);
+        // Light the offerings from an actual suspended lamp. Low fill on the
+        // back wall keeps a silhouette against the cool painted relief.
+        GameObject glow = Shapes.Root("Treasury flame", root, c + new Vector3(0, 2.53f, .23f));
+        Atmosphere.PointLight(glow, new Color(1f, .75f, .44f), 5.6f, 2.19f, false);
+        Firelight.HangingBowl(glow.transform, height - 2.53f, .76f);
+        glow.AddComponent<Flicker>();
+        Atmosphere.Bounce(root, c + new Vector3(0, 1.62f, 1.8f), new Color(.3f, .7f, 1f), 3.5f, .68f);
+        var relief = Shapes.Part(PrimitiveType.Quad, "Treasury relief", root,
+            c + new Vector3(0, 1.84f, Depth / 2f - .02f), new Vector3(3.31f, 1.04f, 1f),
+            secret.idol ? Art.SunLintel() : Art.TempleBand(false, 3.31f, 1.04f));
+        relief.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
         Vector3 world(Vector3 local) => root.TransformPoint(local);
         if (secret.idol)
         {
-            GameObject pedestal = Shapes.Part(PrimitiveType.Cube, "Pedestal", root, c + new Vector3(0, 0.45f, 1f), new Vector3(0.8f, 0.9f, 0.8f), Art.Basalt(), true);
+            var stand = Shapes.Root("Offering stand", root, c + Vector3.forward);
+            TombDetails.Pedestal(stand.transform, true, false);
+            stand.transform.localScale = Vector3.one * (0.9f / .61f);
+            var obstacle = stand.AddComponent<BoxCollider>();
+            obstacle.center = new Vector3(0, .305f, 0);
+            obstacle.size = new Vector3(.55f, .61f, .55f);
             GameObject idol = WorldBuilder.PlaceItemAt("golden idol", world(c + new Vector3(0, 0.9f, 1f)), parent);
             idol.transform.rotation = Quaternion.LookRotation(-outward);
             // Version 2.6: on Level 2 the idol shares its shrine with a hidden armoury:

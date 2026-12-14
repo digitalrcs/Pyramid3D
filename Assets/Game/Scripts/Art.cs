@@ -29,20 +29,20 @@ public static class Art
     public static Material Ceiling(Vector2 tiling) => Textured("ceiling", CeilingTexture, tiling, 0.1f);
     public static Material Bandage() => Textured("bandage", BandageTexture, new Vector2(2, 2), 0.05f, "linen");
 
-    public static Material Gold() => Plain("gold", new Color(0.95f, 0.72f, 0.25f), 1f, 0.8f);
-    public static Material Bronze() => Plain("bronze", new Color(0.62f, 0.38f, 0.18f), 1f, 0.55f);
-    public static Material Stone() => Plain("stone", new Color(0.45f, 0.40f, 0.34f), 0f, 0.2f);
-    public static Material DarkStone() => Plain("darkstone", new Color(0.16f, 0.14f, 0.13f), 0f, 0.35f);
-    public static Material Basalt() => Plain("basalt", new Color(0.07f, 0.07f, 0.08f), 0f, 0.6f);
-    public static Material Wood() => Plain("wood", new Color(0.36f, 0.22f, 0.12f), 0f, 0.2f);
-    public static Material Rope() => Plain("rope", new Color(0.58f, 0.45f, 0.26f), 0f, 0.05f);
+    public static Material Gold() => WeaponSurface("architectural gold", "metal", new Color(.96f,.71f,.29f),.67f,.68f);
+    public static Material Bronze() => Named("w_bronze");
+    public static Material Stone() => WeaponSurface("ashlar", "limestone", new Color(.64f, .59f, .5f), .02f, .32f);
+    public static Material DarkStone() => WeaponSurface("darkstone", "rock", new Color(.31f, .31f, .33f), .08f, .41f);
+    public static Material Basalt() => WeaponSurface("basalt", "rock", new Color(.17f, .19f, .23f), .06f, .52f);
+    public static Material Wood() => WeaponSurface("wood", "oldwood", new Color(.77f, .64f, .51f), .01f, .34f);
+    public static Material Rope() => WeaponSurface("rope", "cord", new Color(.92f, .78f, .54f), 0, .27f);
     public static Material Ivory() => Plain("ivory", new Color(0.93f, 0.89f, 0.80f), 0f, 0.5f);
     public static Material White() => Plain("white", new Color(0.92f, 0.92f, 0.90f), 0f, 0.3f);
     public static Material Black() => Plain("black", new Color(0.03f, 0.03f, 0.03f), 0f, 0.4f);
     public static Material Grain() => Plain("grain", new Color(0.72f, 0.60f, 0.33f), 0f, 0.05f);
     public static Material Glass() => Plain("glass", new Color(0.30f, 0.55f, 0.45f), 0f, 0.9f);
     public static Material Water() => Plain("water", new Color(0.05f, 0.18f, 0.22f), 0.2f, 0.95f);
-    public static Material Lapis() => Plain("lapis", new Color(0.10f, 0.22f, 0.60f), 0f, 0.7f);
+    public static Material Lapis() => WeaponSurface("lapis", "rock", new Color(.115f, .32f, .6f), .14f, .7f);
 
     public static Material Clay() => Plain("clay", new Color(0.62f, 0.36f, 0.22f), 0f, 0.25f);
     public static Material BandageDark() => Plain("bandage_dark", new Color(0.50f, 0.45f, 0.36f), 0f, 0.05f);
@@ -69,8 +69,13 @@ public static class Art
             case "clay": return Clay();
             case "lapis": return Lapis();
             // Version 2.17: inlay stones and alabaster for the royal burial goods (ArtSource/build_relics.py).
-            case "carnelian": return Plain("carnelian", new Color(0.62f, 0.16f, 0.08f), 0f, 0.8f);
-            case "turquoise": return Plain("turquoise", new Color(0.2f, 0.62f, 0.6f), 0f, 0.75f);
+            case "carnelian": return WeaponSurface(name, "rock", new Color(.8f, .26f, .11f), .08f, .79f);
+            case "royal_basalt": return WeaponSurface(name, "rock", new Color(.2f, .22f, .25f), .13f, .62f);
+            case "gilt": return WeaponSurface(name, "metal", new Color(.97f, .67f, .24f), .64f, .66f);
+            case "electrum": return WeaponSurface(name, "metal", new Color(.98f, .83f, .51f), .58f, .73f);
+            case "faience": return WeaponSurface(name, "rock", new Color(.055f, .51f, .53f), .16f, .58f);
+            case "garnet": return WeaponSurface(name, "rock", new Color(.77f, .155f, .065f), .16f, .75f);
+            case "turquoise": return WeaponSurface(name, "rock", new Color(.24f, .73f, .67f), .08f, .67f);
             case "alabaster": return Plain("alabaster", new Color(0.9f, 0.86f, 0.74f), 0f, 0.6f);
             case "bandage": return Bandage();
             case "bandage_dark": return CreatureSurface(name, "linen_dark", new Color(0.66f, 0.6f, 0.48f), 0.2f);   // Version 2.8: woven and resin-stained.
@@ -79,7 +84,7 @@ public static class Art
             case "ember_glow": return Glow(new Color(1f, 0.4f, 0.1f), 4f);
             case "sun_glow": return Glow(new Color(1f, 0.75f, 0.3f), 1.5f);
             case "iron": return Plain("iron", new Color(0.18f, 0.17f, 0.16f), 0.8f, 0.35f);
-            case "silver": return Plain("silver", new Color(0.85f, 0.86f, 0.9f), 1f, 0.75f);
+            case "silver": return WeaponSurface(name, "metal", new Color(.88f, .9f, .98f), .68f, .71f);
             case "sapphire": return Plain("sapphire", new Color(0.08f, 0.2f, 0.85f), 0.2f, 0.95f);
             case "obsidian": return Plain("obsidian", new Color(0.04f, 0.03f, 0.05f), 0.1f, 0.95f);
             case "jade": return Plain("jade", new Color(0.15f, 0.55f, 0.32f), 0f, 0.85f);
@@ -108,12 +113,33 @@ public static class Art
             case "red_cloth": return Plain("red_cloth", new Color(0.62f, 0.10f, 0.08f), 0f, 0.1f);
             case "canvas": return Plain("canvas", new Color(0.56f, 0.50f, 0.36f), 0f, 0.05f);
             case "felt": return Plain("felt", new Color(0.78f, 0.68f, 0.50f), 0f, 0.05f);
-            case "dune_sand": return Sand(new Vector2(1, 1));
-            case "casing_limestone": return Textured("casing", SandstoneTexture, new Vector2(1, 1), 0.2f, "limestone");   // Version 2.10: weathered casing blocks (ArtSource/make_limestone.py).
+            case "dune_sand":
+                // Wind ripples carry the grazing light. Reserve the trampled
+                // sand material for the spaces the expedition has disturbed.
+                var sand = Textured("desert", SandTexture, Vector2.one, .08f, "drift");
+                sand.SetFloat("_NormalScale", .40f);
+                sand.SetColor("_BaseColor", new Color(1.40f,1.165f,.90f));
+                return sand;
+            case "casing_limestone": return Textured("casing", SandstoneTexture, new Vector2(1, 1), 0.2f, "limestone");
+            case "quarry": return WeaponSurface(name,"limestone",new Color(.69f,.61f,.52f),0,.19f);
+            case "worn": return WeaponSurface(name,"rock",new Color(.82f,.72f,.61f),.01f,.21f);
+            case "serpentine": return WeaponSurface(name,"rock",new Color(.24f,.29f,.3f),.12f,.46f);
+            case "marl": return WeaponSurface(name,"limestone",new Color(.93f,.89f,.82f),.015f,.24f);
+            case "pale": return WeaponSurface(name,"limestone",new Color(.97f,.94f,.89f),.015f,.255f);
+            case "tura": return WeaponSurface(name,"limestone",new Color(1f,.975f,.88f),.02f,.47f);
+            case "honey": return WeaponSurface(name,"limestone",new Color(.88f,.82f,.72f),.01f,.24f);
+            case "pyramidion":
+                var crown = WeaponSurface(name,"metal",new Color(.99f,.74f,.33f),.64f,.72f);
+                SetEmission(crown,new Color(1f,.62f,.17f)*2550);
+                return crown;
             // Version 2.11: the camp in the opening film (ArtSource/make_camp_textures.py).
             case "palm_leaf": return Textured("palmleaf", SandstoneTexture, new Vector2(1, 1), 0.35f, "palm_leaf");
             case "palm_dry": return Textured("palmdry", SandstoneTexture, new Vector2(1, 1), 0.1f, "palm_dry");
-            case "palm_trunk": return Textured("palmbark", SandstoneTexture, new Vector2(1, 1), 0.1f, "palm_bark");
+            case "palm_trunk":
+                var bark = Textured("date palm", SandstoneTexture, Vector2.one, .16f, "datebark");
+                bark.SetTextureScale("_BaseColorMap", new Vector2(2, .46f));
+                bark.SetColor("_BaseColor", new Color(.86f,.77f,.65f));
+                return bark;
             case "tent_canvas": return Textured("tent", SandstoneTexture, new Vector2(1, 1), 0.08f, "canvas");
             case "camp_wood": return Textured("campwood", SandstoneTexture, new Vector2(1, 1), 0.2f, "oldwood");
             case "camp_rock": return Textured("camprock", SandstoneTexture, new Vector2(1, 1), 0.18f, "rock");
@@ -131,6 +157,8 @@ public static class Art
             case "w_oldwood": return WeaponSurface(name, "oldwood", new Color(0.95f, 0.9f, 0.85f), 0f, 0.4f);
             case "w_leather": return WeaponSurface(name, "leather", new Color(0.62f, 0.45f, 0.32f), 0f, 0.45f);
             case "w_cord": return WeaponSurface(name, "cord", new Color(0.68f, 0.56f, 0.4f), 0f, 0.15f);
+            case "canopy": return WeaponSurface(name, "linen", new Color(.15f, .34f, .43f), 0f, .3f);
+            case "hem": return WeaponSurface(name, "linen", new Color(.88f, .56f, .18f), .18f, .38f);
             case "w_linen": return WeaponSurface(name, "linen", new Color(0.95f, 0.92f, 0.85f), 0f, 0.1f);
             // Version 2.8: the trader's stall awning and the dynamite's waxed paper.
             case "w_redlinen": return WeaponSurface(name, "linen", new Color(0.72f, 0.14f, 0.1f), 0f, 0.1f);
@@ -157,11 +185,125 @@ public static class Art
     // A carved hieroglyph surface (textures from ArtSource/make_glyphs.py). Falls back to plain sandstone.
     public static Material Carving(string scan, Vector2 tiling)
     {
+        if (scan == "Registry" || scan == "Nut" || scan == "BlueFaience" || scan == "Aswan") return PaintedStone(scan, tiling);
         if (Resources.Load<Texture2D>("Textures/" + scan + "_diff") == null) return Sandstone(tiling);
         return Textured(scan, SandstoneTexture, tiling, 0.2f, scan);
     }
 
-    // A wall band showing one of the original gold relief illustrations.
+    static readonly Dictionary<string, Texture2D[]> relief = new Dictionary<string, Texture2D[]>();
+
+    // Material channels baked by ReliefImporter. On mobile or an incomplete
+    // editor checkout the base colour and limestone finish still work.
+    static void Relief(Material mat, string name, float normalStrength)
+    {
+        if (!relief.TryGetValue(name, out var channels))
+        {
+            channels = Resources.LoadAll<Texture2D>("Materials/" + name);
+            relief.Add(name, channels);
+            if (channels.Length != 2)
+            {
+                Debug.LogWarning("[Art] Missing relief channels for " + name);
+                return;
+            }
+        }
+        foreach (var channel in channels)
+        {
+            if (channel.format == TextureFormat.BC5 || channel.name.EndsWith("-normal", System.StringComparison.Ordinal))
+            {
+                mat.SetTexture("_NormalMap", channel);
+                mat.SetFloat("_NormalScale", normalStrength);
+            }
+            else
+            {
+                mat.SetTexture("_MaskMap", channel);
+                mat.SetFloat("_AORemapMin", .1f);
+                mat.SetFloat("_MetallicRemapMin", .01f);
+                mat.SetFloat("_MetallicRemapMax", .77f);
+                mat.SetFloat("_SmoothnessRemapMin", .06f);
+                mat.SetFloat("_SmoothnessRemapMax", .84f);
+            }
+        }
+    }
+
+    public static Material Inlay(string name)
+    {
+        if (cache.TryGetValue(name, out var current)) return current;
+        var image = Resources.Load<Texture2D>("Textures/" + name);
+        if (!image) return Lapis();
+        var mat = NewMaterial();
+        mat.name = name;
+        mat.SetTexture("_BaseColorMap", image);
+        mat.SetTexture("_EmissiveColorMap", image);
+        mat.SetColor("_BaseColor", Color.white);
+        Relief(mat, name, .87f);
+        SetEmission(mat, new Color(.31f, .28f, .22f));
+        return cache[name] = mat;
+    }
+
+    // The gold stars and the tomb inscriptions share fine-grained limestone.
+    // Keep the inscription registers at a consistent physical scale across
+    // wall sections, including narrow sections next to doorways.
+    static Material PaintedStone(string scan, Vector2 tiles)
+    {
+        bool sky = scan == "Nut";
+        var repeats = new Vector2(Mathf.Max(.0625f, Mathf.Round(tiles.x * 16) / 16),
+                                  Mathf.Max(.0625f, Mathf.Round(tiles.y * 16) / 16));
+        string key = scan + repeats;
+        if (cache.TryGetValue(key, out var cached)) return cached;
+        Texture2D paint = Resources.Load<Texture2D>("Textures/" + scan);
+        if (!paint) return Sandstone(tiles);
+        Material mat = NewMaterial();
+        mat.SetTexture("_BaseColorMap", paint);
+        mat.SetTextureScale("_BaseColorMap", repeats);
+        mat.SetColor("_BaseColor", sky ? new Color(.82f, .86f, .9f) : Color.white);
+        mat.SetTexture("_NormalMap", Resources.Load<Texture2D>("Textures/limestone_nor"));
+        mat.SetFloat("_NormalScale", .39f);
+        SetSurface(mat, sky ? .21f : .09f, sky ? .45f : .31f);
+        Relief(mat, scan, sky ? .63f : scan == "Aswan" ? .72f : .91f);
+        if (sky)
+        {
+            mat.SetTexture("_EmissiveColorMap", paint);
+            mat.SetTextureScale("_EmissiveColorMap", repeats);
+            SetEmission(mat, new Color(.45f, .42f, .46f));
+        }
+        return cache[key] = mat;
+    }
+
+    // A single carved panel. Preserve the image aspect and use it as a source of
+    // reflected colour in unlit spaces. No extra lights or shadow maps.
+    public static Material SunLintel()
+    {
+        const string key = "SunLintel";
+        if (cache.TryGetValue(key, out var found)) return found;
+        var paint = Resources.Load<Texture2D>("Textures/" + key);
+        if (paint == null) return Carving("glyphs_frieze", Vector2.one);
+        Material panel = NewMaterial();
+        panel.SetTexture("_BaseColorMap", paint);
+        panel.SetTexture("_EmissiveColorMap", paint);
+        panel.SetColor("_BaseColor", Color.white);
+        SetSurface(panel, 0.16f, 0.38f);
+        Relief(panel, key, .73f);
+        SetEmission(panel, new Color(.57f, .54f, .51f));
+        return cache[key] = panel;
+    }
+
+    // Keep a whole number of complete, upright repeats on each stretch of wall.
+    public static Material TempleBand(bool marsh, float length, float height)
+    {
+        string motif = marsh ? "Marsh" : "Uraei";
+        int repeats = Mathf.Max(1, Mathf.RoundToInt(length / (3.17f * height)));
+        string key = motif + "-" + repeats;
+        if (cache.TryGetValue(key, out var mat)) return mat;
+        mat = new Material(Inlay(motif)) { name = key };
+        var scale = new Vector2(repeats, 1);
+        mat.SetTextureScale("_BaseColorMap", scale);
+        mat.SetTextureScale("_EmissiveColorMap", scale);
+        mat.SetColor("_BaseColor", new Color(.87f, .85f, .83f));
+        SetEmission(mat, new Color(.53f, .48f, .4f));
+        return cache[key] = mat;
+    }
+
+    // Small panels retain the original room emblems from the illustrated adventure.
     // "tiles" is how many copies of the image repeat along the band.
     public static Material Frieze(string artName, float tiles = 1f)
     {
@@ -172,15 +314,17 @@ public static class Art
         Material material = NewMaterial();
         if (image != null)
         {
-            image.filterMode = FilterMode.Point;
+            image.filterMode = FilterMode.Trilinear;
+            image.anisoLevel = 4;
             image.wrapMode = TextureWrapMode.Repeat;
             material.SetTexture("_BaseColorMap", image);
             material.SetTexture("_EmissiveColorMap", image);
             material.SetTextureScale("_BaseColorMap", new Vector2(rounded, 1));
+            material.SetTextureScale("_EmissiveColorMap", new Vector2(rounded, 1));
         }
         material.SetColor("_BaseColor", Color.white);
         SetSurface(material, 0f, 0.45f);
-        SetEmission(material, new Color(0.30f, 0.24f, 0.10f) * 0.6f);
+        SetEmission(material, new Color(.34f, .28f, .16f));
         cache[key] = material;
         return material;
     }
@@ -264,7 +408,7 @@ public static class Art
         Texture2D colour = Resources.Load<Texture2D>("Textures/" + scan + "_diff");
         if (colour != null) material.SetTexture("_BaseColorMap", colour);
         Texture2D normal = Resources.Load<Texture2D>("Textures/" + scan + "_nor");
-        if (normal != null) { material.SetTexture("_NormalMap", normal); material.SetFloat("_NormalScale", 1f); }
+        if (normal != null) { material.SetTexture("_NormalMap", normal); material.SetFloat("_NormalScale", scan == "rock" ? .32f : 1f); }
         Texture2D mask = Resources.Load<Texture2D>("Textures/" + scan + "_mask");
         if (mask != null)
         {

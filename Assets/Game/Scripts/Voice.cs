@@ -21,6 +21,20 @@ public static class Voice
     static readonly HashSet<string> spoken = new HashSet<string>();
     public static string Speaker, Subtitle;
     public static float SubtitleUntil;
+    public static bool Speaking => source && source.isPlaying && source.volume > 0f;
+
+    internal static void Tick(bool silence)
+    {
+        if (silence) Clear();
+        else if (source) source.volume = Settings.Current.voice;
+    }
+
+    static void Clear()
+    {
+        if (source && source.isPlaying) source.Stop();
+        SubtitleUntil = 0f;
+        Speaker = Subtitle = null;
+    }
 
     static void Load()
     {
@@ -42,6 +56,7 @@ public static class Voice
         {
             source = new GameObject("Voice").AddComponent<AudioSource>();
             Object.DontDestroyOnLoad(source.gameObject);
+            source.playOnAwake = false;
             source.spatialBlend = 0f;
             source.priority = 0;
         }
@@ -51,7 +66,7 @@ public static class Voice
         {
             source.clip = clip;
             source.volume = Settings.Current.voice;
-            source.Play();
+            if (!Sound.Muted) source.Play();
             length = clip.length + 0.6f;
         }
         Speaker = line.speaker;
@@ -64,7 +79,7 @@ public static class Voice
     // "<kind>_thanks" when it is solved, "<kind>_greet" when first approached.
     public static void ForHotspot(string kind, string moment) => Speak(kind + "_" + moment);
 
-    public static void NewExpedition() => spoken.Clear();
+    public static void NewExpedition() { Clear(); spoken.Clear(); }
 }
 
 public class VoiceTrigger : MonoBehaviour

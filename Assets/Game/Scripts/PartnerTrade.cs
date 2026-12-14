@@ -19,7 +19,8 @@
 // Messages between the two PCs (sent through Coop.cs):
 //   INVQ                      "what do you carry?"
 //   INV|free|key=n,key=n...   the answer: free places in the satchel, then the list and counts
-//   GIVE|key|n                here they are (handed back if the satchel is full)
+//   GIVE|key|n|ticket|level   capacity-checked offer for this floor
+//   RECEIPT|key|n|ticket      actual amount received, including zero
 //   ASK|key|n                 may I have them?
 //   KEEP|key|n                no, I am keeping them
 
@@ -38,6 +39,65 @@ public static class PartnerTrade
     public static int PartnerFree = GameState.SatchelSize;
     public static readonly List<Request> Asked = new List<Request>();      // Partner's requests waiting for an answer.
     public static string Status = "";
+    static int nextTransfer, pendingId, reserved, lastReceived, lastAccepted;
+    static string pendingKey, lastKey;
+    static int pendingLevel, lastOffered, lastLevel;
+    static GameState owner;
+    public static bool Pending => pendingId != 0;
+
+    // Goods in transit must have space to come back. A second trade, the
+    // shop, an ankh and regular pickups all use the same capacity rules.
+    static int Held(GameState state, string key) => state == owner && pendingKey == key ? reserved : 0;
+    public static int BeltSpace(GameState state) =>
+        Mathf.Max(0, GameController.MaxPotions - state.potions - Held(state, "potion"));
+    public static int PackSpace(GameState state) => Mathf.Max(0, GameState.SatchelSize - state.inventory.Count -
+        (state == owner && pendingKey != null && pendingKey.StartsWith("item:", StringComparison.Ordinal) ? 1 : 0));
+
+    static bool Transferable(LevelData level, string key)
+    {
+        if (string.IsNullOrEmpty(key)) return false;
+        if (Counted(key) || key == "shield") return true;
+        if (key.StartsWith("item:", StringComparison.Ordinal))
+        {
+            string item = key.Substring(5);
+            if (item == "lamp" || item == "bronze key") return true;
+            if (level == null || item.Length == 0 || Weapons.IsSupply(item)) return false;
+            foreach (var room in level.rooms)
+                if (Array.IndexOf(room.items, item) >= 0) return true;
+        }
+        if (!key.StartsWith("weapon:", StringComparison.Ordinal)) return false;
+        string id = key.Substring(7);
+        return id != "fists" && id != "pistol" && id != "flask" && id != "dynamite" &&
+            id != "scarabbomb" && Weapons.Get(id).id == id;
+    }
+
+    public static int Acceptable(GameState recipient, string key, int offered)
+    {
+        if (offered <= 0 || string.IsNullOrEmpty(key)) return 0;
+        if (key == "potion") return Mathf.Min(BeltSpace(recipient), offered);
+        if (key.StartsWith("item:", StringComparison.Ordinal))
+            return Held(recipient, key) == 0 && PackSpace(recipient) > 0 && !recipient.Has(key.Substring(5)) ? 1 : 0;
+        if (key == "shield" || key.StartsWith("weapon:", StringComparison.Ordinal))
+            return Held(recipient, key) == 0 && Have(recipient, key) == 0 ? 1 : 0;
+        return Counted(key) ? Mathf.Clamp(int.MaxValue - Have(recipient, key) - Held(recipient, key), 0, offered) : 0;
+    }
+
+    static void Settle(GameState state, int accepted)
+    {
+        // A late receipt may arrive after both explorers have passed the gate.
+        // Old-floor tools stay behind. Only the lamp and supplies travel.
+        if (owner == state && accepted < reserved &&
+            (state.level == pendingLevel || pendingKey == "item:lamp" || !pendingKey.StartsWith("item:", StringComparison.Ordinal)))
+            Add(state, pendingKey, reserved - accepted);
+        owner = null;
+        pendingKey = null;
+        pendingId = reserved = pendingLevel = 0;
+    }
+
+    public static void CancelPending(GameController game)
+    {
+        if (Pending) Settle(game.State, 0);
+    }
 
     // The "how many?" picker. PickKey is empty when it is closed.
     public static string PickKey = "";
@@ -50,6 +110,7 @@ public static class PartnerTrade
     {
         if (!Coop.Active) return;
         Open = true;
+        UiStyle.ChangedScreen();
         OpenedFrame = Time.frameCount;
         PickKey = "";
         Status = Asked.Count > 0 ? "" : "Asking " + Partner + " what they carry...";
@@ -58,7 +119,8 @@ public static class PartnerTrade
         Sound.Play("pickup", 0.4f, 0.05f);
     }
 
-    public static void Close() { Open = false; PickKey = ""; }
+    public static void Close() { Open = false; PickKey = ""; UiStyle.ChangedScreen(); }
+    public static void CancelPicker() { PickKey = ""; UiStyle.ChangedScreen(); }
 
     // ----- What there is -----
 
@@ -116,24 +178,29 @@ public static class PartnerTrade
     public static void Choose(GameController game, string key, bool asking)
     {
         int max = asking ? (PartnerCount.TryGetValue(key, out int n) ? n : 1) : Have(game.State, key);
-        if (!Counted(key) || max <= 1)
+        if (max < 1) { Status = "That item is no longer available."; return; }
+        if (!Counted(key) || max == 1)
         {
             if (asking) Ask(key, 1); else Give(game, key, 1);
             return;
         }
+        UiStyle.ChangedScreen();
         PickKey = key;
         PickAsking = asking;
         PickMax = max;
         PickAmount = Mathf.Min(key == "coins" || key == "arrows" ? 10 : 1, max);
     }
 
-    public static void Nudge(int by) { if (PickKey != "") PickAmount = Mathf.Clamp(PickAmount + by, 1, PickMax); }
+    public static void Nudge(int by)
+    {
+        if (PickKey != "") PickAmount = (int)Math.Max(1L, Math.Min((long)PickAmount + by, PickMax));
+    }
 
     public static void Confirm(GameController game)
     {
         if (PickKey == "") return;
         string key = PickKey;
-        PickKey = "";
+        CancelPicker();
         if (PickAsking) Ask(key, PickAmount); else Give(game, key, PickAmount);
     }
 
@@ -141,10 +208,11 @@ public static class PartnerTrade
 
     public static void Give(GameController game, string key, int amount)
     {
-        if (!Coop.Active) return;
+        if (!Coop.Active || !Transferable(game.Level, key) || amount <= 0) return;
+        if (Pending) { Status = "Waiting for the last trade to finish."; return; }
         GameState s = game.State;
-        Asked.RemoveAll(r => r.key == key);
         if (key.StartsWith("item:") && PartnerFree <= 0) { Status = Partner + "'s satchel is full."; return; }
+        Asked.RemoveAll(r => r.key == key);
         amount = Mathf.Min(Mathf.Max(1, amount), Have(s, key));
         if (amount <= 0 || !Remove(s, key, amount))
         {
@@ -152,12 +220,13 @@ public static class PartnerTrade
             Coop.Send("KEEP", key, 0);
             return;
         }
-        Coop.Send("GIVE", key, amount);
-        if (key.StartsWith("item:")) PartnerFree--;
-        Status = "You give " + Amount(key, amount) + " to " + Partner + "." + (Counted(key) ? " You have " + Have(s, key) + " left." : "");
-        game.Say(Status);
-        Sound.Play("pickup", 0.7f, 0.05f);
-        Coop.Send("INVQ");      // Refresh what the partner now has.
+        owner = s;
+        pendingLevel = s.level;
+        pendingId = ++nextTransfer;
+        pendingKey = key;
+        reserved = amount;
+        Status = "Waiting for " + Partner + " to receive " + Amount(key, amount) + "…";
+        Coop.Send("GIVE", key, amount, pendingId, pendingLevel);
     }
 
     public static void Refuse(Request request)
@@ -224,45 +293,81 @@ public static class PartnerTrade
     public static void Handle(GameController game, string[] f)
     {
         GameState s = game.State;
-        int amount = f.Length > 2 && int.TryParse(f[2], out int n) ? n : 1;
+        int amount = f.Length > 2 && int.TryParse(f[2], out int n) ? n : -1;
         switch (f[0])
         {
             case "INVQ":
                 List<string> list = new List<string>();
                 foreach (string key in Offer(s)) list.Add(key + "=" + Have(s, key));
-                Coop.Send("INV", GameState.SatchelSize - s.inventory.Count, string.Join(",", list));
+                Coop.Send("INV", PackSpace(s), string.Join(",", list));
                 break;
             case "INV":
-                PartnerFree = int.Parse(f[1]);
+                if (f.Length != 3 || !int.TryParse(f[1], out int free)) break;
+                PartnerFree = Mathf.Clamp(free, 0, GameState.SatchelSize);
                 PartnerHas.Clear();
                 PartnerCount.Clear();
                 foreach (string entry in f[2].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     string[] parts = entry.Split('=');
+                    if (!Transferable(game.Level, parts[0]) || PartnerCount.ContainsKey(parts[0])) continue;
+                    if (parts.Length != 2 || !int.TryParse(parts[1], out int count) || count <= 0) continue;
                     PartnerHas.Add(parts[0]);
-                    PartnerCount[parts[0]] = parts.Length > 1 && int.TryParse(parts[1], out int count) ? count : 1;
+                    PartnerCount[parts[0]] = Counted(parts[0]) ? count : 1;
                 }
                 if (Status.StartsWith("Asking")) Status = "";
                 break;
             case "GIVE":
-                if (f[1].StartsWith("item:") && s.inventory.Count >= GameState.SatchelSize)
+                if (f.Length != 5 || !int.TryParse(f[3], out int ticket) || !int.TryParse(f[4], out int floor)
+                    || ticket <= 0 || ticket < lastReceived) break;
+                if (ticket == lastReceived)
                 {
-                    Coop.Send("GIVE", f[1], amount);     // No room: hand it straight back.
-                    game.Say(Partner + " tried to give you " + Amount(f[1], amount) + ", but your satchel is full. It goes back to them.", true);
+                    if (f[1] == lastKey && amount == lastOffered && floor == lastLevel)
+                        Coop.Send("RECEIPT", lastKey, lastAccepted, ticket);
                     break;
                 }
-                Add(s, f[1], amount);
-                Status = Partner + " gives you " + Amount(f[1], amount) + "." + (Counted(f[1]) ? " You now have " + Have(s, f[1]) + "." : "");
+                lastReceived = ticket;
+                lastKey = f[1];
+                lastOffered = amount;
+                lastLevel = floor;
+                lastAccepted = floor == s.level && Transferable(game.Level, lastKey) ? Acceptable(s, lastKey, amount) : 0;
+                Coop.Send("RECEIPT", f[1], lastAccepted, ticket);
+                if (lastAccepted == 0)
+                {
+                    Status = "No room or already owned. Your partner keeps the item.";
+                    game.Say(Status);
+                    break;
+                }
+                Add(s, f[1], lastAccepted);
+                if (f[1].StartsWith("item:")) game.GuestCustody(f[1].Substring(5), false);
+                game.SaveSoon();
+                Status = Partner + " gives you " + Amount(f[1], lastAccepted) + "." + (Counted(f[1]) ? " You now have " + Have(s, f[1]) + "." : "");
                 game.Say(Status, true);
                 Sound.Play("pickup", 0.8f, 0.05f);
                 if (Open) Coop.Send("INVQ");
                 break;
+            case "RECEIPT":
+                if (f.Length != 4 || !Pending || !int.TryParse(f[3], out int id) || id != pendingId || f[1] != pendingKey) break;
+                if (amount < 0 || amount > reserved) break;
+                int accepted = amount;
+                if (accepted > 0 && pendingLevel == s.level && pendingKey.StartsWith("item:", StringComparison.Ordinal))
+                    game.GuestCustody(pendingKey.Substring(5), true);
+                Status = accepted == 0 ? Partner + " has no room. You kept the item."
+                    : "Gave " + Amount(pendingKey, accepted) + " to " + Partner + "." +
+                    (accepted < reserved ? " You kept the rest." : "");
+                Settle(s, accepted);
+                game.Say(Status);
+                if (accepted > 0) Sound.Play("pickup", 0.7f, 0.05f);
+                game.SaveSoon();
+                Coop.Send("INVQ");
+                break;
             case "ASK":
+                if (f.Length != 3 || amount <= 0 || !Transferable(game.Level, f[1])) break;
                 Asked.RemoveAll(r => r.key == f[1]);
                 Asked.Add(new Request { key = f[1], amount = amount });
                 game.Say(Partner + " asks for " + Amount(f[1], amount) + ". Face them and press " + Controls.Name("Use") + " to give or keep.", true);
                 break;
             case "KEEP":
+                if (f.Length != 3 || amount < 0 || !Transferable(game.Level, f[1])) break;
                 string kept = amount > 0 ? Partner + " keeps " + Amount(f[1], amount) + "." : Partner + " has none of that to give.";
                 game.Say(kept);
                 if (Open) Status = kept;
@@ -270,9 +375,15 @@ public static class PartnerTrade
         }
     }
 
-    // The partner left: forget their list and requests.
-    public static void Reset()
+    // An active connection keeps its ticket sequence across a portal.
+    public static void Reset(bool disconnected = true)
     {
+        if (disconnected)
+        {
+            lastKey = null;
+            lastReceived = lastAccepted = lastOffered = lastLevel = 0;
+            if (Pending) Settle(owner, 0);
+        }
         Open = false; PickKey = ""; Asked.Clear(); PartnerHas.Clear(); PartnerCount.Clear();
         PartnerFree = GameState.SatchelSize; Status = "";
     }

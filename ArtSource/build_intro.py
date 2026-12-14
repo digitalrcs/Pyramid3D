@@ -2,7 +2,8 @@
 # Builds the large set pieces for the intro cinematic and exports each one as
 # an FBX file into Assets/Resources/Models. Run it from the Game3D folder:
 #
-#   blender -b --factory-startup --python ArtSource/build_intro.py
+#   blender -b --factory-startup --python ArtSource/build_intro.py -- --stage Builds/Intro-review
+# Add --treasure to rebuild just the animated chamber's treasure.
 #
 # Models:
 #   intro_pyramid  - a 140 m pyramid with fallen casing, a buried north entrance and sand drifts
@@ -33,6 +34,10 @@ random.seed(1930)
 build_models.COLOURS.update({
     "dune_sand": (0.84, 0.66, 0.42),
     "casing_limestone": (0.88, 0.82, 0.70),
+    "quarry": (.53, .43, .31), "marl": (.78, .65, .51),
+    "honey": (.72, .55, .36), "pale": (.89, .79, .61),
+    "pyramidion": (.98, .73, .22),
+    "tura": (.98, .9, .76),
     "palm_leaf": (0.30, 0.42, 0.16),
     "palm_trunk": (0.42, 0.31, 0.20),
     "tent_canvas": (0.78, 0.71, 0.55),
@@ -42,6 +47,9 @@ build_models.COLOURS.update({
     "camp_rock": (0.56, 0.47, 0.38),
     "dates": (0.55, 0.25, 0.08),
     "flame_core": (1.0, 0.75, 0.35),
+    "electrum": (0.94, 0.77, 0.45),
+    "carnelian": (0.66, 0.14, 0.04),
+    "faience": (0.02, 0.43, 0.4),
 })
 # Names already used by the character script; added here only if missing so this script runs alone.
 for _name, _rgb in {"canvas": (0.56, 0.50, 0.36), "khaki": (0.71, 0.64, 0.47), "olive": (0.33, 0.36, 0.20),
@@ -111,9 +119,10 @@ def triangle_count(objects):
 def world_uv(obj, tile=UV_TILE):
     """Box-projects UVs from world position: each face uses the two axes it faces least."""
     mesh = obj.data
-    if not mesh.uv_layers:
-        mesh.uv_layers.new(name="UVMap")
-    uv = mesh.uv_layers.active.data
+    maps = mesh.uv_layers
+    layer = maps[0] if len(maps) else maps.new(name="UVMap")
+    maps.active_index = 0
+    uv = layer.data
     for poly in mesh.polygons:
         n = poly.normal
         ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
@@ -161,93 +170,97 @@ def pyr_half_width(z):
     return PYR_HALF * (1 - z / PYR_HEIGHT)
 
 
-def casing_missing(side, s, t):
-    """True where the smooth casing has fallen away. side 0..3, s -1..1 across a face, t 0..1 up it."""
-    if t > 0.9:
-        return True                                 # the capstone and top courses are long gone
-    angle = side * math.pi / 2
-    across = s * pyr_half_width(t * PYR_HEIGHT)
-    p = Vector((across * math.cos(angle), across * math.sin(angle), t * PYR_HEIGHT))
-    value = noise.noise(p * 0.03) + 0.5 * noise.noise(p * 0.09 + Vector((7, 3, 1))) + 0.2 * noise.noise(p * 0.3)
-    threshold = 0.2
-    threshold -= 0.9 * smoothstep(0.8, 0.98, abs(s))      # corners weather away first
-    threshold -= 0.5 * smoothstep(0.12, 0.0, t)           # lowest course robbed for building stone
-    threshold -= 0.35 * smoothstep(0.55, 0.85, t)         # upper courses more broken
-    if side == 0 and abs(across) < 16 and 6 < t * PYR_HEIGHT < 30:
-        return True                                 # quarried away around the entrance
-    return value > threshold
-
-
 def side_point(side, across, inset, z):
     """World point on pyramid side 0 (-Y, north), 1 (+X), 2 (+Y), 3 (-X)."""
     local = Vector((across, -(pyr_half_width(z) - inset), z))
     return Matrix.Rotation(side * math.pi / 2, 3, "Z") @ local
 
 
-def build_casing():
-    """Smooth limestone casing faces with holes where it fell away, given a little thickness."""
-    bm = bmesh.new()
-    columns, rows, offset = 60, 40, 0.25
-    for side in range(4):
-        turn = Matrix.Rotation(side * math.pi / 2, 3, "Z")
-        grid = {}
-
-        def vert(i, j):
-            if (i, j) not in grid:
-                s, t = -1 + 2 * i / columns, j / rows
-                w = pyr_half_width(t * PYR_HEIGHT) + offset
-                z = t * PYR_HEIGHT if j > 0 else -FOOTING       # version 2.15: the bottom edge goes into the sand
-                grid[(i, j)] = bm.verts.new(turn @ Vector((s * w, -w, z)))
-            return grid[(i, j)]
-
-        for j in range(rows):
-            for i in range(columns):
-                s, t = -1 + 2 * (i + 0.5) / columns, (j + 0.5) / rows
-                if not casing_missing(side, s, t):
-                    bm.faces.new((vert(i, j), vert(i + 1, j), vert(i + 1, j + 1), vert(i, j + 1)))
-    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.001)
-    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.6)
-    return bm_object("Casing", "casing_limestone", bm)
-
-
 def build_core_courses():
-    """Stepped core courses: a core block per course, ringed with loose edge blocks where they show."""
-    bm = bmesh.new()
-    z = 0.0
-    while True:
-        h = random.uniform(1.3, 2.0)
-        if z + h > PYR_HEIGHT - 6:
-            break
-        top = pyr_half_width(z + h) - 0.05            # step corners touch the casing plane
-        foot = FOOTING if z == 0 else 0.0              # version 2.15: the lowest course goes down into the sand
-        bm_box(bm, (0, 0, z + (h - foot) / 2), (2 * (top - 1.4), 2 * (top - 1.4), h + foot))
+    """Distinct cut stones all the way around a continuous stepped core.
+
+    The base remains deep enough for the approach and ending walk. The
+    sloping courses beneath the pyramidion close the top without a flat scar.
+    """
+    rng = random.Random(6941)
+    pieces = {m: bmesh.new() for m in ("marl", "honey", "pale", "quarry", "tura")}
+    z, cap = 0.0, 85.6
+    while z < cap:
+        h = rng.uniform(1.02, 1.48) if z < 25 else rng.uniform(.94, 1.24)
+        if z + h + .63 >= cap:
+            h = cap - z
+        top = pyr_half_width(z + h)
+        foot = FOOTING if z == 0 else 0
+        bm_box(pieces["quarry"], (0, 0, z + (h - foot) / 2), (2 * (top - .95), 2 * (top - .95), h + foot))
         for side in range(4):
-            # Sides 0/2 run the full width; 1/3 fit between them.
-            start, end = (-top, top) if side % 2 == 0 else (-top + 1.6, top - 1.6)
+            start, end = (-top, top) if side % 2 == 0 else (-top + 1.9, top - 1.9)
             a = start
-            while a < end - 0.3:
-                length = min(random.uniform(1.8, 3.2), end - a)
-                centre = a + length / 2
+            while a < end - .1:
+                length = min(rng.uniform(1.69, 3.16), end - a)
+                if .01 < end - (a + length) < 1:
+                    length = end - a
+                centre = a + length * .5
                 a += length
-                s = centre / max(top, 0.1)
-                t = (z + h / 2) / PYR_HEIGHT
-                ds, dt = 1.6 / max(top, 1.0), 1.6 / PYR_HEIGHT
-                visible = any(casing_missing(side, max(-1, min(1, s + u * ds)), t + v * dt)
-                              for u in (-1, 0, 1) for v in (-1, 0, 1))
-                if not visible or random.random() < 0.03:
-                    continue                          # hidden by casing, or a missing block
-                inset = random.uniform(0.0, 0.35)
-                centre_pt = side_point(side, centre, inset + 0.8, z + (h - foot) / 2)
-                size = (length - 0.05, 1.6, h - 0.04 + foot)
-                bm_box(bm, centre_pt, size, (0, 0, side * math.pi / 2 + random.uniform(-0.01, 0.01)))
+                worn = abs(centre) > .71 * top or z < 9
+                # Wind-scoured courses retain patches of pale, sloping casing.
+                # Contiguous losses follow the masonry, rather than salt-and-
+                # pepper gaps. The north staircase stays walkable for the ending.
+                vein = noise.fractal(Vector((centre*.062, z*.071, 12.7+side)), .88, 2.05, 3)
+                faced = side == 3 and z > 4 and (z > 74 or vein + .014*z > .21)
+                if z < 55 and rng.random() < (.044 if worn else .008) and not faced:
+                    continue
+                # Inset from the outside edge, with worn arrises and a wider
+                # horizontal joint where slabs have shifted or been quarried.
+                inset = rng.uniform(-.18, .36 if worn else .16) - h * .19
+                key = rng.choices(("marl", "honey", "pale"), weights=(.48, .24, .28))[0]
+                rot = Matrix.Rotation(side * math.pi / 2, 3, "Z")
+                point = rot @ Vector((centre, -top + .96 + inset, z + (h - foot) / 2))
+                size = (length - .046, 1.97, h - rng.uniform(.013, .046) + foot)
+                angles = (rng.uniform(-.017, .017), rng.uniform(-.013, .013),
+                          side * math.pi / 2 + rng.uniform(-.028, .028))
+                if faced:
+                    centreline = rot @ Vector((centre, -top + .91 + .26*inset, z + .5*h))
+                    block = bmesh.ops.create_cube(pieces["tura"], size=1.0,
+                                                  matrix=placement(centreline, angles, size))
+                    # Splay the bottom edge out to the foot of the course.
+                    for v in block["verts"]:
+                        if v.co.z < z + .5*h and v.co.x < centreline.x:
+                            v.co.x -= h * PYR_HALF / PYR_HEIGHT
+                else:
+                    bm_box(pieces[key], point, size, angles)
         z += h
-    # A small ragged platform where the top courses have gone.
-    top = pyr_half_width(z)
-    bm_box(bm, (0, 0, z + 0.6), (2 * top - 1, 2 * top - 1, 1.2))
-    for k in range(6):
-        bm_box(bm, (random.uniform(-2, 2), random.uniform(-2, 2), z + 1.6), (random.uniform(1, 2.2), random.uniform(1, 2), 1.0),
-               (0, 0, random.uniform(0, 1)))
-    return bm_object("Core", "sandstone", bm)
+
+    parts = []
+    for i, (name, bm) in enumerate(pieces.items()):
+        if name != "quarry":
+            # Add real bevels. Close-up camera moves across these blocks.
+            bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.047 if name == "tura" else .065 + i * .014,
+                             segments=1, profile=.5, affect='EDGES')
+            for v in bm.verts:
+                v.co += Vector((rng.uniform(-.027, .027), rng.uniform(-.028, .028), rng.uniform(-.022, .022)))
+        parts.append(bm_object("Course", name, bm))
+    # The pyramidion, with alternating electrum and azurite over a stone seat.
+    # Keep a mathematically sharp tip. Split the surfaces for flat facets.
+    def tier(z0, z1, mat, lip):
+        bm = bmesh.new()
+        rings = []
+        for zc in (z0, z1):
+            r = pyr_half_width(zc) + lip * (1 if zc < PYR_HEIGHT else 0)
+            rings.append([bm.verts.new((x * r, y * r, zc))
+                          for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        for j in range(4):
+            k = (j + 1) % 4
+            bm.faces.new((rings[0][j], rings[0][k], rings[1][k], rings[1][j]))
+        bm.faces.new(tuple(reversed(rings[0])))
+        if z1 < PYR_HEIGHT:
+            bm.faces.new(tuple(rings[1]))
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=.0001)
+        return bm_object("Crown", mat, bm)
+    parts += [tier(cap - .23, cap + .29, "pale", .075),
+              tier(cap + .29, cap + .57, "pyramidion", .10),
+              tier(cap + .57, cap + .75, "lapis", .074),
+              tier(cap + .75, PYR_HEIGHT, "pyramidion", .06)]
+    return parts
 
 
 def drift_height(x, y):
@@ -278,6 +291,60 @@ def build_drifts():
     return obj
 
 
+def erased_name(front):
+    """The chiselled-out royal name opposite the untouched gold cartouche.
+
+    Cut scores into a solid oval field. Leave a smooth bevel near the rim,
+    break up the strokes with stone chips and leave a few traces of gilding.
+    The local seed must not change the dunes or palm positions.
+    """
+    rng = random.Random(1812)
+    x, z = -5.4, 18.5
+    bm = bmesh.new()
+    scars = []
+    for _ in range(47):
+        a, b = rng.uniform(-.88, .88), rng.uniform(-1.8, 1.8)
+        scars.append((a, b, rng.uniform(.18, .71), rng.uniform(.035, .119),
+                      rng.uniform(.012, .11), rng.uniform(.29, .88)))
+
+    def vertex(u, v, rear=False):
+        r = math.hypot(u, v)
+        xx, zz = u * 1.26, v * 2.36
+        if rear:
+            depth = .01
+        else:
+            dents = max(amt * max(0, 1 - abs(xx - a) / length - abs(zz - b - (xx-a)*s) / width)
+                        for a, b, length, width, amt, s in scars)
+            depth = .28 - (.075 + dents + rng.uniform(-.033, .033)) * smoothstep(.92, .61, r)
+        return bm.verts.new((x + xx, front - depth, z + zz))
+
+    middle = vertex(0, 0)
+    last = []
+    for ring in range(1, 24):
+        row = []
+        for k in range(72):
+            angle = (k + rng.uniform(-.31, .31)) * math.tau / 72
+            r = (min(22, ring) + rng.uniform(-.25, .25)) / 22
+            row.append(vertex(r * math.cos(angle), r * math.sin(angle), ring == 23))
+        for k in range(72):
+            if ring == 1:
+                bm.faces.new((middle, row[k-1], row[k]))
+            else:
+                bm.faces.new((last[k-1], row[k-1], row[k]))
+                bm.faces.new((last[k-1], row[k], last[k]))
+        last = row
+    bm.faces.new(tuple(reversed(last)))
+    return [
+        bm_object("ErasedName", "stone", bm),
+        torus("WornRing", "bronze", (x, front - .235, z), 1.05, .137,
+              rotation=(90, 0, 0), scale=(1.25, 2.3, 1), segments=64),
+        torus("GoldBead", "gold", (x, front - .334, z), 1.055, .052,
+              rotation=(90, 0, 0), scale=(1.25, 2.3, 1), segments=64),
+        box("WornBase", "bronze", (x, front - .23, z - 2.65), (2.46, .31, .28), .045),
+        box("GoldLine", "gold", (x, front - .39, z - 2.65), (2.29, .035, .086), .012),
+    ]
+
+
 def build_entrance():
     """The north entrance: a stone porch with a dark doorway, a lintel, a chevron gable and a gold cartouche."""
     front = -(pyr_half_width(DOOR_Z) + 2.5)        # porch front face (y)
@@ -289,7 +356,7 @@ def build_entrance():
     bm_box(porch, (5.4, mid, 17.5), (7.2, depth, 13))      # right jamb block
     bm_box(porch, (0, mid, 13), (3.6, depth, 4))           # below the sill (z 11..15)
     bm_box(porch, (0, mid, 21.75), (3.6, depth, 4.5))      # above the door (z 19.5..24)
-    parts = [bm_object("Porch", "sandstone", porch)]
+    parts = [bm_object("Porch", "sandstone", porch)] + erased_name(front)
     parts.append(box("Doorway", "black", (0, front + 4.0, 17.25), (3.7, 1.0, 4.6)))
     # Lintel and the two leaning gable slabs above it.
     parts.append(box("Lintel", "stone", (0, front - 0.25, 20.0), (5.2, 1.0, 1.1), 0.05))
@@ -300,14 +367,15 @@ def build_entrance():
     parts.append(box("Jambs", "stone", (0, front - 0.1, 15.1), (4.4, 0.6, 0.3)))
     # The carved cartouche on the porch to the right of the doorway.
     cx, cz, cy = 5.4, 18.5, front - 0.12
-    plaque = cylinder("CartPlaque", "gold", (cx, cy + 0.05, cz), (cx, cy - 0.15, cz), 1.0, segments=40)
+    plaque = cylinder("CartPlaque", "faience", (cx, cy + 0.05, cz), (cx, cy - 0.15, cz), 1.0, segments=56, smooth=False)
     plaque.scale = (1.25, 2.35, 1)
     parts.append(plaque)
     parts.append(torus("CartRing", "gold", (cx, cy - 0.2, cz), 1.05, 0.14, rotation=(90, 0, 0), scale=(1.25, 2.3, 1), segments=48))
     parts.append(box("CartBar", "gold", (cx, cy - 0.2, cz - 2.65), (2.4, 0.3, 0.28), 0.03))
     # Raised glyphs: sun disc, ankh, water ripples, a bird and a reed leaf.
     gy = cy - 0.2
-    parts.append(cylinder("GlyphSun", "gold", (cx, gy + 0.05, cz + 1.5), (cx, gy - 0.08, cz + 1.5), 0.36, segments=24))
+    parts.append(cylinder("GlyphSun", "gold", (cx, gy + 0.05, cz + 1.5), (cx, gy - 0.08, cz + 1.5), 0.36, segments=40))
+    parts.append(sphere("SunStone", "carnelian", (cx, gy - .085, cz + 1.5), (.296, .065, .296)))
     parts.append(torus("GlyphAnkhLoop", "gold", (cx, gy, cz + 0.62), 0.17, 0.05, rotation=(90, 0, 0), scale=(0.8, 1.2, 1), segments=20))
     parts.append(box("GlyphAnkhBar", "gold", (cx, gy, cz + 0.35), (0.6, 0.12, 0.1)))
     parts.append(box("GlyphAnkhStem", "gold", (cx, gy, cz + 0.0), (0.12, 0.12, 0.65)))
@@ -341,10 +409,8 @@ def build_casing_debris():
 
 
 def build_intro_pyramid():
-    # Version 2.15: no drift sheet. Joining it to the closed blocks turned its faces downward, so it
-    # was invisible in the game and only cast a stray shadow; the pyramid now stands in the dunes.
-    parts = [build_casing(), build_core_courses(), build_casing_debris()] + build_entrance()
-    pyramid = join("intro_pyramid", parts)
+    parts = build_core_courses() + [build_casing_debris()] + build_entrance()
+    pyramid = join_keep_uv("intro_pyramid", parts)
     world_uv(pyramid)
     export_counted("intro_pyramid", [pyramid])
 
@@ -378,7 +444,21 @@ def dune_height(x, y):
 
 def build_intro_dunes():
     dunes = heightfield("intro_dunes", "dune_sand", -300, 300, -300, 300, 257, dune_height)
-    world_uv(dunes)
+    # Break up the four-metre scan's regular grid over long camera moves.
+    # Smooth coordinate offsets keep the ripples continuous from one cell to
+    # the next, even over the steep dune crests.
+    world_uv(dunes, 8.0)
+    mesh = dunes.data
+    uv = mesh.uv_layers[0].data
+    warped = []
+    for v in mesh.vertices:
+        x, y, _ = v.co
+        w = Vector((x * .023, y * .023, 3))
+        u = (x + 4.4 * noise.noise(w) + 2.6 * math.sin(.078 * y + .025 * x)) / 8.0
+        v = (y + 3.8 * noise.noise(w + Vector((3, 4, 1))) + 1.6 * math.cos(.111 * x)) / 7.3
+        warped.append((u, v))
+    for loop in mesh.loops:
+        uv[loop.index].uv = warped[loop.vertex_index]
     export_counted("intro_dunes", [dunes])
 
 
@@ -635,7 +715,8 @@ def build_tent(origin):
         low, high = 0.2, height * 0.7
         parts.append(camp_uv(cylinder("FlapRoll", "tent_canvas", (sign * half_width * (1 - low / height), -length / 2 - 0.1, low),
                                       (sign * half_width * (1 - high / height), -length / 2 - 0.1, high), 0.06, segments=12)))
-    parts.append(box("TentInside", "black", (0, length / 2 - 0.05, 0.6), (1.8, 0.01, 1.0)))
+    # The sewn back wall closes the tent. A rectangular liner can protrude
+    # through the sloping canvas and shows up as a black patch on the roof.
     parts.append(camp_uv(box("TentFloor", "canvas", (0, 0, 0.01), (2.7, 3.3, 0.02))))
     # Poles, ridge, guy ropes, wooden pegs.
     parts.append(camp_uv(cylinder("RidgePole", "camp_wood", (0, -length / 2 - 0.15, height + 0.02), (0, length / 2 + 0.15, height + 0.02), 0.03, segments=10)))
@@ -829,7 +910,18 @@ def build_campfire(origin):
         r = random.uniform(0.0, 0.16)
         flame(flames, (r * math.cos(a), r * math.sin(a), 0.1), random.uniform(0.3, 0.6), random.uniform(0.04, 0.08), random.uniform(0.02, 0.1), a)
     parts.append(bm_object("Flames", "flame_core", flames, smooth=True))
-    parts.append(lathe("Kettle", "copper", [(0, 0), (0.08, 0), (0.1, 0.06), (0.07, 0.13), (0.03, 0.15), (0, 0.15)], 16, (0.5, -0.5, 0.14)))
+    # A copper kettle on the sand beside the fire. The bail, raised lid
+    # and curved spout remain legible against the bright coals.
+    x, y = .89, -.06
+    parts.append(lathe("Kettle", "copper", [(0, 0), (.105, 0), (.143, .025), (.15, .07),
+        (.135, .138), (.105, .167), (.092, .174), (.092, .192), (0, .192)], 24, (x, y, .006)))
+    parts.append(lathe("KettleLid", "iron", [(0, .19), (.101, .19), (.099, .2), (.062, .214),
+        (0, .215)], 24, (x, y, .006)))
+    parts.append(sphere("Knob", "camp_wood", (x, y, .233), (.023, .023, .019), 12, 6))
+    parts.append(tube("Bail", "iron", [(x + .11 * math.cos(a), y, .156 + .18 * math.sin(a))
+        for a in (math.pi * i / 12 for i in range(13))], .006))
+    parts.append(tube("Spout", "copper", [(x + .103, y, .063), (x + .18, y, .074),
+        (x + .19, y, .216), (x + .247, y, .22)], .027, [1.6, 1.26, .68, .7]))
     for obj in parts:
         obj.location = Vector(obj.location) + Vector((ox, oy, 0))
     return parts
@@ -870,6 +962,7 @@ def grass(sheet, location, blades):
 
 
 def build_intro_camp():
+    random.seed(193604)   # Match the staged camp when rebuilding the complete set.
     parts = []
     parts += build_tent((-4.0, 3.0))
     parts += build_table((1.6, 0.4))
@@ -920,7 +1013,7 @@ def heap(bm_coins, bm_gems, centre, radius, height, coins, gems, squash=(1.0, 1.
     cx, cy = centre
     sx, sy = squash
     bm = bmesh.new()
-    rings, segs = 10, 32
+    rings, segs = 16, 48
     def surface(r):
         return height * (1 - r * r) ** 1.3
     top = bm.verts.new((cx, cy, base_z + height))
@@ -932,7 +1025,7 @@ def heap(bm_coins, bm_gems, centre, radius, height, coins, gems, squash=(1.0, 1.
         for k in range(segs):
             a = 2 * math.pi * k / segs
             x, y = cx + r * radius * sx * math.cos(a), cy + r * radius * sy * math.sin(a)
-            lump = 0.06 * height * noise.noise(Vector((x * 4, y * 4, base_z))) * (1 - r)
+            lump = 0.045 * height * noise.noise(Vector((x * 4, y * 4, base_z))) * (1 - r)
             row.append(bm.verts.new((x, y, base_z + surface(r) + lump - (0.01 if i == rings else 0))))
         rows.append(row)
     for k in range(segs):
@@ -946,7 +1039,9 @@ def heap(bm_coins, bm_gems, centre, radius, height, coins, gems, squash=(1.0, 1.
             r = math.sqrt(random.random()) * 1.05
             a = random.uniform(0, 2 * math.pi)
             x, y = cx + r * radius * sx * math.cos(a), cy + r * radius * sy * math.sin(a)
-            z = base_z + (surface(min(r, 1.0)) if r < 1 else 0.0)
+            z = base_z + (surface(r) if r < 1 else 0.0)
+            # Use the same rippled height under the loose metal as on the mesh.
+            z += 0.045 * height * noise.noise(Vector((x * 4, y * 4, base_z))) * max(0, 1 - r)
             slope = 2.6 * height * r * (1 - min(r, 1) ** 2) ** 0.3 / radius
             normal = Vector((math.cos(a) * slope, math.sin(a) * slope, 1)).normalized()
             normal = (normal + Vector((random.uniform(-0.5, 0.5), random.uniform(-0.5, 0.5), 0))).normalized()
@@ -980,58 +1075,6 @@ def chest(origin, turn, bm_coins, bm_gems, open_angle=-105):
     for obj in parts:
         obj.matrix_world = turn_m @ obj.matrix_world
     return parts
-
-
-def seated_pharaoh():
-    """A gold seated pharaoh on a throne, hands on knees, built at life size then scaled up 1.5x."""
-    p = []
-    p.append(box("Plinth", "gold", (0, 0.05, 0.06), (0.9, 1.15, 0.12), 0.02))
-    p.append(box("Throne", "gold", (0, 0.2, 0.36), (0.72, 0.7, 0.5), 0.02))
-    p.append(box("ThroneBack", "gold", (0, 0.52, 0.75), (0.72, 0.1, 0.9), 0.02))
-    p.append(box("ThronePanel", "lapis", (-0.365, 0.2, 0.36), (0.01, 0.55, 0.36)))
-    p.append(box("ThronePanelR", "lapis", (0.365, 0.2, 0.36), (0.01, 0.55, 0.36)))
-    for sx in (-0.12, 0.12):
-        p.append(box("Foot", "gold", (sx, -0.34, 0.15), (0.1, 0.24, 0.06), 0.02))
-        p.append(cylinder("Shin", "gold", (sx, -0.3, 0.17), (sx, -0.27, 0.6), 0.06, 0.07, segments=14))
-        p.append(cylinder("Thigh", "gold", (sx, -0.3, 0.62), (sx, 0.12, 0.64), 0.085, segments=14))
-        p.append(sphere("Knee", "gold", (sx, -0.3, 0.61), (0.075, 0.075, 0.07), 12, 8))
-    p.append(box("Kilt", "gold", (0, -0.05, 0.64), (0.36, 0.55, 0.12), 0.03))
-    p.append(box("KiltApron", "lapis", (0, -0.33, 0.5), (0.14, 0.02, 0.22)))
-    torso = lathe("Torso", "gold", [(0, 0.66), (0.15, 0.68), (0.14, 0.82), (0.17, 1.0), (0.2, 1.08), (0.12, 1.14), (0, 1.15)], 20, (0, 0.1, 0))
-    torso.scale = (1, 0.65, 1)
-    torso.location = (0, 0.1, 0)
-    p.append(torso)
-    p.append(torus("Collar", "lapis", (0, 0.08, 1.07), 0.13, 0.03, scale=(1.25, 0.9, 0.5), segments=24))
-    for sx in (-1, 1):
-        shoulder = Vector((sx * 0.21, 0.1, 1.06))
-        elbow = Vector((sx * 0.21, 0.08, 0.76))
-        hand = Vector((sx * 0.13, -0.24, 0.7))
-        p.append(cylinder("UpperArm", "gold", shoulder, elbow, 0.05, 0.045, segments=12))
-        p.append(cylinder("Forearm", "gold", elbow, hand, 0.042, 0.035, segments=12))
-        p.append(sphere("Hand", "gold", hand + Vector((0, -0.03, 0)), (0.04, 0.07, 0.03), 10, 6))
-    p.append(cylinder("Neck", "gold", (0, 0.1, 1.1), (0, 0.1, 1.2), 0.05, segments=12))
-    p.append(sphere("Head", "gold", (0, 0.08, 1.27), (0.09, 0.1, 0.11), 16, 10))
-    p.append(sphere("Nose", "gold", (0, -0.02, 1.26), (0.015, 0.025, 0.025), 8, 6))
-    for sx in (-0.035, 0.035):
-        p.append(sphere("Eye", "black", (sx, -0.005, 1.29), (0.016, 0.01, 0.008), 8, 6))
-    # Nemes headdress: a flared hood with striped lappets falling in front of the shoulders.
-    nemes = lathe("Nemes", "gold", [(0.0, 1.4), (0.07, 1.39), (0.11, 1.35), (0.12, 1.25), (0.16, 1.12), (0.0, 1.1)], 20, (0, 0.13, 0))
-    nemes.scale = (1.1, 0.9, 1)
-    nemes.location = (0, 0.13, 0)
-    p.append(nemes)
-    for sx in (-1, 1):
-        for k in range(5):
-            mat = "lapis" if k % 2 else "gold"
-            p.append(box("Lappet", mat, (sx * 0.12, 0.02, 1.2 - k * 0.045), (0.07, 0.05, 0.045)))
-        for k in range(4):
-            p.append(box("Stripe", "lapis", (sx * 0.12, 0.13, 1.33 - k * 0.06), (0.04, 0.2, 0.012), (0, sx * 0.3, 0)))
-    p.append(cylinder("Beard", "gold", (0, -0.005, 1.17), (0, 0.005, 1.06), 0.022, 0.018, segments=8))
-    p.append(tube("Uraeus", "gold", [(0, 0.0, 1.36), (0, -0.04, 1.38), (0, -0.03, 1.43)], 0.012))
-    statue = join("Pharaoh", p)
-    statue.scale = (1.5, 1.5, 1.5)
-    select_only([statue])
-    bpy.ops.object.transform_apply(scale=True)
-    return statue
 
 
 def falcon():
@@ -1114,18 +1157,14 @@ def build_intro_treasure():
     parts = []
     coins = bmesh.new()
     gems = [bmesh.new(), bmesh.new(), bmesh.new()]
-    gem_mats = ["sapphire", "jade", "amber"]
-    # Back wall with a painted frieze: the lid leans on it.
-    parts.append(box("Wall", "sandstone", (0, 2.45, 2.0), (6.6, 0.5, 4.0), 0.02))
-    parts.append(box("Frieze", "lapis", (0, 2.19, 3.4), (6.4, 0.04, 0.25)))
-    parts.append(box("FriezeGold", "gold", (0, 2.18, 3.25), (6.4, 0.04, 0.05)))
-    for k in range(16):
-        parts.append(box("Glyph", "gold" if k % 3 else "lapis", (-2.8 + k * 0.38, 2.19, 2.9), (0.12, 0.03, 0.3 + 0.1 * (k % 2))))
-    parts.append(box("Skirting", "gold", (0, 2.19, 0.06), (6.4, 0.04, 0.12)))
+    # The guardian, painted wall and pilasters are shared with the game.
+    # Rebuilding another film shot cannot change the arrangement here.
+    random.seed(193603)
+    gem_mats = ["sapphire", "faience", "carnelian"]
     # The great central heap and smaller drifts of coin.
-    parts.append(heap(coins, gems, (0.1, 0.5), 1.5, 0.65, 1400, 40, squash=(1.0, 0.8)))
-    parts.append(heap(coins, gems, (-1.5, -0.6), 0.8, 0.3, 380, 12))
-    parts.append(heap(coins, gems, (2.2, -0.4), 0.7, 0.25, 300, 10))
+    parts.append(heap(coins, gems, (0.1, 0.5), 1.5, 0.65, 3300, 70, squash=(1.0, 0.8)))
+    parts.append(heap(coins, gems, (-1.5, -0.6), 0.8, 0.3, 730, 18))
+    parts.append(heap(coins, gems, (2.2, -0.4), 0.7, 0.25, 530, 13))
     parts.append(heap(coins, gems, (0.6, -1.2), 0.6, 0.12, 180, 6))
     # Loose coins scattered across the floor.
     for k in range(220):
@@ -1136,10 +1175,6 @@ def build_intro_treasure():
     parts += chest((-2.0, 0.9), math.radians(15), coins, gems)
     parts += chest((1.2, -0.35), math.radians(-25), coins, gems, open_angle=-95)
     # Statues.
-    pharaoh = seated_pharaoh()
-    pharaoh.location = (2.0, 1.25, 0)
-    pharaoh.rotation_euler = (0, 0, math.radians(-12))
-    parts.append(pharaoh)
     bird = falcon()
     bird.location = (-0.6, 1.75, 0)
     bird.rotation_euler = (0, 0, math.radians(18))
@@ -1169,17 +1204,40 @@ def build_intro_treasure():
     for k in range(30):
         bm_gem(gems[k % 3], (random.uniform(-2.8, 2.8), random.uniform(-1.6, 0.0), 0.02),
                (random.uniform(0.025, 0.05),) * 2 + (0.025,), (0, 0, random.uniform(0, 3)))
-    parts.append(bm_object("Coins", "gold", coins, smooth=False))
+    parts.append(bm_object("Coins", "electrum", coins, smooth=False))
     for g, m in zip(gems, gem_mats):
         parts.append(bm_object("Gems_" + m, m, g, smooth=False))
-    treasure = join("intro_treasure", parts)
+    treasure = join_keep_uv("intro_treasure", parts)
+    mesh = treasure.data
+    mesh.update()
+    if mesh.validate(verbose=True) or any(not math.isfinite(n) for v in mesh.vertices for n in v.co):
+        raise ValueError("Invalid geometry in the treasure model")
+    world_uv(treasure, .72)
     export_counted("intro_treasure", [treasure])
 
 
 # ----- Run -----
 
 if __name__ == "__main__":
+    import argparse
+    from pathlib import Path
+    cli = argparse.ArgumentParser()
+    cli.add_argument('--stage', type=Path, required=True)
+    only = cli.add_mutually_exclusive_group()
+    only.add_argument('--treasure', action='store_true')
+    only.add_argument('--pyramid', action='store_true')
+    only.add_argument('--dunes', action='store_true')
+    only.add_argument('--camp', action='store_true')
+    args = cli.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    stage = args.stage.resolve()
+    if not bpy.app.background or any(p.name.lower() == "assets" for p in (stage, *stage.parents)):
+        raise ValueError("Run in background and stage outside the Unity Assets tree.")
+    stage.mkdir(parents=True, exist_ok=False)
+    OUT = build_models.OUT = str(stage)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for build in (build_intro_pyramid, build_intro_dunes, build_intro_camp, build_intro_treasure):
+    shots = ((build_intro_dunes,) if args.dunes else (build_intro_pyramid,) if args.pyramid
+             else (build_intro_camp,) if args.camp else (build_intro_treasure,) if args.treasure else
+             (build_intro_pyramid, build_intro_dunes, build_intro_camp, build_intro_treasure))
+    for build in shots:
         build()
     print("Intro models exported to", OUT)
