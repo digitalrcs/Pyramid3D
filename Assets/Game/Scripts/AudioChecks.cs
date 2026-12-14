@@ -127,6 +127,9 @@ public partial class GameController
         Settings.Save();
         Settings.Load();
         Require(Settings.Current.classicMusic && Settings.Current.ambience == .8f, "Music settings survive reload");
+        var classicFilm = Resources.Load<AudioClip>("Music/music_intro");
+        Require(classicFilm && classicFilm.channels == 2 && Mathf.Abs(classicFilm.length - 61f) < .01f,
+            "Classic film cue reaches the title and completes its fade before the ending cuts");
         Settings.Current.classicMusic = false;
         Music.SetVolume(0);
         IntroFilm.Play(gameObject, null);

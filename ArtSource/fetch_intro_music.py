@@ -1,8 +1,9 @@
 # fetch_intro_music.py
 # Downloads the CC0 (public domain) music for the intro cinematic from
 # OpenGameArt into Assets/Resources/Music/music_intro.ogg. The track's page
-# is checked for a CC0 licence first. ffmpeg converts it to OGG, trims it to
-# about 70 seconds if it is longer (fading out), and normalises its loudness.
+# is checked for a CC0 licence first. The Classic opening and ending share
+# this cue. Four seconds of air precede the first note. The last chord fades
+# over the title and leaves room for the wind at the end of both films.
 # The source is appended to ArtSource/LICENSES-music.md.
 #
 #   python ArtSource/fetch_intro_music.py
@@ -11,6 +12,7 @@
 # ("a more powerful ending"), about 56 seconds. The page offers a zip of
 # three versions, so the chosen file is taken out of the zip.
 
+import hashlib
 import io
 import os
 import re
@@ -26,8 +28,9 @@ FILE_IN_ZIP = "Desert Mystic3.mp3"
 TITLE = "Desert Mystic (dynastic Egyptian theme), version 3"
 AUTHOR = "PolygonDan"
 TARGET = os.path.join(ROOT, "Assets", "Resources", "Music", "music_intro.ogg")
-MAX_SECONDS = 70.0       # longer tracks are cut to this length
-FADE_SECONDS = 4.0
+SOURCE_SHA256 = "8717bc211192846aa7793133938eb37a61382ecffc960c191807cd70c8ae34a5"
+SAMPLE_RATE = 44100
+FRAMES = 61 * SAMPLE_RATE
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
 
 
@@ -55,13 +58,22 @@ def duration(path):
 
 
 def convert(source, target):
-    """MP3 -> normalised OGG; trims long tracks to MAX_SECONDS and fades the end."""
-    full = duration(source)
-    length = min(full, MAX_SECONDS)
-    fade = FADE_SECONDS if full > MAX_SECONDS else 0.3     # keep a natural ending intact
-    filters = "loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=out:st=%.2f:d=%.2f" % (length - fade, fade)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", source, "-t", "%.2f" % length, "-af", filters,
-                    "-ar", "44100", "-c:a", "libvorbis", "-q:a", "6", target], check=True)
+    """Rebuild timestamps from decoded samples before padding the shared cue."""
+    filters = ("loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100,asetpts=N/SR/TB,"
+               "afade=t=in:d=0.35,afade=t=out:st=55.1:d=0.9,adelay=4000:all=1,"
+               f"apad=whole_len={FRAMES},atrim=end_sample={FRAMES}")
+    # An MP3 timestamp gap used to carry into the Vorbis stream. Check both
+    # the final granule and the actual decoded length before replacing the cue.
+    with tempfile.TemporaryDirectory(prefix=".intro-", dir=os.path.dirname(os.path.abspath(target))) as temp:
+        trial = os.path.join(temp, "cue.ogg")
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", source,
+                        "-map_metadata", "-1", "-af", filters, "-ar", str(SAMPLE_RATE),
+                        "-ac", "2", "-c:a", "libvorbis", "-q:a", "6", trial], check=True)
+        pcm = subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", trial,
+                                       "-f", "s16le", "-"])
+        if len(pcm) != FRAMES * 4 or round(duration(trial) * SAMPLE_RATE) != FRAMES:
+            raise ValueError("Classic cue duration and decoded stereo sample count must match 61 seconds.")
+        os.replace(trial, target)
 
 
 def add_licence_row():
@@ -78,6 +90,8 @@ if __name__ == "__main__":
     if not page_is_cc0(PAGE):
         raise SystemExit("The page no longer lists CC0; not downloading: " + PAGE)
     data = zipfile.ZipFile(io.BytesIO(fetch(DOWNLOAD))).read(FILE_IN_ZIP)
+    if hashlib.sha256(data).hexdigest() != SOURCE_SHA256:
+        raise SystemExit("Unexpected source recording. Review its licence and timing before rebuilding.")
     os.makedirs(os.path.dirname(TARGET), exist_ok=True)
     with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as temp:
         temp.write(data)
