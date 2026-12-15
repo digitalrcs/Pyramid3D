@@ -12,6 +12,7 @@ public partial class GameController
         if (resume) Require(ContinueGame(), "Continue the isolated copy");
         else Require(Profiles.Create("Route") && StartExpedition(0, true), "Start peaceful route");
         var solver = gameObject.AddComponent<PlayTest>();
+        if (!resume) CheckKeyClearance();
         for (int number = State.level; number <= 6; number++)
         {
             Require(number == Level.number, "Wrong level");
@@ -70,6 +71,21 @@ public partial class GameController
             if (resume || number == 6) yield break;
             AdvanceLevel();
         }
+    }
+
+    void CheckKeyClearance()
+    {
+        Vector3 point = View.playerStart + Vector3.up * 30f;
+        var piece = new GameObject("Test fragment");
+        piece.transform.position = point + Vector3.up * .6f;
+        piece.AddComponent<BoxCollider>();
+        piece.layer = LayerMask.NameToLayer("Ignore Raycast");
+        Physics.SyncTransforms();
+        Require(KeyDropPosition(point) == point, "Temporary fragments sent the key to camp");
+        piece.layer = 0;
+        Physics.SyncTransforms();
+        Require(KeyDropPosition(point) == ReturnSpot(0), "Blocked key was not recovered");
+        Destroy(piece);
     }
 
     void CheckAiming()

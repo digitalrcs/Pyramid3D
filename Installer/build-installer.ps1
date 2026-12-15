@@ -61,7 +61,8 @@ if (!$SkipGame) {
     $arguments = '-batchmode -quit -projectPath "' + $clean + '" -executeMethod PyramidSetup.BuildWindows -logFile "' + $log + '"'
     $process = Start-Process -FilePath $Unity -ArgumentList $arguments -WindowStyle Hidden -PassThru
     $process.WaitForExit()
-    if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch 'Build result: Succeeded' -Quiet)) {
+    if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch 'Build result: Succeeded' -Quiet) -or
+        (Select-String -LiteralPath $log -Pattern 'Script attached to .* is missing or no valid script' -Quiet)) {
         throw "Unity build failed. See $log."
     }
     Copy-Player -From (Join-Path $clean 'Builds/Windows') -To $source -UnityOutput

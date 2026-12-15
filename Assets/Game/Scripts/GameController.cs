@@ -1653,9 +1653,12 @@ public partial class GameController : MonoBehaviour
     // Also repair older drops saved inside a wall. The host sends the resolved position.
     Vector3 KeyDropPosition(Vector3 at)
     {
+        // The defeat effect spawns debris at the guard's feet before this
+        // check. Ignore transient pieces just as the targeting ray does.
         foreach (var hit in Physics.OverlapBox(at + Vector3.up * .64f, new Vector3(.34f, .54f, .34f),
-            Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
+            Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
+            if (hit.attachedRigidbody && !hit.attachedRigidbody.isKinematic) continue;
             if (hit.GetComponentInParent<Mummy>() || hit.GetComponentInParent<PlayerController>() ||
                 hit.GetComponentInParent<Interactable>()?.kind == InteractKind.Item) continue;
             Say("The bronze key is waiting at the level entrance.", true);
