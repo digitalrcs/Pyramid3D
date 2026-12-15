@@ -45,6 +45,7 @@ public sealed class Music : MonoBehaviour
     {
         SetVolume(Settings.Current.music);
         if (Sound.Muted) return;
+        AscensionAudio.Prepare();
         for (int i = 0; i < parts.Length; i++)
         {
             var source = parts[i] = gameObject.AddComponent<AudioSource>();
@@ -170,6 +171,7 @@ public sealed class Music : MonoBehaviour
         float dt = Mathf.Min(.12f, Time.unscaledDeltaTime);
         Sound.Tick(game, dt);
         Voice.Tick(game.TitleOpen || IntroFilm.Playing);
+        bool ascending = AscensionAudio.Mix(game);
         // Load the gameplay stems while the opaque opening transition is
         // already preparing the cameras. They must stay silent until control
         // returns, even if this film interrupted a playing menu or classic cue.
@@ -188,6 +190,7 @@ public sealed class Music : MonoBehaviour
         CheckThreat(game);
         entry = Mathf.MoveTowards(entry, switchTrack ? 0 : 1, dt * (switchTrack ? 4f : 1.45f));
         float duck = Voice.Speaking || SettingsScreen.PreviewingVoice ? .48f : 1f;
+        if (ascending) duck *= .34f;
         if (level > 0 && game.Paused && !Coop.Active) duck *= .68f;
         quiet = Mathf.MoveTowards(quiet, duck, dt * (duck < quiet ? 3.6f : .72f));
         float mix = Volume * entry * quiet;

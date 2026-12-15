@@ -39,7 +39,7 @@ public class PlayTest : MonoBehaviour
 
         for (int level = 1; level <= 6; level++)
         {
-            while (game.State.level != level) yield return new WaitForSecondsRealtime(0.5f);
+            while (game.State.level != level || game.Ascending) yield return new WaitForSecondsRealtime(0.5f);
             deadline = Time.realtimeSinceStartup + 150f;
             yield return new WaitForSeconds(0.5f);
             Debug.Log("PLAYTEST level " + level + ": " + game.Level.name);

@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.3** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.4** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -15,7 +15,11 @@ You are **Oklahoma Smith**, an archaeologist in the Great Sand Sea in 1936. Six 
 3. **Defeat Anubis** in the great hall of the gate (in a **Peaceful** expedition he bows and lets you pass).
 4. **Speak the answer to the level's riddle** at the gate.
 
-When the gate opens, a stair behind it climbs to a glowing portal. Walk through it to rise to the next level. On Level 6, the Chamber of the Gods, lay the three relics on the altar and speak the final word at the throne. Once Anubis has fallen or bowed, place five gods in the order the five tablets describe and invoke them at the throne.
+When the gate opens, a stair behind it climbs to a glowing portal. Step into the light. A ring of gold rises around you as the harp climbs. The winged sun shows your destination. When the bells sound and the light fades, you can move again.
+
+For a steadier view, open **Settings** and choose **Gameplay**. Turn off **Finishing camera** to stay in your current view, or turn off **Camera shake** to reduce motion as well.
+
+On Level 6, the Chamber of the Gods, lay the three relics on the altar and speak the final word at the throne. Once Anubis has fallen or bowed, place five gods in the order the five tablets describe and invoke them at the throne.
 
 ### The hall of Anubis
 
@@ -44,7 +48,7 @@ Room positions, passages and where puzzle tools are hidden change with every new
 
 ### Your first visit
 
-1. Run **Pyramid3D-Setup-2.17.3.exe** from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.3). Open **Pyramid 3D** from Start.
+1. Run **Pyramid3D-Setup-2.17.4.exe** from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.4). Open **Pyramid 3D** from Start.
 2. Choose **Play solo**, enter an explorer name and choose a difficulty. Try **Peaceful** to learn the rooms without enemies. Traps still work.
 3. The opening film runs for about a minute. Press a key, click or press **Start** on a controller to skip it.
 4. Aim the centre dot at the **hurricane lantern**. Press **E** to pick it up and **L** to light it. Use **H** for a hint and **M** to get your bearings.
@@ -434,7 +438,7 @@ Two explorers can share a pyramid. Install the same version on both PCs. One exp
 
 ### What is shared
 
-The host keeps track of shared puzzle items, doors, hidden walls, enemies and relics on the altar. The portal takes both explorers to the next level. If a guest leaves while carrying an item the party still needs, the host can recover it at camp.
+The host keeps track of shared puzzle items, doors, hidden walls, enemies and relics on the altar. Finish any open trade, then walk into the portal. Both explorers rise together. If a guest leaves while carrying an item the party still needs, the host can recover it at camp.
 
 ### Your own gear
 

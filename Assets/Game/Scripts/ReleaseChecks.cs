@@ -60,6 +60,7 @@ public partial class GameController
         {
             case "updates": yield return CheckUpdates(); break;
             case "audio": yield return CheckAudio(); break;
+            case "ascent": yield return CheckAscent(); break;
             case "input": yield return CheckInput(); break;
             case "saves": yield return CheckSaves(); break;
             case "reset": yield return CheckSaveReset(); break;
@@ -661,7 +662,13 @@ public partial class GameController
             yield return gameObject.AddComponent<PlayTest>().PlayLevel(why => error = why, true);
             Require(error == null && LevelFinished && State.banked.Count == 3, "Host completed gate " + error);
             yield return SignalFromPeer("gate");
-            EnterPortal();
+            State.purse += 1;
+            PartnerTrade.Give(this, "coins", 1);
+            Require(PartnerTrade.Pending && !EnterPortal() && !Ascending, "Do not strand an in-flight trade");
+            yield return Await(() => !PartnerTrade.Pending, "Trade clears for portal retry");
+            Require(EnterPortal(), "Portal retries after a trade");
+            Require(Ascending && State.level == 1 && !EnterPortal(), "One portal departure");
+            yield return Await(() => !Ascending, "Host arrival");
             Require(State.level == 2 && !LevelFinished && State.banked.Count == 0, "Host portal reset");
             yield return SignalFromPeer("arrived");
             Require(Coop.Active && SaveNow(), "Host saved level two");
@@ -671,8 +678,11 @@ public partial class GameController
         else
         {
             yield return Await(() => LevelFinished && State.banked.Count == 3, "Gate synchronized", 110);
+            MapOpen = true;
             Signal("gate");
-            yield return Await(() => State.level == 2, "Both explorers advanced");
+            yield return Await(() => Ascending, "Guest sees passage");
+            yield return Await(() => State.level == 2 && !Ascending, "Both explorers advanced");
+            CloseMap();
             Require(!LevelFinished && State.banked.Count == 0 && State.potions == 6, "Guest portal reset and supply carryover");
             Signal("arrived");
             yield return SignalFromPeer("done");

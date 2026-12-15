@@ -1,7 +1,7 @@
 # Run from Game3D. Capture frames in a new folder. Existing movies and
 # recordings are preserved, including on failed or interrupted exports.
 #   ./Tools/record-intro.ps1 -Player <Pyramid3D.exe> -Preview
-#   ./Tools/record-intro.ps1 -Player <Pyramid3D.exe> -Output Builds/Trailer/2.17.3
+#   ./Tools/record-intro.ps1 -Player <Pyramid3D.exe> -Output Builds/Trailer/2.17.4
 #   ./Tools/record-intro.ps1 -Player <Pyramid3D.exe> -Output <capture> -EncodeOnly
 [CmdletBinding()]
 param(

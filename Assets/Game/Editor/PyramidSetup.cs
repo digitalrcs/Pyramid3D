@@ -155,12 +155,18 @@ public static class PyramidSetup
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         GameObject game = new GameObject("Game");
-        game.AddComponent<GameController>();
+        var controller = game.AddComponent<GameController>();
+        // A short Windows project path can leave the script reference transient.
+        // A build can still report success but start with no controller.
+        var script = MonoScript.FromMonoBehaviour(controller);
+        if (!script || !AssetDatabase.Contains(script) || script.GetClass() != typeof(GameController))
+            throw new InvalidDataException("GameController has no script asset. Reopen Unity with the full project path.");
         GameObject look = new GameObject("Look and fog");
         Volume volume = look.AddComponent<Volume>();
         volume.isGlobal = true;
         volume.sharedProfile = CreateLookProfile();
-        EditorSceneManager.SaveScene(scene, ScenePath);
+        if (!EditorSceneManager.SaveScene(scene, ScenePath))
+            throw new InvalidDataException("Could not save " + ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
     }
 

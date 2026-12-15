@@ -466,6 +466,8 @@ public class Coop : MonoBehaviour
         game.SendLateJoinState();
         foreach (Mummy enemy in Mummy.All)
             if (enemy.Roaming && !enemy.IsDead) enemy.SendSpawn();
+        // A guest joining during the lift received the old layout and open gate.
+        if (game.Passage.Departing) Send("PORTAL", s.level);
     }
 
     // ----- Finding games on the home network -----

@@ -71,6 +71,8 @@ public class PlayerController : MonoBehaviour
     float finisherUntil = -10f, lastFinisher = -100f;
     Vector3 finisherTarget, finisherFrom, finisherDrift;
     bool cutShowsBody;
+    bool CinematicView => FinisherActive || GameController.Instance.Passage.WideShot;
+    float ascentLift;
     public bool FinisherActive => Time.unscaledTime < finisherUntil;
     public Fingers FingersRight => bodyHands?.Right;
     public Fingers FingersLeft => bodyHands?.Left;
@@ -301,7 +303,7 @@ public class PlayerController : MonoBehaviour
     // to the weapon, shield, perspective or finishing camera.
     void UpdateLamp(GameState state, bool hasLamp, bool fallen)
     {
-        bool inHand = !ThirdPerson && !FinisherActive && !ExplorerHands.NeedsBelt(state.weapon, Blocking);
+        bool inHand = !ThirdPerson && !CinematicView && !ExplorerHands.NeedsBelt(state.weapon, Blocking);
         bool visible = hasLamp && !fallen;
         lampModel.SetActive(visible && inHand);
         lamp.enabled = hasLamp && state.lampOn;
@@ -341,7 +343,7 @@ public class PlayerController : MonoBehaviour
         if (state == null) return;
         bool hasLamp = state.Has("lamp"), fallen = GameController.Instance.DeathTimer > 0;
         UpdateLamp(state, hasLamp, fallen);
-        if (!ThirdPerson && !FinisherActive) PoseFirstPersonArms(state);
+        if (!ThirdPerson && !CinematicView) PoseFirstPersonArms(state);
         else if (arms != null) arms.Show(false);   // Third person or the finishing cut: the first-person arms are hidden.
         // The body is posed in first person too: mirrors show it (version 2.17).
         handWeapons.TryGetValue(state.weapon, out var held);
@@ -1218,7 +1220,7 @@ public class PlayerController : MonoBehaviour
 
     void UpdateHands(GameState state)
     {
-        bool cut = FinisherActive;
+        bool cut = CinematicView;
         bool alive = GameController.Instance.DeathTimer <= 0;
         foreach (var pair in weaponModels)
         {
@@ -1230,7 +1232,7 @@ public class PlayerController : MonoBehaviour
             bool show = alive && pair.Key == state.weapon;  // Seen in the mirror too.
             if (pair.Value.activeSelf != show) pair.Value.SetActive(show);
         }
-        if (shieldModel != null) shieldModel.SetActive(state.hasShield && Blocking && !ThirdPerson);
+        if (shieldModel != null) shieldModel.SetActive(state.hasShield && Blocking && !ThirdPerson && !cut);
         AnimateCharacter();
 
         if (recoiling != null && recoiling != state.weapon) SettleGun();
@@ -1261,6 +1263,14 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    // The stair is clear behind a walking explorer. A partner may be next
+    // to a wall, so leave their own camera alone when there is no safe shot.
+    internal bool CanFrameAscent()
+    {
+        Vector3 pivot = transform.position + Vector3.up * 1.55f;
+        return character && !Physics.SphereCast(pivot, .53f, -transform.forward, out _, 3.1f, ~0, QueryTriggerInteraction.Ignore);
+    }
+
     void UpdateShake()
     {
         shake = Mathf.MoveTowards(shake, 0f, Time.unscaledDeltaTime * 1.2f);
@@ -1281,14 +1291,28 @@ public class PlayerController : MonoBehaviour
         }
         view.transform.localPosition = local + jitter;
         view.transform.localEulerAngles = new Vector3(pitch, 0, dodgeTilt);
-        if (FinisherActive)
+        var passage = GameController.Instance.Passage;
+        float lift = 0;
+        if (passage.WideShot)
+        {
+            float t = Mathf.SmoothStep(0, 1, passage.Age / 1.5f);
+            lift = .48f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.4f, 1.44f, passage.Age));
+            view.transform.localPosition = new Vector3(.24f - t * .44f, 1.89f - t * .49f, -2.61f - t * .43f);
+            view.transform.LookAt(transform.position + Vector3.up * (1.1f + lift));
+        }
+        else if (FinisherActive)
         {
             // The cut: from the side, drifting slowly around the kill; the explorer is seen too.
             float t = 1f - (finisherUntil - Time.unscaledTime) / FinisherSeconds;
             view.transform.position = finisherFrom + finisherDrift * t;
             view.transform.LookAt(finisherTarget);
         }
-        bool showBody = FinisherActive && !ThirdPerson;
+        if (character && lift != ascentLift)
+        {
+            character.localPosition += Vector3.up * (lift - ascentLift);
+            ascentLift = lift;
+        }
+        bool showBody = CinematicView && !ThirdPerson;
         if (showBody != cutShowsBody) { cutShowsBody = showBody; SetCharacterVisible(ThirdPerson || showBody); }
     }
 

@@ -57,7 +57,7 @@ public partial class GameController : MonoBehaviour
     public float HurtFlash;           // Red screen tint after taking a blow (seconds left).
     public float ArmourFlash;         // Blue shimmer when the magic armour absorbs a blow.
     public float DeathTimer;          // Counts down while the player is fallen.
-    public bool Paused => (State != null && State.won) || MapOpen || IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || ShopOpen || PartnerTrade.Open || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || Chat.Typing || DeathTimer > 0f;
+    public bool Paused => Ascending || (State != null && State.won) || MapOpen || IntroFilm.Playing || TitleOpen || ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || InventoryOpen || ShopOpen || PartnerTrade.Open || MenuOpen || JournalOpen || WordPromptOpen || ChoiceOpen || Chat.Typing || DeathTimer > 0f;
 
     public struct Message { public string text; public float time; public bool important, logOnly; }
 
@@ -81,6 +81,8 @@ public partial class GameController : MonoBehaviour
     float hitStopUntil;
     float gateOpenTimer = -1f;
     float advanceTimer = -1f;
+    internal readonly Ascension Passage = new Ascension();
+    internal bool Ascending => Passage.Active;
     bool warnedAboutFists;
 
     void Awake()
@@ -88,6 +90,7 @@ public partial class GameController : MonoBehaviour
         Instance = this;
         TraceLoad("Startup");
         Settings.Load();
+        Passage.WarmUp();
         gameObject.AddComponent<Hud>();
         gameObject.AddComponent<SettingsScreen>();
         gameObject.AddComponent<ProfileScreen>();
@@ -188,8 +191,9 @@ public partial class GameController : MonoBehaviour
         DevConsole.ResetAssists();
     }
 
-    void LoadLevel(int number)
+    void LoadLevel(int number, bool throughPortal = false)
     {
+        if (!throughPortal) Passage.Cancel();
         if (View != null) Remove(View.root.gameObject);
         guestItems.Clear();
         guestClaims.Clear();
@@ -264,7 +268,7 @@ public partial class GameController : MonoBehaviour
         {
             bool saved = SaveNow(number > 1);
             Profiles.Record(State);
-            if (saved && number > 1) Sound.Play("save_chime", 0.5f, 0f);
+            if (saved && number > 1 && !throughPortal) Sound.Play("save_chime", 0.5f, 0f);
         }
     }
 
@@ -322,6 +326,23 @@ public partial class GameController : MonoBehaviour
         if (firstUpdate) { firstUpdate = false; TraceLoad("First update"); }
         else if (!initialFrameComplete) { initialFrameComplete = true; TraceLoad("Second update"); }
         PadInput.Tick(Paused);
+        if (Ascending)
+        {
+            // Use real time so the beam and its music keep moving while solo play is frozen.
+            // Keep the multiplayer network pump running, even with an open partner menu.
+            if (TitleOpen || State.won || Player == null) Passage.Cancel();
+            else
+            {
+                Time.timeScale = Coop.Active ? 1f : 0f;
+                Passage.Tick(this);
+                if (!Ascending)
+                {
+                    MenuClosedFrame = Time.frameCount;
+                    Time.timeScale = 1f;
+                }
+                return;
+            }
+        }
         PhotoKeys();
         UpdateMenus();
         View?.supplies?.Show(Settings.Current.limitedAmmo, State);
@@ -367,10 +388,10 @@ public partial class GameController : MonoBehaviour
             View.gateRight.localPosition += Vector3.right * step;
             if (gateOpenTimer > 2.8f) gateOpenTimer = -1f;
         }
-        if (advanceTimer > 0f)
+        if (advanceTimer > 0f && !PartnerTrade.Pending)
         {
             advanceTimer -= Time.deltaTime;
-            if (advanceTimer <= 0f) AdvanceLevel();
+            if (advanceTimer <= 0f) EnterPortal();
         }
         CheckAnubis();
     }
@@ -1155,9 +1176,9 @@ public partial class GameController : MonoBehaviour
 
     public void ApplyRemotePortal(int level)
     {
-        if (State.level != level || !LevelFinished || Portal.Current == null) return;
+        if (State.level != level || !LevelFinished || Ascending || State.won || level >= 6) return;
         Say(Coop.PartnerName + " stepped through the portal. You rise with them.", true);
-        AdvanceLevel();
+        Passage.Begin(this);
     }
 
     public void ApplyRemoteWin() => CompleteExpedition(false);
@@ -1173,21 +1194,22 @@ public partial class GameController : MonoBehaviour
     }
 
     // Walking through the portal behind the gate.
-    public void EnterPortal()
+    public bool EnterPortal()
     {
-        if (PartnerTrade.Pending) { Say("Finish your trade before entering the portal."); return; }
-        if (!LevelFinished) return;
+        if (!LevelFinished || Ascending || State.won || State.level >= 6) return false;
+        if (PartnerTrade.Pending) { Say("Finish your trade before entering the portal."); return false; }
+        if (!Passage.Begin(this)) return false;
         Coop.Send("PORTAL", State.level);       // Both explorers rise together.
-        Sound.Play("find_important", 0.9f, 0f);
-        HurtFlash = 0f;
-        AdvanceLevel();
+        return true;
     }
 
+    void OnDestroy() => Passage.Dispose();
+
     // Tools stay behind; the lamp and the khopesh travel with the explorer.
-    void AdvanceLevel()
+    internal void AdvanceLevel()
     {
         State.inventory.RemoveAll(item => item != "lamp");
-        LoadLevel(State.level + 1);
+        LoadLevel(State.level + 1, Ascending);
     }
 
     // Shows banked relics on the altar, lights the gate hollows, and updates doors.

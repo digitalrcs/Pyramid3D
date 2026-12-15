@@ -115,6 +115,11 @@ public partial class Hud : MonoBehaviour
     {
         if (game == null || game.State == null || game.Level == null || (IntroFilm.Playing && !IntroFilm.PreparingPlayer)) return;
         if (game.ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open) return;
+        if (game.Ascending)
+        {
+            if (Event.current.type == EventType.Repaint) game.Passage.Draw(!Hidden);
+            return;
+        }
         if (Hidden && !game.Paused && !game.State.won) return;
         MakeStyles();
         GameState state = game.State;

@@ -21,8 +21,9 @@ public class Portal : MonoBehaviour
     public Vector3 Foot;                        // The floor just inside the gate opening.
     public Vector3 StairBottom, StairTop;       // The first and last step (for the playtest's walk).
     GameObject surface;
+    Material sky;
     Light glow;
-    bool open, entered;
+    bool open, entered, waitingForTrade;
     float clock;
 
     // The side of a room whose wall the stair hall goes through (the wall behind the gate).
@@ -102,6 +103,7 @@ public class Portal : MonoBehaviour
         portal.glow = Atmosphere.PointLight(new GameObject("Portal light"), new Color(0.4f, 0.85f, 1f), 16f, 0f, false);
         portal.glow.transform.SetParent(gateway.transform, false);
         portal.glow.transform.localPosition = new Vector3(0, 2.2f, 1.5f);
+        Atmosphere.LightLayers(portal.glow, Atmosphere.WorldLayer | Atmosphere.PartnerLayer);
         portal.Centre = gateway.transform.position;
         portal.Foot = root.TransformPoint(new Vector3(0, 0, -1.5f));
         portal.StairBottom = root.TransformPoint(new Vector3(0, 0, start - 0.2f));
@@ -115,6 +117,14 @@ public class Portal : MonoBehaviour
     public void Open()
     {
         open = true;
+        var game = GameController.Instance;
+        game.Passage.Prepare(game);
+        if (!sky && game.Passage.Horizon)
+        {
+            sky = game.Passage.Horizon;
+            Shapes.Part(PrimitiveType.Quad, "Star curtain", transform, new Vector3(0, 2, .055f),
+                new Vector3(3, 4, 1), sky, false, new Vector3(0, 180, 0));
+        }
         if (surface != null) surface.SetActive(true);
         Sound.PlayAt("shrine_activate", Centre + Vector3.up * 2f, 1f, 0f);
         foreach (Interactable thing in FindObjectsByType<Interactable>())
@@ -126,15 +136,24 @@ public class Portal : MonoBehaviour
     {
         if (!open) return;
         clock += Time.deltaTime;
-        if (glow != null) glow.intensity = Atmosphere.Brightness(14f + Mathf.Sin(clock * 3f) * 3f);
+        if (glow != null) glow.intensity = Atmosphere.Brightness(3.8f + Mathf.Sin(clock * 2f) * .65f);
         if (surface != null) surface.transform.localScale = new Vector3(1f + Mathf.Sin(clock * 2.3f) * 0.01f, 1f + Mathf.Sin(clock * 1.7f) * 0.01f, 1f);
         GameController game = GameController.Instance;
+        if (sky && game)
+        {
+            float rush = game.Passage.WideShot ? Mathf.SmoothStep(0, .38f, game.Passage.Age / 1.48f) : 0;
+            float size = .94f - .05f * Mathf.Sin(clock * .64f) - rush;
+            sky.SetTextureScale("_UnlitColorMap", Vector2.one * size);
+            sky.SetTextureOffset("_UnlitColorMap", Vector2.one * (.5f - .5f * size));
+        }
         if (entered || game == null || game.Player == null || game.Paused) return;
         Vector3 offset = game.Player.transform.position - Centre;
         if (Mathf.Abs(offset.y) < 2f && new Vector2(offset.x, offset.z).magnitude < 1.4f)
         {
-            entered = true;
-            game.EnterPortal();
+            if (waitingForTrade && PartnerTrade.Pending) return;
+            entered = game.EnterPortal();
+            waitingForTrade = !entered && PartnerTrade.Pending;
         }
+        else waitingForTrade = false;
     }
 }

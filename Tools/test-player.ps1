@@ -4,7 +4,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Player,
-    [ValidateSet('Regression','Progression','Ammo','Encounters','Chambers','Halls','Ibis','Surprises','Tools','Campaign','Coop','Storage','Input','Audio','Updates','Intro','Bench','All')][string]$Suite='Campaign',
+    [ValidateSet('Regression','Progression','Ammo','Encounters','Chambers','Halls','Ibis','Surprises','Tools','Ascent','Campaign','Coop','Storage','Input','Audio','Updates','Intro','Bench','All')][string]$Suite='Campaign',
     [string]$Output, [string]$SignedFixture,
     [ValidateRange(1,999999)][int]$Seed=8963
 )
@@ -25,7 +25,7 @@ $results=[Collections.Generic.List[object]]::new()
 function Start-PlayerCheck([string]$Name,[string]$Options,[string]$Slot=([Guid]::NewGuid().ToString('N')),[int]$Width=1280,[int]$Height=720) {
     $log = Join-Path $Output ($Name+'.log')
     $options = "-screen-fullscreen 0 -screen-width $Width -screen-height $Height -noaudio -nomic -noupdate -allowmultiple -testslot qa-$Slot -seed $Seed -logFile ""$log"" $Options"
-    if ($Name -in 'audio','intro') { $options=$options.Replace(' -noaudio ', ' ') }
+    if ($Name -in 'audio','intro','ascent') { $options=$options.Replace(' -noaudio ', ' ') }
     Write-Host "Starting $Name"
     [PSCustomObject]@{ Name=$Name; Log=$log; Slot=$Slot; Task=[IsolatedPlayer]::BeginRun($Player,$options,420000) }
 }
@@ -128,6 +128,17 @@ if ($Suite -in @('Audio','All')) {
     $fixture=Join-Path $testRoot ("slot-qa-"+$check.Slot)
     foreach ($file in 'mix.wav','audio-page.png') {
         Copy-Item -LiteralPath (Join-Path $fixture $file) -Destination $Output
+    }
+}
+if ($Suite -in @('Ascent','Regression','All')) {
+    $check=Start-PlayerCheck 'ascent' '-force-d3d11 -preset high -localcoop -savetest -regression ascent -capturechecks' ([guid]::NewGuid().ToString('N')) 1600 900
+    Complete-PlayerCheck $check '\[QA\] PASS ascent'
+    $fixture=Join-Path $env:USERPROFILE ('AppData/LocalLow/DigitalRCS/Pyramid 3D/savetest/slot-qa-'+$check.Slot)
+    Copy-Item -LiteralPath (Join-Path $fixture 'mix.wav') -Destination $Output
+    foreach ($floor in 1..5) {
+        foreach ($phase in 'gate','lift','crossing','arrival') {
+            Copy-Item -LiteralPath (Join-Path $fixture "$phase-$floor.png") -Destination $Output
+        }
     }
 }
 foreach ($scenario in 'ammo','encounters','chambers','halls','ibis','surprises','tools') {
