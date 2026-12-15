@@ -41,9 +41,6 @@ OutputDir={#TargetDir}
 OutputBaseFilename=Pyramid3D-Setup-{#AppVersion}
 SetupIconFile=..\ArtSource\Branding\Pyramid3D.ico
 UninstallDisplayIcon={app}\{#AppExe}
-WizardImageFile=..\ArtSource\Branding\wizard-large.bmp
-WizardSmallImageFile=..\ArtSource\Branding\wizard-small.bmp
-WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
@@ -65,6 +62,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
+
+#include "Gallery.iss"
 
 [Files]
 ; build-installer.ps1 writes one entry per approved payload file.
@@ -88,14 +87,6 @@ Filename: "{app}\{#AppExe}"; Parameters: "-force-d3d11"; Flags: nowait skipifnot
 
 [Code]
 function LaunchAfterSetup: Boolean;
-var
-  I: Integer;
 begin
-  Result := True;
-  for I := 1 to ParamCount do
-    if CompareText(ParamStr(I), '/NOLAUNCH') = 0 then
-    begin
-      Result := False;
-      Exit;
-    end;
+  Result := not HasSetupOption('/NOLAUNCH');
 end;

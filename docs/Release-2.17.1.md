@@ -18,6 +18,7 @@ Follow Oklahoma Smith through six floors of a lost pyramid, alone or with a frie
 - **Music and sound.** Choose **Chamber orchestra** or **Classic** under **Settings > Audio**. The new music responds to danger. Positional effects, remastered voices, location sound and separate volume controls help you hear clues.
 - **Smoother play.** The game reduces per-frame work and adjusts resolution more gradually when **Hold frame rate** is enabled. The menu can open before the first level is built.
 - **Progress and co-op.** Save failures have a retry option. Recovery uses backups and recognises objects across level revisions. Reconnecting, trading supplies, recovering quest items and recording assisted scores have been revised.
+- **Installer art.** Four paintings from the game appear with short field notes as Setup copies the files.
 - **Windows updates.** The updater checks the release package, SHA-256 digest and publisher signature before running Setup. Network access remains under your control.
 
 The other downloads are **pyramid-intro-2.17.1.mp4** (63 seconds, 1080p60 with captions and stereo audio), **Pyramid3D-PlayerGuide.pdf** and **SHA256SUMS.txt**. For startup trouble, try **Pyramid 3D (safe mode)** from Start.

@@ -13,6 +13,7 @@ $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'signing.ps1')
 . (Join-Path $PSScriptRoot 'WindowsPackage.ps1')
+. (Join-Path $PSScriptRoot 'WizardArtwork.ps1')
 . (Join-Path $project 'Tools/PlayerBuild.ps1')
 
 if ($GameOnly -and $SkipGame) { throw 'Choose either -GameOnly or -SkipGame.' }
@@ -114,10 +115,12 @@ if ($Release) {
 if (Test-Path -LiteralPath $setup) { throw "Setup already exists at $setup." }
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
           "C:\Program Files (x86)\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-if (!$iscc) { throw 'Install Inno Setup 6.' }
+if (!$iscc) { throw 'Install Inno Setup 6.7 or later.' }
+$artwork = Join-Path $target ('WizardArt-' + [guid]::NewGuid().ToString('N'))
+New-WizardArtwork -Folder $artwork -Commit $commit
 $include = Join-Path $target 'payload.iss'
 Write-InstallerFiles -Folder $folder -IncludePath $include
-$isccArgs = @('/Qp',"/DAppVersion=$version","/DTargetDir=$target","/DSourceFiles=$include")
+$isccArgs = @('/Qp',"/DAppVersion=$version","/DTargetDir=$target","/DSourceFiles=$include","/DArtwork=$artwork")
 if ($sign) { $isccArgs += '/DUseCodeSigning'; $isccArgs += (Get-InnoSignToolArgument) }
 & $iscc @isccArgs (Join-Path $PSScriptRoot 'Pyramid3D.iss')
 if ($LASTEXITCODE) { throw "Inno Setup failed ($LASTEXITCODE)." }

@@ -4,7 +4,9 @@ Version 2.17.1 uses a dedicated Windows build of the Unity project. Run these co
 
 ## Build tools
 
-Install Unity 6000.6.0f1 with Windows x64 build support, Git, Inno Setup 6, FFmpeg including ffprobe and, for publication, the GitHub CLI. Use the same three-part version in `VERSION`, the Unity player settings, the guides, the release notes and all download links. Review any changes to `Installer/windows-files.txt` individually. Only the listed Unity output files, the player guide and named licences go into Setup.
+Install Unity 6000.6.0f1 with Windows x64 build support, Git, Inno Setup 6.7.3, FFmpeg including ffprobe and, for publication, the GitHub CLI. Use the same three-part version in `VERSION`, the Unity player settings, the guides, the release notes and all download links. Review any changes to `Installer/windows-files.txt` individually. Setup installs only the listed Unity output files, the player guide and named licences.
+
+The wizard also embeds seven display copies of game art. Three decorate the wizard and four appear with field notes as files are copied. The gallery uses Setup's temporary folder and needs no network access. The standard Windows layout is available with `/NOSTYLE`. Use `/SILENT` for visible progress, or `/VERYSILENT` to skip the gallery entirely.
 
 For signing, follow Microsoft's [Azure Artifact Signing setup](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) and [SignTool integration instructions](https://learn.microsoft.com/en-us/azure/artifact-signing/how-to-signing-integrations). Use the approved Public Trust profile, the signing client, the x64 Windows SDK SignTool and an Azure CLI session with access to the profile.
 
@@ -50,7 +52,7 @@ With signing configured, the script verifies the original manifest, copies the c
 
 Test the signed player. Verify a per-user install or upgrade, the installed files and uninstaller signature, the shortcuts, saved profiles and the included guide. Use `/NOLAUNCH` to keep Setup from starting a second copy. Preserve an existing installation and back up saves before upgrade testing.
 
-After installing, use the packaging checkout to compare the installed files with the signed candidate. Supply the actual installation directory if you selected a custom path or an all-users install.
+After installing, use the packaging checkout to compare the installed files with the signed candidate. Supply the actual installation directory if you selected a custom path or an all-users install. For a visible install with `/LOG="path"`, add `-SetupLog "path"` to verify all four paintings appeared in order. Keep installer logs private.
 
 ```powershell
 ./Installer/Test-Installation.ps1 -InstallDir "$env:LOCALAPPDATA/Programs/DigitalRCS/Pyramid 3D"
@@ -62,7 +64,7 @@ Use `-Preview` for a quick timing pass in a separate output folder. For the full
 
 ```powershell
 $output = "Builds/Trailer/$version"
-./Tools/record-intro.ps1 -Player $player -Renderer d3d11 -Preset high -Output $output
+./Tools/record-intro.ps1 -Player $player -Renderer d3d12 -Preset ultra -Output $output
 $movie = "$output/pyramid-intro-$version.mp4"
 $notes = "docs/Release-$version.md"
 ./Installer/Publish-Release.ps1 -Version $version -Commit (git rev-parse HEAD) -Setup $setup -Trailer $movie -Notes $notes -CheckOnly
