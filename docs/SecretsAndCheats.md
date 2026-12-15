@@ -1,6 +1,6 @@
 # Pyramid 3D | Secrets and Cheats
 
-**Player Guide addendum · Windows 2.17.2** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Player Guide addendum · Windows 2.17.3** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -10,13 +10,15 @@
 
 Every level hides **two coin chambers**, and Levels 1 to 5 also hide a **golden idol shrine**. Which walls hide them changes with every new expedition, so there is no fixed map.
 
+Each floor also has two themed chambers. Search the pedestals for supplies and treasures. You can check your **Secret rooms** count in the inventory.
+
+In combat expeditions, look for a small round stone in a carved wall. Aim directly at it and click or use the interaction button. **The Quackaraoh**, a crowned rubber duck, and **The Royal Frank**, a hot dog in a bun, each have their own sound. Defeat the visitor for 50 points. Each button works once.
+
 ### Where to look
 
-- Hidden chambers sit behind **solid walls with no doorway**, either in a **dark room** (never a torch-lit one) or along a **passage**. Never in the first room, or in a passage leading out of it.
-- A false wall is the **same stone** as the walls around it. Its only clue is a set of **hairline cracks**, which appear only when you are within a few steps.
-- **Your lit lamp finds them** (version 2.17). Within about seven metres of a false wall the lamp's flame catches the draught: the cracks show from further away and **glint gold**, and the first time you are told that the flame leans toward the wall. Without the lamp lit, the cracks show only within a few steps.
-- Walk slowly along blank walls with your lamp lit, and watch for the cracks.
-- Hidden chambers are always optional: they are never in the first room and never on the way to the gate. Finding every one on a level counts toward its **gold rating** and its codex completion.
+- Search **solid walls with no doorway** in dark rooms and along passages. Skip the starting room and the passage leading out of it.
+- **Light the hurricane lantern** with **L**. Oklahoma carries it by its handle or hangs it from the left side of his belt when both hands are busy. Within about seven metres of a false wall, cracks **glint gold**. Move closer and the flame leans towards the draught. With the lantern off, cracks become visible only a few steps away.
+- Hidden chambers are optional. Finding every one on a level counts toward its **gold rating** and its codex completion.
 - Hidden chambers stay off the exploration map, and walking inside one leaves no trail. A blank space on the map beside a room is a good sign something is behind the wall.
 
 ### Opening a false wall
@@ -30,17 +32,26 @@ Face the wall and press **E** (push), or **strike or shoot it** with any weapon.
 | **Coin chamber** | Five gold coins struck with hieroglyphs | Each coin: +25 points, +12 health |
 | **Idol shrine** (Levels 1–5) | The golden idol of Horus | +150 points, +40 health, and a vision of the next level's map (see below) |
 
-### The idol's vision (next-level map peek)
+| Themed chamber | Levels | On the pedestals |
+| --- | --- | --- |
+| **House of Healing** | 1, 4, 5 | Healing herbs, a healing potion and an Isis knot |
+| **Scribe’s Archive** | 2, 3, 5 | Ushabti figurine, Book of the Dead scroll and Eye of Horus |
+| **Royal Jeweller’s Vault** | 2, 4, 6 | Gold signet ring, broad collar and scarab amulet |
+| **Expedition Stores** | 1, 3, 6 | Arrows, scarab bombs and fire flasks |
 
-Taking a golden idol grants **one look at the whole map of the next level**. On arriving at that level, a message reminds you. Open the map (**M**) to see every chamber. The vision fades when you close the map, so study it before you do.
+### The next level’s map
+
+Find a golden idol or the Crystal of Thoth, then open the exploration map (**M**) and choose **Next level**. The preview shows rooms and passages. Hidden chambers and pickups stay secret. You can switch back to **Current level** and revisit the preview until you ascend. If you enabled the developer map, enter `map off` and reopen the exploration map first.
 
 ### Keeper of Hidden Gold
 
 Finding **all 60 coins** (2 chambers × 5 coins × 6 levels) and **all 5 idols**, then winning, earns a **2000-point bonus** at the end.
 
-### Chests of coins (version 2.8)
+### Coin chests and supply chests
 
-Every hidden chamber (the coin chambers and the idol shrine) also holds a **chest of coins** worth **60 coins** at the trader's stall in the camp. With the gold coins, the hidden chambers of one level hold about **280 coins**, more than all of that level's clay jars (about 200). Finding them is the quickest way to afford the hunting rifle (450) or dynamite (480).
+Each coin chamber and idol shrine also holds a **chest of coins** worth **60 coins** at the trader’s stall. Together with the loose gold coins, that makes **280 coins** on each of Levels 1–5 and **220 coins** on Level 6.
+
+With **Settings > Gameplay > Gun ammo** set to **Limited**, look for four supply chests on each floor. The central hall, gallery and study each hold up to 14 pistol rounds, 4 shotgun shells and 2 rifle rounds. The excavation chest in the store room holds up to 22 pistol rounds, 5 shells and 3 rifle rounds, plus 6 arrows and a potion if your belt has space. Your pouch holds 120 pistol rounds, 40 shells and 40 rifle rounds. Wait until you have room before opening a chest. Each explorer can open it once.
 
 ---
 
@@ -52,7 +63,7 @@ On **Level 2, The Drowned Archive**, the golden idol's hidden shrine also holds 
 | --- | --- |
 | Damage | 48 per shot (twice the pistol) |
 | Spread | A wide blast that spreads a little |
-| Ammunition | Unlimited, like the pistol |
+| Ammunition | 20 shells at the start on Limited. Select **Settings > Gameplay > Gun ammo** to change modes. |
 | Strong against | Bats and scarab swarms (×1.8) |
 | Weak against | Wraiths (×0.4), Anubis (×0.6) |
 
@@ -88,7 +99,7 @@ Dungeons and grottos are optional.
 
 ## 5. Puzzle answers
 
-Puzzle tools are hidden in different places on each expedition; the mechanisms and answers below are fixed. Pressing **H** repeatedly in a puzzle room also leads to the full answer.
+Puzzle tools can move between expeditions. The mechanisms and answers below stay the same. Aim at a mechanism and press **H** repeatedly to locate a missing tool and reveal further clues.
 
 ### Gate riddles
 
@@ -101,7 +112,7 @@ Puzzle tools are hidden in different places on each expedition; the mechanisms a
 | 5 | A lie may hide me, yet cannot change me. I remain when witnesses disagree. | **TRUTH** |
 | 6 | I have neither beginning nor end; time is only my shadow. | **ETERNITY** |
 
-Remember the gate also needs all three relics on the altar, the level's tablet in your journal, and Anubis defeated.
+On Levels 1–5, lay all three relics on the altar and read the study tablet. In the gate hall, defeat Anubis or wait for him to bow in Peaceful mode. On Level 6, make the offerings and speak the final word at the throne to wake him.
 
 ### Lever halls
 
@@ -119,12 +130,12 @@ Remember the gate also needs all three relics on the altar, the level's tablet i
 Tools can move between expeditions. Aim at the mechanism and press **H** again to find the tool in your current game.
 
 - **Amber Mask** — From Whispering Hall, head west through Bell Chamber to the Hall of Bronze Levers. Pull **East, Middle, West**. Take the **wooden mallet** from Silent Treasury. Return to the bell and strike **Sun, River, Moon**. Go north into Mask Vault.
-- **Golden Reed** — Play the **reed flute** at the Reed Door east of Whispering Hall. Search the Musician's Tomb to the north.
+- **Golden Reed** — At the Reed Door east of Whispering Hall, play low, high, then low on the **reed flute**. Search the Musician's Tomb to the north.
 - **Echo Pearl** — Take the **tuning fork** to Echo Crossing. Aim at the **tuning plate**, use the fork and cross the bridge east to Pearl Niche. The sun mirror in the same room opens a different chamber.
 
 ### Sealed chambers
 
-The level's study (on Level 1, the **Scribe's alcove**) is always open: walk in from the gallery room with your lamp lit. The **sealed door inside the study** leads to the sealed chamber, and it is opened by a mechanism back in the gallery room.
+You can enter the study from the gallery. On Level 1, look for the **Scribe's alcove**. The **sealed door inside the study** opens when you solve the corresponding mechanism in the gallery.
 
 | Level | Study (sealed door) | Gallery room (mechanism) | Solution | Sealed chamber |
 | --- | --- | --- | --- | --- |
@@ -137,7 +148,7 @@ The level's study (on Level 1, the **Scribe's alcove**) is always open: walk in 
 
 The stone weight is hidden somewhere on the level, in a different place each expedition. On even levels the door's gold lettering gives the mirror direction.
 
-The **bronze key** for each level's vault is carried by the tomb guardian in the guard post.
+The tomb guardian at each guard post carries the **bronze key** for that level’s vault. In Peaceful mode the guardian leaves the key behind. If the drop spot is blocked, check the level entrance.
 
 ### Level-by-level mechanisms
 
@@ -146,21 +157,21 @@ The **bronze key** for each level's vault is carried by the tomb guardian in the
 | 1 | Cistern of reeds | Bottle | Fill the bottle at the cistern |
 | 1 | Star basin | Filled bottle | Pour it into the basin |
 | 1 | Cistern of reeds | Grain | Feed the sacred ibis |
-| 1 | Broken crossing | Rope | Tie it to the ring to bridge the shaft |
-| 2 | Sluice works | Oil flask | Oil the wheel, then turn it |
+| 1 | Broken crossing | Rope | Thread the bronze ring, tie the knot, then pull tight |
+| 2 | Sluice works | Oil flask | Oil the axle, then turn the wheel |
 | 2 | Weighing room | Iron weight | Place it on the scales |
-| 2 | Canal bridge | Cedar plank | Lay it across the ledge |
+| 2 | Canal bridge | Cedar plank | Line up the slots, slide the plank across and lower it |
 | 3 | Mirror workshop | Polishing cloth | Polish the mirror |
-| 3 | Star engine | Brass cog, then star chart | Fit the cog, then set the engine to **Orion** |
+| 3 | Star engine | Brass cog, then star chart | Align the marks, engage the teeth, then set the engine to **Orion** |
 | 3 | Light well | — | Turn the dial **East** |
 | 4 | Bell chamber | Wooden mallet | Strike **Sun, River, Moon** in that order |
-| 4 | Reed door | Reed flute | Play the flute |
-| 4 | Echo crossing | Tuning fork | Sound the fork on the plate |
+| 4 | Reed door | Reed flute | Play low, high, low |
+| 4 | Echo crossing | Tuning fork | Strike the fork, then touch the plate. Wait for the bridge to settle. |
 | 5 | Heart scales | Feather | Place the feather |
 | 5 | Veiled doorway | Bronze mirror | Reflect the hidden name, then say **AMEN** |
-| 5 | Serpent passage | Bronze mirror | Show the serpent the mirror |
+| 5 | Serpent passage | Bronze mirror | Face the mirror towards the serpent’s eyes |
 | 6 | Scales of eternity | Stone cube | Place the cube |
-| 6 | Ankh mechanism | Copper rod | Fit the rod |
+| 6 | Ankh mechanism | Copper rod | Join the contacts, then close the clasp |
 | 6 | Solar passage | — | Turn the dial **East** |
 
 ### The five gods (Level 6)
@@ -201,7 +212,7 @@ Open the pause menu with **Esc** and type **khufu**, or start the game with `Pyr
 | `fly` (or `noclip`) | Fly through walls: W A S D where you look, Space up, C down, Shift fast (toggle) |
 | `heal` | Restore health, stamina and breath |
 | `kill` | Defeat every enemy on the level |
-| `level N` (or `goto N`), `next` | Jump to level 1–6, or the next level, with the lamp and a sword |
+| `level N` (or `goto N`), `next` | Jump to level 1–6, or the next level, with the lantern and a sword |
 | `map` | Open the full map with hidden areas, treasure, enemies, relics and puzzle tools. Repeating it keeps the map on. |
 | `map off` | Restore the exploration map. The Assisted label remains. |
 | `reveal` | Open every hidden wall and show the full map |
@@ -211,13 +222,14 @@ Open the pause menu with **Esc** and type **khufu**, or start the game with `Pyr
 | *(command line)* `-allowmultiple` | Let a second copy run on the same PC, for testing co-op on one machine |
 | `find` | Look for co-op games on the home network and list them |
 | `items` | Count the items left on the level (basic gear and shared) and show what you carry |
-| `camp` | List what lies in the first room (only the lamp and first weapon belong there) and the room of every other item, marking any behind a seal |
-| `trade`, `offer KEY N`, `ask KEY N`, `reply yes`/`no` | Co-op trading from the console (KEY: `item:lamp`, `weapon:axe`, `coins`, `arrows`, `potion`, `flask`, `dynamite`, `shield`) |
-| `give all`, `give ITEM` | Every weapon and supply (6 scarab bombs, a full potion belt), or one item (for example `give bow`, `give shotgun`, `give scarab bombs`) |
+| `camp` | List what lies in the first room and where to find other items, marking any behind a seal |
+| `trade`, `offer KEY N`, `ask KEY N`, `reply yes`/`no` | Trade with your partner. Keys include `item:lamp`, `weapon:axe`, `coins`, `arrows`, `potion`, `flask`, `dynamite` and `shield`. |
+| `ammo:pistol`, `ammo:shotgun`, `ammo:rifle` | Ammo trade keys. Try `offer ammo:shotgun 4` or `ask ammo:rifle 2`. Transfers use the actual reserves even on Unlimited. |
+| `give all`, `give ITEM` | Give every weapon, arrows, fire flasks, dynamite, scarab bombs, potions, a shield and armour, or one item such as `give bow`. Gun ammo reserves stay unchanged. |
 | `coins [N]`, `buy ID` | Add N coins (100) to the purse; buy from the stall (`potion`, `arrows`, `flasks`, `scarabbombs`, `shield`, `armour`, `mace`, `rifle`, `dynamite`) |
 | `shop [open]`, `economy` | Stand at the trader's stall (and open it); count the coins this level holds |
 | `wield ID`, `blast` | Hold any weapon; set off dynamite 6 m ahead |
-| `grip X Y Z AX AY AZ`, `support X Y Z`, `lampgrip M` | Move the weapon in hand (both views; prints the line to keep); where the left hand steadies the shotgun or rifle; how far below the left hand the lamp hangs in third person |
+| `grip X Y Z AX AY AZ`, `support X Y Z`, `lampgrip M` | Adjust the held weapon, the support hand or the lantern’s hanging distance in third person. |
 | `freeze`, `face [KIND]` | Stop or restart every enemy; look an enemy in the face, close up |
 | `answer` (or `word`) | Show the level's gate answer |
 | `gods` (or `order`) | Show the order of the gods for the final chamber's niches, 1 to 5 from left to right (it is shuffled for each new game) |
@@ -275,7 +287,7 @@ Viewing the command list does not mark an expedition. Changing gameplay with an 
 ## 7. Quick tips
 
 - The **Crystal of Thoth** (grottos) answers the gate riddle without solving it yourself.
-- A **golden idol** on one level makes the next level much faster: open the map once on arrival.
+- Study the **Next level** map before leaving the floor where you found the golden idol or the Crystal of Thoth.
 - **Light every shrine of Ra** you pass. You wake at the last one lit when you fall, and every fall costs more than the last.
 - **Gold-sealed jars** always hold a healing ankh. Leave them whole until you need the ankh.
 - Throw a **scarab bomb** into the middle of a swarm: the smoke lingers for 3 seconds and kills scarabs that crawl in late.

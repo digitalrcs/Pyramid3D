@@ -1,7 +1,7 @@
 // WorldBuilder.cs
 // Turns a LevelData file into 3D chambers. Each room sits on a grid cell;
 // exits become corridors cut through the walls. Sealed exits get a stone
-// door, an invisible barrier (the ibis) or a shaft that needs a rope bridge.
+// door, a guarded arch or a shaft that needs a bridge.
 // Hotspots, items, ankhs and Mummies are then placed inside the rooms.
 //
 // Coordinates: X runs east, Z runs north, Y is up. One unit is one metre.
@@ -12,6 +12,8 @@ using UnityEngine;
 // What the game needs to remember about a built level.
 public class LevelView
 {
+    public SurveySupplies supplies;
+    internal TrickStone trick;
     public Transform root;
     public Vector3 playerStart;
     public Transform altarSlots;                        // Banked relics are shown here.
@@ -41,7 +43,7 @@ public static class WorldBuilder
         taken.Clear();
         alcoves.Clear();
         alcoveExits.Clear();
-        layoutSeed = seed + level.number * 7919;
+        layoutSeed = Layout.FloorSeed(level, seed);
         PassageSurface = level.number switch
         {
             2 or 5 => "BlueFaience",
@@ -70,6 +72,7 @@ public static class WorldBuilder
         }
         foreach (SecretPlan secret in secrets)
         {
+            if (secret.Collection) continue; // Built last to preserve earlier network and legacy save IDs.
             WorldKeys.Area = "secret/" + secret.kind + "/" + secret.room + "/" + secret.side + "/" + secret.passageTo;
             RoomData room = LevelLoader.FindRoom(level, secret.room);
             if (secret.kind == "dungeon") Underworld.BuildDungeon(level, room, secret, view.root, WallThickness);
@@ -162,7 +165,18 @@ public static class WorldBuilder
             Decor.Furnish(level, room, i, view.root, occupied);
         }
 
+        foreach (SecretPlan secret in secrets)
+        {
+            if (!secret.Collection) continue;
+            WorldKeys.Area = "secret/" + secret.kind + "/" + secret.room + "/" + secret.side + "/";
+            Secrets.BuildChamber(LevelLoader.FindRoom(level, secret.room), secret, view.root, WallThickness);
+            Taken(secret.room).Add(secret.origin - secret.outward * 1.5f);
+        }
+        view.trick = TrickStone.Build(level, view.root, seed, Taken);
+        view.supplies = new SurveySupplies(level, view.root, Taken);
+        ExtraEncounters.Build(level, view.root, layoutSeed);
         NetIds.Building = false;
+        ScarabRoaming.Install(level, view.root);
         RoomData start = level.rooms[0];
         view.playerStart = Center(start) + new Vector3(0, 0.2f, -start.depth / 2f + 2.5f);
         return view;
@@ -283,12 +297,13 @@ public static class WorldBuilder
             GrandHall.Build(level, room, r, openings, Taken(room.id));
         }
 
-        // Pillars in the larger halls, jars in empty corners.
-        if (w >= 14f && !grand)
+        if (room.chamfered) BevelCorners(room, r);
+        bool aisles = !grand && room.id is "hub" or "gallery" or "camp";
+        if (aisles)
             foreach (Vector3 corner in new[] { new Vector3(1, 0, 1), new Vector3(-1, 0, 1), new Vector3(1, 0, -1), new Vector3(-1, 0, -1) })
                 Shapes.Pillar(r, new Vector3(corner.x * w * 0.3f, 0, corner.z * d * 0.3f), h);
         // Large halls are split into aisles by carved screen walls, with gaps to walk through.
-        if (w >= 14f && !grand)
+        if (aisles)
             foreach (float sideX in new[] { -1f, 1f })
                 foreach (float sideZ in new[] { -1f, 1f })
                 {
@@ -303,7 +318,7 @@ public static class WorldBuilder
         // Pairs of clay jars in some corners. Version 2.14.1: none in the starting room.
         foreach (string corner in new[] { "ne", "nw", "se", "sw" })
         {
-            if (room == level.rooms[0]) break;
+            if (room == level.rooms[0] || room.chamfered) break;
             if (usedSlots.Contains(corner) || (room.id.Length + corner[1]) % 2 == 0) continue;
             Vector3 offset = SlotOffset(room, corner) * 1.1f;
             Shapes.Jar(r, offset, 1.1f);
@@ -317,6 +332,41 @@ public static class WorldBuilder
         trigger.isTrigger = true;
         trigger.size = new Vector3(w, h, d);
         zone.AddComponent<RoomZone>().roomId = room.id;
+    }
+
+    // Four angled reliefs give the shrine an octagonal footprint. Shorten
+    // an individual facet where a doorway or a hidden threshold needs room.
+    static void BevelCorners(RoomData room, Transform parent)
+    {
+        foreach (int x in new[] { -1, 1 })
+        foreach (int z in new[] { -1, 1 })
+        {
+            float cut = 3.55f;
+            void Allow(string side, float end)
+            {
+                foreach (var door in Layout.DoorsOn(room.id, side))
+                    cut = Mathf.Min(cut, Mathf.Abs(end - door.offset) - DoorWidth * .5f - .45f);
+                var secret = Secrets.Find(secrets, room.id, side);
+                if (secret != null) cut = Mathf.Min(cut, Mathf.Abs(end - secret.offset) - secret.Width * .5f - .45f);
+            }
+            Allow(x > 0 ? "east" : "west", z * room.depth * .5f);
+            Allow(z > 0 ? "north" : "south", x * room.width * .5f);
+            if (cut < 1.2f) continue;
+            var inward = new Vector3(-x, 0, -z).normalized;
+            var face = new Vector3(x * (room.width - cut) * .5f, 0, z * (room.depth - cut) * .5f);
+            var mount = Shapes.Root("Angled shrine wall", parent, face).transform;
+            mount.localRotation = Quaternion.LookRotation(inward);
+            float length = cut * Mathf.Sqrt(2) + .08f;
+            Shapes.Part(PrimitiveType.Cube, "Relief", mount, new Vector3(0, room.height * .5f, -.22f),
+                new Vector3(length, room.height, .44f), Art.Carving("Registry", new Vector2(1, 2)), true);
+            foreach (float y in new[] { .54f, room.height - 1.1f })
+            {
+                Shapes.Part(PrimitiveType.Cube, "Faience border", mount, new Vector3(0, y, .02f),
+                    new Vector3(length, .51f, .06f), Art.Carving("glyphs_frieze", Vector2.one));
+                Shapes.Part(PrimitiveType.Cube, "Gilt seam", mount, new Vector3(0, y + .28f, .05f),
+                    new Vector3(length, .045f, .065f), Art.Gold());
+            }
+        }
     }
 
     internal static string PassageSurface { get; private set; } = "Registry";
@@ -496,31 +546,17 @@ public static class WorldBuilder
         }
         else if (exit.block == "chasm")
         {
-            GameObject barrier = Shapes.Root("Shaft barrier", c, Vector3.zero);
-            BoxCollider collider = barrier.AddComponent<BoxCollider>();
-            collider.center = new Vector3(0, DoorHeight / 2f - 2f, 0);
-            collider.size = AlongSize(dir, gap, DoorWidth, DoorHeight + 4f);
+            var barrier = Crossing.Build(c, dir, across, gap, DoorWidth, DoorHeight, level.number, exit.requiresFlag);
             AddSealed(barrier, "Deep shaft", exit.blockedText);
-            FlagReactor open = barrier.AddComponent<FlagReactor>();
-            open.flag = exit.requiresFlag;
-            open.effect = FlagEffect.Disappear;
-
-            GameObject bridge = Shapes.Root("Bridge", c, Vector3.zero);
-            bool light = exit.bridge == "light";
-            Material deck = light ? Art.Glow(new Color(0.55f, 0.85f, 1f), 2.5f) : Art.Wood();
-            for (float s = -gap / 2f - 0.3f; s <= gap / 2f + 0.3f; s += 0.5f)
-                Shapes.Part(PrimitiveType.Cube, "Plank", bridge.transform, dir * s + Vector3.down * 0.06f, AlongSize(dir, 0.45f, DoorWidth - 0.6f, 0.1f), deck, true);
-            if (light) AddGlow(bridge.transform, new Color(0.55f, 0.85f, 1f), 6f);
-            Shapes.Part(PrimitiveType.Cube, "Rope A", bridge.transform, across * (DoorWidth / 2f - 0.3f) + Vector3.up * 0.9f, AlongSize(dir, gap + 0.8f, 0.05f, 0.05f), Art.Rope());
-            Shapes.Part(PrimitiveType.Cube, "Rope B", bridge.transform, -across * (DoorWidth / 2f - 0.3f) + Vector3.up * 0.9f, AlongSize(dir, gap + 0.8f, 0.05f, 0.05f), Art.Rope());
-            FlagReactor appear = bridge.AddComponent<FlagReactor>();
-            appear.flag = exit.requiresFlag;
-            appear.effect = FlagEffect.Appear;
-            appear.SetVisible(false);
+        }
+        else if (exit.block == "ibis")
+        {
+            var gate = IbisArch.Build(c, -dir * (length / 2f + WallThickness), dir, DoorWidth, DoorHeight, exit.requiresFlag);
+            AddSealed(gate, "Guarded arch", exit.blockedText);
         }
         else
         {
-            // An unseen barrier: something in the room (the ibis) keeps the player out.
+            // Other guards keep their original invisible barrier.
             GameObject barrier = Shapes.Root("Guarded arch", c, -dir * (length / 2f - 0.3f));
             BoxCollider collider = barrier.AddComponent<BoxCollider>();
             collider.center = new Vector3(0, DoorHeight / 2f, 0);
@@ -557,12 +593,13 @@ public static class WorldBuilder
     {
         RoomData start = level.rooms[0];
         HashSet<string> tools = new HashSet<string>();
-        Dictionary<string, string> usedIn = new Dictionary<string, string>();
+        var usedIn = new Dictionary<string, HashSet<string>>();
         foreach (PuzzleData puzzle in level.puzzles)
             foreach (string need in puzzle.needs)
             {
                 tools.Add(need);
-                foreach (HotspotData hotspot in level.hotspots) if (hotspot.id == puzzle.hotspot) usedIn[need] = hotspot.room;
+                if (!usedIn.TryGetValue(need, out var rooms)) usedIn[need] = rooms = new HashSet<string>();
+                foreach (HotspotData hotspot in level.hotspots) if (hotspot.id == puzzle.hotspot) rooms.Add(hotspot.room);
             }
         HashSet<string> reachable = ReachableRooms(level);
 
@@ -574,6 +611,15 @@ public static class WorldBuilder
             if (IsOpenPassage(alcoveExits[i], reachable)) { places.Add(alcoves[i]); places.Add(alcoves[i]); } // Alcoves are favoured.
         System.Random random = new System.Random(layoutSeed);
         string startWeapon = FirstWeapon(start);
+        // Reserve every fixed quest location before the first random draw, including
+        // the guard's key (which is only dropped later) and the sealed treasury.
+        var reserved = new HashSet<string>();
+        foreach (var spawn in level.spawns)
+            if (spawn.kind == "keyguard") reserved.Add(spawn.room);
+        foreach (var room in level.rooms)
+            foreach (var item in room.items)
+                if (QuestItems.Required(level, item) && !ShouldScatter(item, room, start, startWeapon, tools))
+                    reserved.Add(room.id);
 
         foreach (RoomData room in level.rooms)
             foreach (string item in room.items)
@@ -590,9 +636,15 @@ public static class WorldBuilder
                     }
                     continue;
                 }
-                usedIn.TryGetValue(item, out string useRoom);
-                object place = PickPlace(level, places, random, room.id, useRoom) ?? FallbackRoom(places, room, start, useRoom);
-                if (place is RoomData target) PlaceItem(item, target, parent);
+                usedIn.TryGetValue(item, out var uses);
+                var available = uses == null ? places : places.FindAll(candidate => candidate is not RoomData r ||
+                    (!reserved.Contains(r.id) && !uses.Contains(r.id)));
+                object place = PickPlace(level, available, random, room.id, uses);
+                if (place is RoomData target)
+                {
+                    if (uses != null) reserved.Add(target.id);
+                    PlaceItem(item, target, parent);
+                }
                 else
                 {
                     Vector3 spot = (Vector3)place;
@@ -625,33 +677,28 @@ public static class WorldBuilder
     // Version 2.4: tools are scattered farther from where they are used. Of a few random
     // places, the one farthest from the room that needs the tool wins. The tool's own
     // listed room is avoided for the first tries, and the room that uses it always.
-    static object PickPlace(LevelData level, List<object> places, System.Random random, string listedRoom, string useRoom)
+    static object PickPlace(LevelData level, List<object> places, System.Random random, string listedRoom, HashSet<string> uses)
     {
-        if (places.Count == 0) return null;
-        RoomData useAt = useRoom != null ? LevelLoader.FindRoom(level, useRoom) : null;
+        if (places.Count == 0) throw new System.InvalidOperationException("No free reachable tool location on level " + level.number);
         object place = null;
         float farthest = -1f;
         int found = 0;
         for (int tries = 0; tries < 30 && found < 3; tries++)
         {
             object candidate = places[random.Next(places.Count)];
-            if (candidate is RoomData r && (r.id == useRoom || r.id == listedRoom && tries < 10)) continue;
+            if (candidate is RoomData r && r.id == listedRoom && tries < 10) continue;
             found++;
             Vector3 spot = candidate is RoomData cr ? Center(cr) : (Vector3)candidate;
-            float distance = useAt != null ? Vector3.Distance(spot, Center(useAt)) : 0f;
+            float distance = 0f;
+            if (uses != null)
+            {
+                distance = float.MaxValue;
+                foreach (string use in uses)
+                    distance = Mathf.Min(distance, Vector3.Distance(spot, Center(LevelLoader.FindRoom(level, use))));
+            }
             if (distance > farthest) { farthest = distance; place = candidate; }
         }
         return place;
-    }
-
-    // When no random place was found: any reachable room that is neither the start nor
-    // where the tool is used, else the listed room (the start only as a last resort).
-    static object FallbackRoom(List<object> places, RoomData listed, RoomData start, string useRoom)
-    {
-        if (listed != start) return listed;
-        foreach (object place in places)
-            if (place is RoomData r && r.id != useRoom) return r;
-        return listed;
     }
 
     // Rooms the player can walk to from the start without opening any sealed passage.
@@ -722,10 +769,21 @@ public static class WorldBuilder
             int number = int.Parse(hotspot.id.Substring(5));   // "niche3" -> 3
             offset = new Vector3((number - 3) * 2.4f, 0, room.depth / 2f - 0.9f);
         }
+        // Operate the mechanism from the approach lip with the crossing in view.
+        if (hotspot.kind is "ring" or "ledge" or "plate")
+        {
+            var bridge = view.root.GetComponentInChildren<Crossing>();
+            if (bridge)
+            {
+                var frame = bridge.transform;
+                offset = frame.position - frame.forward * 2.34f - frame.right * 1.14f - Center(room);
+            }
+        }
         GameObject root = Shapes.Root("Hotspot " + hotspot.id, view.root, Center(room) + offset);
         Taken(room.id).Add(Center(room) + offset);
         if (hotspot.kind == "niche") offset = new Vector3(0, 0, 1);  // Face south, into the room.
         if (offset.sqrMagnitude > 0.01f) root.transform.rotation = Quaternion.LookRotation(-new Vector3(offset.x, 0, offset.z));
+        if (hotspot.kind is "ring" or "ledge" or "plate") root.transform.localScale = Vector3.one * .89f;
         Transform t = root.transform;
 
         Interactable use = root.AddComponent<Interactable>();

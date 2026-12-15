@@ -48,15 +48,13 @@ public class PlayerController : MonoBehaviour
     Transform character, torso, head, armLeft, armRight, legLeft, legRight;
     readonly System.Collections.Generic.Dictionary<string, GameObject> handWeapons = new System.Collections.Generic.Dictionary<string, GameObject>();
     GameObject lampLightObject;
-    // Version 2.17: the lamp light comes from the lamp itself. In first person that is the
-    // lamp held low on the left; in third person, the lamp in Oklahoma's left hand, or at his
-    // belt while a two-handed weapon (bow, shotgun, rifle) needs both hands.
-    // Within reach of the first-person left arm, so the hand closes on the lamp's handle.
-    static readonly Vector3 FirstPersonLamp = new Vector3(-0.24f, -0.265f, 0.46f);       // The held lamp model, low on the left, in view.
-    static readonly Vector3 FirstPersonFlame = new Vector3(-.24f, -.113f, .643f);
-    static readonly Vector3 FirstPersonBeltLamp = new Vector3(-0.3f, -0.62f, 0.32f);   // Hung at the belt while both hands hold a gun or the bow.
-    public static Vector3 FirstPersonLampHold = new Vector3(0f, 0f, 0f);             // Where the left palm holds the lamp (lamp space): under its base.
-    GameObject handLamp;                 // The lamp model carried by the third-person explorer.
+    // The first-person lamp is only for a free left hand. At the belt the real
+    // body lamp is visible in both views, with its light following the hip.
+    const float FirstPersonLampScale = .80f;
+    static readonly Vector3 FirstPersonLamp = new Vector3(-.327f, -.349f, .62f);
+    static readonly Vector3 FirstPersonFlame = FirstPersonLamp + Vector3.up * (ExplorerHands.FlameHeight * FirstPersonLampScale);
+    public static Vector3 FirstPersonLampHold = Vector3.up * ExplorerHands.GripHeight;
+    GameObject handLamp;                 // The body lamp, also seen in reflections.
     ExplorerHands bodyHands;
     FirstPersonArms arms;                // Version 2.17: hands on the weapon in first person.
     public const int MirrorOnlyLayer = 29, CarriedLayer = 30;   // Version 2.17: see Spawn.
@@ -94,6 +92,18 @@ public class PlayerController : MonoBehaviour
     readonly System.Collections.Generic.Dictionary<string, GameObject> weaponModels = new System.Collections.Generic.Dictionary<string, GameObject>();
     float pitch, verticalSpeed;
     float attackCooldown, swingTimer, swingLength = 0.3f, holdTime;
+    string recoiling;
+    internal float ReticleLift { get; private set; }  // Fraction of the viewport height.
+    internal Vector3 AimDirection => ReticleLift > 0f
+        ? view.ViewportPointToRay(new Vector3(.5f, .5f + ReticleLift, 0f)).direction
+        : view.transform.forward;
+
+    void SettleGun()
+    {
+        if (recoiling != null) swingTimer = 0f;
+        recoiling = null;
+        ReticleLift = 0f;
+    }
     bool holding, heavySwing, strikePending;
     float strikeAt;
     float blockStart, staminaPause;
@@ -168,7 +178,7 @@ public class PlayerController : MonoBehaviour
         player.lampModel = Shapes.ItemModel("lamp", cameraObject.transform);
         player.nearFlame = player.lampModel.transform.Find("Flame");
         player.lampModel.transform.localPosition = FirstPersonLamp;
-        player.lampModel.transform.localScale = Vector3.one * 0.55f;
+        player.lampModel.transform.localScale = Vector3.one * FirstPersonLampScale;
 
         // One model for each weapon, shown only while that weapon is in hand.
         player.weaponPivot = Shapes.Root("Weapon pivot", cameraObject.transform, MeleeRest).transform;
@@ -273,12 +283,10 @@ public class PlayerController : MonoBehaviour
         SetCharacterVisible(false);
     }
 
-    // The lamp Oklahoma carries in third person. It is a child of the player (not of a
-    // bone), and each frame it is moved to the hand and kept upright, as a hanging lamp is.
+    // The body lamp stays upright as the hand or pelvis animates.
     void BuildHandLamp()
     {
-        handLamp = Shapes.ItemModel("lamp", transform);
-        handLamp.transform.localScale = Vector3.one * 0.6f;
+        handLamp = bodyHands.CreateLamp(transform);
         farFlame = handLamp.transform.Find("Flame");
         handLampParts = handLamp.GetComponentsInChildren<Renderer>(true);
         foreach (Renderer part in handLampParts)
@@ -289,18 +297,55 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    // Keeps the third-person lamp in the left hand (or at the belt) after the animation has
-    // posed the bones, and the lamp light at its flame.
+    // Apply the current equipment after input, including same-frame changes
+    // to the weapon, shield, perspective or finishing camera.
+    void UpdateLamp(GameState state, bool hasLamp, bool fallen)
+    {
+        bool inHand = !ThirdPerson && !FinisherActive && !ExplorerHands.NeedsBelt(state.weapon, Blocking);
+        bool visible = hasLamp && !fallen;
+        lampModel.SetActive(visible && inHand);
+        lamp.enabled = hasLamp && state.lampOn;
+        relicGlow.enabled = heldLamp.enabled = lamp.enabled;
+        nearFlame.gameObject.SetActive(lamp.enabled);
+        if (farFlame) farFlame.gameObject.SetActive(lamp.enabled);
+
+        if (handLamp)
+        {
+            // Looking down can reveal the hip lamp. The rest of the explorer
+            // stays on the mirror layer while the camera is inside the body.
+            int layer = inHand ? MirrorOnlyLayer : 0;
+            foreach (var part in handLampParts)
+            {
+                if (part.enabled != visible) part.enabled = visible;
+                if (part.gameObject.layer != layer) part.gameObject.layer = layer;
+            }
+        }
+        Transform anchor = inHand ? view.transform : handLamp ? handLamp.transform : transform;
+        if (lampLightObject.transform.parent != anchor)
+        {
+            lampLightObject.transform.SetParent(anchor, false);
+            lampLightObject.transform.localPosition = inHand ? FirstPersonFlame :
+                handLamp ? Vector3.up * ExplorerHands.FlameHeight : new Vector3(-.28f, .82f, .27f);
+        }
+    }
+
+#if PYRAMID_QA
+    internal bool LampAtBelt => bodyHands?.OnBelt == true && handLampParts[0].enabled &&
+        handLampParts[0].gameObject.layer == 0 && !lampModel.activeSelf &&
+        lampLightObject.transform.parent == handLamp.transform;
+#endif
+
     void LateUpdate()
     {
         GameState state = GameController.Instance != null ? GameController.Instance.State : null;
         if (state == null) return;
+        bool hasLamp = state.Has("lamp"), fallen = GameController.Instance.DeathTimer > 0;
+        UpdateLamp(state, hasLamp, fallen);
         if (!ThirdPerson && !FinisherActive) PoseFirstPersonArms(state);
         else if (arms != null) arms.Show(false);   // Third person or the finishing cut: the first-person arms are hidden.
         // The body is posed in first person too: mirrors show it (version 2.17).
         handWeapons.TryGetValue(state.weapon, out var held);
-        bodyHands?.Pose(state.weapon, held, handLamp, state.Has("lamp"), Blocking, BowDraw > 0,
-            GameController.Instance.DeathTimer > 0);
+        bodyHands?.Pose(state.weapon, held, handLamp, hasLamp, Blocking, BowDraw > 0, fallen);
     }
 
     // First person: both hands on what they hold (see FirstPersonArms.cs).
@@ -335,7 +380,12 @@ public class PlayerController : MonoBehaviour
         {
             if (Blocking && shieldModel != null && shieldModel.activeSelf) { left = shieldModel.transform.position; leftHolds = "shield"; }
             else if (weapon != null && ExplorerModel.SupportGrips.TryGetValue(state.weapon, out Vector3 support)) { left = weapon.TransformPoint(support); leftHolds = "support"; leftAim = ((weapon.right * 0.8f + weapon.forward * 0.6f).normalized, weapon.up); }   // Palm up under the barrel.
-            else if (lampModel.activeSelf) { left = lampModel.transform.TransformPoint(FirstPersonLampHold); leftHolds = "round"; leftAim = ((eye.forward + eye.right * 0.3f).normalized, eye.up); }   // Palm up under the lamp.
+            else if (lampModel.activeSelf)
+            {
+                left = lampModel.transform.TransformPoint(FirstPersonLampHold);
+                leftHolds = "lantern";
+                leftAim = (eye.forward, -eye.up);
+            }
             else if (state.weapon == "fists") { left = eye.TransformPoint(new Vector3(-.216f, -.251f, .42f)) + new Vector3(pivotMoved.x * -1f, pivotMoved.y, pivotMoved.z) * 0.3f; leftHolds = "fists"; }
             else left = eye.TransformPoint(new Vector3(-0.25f, -0.8f, 0.15f));       // Hand down at the side, out of view.
         }
@@ -357,19 +407,12 @@ public class PlayerController : MonoBehaviour
             part.shadowCastingMode = visible ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
             part.renderingLayerMask = Atmosphere.HeldLayer;   // Version 2.17: the lamp in his hand lights him gently (no hot spots on sleeve and hip).
         }
-        if (handLamp != null) foreach (Transform part in handLamp.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = visible ? 0 : MirrorOnlyLayer;
     }
 
     public void ToggleView()
     {
         ThirdPerson = !ThirdPerson;
         SetCharacterVisible(ThirdPerson);
-        // Version 2.17: the light follows the lamp: the lamp in his hand in third person (its
-        // flame, 0.31 in the lamp model's own units above its base), the held lamp in first person.
-        bool inHand = ThirdPerson && handLamp != null;
-        lampLightObject.transform.SetParent(inHand ? handLamp.transform : ThirdPerson ? transform : view.transform, false);
-        lampLightObject.transform.localPosition = inHand ? new Vector3(0f, .21f, .20f) :
-             ThirdPerson ? new Vector3(0.5f, 2.1f, -0.7f) : FirstPersonFlame;
         GameController.Instance.Say((ThirdPerson ? "Third person" : "First person") + ". Press " + Controls.Name("View") + " to switch back.");
     }
 
@@ -379,11 +422,13 @@ public class PlayerController : MonoBehaviour
         result = default;
         Transform eye = view.transform;
         var hits = viewHits;
-        int count = Physics.RaycastNonAlloc(eye.position, eye.forward, hits, distance, ~0, QueryTriggerInteraction.Ignore);
+        Vector3 direction = AimDirection;
+        // A personal chest is a trigger so it can never block the other explorer.
+        int count = Physics.RaycastNonAlloc(eye.position, direction, hits, distance, ~0, QueryTriggerInteraction.Collide);
         // A full buffer is unordered and may omit the nearest surface.
         if (count == hits.Length)
         {
-            hits = Physics.RaycastAll(eye.position, eye.forward, distance, ~0, QueryTriggerInteraction.Ignore);
+            hits = Physics.RaycastAll(eye.position, direction, distance, ~0, QueryTriggerInteraction.Collide);
             count = hits.Length;
         }
         bool found = false;
@@ -391,6 +436,7 @@ public class PlayerController : MonoBehaviour
         {
             var hit = hits[i];
             if (found && hit.distance >= result.distance || hit.collider.transform.IsChildOf(transform)) continue;
+            if (hit.collider.isTrigger && hit.collider.GetComponent<Interactable>()?.kind is not (InteractKind.SupplyChest or InteractKind.TrickStone)) continue;
             result = hit;
             found = true;
         }
@@ -425,8 +471,9 @@ public class PlayerController : MonoBehaviour
     // Where projectiles start, and the direction toward whatever the centre dot is on.
     void AimFrom(out Vector3 origin, out Vector3 direction)
     {
-        origin = ThirdPerson ? transform.position + Vector3.up * 1.5f + transform.forward * 0.7f : view.transform.position + view.transform.forward * 0.5f;
-        Vector3 target = ShotCast(view.transform.position, view.transform.forward, 80f, out RaycastHit hit) ? hit.point : view.transform.position + view.transform.forward * 80f;
+        Vector3 look = AimDirection;
+        origin = ThirdPerson ? transform.position + Vector3.up * 1.5f + transform.forward * 0.7f : view.transform.position + look * 0.5f;
+        Vector3 target = ShotCast(view.transform.position, look, 80f, out RaycastHit hit) ? hit.point : view.transform.position + look * 80f;
         direction = (target - origin).normalized;
     }
 
@@ -435,6 +482,7 @@ public class PlayerController : MonoBehaviour
 
     public void TeleportTo(Vector3 position)
     {
+        SettleGun();
         body.enabled = false;
         transform.position = position;
         transform.rotation = Quaternion.identity;
@@ -761,7 +809,7 @@ public class PlayerController : MonoBehaviour
     {
         Target = null;
         Vector3 eye = view.transform.position;
-        Vector3 look = view.transform.forward;
+        Vector3 look = AimDirection;
         if (CastFromView(ViewReach, out RaycastHit hit) && (hit.point - transform.position).magnitude < ReachDistance + 1f)
         {
             Target = hit.collider.GetComponentInParent<Interactable>();
@@ -771,7 +819,7 @@ public class PlayerController : MonoBehaviour
         float bestAngle = AimAssistAngle;
         foreach (Interactable candidate in Interactable.Active)
         {
-            if (candidate == null) continue;
+            if (candidate == null || candidate.kind == InteractKind.TrickStone) continue;
             Collider shape = candidate.Shape;
             if (shape == null || !shape.enabled) continue;
             Vector3 toCentre = shape.bounds.center - eye;
@@ -786,7 +834,7 @@ public class PlayerController : MonoBehaviour
     }
 
     // Pushing on a false wall (no prompt is shown for these: they are secret).
-    void PushWall()
+    internal void PushWall()
     {
         if (CastFromView(ViewReach, out RaycastHit hit) && (hit.point - transform.position).magnitude < ReachDistance)
         {
@@ -865,6 +913,7 @@ public class PlayerController : MonoBehaviour
     {
         if (slot < 0 || slot >= state.weapons.Count || state.weapons[slot] == state.weapon) return;
         state.weapon = state.weapons[slot];
+        SettleGun();
         BowDraw = 0f;
         holding = false;
         Sound.Play("weapon_pickup", 0.4f, 0.1f);
@@ -879,6 +928,8 @@ public class PlayerController : MonoBehaviour
     }
 
     // Light attack on a tap, heavy attack on a long press. The bow draws while held.
+    bool pressingStone;
+
     void Attack(GameState state)
     {
         attackCooldown -= Time.deltaTime;
@@ -886,12 +937,21 @@ public class PlayerController : MonoBehaviour
 
         if (strikePending && Time.time >= strikeAt) { strikePending = false; Strike(state, weapon, heavySwing); }
 
+        // A direct click presses the stone. Swallow the entire gesture, including release.
+        bool held = AttackHeld();
+        bool pressed = held && !triggerDown;
+        triggerDown = held;
+        if (pressingStone) { pressingStone = held; return; }
+        if (pressed && Target && Target.kind == InteractKind.TrickStone)
+        {
+            pressingStone = true;
+            GameController.Instance.Interact(Target);
+            Act("use");
+            return;
+        }
         if (Weapons.IsGun(weapon.id))
         {
-            // The explorer's service revolver: one shot per click, and it never runs dry.
-            bool pressed = AttackHeld() && !triggerDown;
-            triggerDown = AttackHeld();
-            if (pressed && attackCooldown <= 0f) FirePistol(weapon);
+            if (pressed) TryFireGun(state);
             return;
         }
 
@@ -1033,7 +1093,17 @@ public class PlayerController : MonoBehaviour
 
     bool triggerDown;
 
-    void FirePistol(WeaponInfo weapon)
+    internal bool TryFireGun(GameState state)
+    {
+        if (attackCooldown > 0f || !Weapons.IsGun(state.weapon)) return false;
+        WeaponInfo weapon = Weapons.Get(state.weapon);
+        if (Settings.Current.limitedAmmo && !state.ammo.Change(weapon.id, -1)) return false;
+        recoiling = weapon.id;
+        FireGun(weapon);
+        return true;
+    }
+
+    void FireGun(WeaponInfo weapon)
     {
         attackCooldown = weapon.cooldown;
         bool shotgun = weapon.id == "shotgun", rifle = weapon.id == "rifle";
@@ -1042,11 +1112,18 @@ public class PlayerController : MonoBehaviour
         Act(acting != null && acting.Has("pistol_shoot") ? "pistol_shoot" : "bow_release");
         Shake(rifle ? 0.3f : shotgun ? 0.18f : 0.06f);
         AimFrom(out Vector3 from, out Vector3 direction);
-        if (shotgun) { FireShotgun(weapon, from, direction); return; }
-        GameObject flash = new GameObject("Muzzle flash");
+        // The close-up hands need a softer reflection than the surrounding stone.
+        var flash = new GameObject("Muzzle flash");
         flash.transform.position = from;
-        Atmosphere.PointLight(flash, new Color(1f, 0.75f, 0.4f), rifle ? 12f : 8f, rifle ? 45f : 25f, false);
-        Destroy(flash, rifle ? 0.09f : 0.06f);
+        var warm = new Color(1f, .75f, .4f);
+        float brightness = rifle ? 14f : shotgun ? 12f : 8f;
+        var light = Atmosphere.PointLight(flash, warm, rifle ? 12f : shotgun ? 10f : 8f, brightness, false);
+        Atmosphere.LightLayers(light, Atmosphere.WorldLayer | Atmosphere.PartnerLayer);
+        Atmosphere.NoHaze(light);
+        var reflection = Atmosphere.Bounce(flash.transform, Vector3.zero, warm, 1.8f, brightness * .03f);
+        Atmosphere.LightLayers(reflection, Atmosphere.HeldLayer);
+        Destroy(flash, rifle ? .09f : shotgun ? .08f : .06f);
+        if (shotgun) { FireShotgun(weapon, from, direction); return; }
         if (!ShotCast(from, direction, rifle ? 150f : 80f, out RaycastHit hit)) return;
         Mummy enemy = hit.collider.GetComponentInParent<Mummy>();
         Breakable jar = hit.collider.GetComponentInParent<Breakable>();
@@ -1063,10 +1140,6 @@ public class PlayerController : MonoBehaviour
     // So one enemy in the middle takes at least twice a pistol shot.
     void FireShotgun(WeaponInfo weapon, Vector3 from, Vector3 direction)
     {
-        GameObject flash = new GameObject("Muzzle flash");
-        flash.transform.position = from;
-        Atmosphere.PointLight(flash, new Color(1f, 0.75f, 0.4f), 10f, 40f, false);
-        Destroy(flash, 0.08f);
         Vector3 right = Vector3.Cross(Vector3.up, direction).normalized, up = Vector3.Cross(direction, right).normalized;
         for (int i = 0; i < 5; i++)
         {
@@ -1101,7 +1174,7 @@ public class PlayerController : MonoBehaviour
         if (DevConsole.God) return HitResult.Dodged;
         damage *= Difficulty.EnemyDamage;
         if (invulnerable > 0f) return HitResult.Dodged;
-        if (attacker != null && state.armorCharges > 0)
+        if (attacker != null && !attacker.Roaming && state.armorCharges > 0)
         {
             state.armorCharges--;
             Sound.Play("parry", 0.9f, 0.05f);
@@ -1135,7 +1208,7 @@ public class PlayerController : MonoBehaviour
             }
             game.Say("Your guard breaks!");
         }
-        Shake(0.3f);
+        Shake(damage < 1f ? .05f : .3f);
         game.DamagePlayer(damage);
         if (state.health > 0f) Act("hit");
         return HitResult.Hit;
@@ -1145,16 +1218,7 @@ public class PlayerController : MonoBehaviour
 
     void UpdateHands(GameState state)
     {
-        bool hasLamp = state.Has("lamp");
         bool cut = FinisherActive;
-        lampModel.SetActive(hasLamp && !Blocking && !ThirdPerson && !cut);
-        bool belt = Weapons.TwoHanded(state.weapon);
-        lampModel.transform.localPosition = belt ? FirstPersonBeltLamp : FirstPersonLamp;
-        if (!ThirdPerson) lampLightObject.transform.localPosition = (belt ? FirstPersonBeltLamp : FirstPersonLamp) + (FirstPersonFlame - FirstPersonLamp);
-        lamp.enabled = hasLamp && state.lampOn;
-        relicGlow.enabled = heldLamp.enabled = lamp.enabled;
-        nearFlame.gameObject.SetActive(lamp.enabled);
-        if (farFlame != null) farFlame.gameObject.SetActive(lamp.enabled);
         bool alive = GameController.Instance.DeathTimer <= 0;
         foreach (var pair in weaponModels)
         {
@@ -1166,17 +1230,14 @@ public class PlayerController : MonoBehaviour
             bool show = alive && pair.Key == state.weapon;  // Seen in the mirror too.
             if (pair.Value.activeSelf != show) pair.Value.SetActive(show);
         }
-        if (handLamp != null)
-        {
-            bool show = hasLamp && GameController.Instance.DeathTimer <= 0f;
-            foreach (Renderer part in handLampParts) if (part.enabled != show) part.enabled = show;
-        }
         if (shieldModel != null) shieldModel.SetActive(state.hasShield && Blocking && !ThirdPerson);
         AnimateCharacter();
 
+        if (recoiling != null && recoiling != state.weapon) SettleGun();
         swingTimer -= Time.deltaTime;
         float t = swingTimer > 0f ? 1f - swingTimer / swingLength : 0f;
         float swing = swingTimer > 0f ? Mathf.Sin(t * Mathf.PI) : 0f;
+        if (swingTimer <= 0f) SettleGun();
         Vector3 rest = MeleeRest;
         if (state.weapon == "spear")
             weaponPivot.localPosition = rest + new Vector3(-0.15f * swing, 0.1f * swing, 0.6f * swing);
@@ -1193,9 +1254,10 @@ public class PlayerController : MonoBehaviour
             // 15 m ahead, and kicks up and back when fired (harder for the long guns).
             bool longGun = state.weapon != "pistol";
             Vector3 hold = longGun ? LongGunHold : PistolHold;
-            float kick = longGun ? 1.6f : 1f;
-            weaponPivot.localPosition = hold + Vector3.back * swing * 0.07f * kick + Vector3.up * swing * 0.015f * kick;
-            weaponPivot.localRotation = Quaternion.LookRotation(new Vector3(0f, 0f, 15f) - hold) * Quaternion.Euler(-swing * 16f * kick, 0, 0);
+            float kick = recoiling == state.weapon ? swing * (longGun ? 1.6f : 1f) : 0f;
+            ReticleLift = .022f * kick;
+            weaponPivot.localPosition = hold + Vector3.back * .07f * kick + Vector3.up * .015f * kick;
+            weaponPivot.localRotation = Quaternion.LookRotation(new Vector3(0f, 0f, 15f) - hold) * Quaternion.Euler(-16f * kick, 0, 0);
         }
     }
 

@@ -1,7 +1,5 @@
 // GrandHall.cs
-// Version 2.13: the hall of Anubis. Each level's gate room is now a great columned hall,
-// about four times the floor of the old chamber and twice as tall, and the last hall of
-// level 6 (the throne of the gods) is larger and grander still.
+// The gate halls of Anubis and the final throne room.
 //
 // What the hall holds (all built from simple shapes and the game's own carvings):
 //   - Two rows of colossal carved columns with lotus capitals and painted bands, carrying
@@ -14,8 +12,8 @@
 //     tumbled blocks and sarcophagi. Each one blocks enemies and arrows alike.
 //   - Fire bowls along the nave. Only a few cast shadows, and only on Medium and above
 //     (Atmosphere.cs decides), so the Low preset stays quick on laptop graphics.
-// Level 6 adds a fifth pair of columns, four standing god colossi along the side aisles,
-// more fire bowls and a great sun disk hanging over the throne.
+// The enlarged final court has six pairs of columns, an obelisk entrance, a gilded
+// processional walk and high wall scenes. Earlier layouts keep their old footprints.
 //
 // Everything keeps clear of the doorways, the hidden openings, the central walk to the gate,
 // the puzzle props and the ring of spots where WorldBuilder places items and enemies.
@@ -37,10 +35,16 @@ public static class GrandHall
 
     static bool Final(LevelData level) => level.number == 6;
 
+    // Older saved expeditions retain a smaller version of this room.
+    static bool GreatCourt(LevelData level, RoomData room) =>
+        Final(level) && room.width >= 46 && room.depth >= 42 && room.height >= 24;
+
     // Where Anubis waits: on top of the dais, in front of the gate (or between throne and niches).
     public static Vector3 DaisCentre(LevelData level, RoomData room)
     {
-        float z = room.depth / 2f - (Final(level) ? 9f : 10f);
+        // In the expanded chamber the old wall-relative position would put the
+        // steps across the ring where WorldBuilder places items and enemies.
+        float z = GreatCourt(level, room) ? room.depth * .18f : room.depth / 2f - (Final(level) ? 9f : 10f);
         return WorldBuilder.Center(room) + new Vector3(0, 0, z);
     }
 
@@ -53,12 +57,13 @@ public static class GrandHall
     {
         float w = room.width, d = room.depth, h = room.height;
         bool final = Final(level);
+        bool court = GreatCourt(level, room);
         Vector3 centre = WorldBuilder.Center(room);
 
         // ----- Colonnades -----
-        int perSide = final ? 5 : 4;
-        float columnX = w / 2f - (final ? 4.5f : 4f);
-        float firstZ = -d / 2f + 4f, lastZ = d / 2f - 4f;
+        int perSide = court ? 6 : final ? 5 : 4;
+        float columnX = w / 2f - (court ? 7f : final ? 4.5f : 4f);
+        float firstZ = -d / 2f + (court ? 5f : 4f), lastZ = -firstZ;
         List<Vector3> columns = new List<Vector3>();
         foreach (float side in new[] { -1f, 1f })
             for (int i = 0; i < perSide; i++)
@@ -66,15 +71,18 @@ public static class GrandHall
                 float z = Mathf.Lerp(firstZ, lastZ, i / (perSide - 1f));
                 if (NearOpening(openings, side > 0 ? "east" : "west", z, 3f)) continue;   // Never in front of a doorway.
                 Vector3 spot = new Vector3(side * columnX, 0, z);
-                Column(r, spot, h, final ? 1.15f : 1f);
+                if (court && NearOpening(openings, z > 0 ? "north" : "south", spot.x, 3.7f) &&
+                    Mathf.Abs(z) > d / 2f - 6f) continue;
+                Column(r, spot, h, court ? 1.52f : final ? 1.15f : 1f);
                 columns.Add(spot);
                 taken.Add(centre + spot);
             }
         // Carved beams along the tops of the colonnades, and gold beams across the ceiling.
         foreach (float side in new[] { -1f, 1f })
             Shapes.Part(PrimitiveType.Cube, "Architrave", r, new Vector3(side * columnX, h - 0.6f, 0), new Vector3(2.4f, 1.2f, d), Art.Carving("glyphs_frieze", new Vector2(1, d / 3f)));
-        for (float z = firstZ; z <= lastZ + 0.1f; z += (lastZ - firstZ) / (perSide - 1f))
+        for (int i = 0; i < perSide; i++)
         {
+            float z = Mathf.Lerp(firstZ, lastZ, i / (perSide - 1f));
             Shapes.Part(PrimitiveType.Cube, "Ceiling beam", r, new Vector3(0, h - 0.25f, z), new Vector3(w, 0.5f, 0.9f), Art.Stone());
             Shapes.Part(PrimitiveType.Cube, "Ceiling beam gold", r, new Vector3(0, h - 0.52f, z), new Vector3(w, 0.06f, 0.95f), Art.Gold());
         }
@@ -94,32 +102,51 @@ public static class GrandHall
                 WallBand(r, room, side, length / 4f + gap / 4f, length / 2f - gap / 2f, painted, 2.0f, PaintedBand(length / 2f));
             }
             else WallBand(r, room, side, 0, length, painted, 2.0f, PaintedBand(length));
-            WallBand(r, room, side, 0, length, highFrieze, 1.6f, Art.TempleBand(true, length, 1.6f));
+            if (court && northSide)
+            {
+                // Leave a quiet field directly behind the winged sun.
+                float panel = length * .5f - 11.5f;
+                foreach (float sign in new[] { -1f, 1f })
+                    WallBand(r, room, side, sign * (11.5f + panel*.5f), panel, highFrieze, 1.6f,
+                        Art.TempleBand(true, panel, 1.6f));
+            }
+            else WallBand(r, room, side, 0, length, highFrieze, 1.6f, Art.TempleBand(true, length, 1.6f));
             if (topFrieze - highFrieze > 2.4f) WallBand(r, room, side, 0, length, topFrieze, 1.4f, Art.TempleBand(false, length, 1.4f));
         }
 
         // ----- The head of the hall: colossi, the winged sun, the dais -----
-        float colossusX = final ? 9.2f : 6.9f;
+        float colossusX = court ? 10.6f : final ? 9.2f : 6.9f;
         foreach (float side in new[] { -1f, 1f })
         {
-            Vector3 spot = new Vector3(side * colossusX, 0, d / 2f - 3.4f);
-            Colossus(r, spot, final ? 4.6f : 4f);
+            Vector3 spot = new Vector3(side * colossusX, 0, d / 2f - (court ? 5.3f : 3.4f));
+            if (court && NearOpening(openings, "north", spot.x, 5.3f)) continue;
+            Colossus(r, spot, court ? 5.65f : final ? 4.6f : 4f);
             taken.Add(centre + spot);
+            if (court) taken.Add(centre + spot + Vector3.forward * 4.2f); // Reserve the plinth's full depth for Decor.
             // A warm light at the colossus's feet throws it up against the wall.
-            GameObject wash = Shapes.Root("Colossus light", r, spot + new Vector3(-side * 1.5f, 3.5f, -4f));
-            Atmosphere.PointLight(wash, new Color(1f, .72f, .43f), 13f, final ? 10f : 8f, false);
-            var edge = Shapes.Root("Reflected skylight", r, spot + new Vector3(side * 2.5f, 7.9f, .5f));
-            Atmosphere.PointLight(edge, new Color(.36f, .64f, 1f), 11f, final ? 13f : 10f, false);
+            Vector3 offset = court ? new Vector3(-side * 2.1f, 4.1f, -5.9f) : new Vector3(-side * 1.5f, 3.5f, -4f);
+            GameObject wash = Shapes.Root("Colossus light", r, spot + offset);
+            Atmosphere.PointLight(wash, new Color(1f, .72f, .43f), 13f, court ? 16f : final ? 10f : 8f, false);
+            var edge = Shapes.Root("Reflected skylight", r, spot + new Vector3(side * 2.5f, court ? 10.2f : 7.9f, .5f));
+            Atmosphere.PointLight(edge, new Color(.36f, .64f, 1f), 11f, court ? 17f : final ? 13f : 10f, false);
         }
-        WingedSun(r, new Vector3(0, final ? 9f : 7.4f, d / 2f - 0.08f), final ? 1.4f : 1.1f);
+        WingedSun(r, new Vector3(0, court ? 10.9f : final ? 9f : 7.4f, d / 2f - 0.08f), court ? 2.22f : final ? 1.4f : 1.1f);
 
         Vector3 dais = DaisCentre(level, room) - centre;
-        Dais(r, dais, final ? 9f : 7.5f, 3.4f);
+        Dais(r, dais, court ? 11.8f : final ? 9f : 7.5f, court ? 4.8f : 3.4f);
         taken.Add(centre + dais);
-        TombDetails.Medallion(r, new Vector3(0, 0, -d * .205f), final ? 5.1f : 4.65f);
+        TombDetails.Medallion(r, new Vector3(0, 0, -d * .205f), court ? 6.4f : final ? 5.1f : 4.65f);
+        if (court) ProcessionalCourt(r, room, dais, openings, taken);
         // ----- Cover -----
         // Spots are written as fractions of the half width and half depth, mirrored left and right.
-        var cover = new List<(float u, float v, string what, float yaw)>
+        // In the large court the northern bays belong to the flanking shrines;
+        // keep the middle open between the throne and all five niches.
+        var cover = court ? new List<(float u, float v, string what, float yaw)>
+        {
+            (.45f, -.58f, "wall", 6f), (.34f, -.08f, "drum", 65f),
+            (.55f, .27f, "blocks", 0f), (.875f, .02f, "stump", 0f),
+            (.875f, -.76f, "sarcophagus", 0f), (.875f, .68f, "sarcophagus", 0f)
+        } : new List<(float u, float v, string what, float yaw)>
         {
             (0.40f, -0.50f, "wall", 0f),   (0.42f, 0.20f, "wall", 90f),
             (0.30f, -0.80f, "drum", 35f),  (0.28f, 0.02f, "drum", 80f),
@@ -127,7 +154,7 @@ public static class GrandHall
             (0.88f, -0.55f, "sarcophagus", 0f), (0.88f, 0.30f, "sarcophagus", 0f),
             (0.20f, -0.30f, "blocks", 40f),
         };
-        if (final)
+        if (final && !court)
         {
             cover.Add((0.45f, 0.70f, "wall", 0f));
             cover.Add((0.70f, -0.75f, "stump", 0f));
@@ -161,27 +188,88 @@ public static class GrandHall
                     GodColossus(r, spot, side > 0 ? -90f : 90f);
                     taken.Add(centre + spot);
                 }
-            HangingSun(r, new Vector3(0, h - 4.5f, 0));
+            float drop = court ? 8.5f : 4.5f;
+            HangingSun(r, new Vector3(0, h - drop, 0), drop);
         }
 
         // ----- Fire -----
         // Fire bowls along the nave; the two nearest the dais cast shadows (Medium and above).
-        float nave = final ? 4.2f : 3.6f;
+        float nave = court ? 5.6f : final ? 4.2f : 3.6f;
         foreach (float side in new[] { -1f, 1f })
         {
-            FireBowl(r, new Vector3(side * nave, 0, -d / 2f + 4.5f), false);
-            FireBowl(r, new Vector3(side * nave, 0, dais.z - 3f), true);
-            if (final) FireBowl(r, new Vector3(side * nave, 0, 0.5f), false);
+            void Bowl(float z, bool shadows)
+            {
+                var point = new Vector3(side * nave, 0, z);
+                if (court)
+                {
+                    if (z < -d*.5f + 6 && NearOpening(openings, "south", point.x, 2.6f)) return;
+                    taken.Add(centre + point);
+                }
+                FireBowl(r, point, shadows);
+            }
+            Bowl(-d / 2f + 4.5f, false);
+            Bowl(dais.z - (court ? 4.4f : 3f), true);
+            if (final) Bowl(court ? -d * .28f : .5f, false);
+            if (court) Bowl(-d * .085f, false);
         }
         // Cool overhead fill separates the ceiling from the fires down the nave.
         foreach (float z in new[] { -d / 4f, d / 4f })
         {
             GameObject high = Shapes.Root("High light", r, new Vector3(0, h - 3f, z));
-            Atmosphere.PointLight(high, new Color(.51f, .72f, 1f), h + 8f, final ? 22f : 17f, false);
+            Atmosphere.PointLight(high, new Color(.51f, .72f, 1f), h + 8f, court ? 33f : final ? 22f : 17f, false);
         }
+        // Pick out the taller model's face with a warm light. Keep the existing
+        // shadow budget and avoid another visible cone in the dust.
+        var key = Shapes.Root("Light of the solar barque", r, dais + new Vector3(-2.1f, court ? 11f : 8.2f, -5.7f));
+        key.transform.localRotation = Quaternion.LookRotation(dais + Vector3.up * (court ? 4.3f : 3.4f) - key.transform.localPosition);
+        Atmosphere.NoHaze(Atmosphere.SpotLight(key, new Color(1f, .81f, .56f), 17f, 61f, court ? 14f : 10f, false));
+        if (court) Atmosphere.Bounce(r, dais + new Vector3(1.4f, 7.6f, 3.6f), new Color(.4f, .73f, 1f), 12f, 16f);
     }
 
     // ----- Pieces -----
+
+    static void ProcessionalCourt(Transform r, RoomData room, Vector3 dais,
+        List<(string side, float offset)> openings, List<Vector3> taken)
+    {
+        // The high register reads from across the nave without competing with
+        // the reliefs, prayer niches or history stones at eye level.
+        void Scene(string wall, string motif, float x, float width)
+        {
+            WallBand(r, room, wall, x, width, 17.5f, 6.7f, Art.Inlay(motif));
+        }
+        Scene("north", "Coronation", 0, 17.8f);
+        Scene("south", "SolarBarge", 0, 17.8f);
+        float entry = -room.depth * .5f;
+        float end = dais.z - 2.4f;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Scene("east", side > 0 ? "Weighing" : "Procession", side * 10f, 16.6f);
+            Scene("west", side > 0 ? "Procession" : "Weighing", side * 10f, 16.6f);
+            var line = new Vector3(side * 3.68f, .003f, (entry + end) * .5f);
+            Shapes.Part(PrimitiveType.Cube, "Gilt processional border", r, line,
+                new Vector3(.43f, .009f, end - entry), Art.Named("gilt"));
+            Shapes.Part(PrimitiveType.Cube, "Blue faience inlay", r, line + Vector3.up * .007f,
+                new Vector3(.304f, .007f, end - entry), Art.Named("faience"));
+
+            var spot = new Vector3(side * 9.35f, 0, entry + 5f);
+            if (NearOpening(openings, "south", spot.x, 3.5f)) continue;
+            var monument = Shapes.Root("Gate of the two lands", r, spot);
+            monument.transform.localRotation = Quaternion.Euler(0, 180f + side * 21f, 0);
+            if (!Models.Spawn("decor_obelisk", monument.transform, Vector3.zero, 2.9f))
+            {
+                Object.Destroy(monument);
+                continue;
+            }
+            var baseStone = monument.AddComponent<BoxCollider>();
+            baseStone.size = new Vector3(2.61f, .87f, 2.61f);
+            baseStone.center = Vector3.up * .435f;
+            var pillar = monument.AddComponent<CapsuleCollider>();
+            pillar.radius = .82f;
+            pillar.height = 10.4f;
+            pillar.center = Vector3.up * 5.2f;
+            taken.Add(WorldBuilder.Center(room) + spot);
+        }
+    }
 
     // A colossal column: plinth, carved shaft, painted bands, lotus capital and abacus.
     static void Column(Transform parent, Vector3 position, float height, float girth)
@@ -293,7 +381,7 @@ public static class GrandHall
             slab.isStatic = true;
             Shapes.Part(PrimitiveType.Cube, "Step edge", t, new Vector3(0, top - .035f, 0), new Vector3(size.x + 0.04f, 0.03f, size.z + 0.04f), Art.Gold());
         }
-        TombDetails.Medallion(t, Vector3.up * DaisHeight, 2.13f);
+        TombDetails.Medallion(t, Vector3.up * DaisHeight, depth - 1.27f);
     }
 
     // ----- Cover -----
@@ -363,18 +451,21 @@ public static class GrandHall
     }
 
     // Level 6: a great gold sun disk hanging high over the throne on chains.
-    static void HangingSun(Transform parent, Vector3 position)
+    static void HangingSun(Transform parent, Vector3 position, float drop)
     {
         GameObject root = Shapes.Root("Hanging sun", parent, position);
         Transform t = root.transform;
-        Shapes.Part(PrimitiveType.Sphere, "Sun", t, Vector3.zero, new Vector3(2.2f, 2.2f, 2.2f), Art.Glow(new Color(1f, 0.72f, 0.3f), 3f));
-        Shapes.Part(PrimitiveType.Cylinder, "Ring", t, Vector3.zero, new Vector3(3.2f, 0.08f, 3.2f), Art.Gold());
+        float size = drop > 5f ? 1.56f : 1f;
+        Shapes.Part(PrimitiveType.Sphere, "Sun", t, Vector3.zero, Vector3.one * (2.2f * size), Art.Glow(new Color(1f, 0.72f, 0.3f), 3f));
+        Shapes.Part(PrimitiveType.Cylinder, "Ring", t, Vector3.zero, new Vector3(3.2f, 0.08f, 3.2f) * size, Art.Gold());
         foreach (float angle in new[] { 0f, 120f, 240f })
         {
-            Vector3 top = Quaternion.Euler(0, angle, 0) * new Vector3(1.4f, 4.5f, 0);
-            Vector3 middle = top / 2f;
-            Shapes.Part(PrimitiveType.Cylinder, "Chain", t, middle, new Vector3(0.06f, top.magnitude / 2f, 0.06f), Art.Bronze(), false,
-                        Quaternion.FromToRotation(Vector3.up, top.normalized).eulerAngles);
+            Vector3 anchor = Quaternion.Euler(0, angle, 0) * Vector3.right * (1.4f * size);
+            Vector3 bottom = size > 1f ? anchor : Vector3.zero;
+            Vector3 chain = anchor + Vector3.up * drop - bottom;
+            Shapes.Part(PrimitiveType.Cylinder, "Chain", t, bottom + chain * .5f,
+                new Vector3(.06f * size, chain.magnitude / 2f, .06f * size), Art.Bronze(), false,
+                Quaternion.FromToRotation(Vector3.up, chain.normalized).eulerAngles);
         }
         GameObject glow = Shapes.Root("Light", t, Vector3.zero);
         Atmosphere.PointLight(glow, new Color(1f, 0.78f, 0.45f), 18f, 4f, false);

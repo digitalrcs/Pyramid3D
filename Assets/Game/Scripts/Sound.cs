@@ -26,7 +26,9 @@ public static class Sound
     {
         if (!clips.TryGetValue(name, out AudioClip clip))
         {
-            clip = Resources.Load<AudioClip>("Sounds/" + name);
+            clip = name is "toy_duck" or "toy_dog" or "toy_deflate"
+                ? TrickAudio.Create(name)
+                : Resources.Load<AudioClip>("Sounds/" + name);
             if (!clip) Debug.LogWarning("[Sound] Missing effect " + name);
             clips[name] = clip;
         }

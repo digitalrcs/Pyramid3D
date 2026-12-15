@@ -17,6 +17,7 @@ public class RoomData
     public int gridX;            // Room position on the level grid (east is +X).
     public int gridZ;            // Room position on the level grid (north is +Z).
     public float width = 12f;    // Interior size in metres along X.
+    [System.NonSerialized] public bool chamfered;
     public float depth = 12f;    // Interior size in metres along Z.
     public float height = 7f;    // Ceiling height in metres.
     public float floor;          // Floor height in metres (rooms up or down a stairway).
@@ -54,6 +55,7 @@ public class PuzzleData
 {
     public string hotspot;       // Hotspot the player uses to attempt this puzzle.
     public string action;        // Verb shown in the prompt, such as "Fill bottle".
+    public string cue;           // A clue visible while handling a tool.
     public string[] needs = new string[0];     // Items that must be carried.
     public string[] requires = new string[0];  // Flags that must already be set.
     public string flag;          // Flag set when solved.
@@ -110,11 +112,49 @@ public class LevelData
 public static class LevelLoader
 {
     // Reads Resources/Levels/level{number}.json. Returns null when the file does not exist.
-    public static LevelData Load(int number)
+    public static LevelData Load(int number, bool expanded = true)
     {
         TextAsset file = Resources.Load<TextAsset>("Levels/level" + number);
         if (file == null) return null;
-        return JsonUtility.FromJson<LevelData>(file.text);
+        var level = JsonUtility.FromJson<LevelData>(file.text);
+        if (expanded) Expand(level);
+        return level;
+    }
+
+    // Keep the original measurements in the level files for expeditions with
+    // saved world positions. New floors use the same puzzle graph at a larger scale.
+    static void Expand(LevelData level)
+    {
+        bool even = level.number % 2 == 0;
+        foreach (var room in level.rooms)
+        {
+            switch (room.id)
+            {
+                case "hub": room.width = 20; room.depth = 16; room.height = 11; break;
+                case "west": room.width = even ? 16 : 12; room.depth = even ? 12 : 16; break;
+                case "east": room.width = even ? 12 : 16; room.depth = even ? 16 : 12; break;
+                case "gallery": room.width = 18; room.height = 10; break;
+                case "study": room.width = 14; break;
+                case "x-store": room.width = 16; room.depth = 12; room.height = 8; break;
+                case "x-guard": room.width = 16; room.depth = 14; break;
+                case "x-levers": room.depth = 16; break;
+                case "west-shrine": case "east-shrine": case "north-shrine":
+                case "x-treasury": case "x-vault": case "x-chamber":
+                    room.chamfered = true;
+                    room.width = room.id == "north-shrine" || room.id == "x-vault" ? 14 : 12;
+                    room.depth = room.id == "west-shrine" || room.id == "x-treasury" ? 14 : 12;
+                    room.height = 8;
+                    break;
+                case "gate" when level.number == 6:
+                    room.width = 48; room.depth = 44; room.height = 25;
+                    break;
+            }
+            // Retain aligned doors and leave enough rock around bends and stair landings.
+            float Widen(float centre) => (float)Math.Round(centre * 1.25f);
+            var at = WorldBuilder.Center(room);
+            room.offsetX += Widen(at.x) - at.x;
+            room.offsetZ += Widen(at.z) - at.z;
+        }
     }
 
     public static RoomData FindRoom(LevelData level, string id)

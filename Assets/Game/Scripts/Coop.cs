@@ -47,7 +47,7 @@ public enum CoopMode { Off, Host, Client }
 public class Coop : MonoBehaviour
 {
     public const int DefaultPort = 47515, DiscoveryPort = 47516;
-    public static readonly string Version = "3-" + WorldKeys.Revision.ToString(CultureInfo.InvariantCulture);
+    public static readonly string Version = "4-" + WorldKeys.Revision.ToString(CultureInfo.InvariantCulture);
     public static Coop Instance;
     public static CoopMode Mode = CoopMode.Off;
     public static bool Active => Mode != CoopMode.Off && Instance != null && Instance.connected && Instance.welcomed;
@@ -290,7 +290,7 @@ public class Coop : MonoBehaviour
             StringBuilder all = new StringBuilder();
             foreach (Mummy enemy in Mummy.All)
             {
-                if (enemy.netId == 0) continue;
+                if (enemy.netId == 0 || enemy.Burrowing) continue;
                 Vector3 p = enemy.transform.position;
                 if (all.Length > 0) all.Append(';');
                 all.Append(string.Format(Num, "{0},{1:0.##},{2:0.##},{3:0.##},{4:0},{5:0.#},{6},{7}", enemy.netId, p.x, p.y, p.z, enemy.transform.eulerAngles.y, enemy.health, enemy.NetState, enemy.NetWalking ? 1 : 0));
@@ -337,7 +337,7 @@ public class Coop : MonoBehaviour
                     break;
                 case "WELCOME":     // The host tells the joining explorer where the expedition stands.
                     if (!IsClient || welcomed) break;
-                    if (f.Length < 9 || f[8] != Version)
+                    if (f.Length != 10 || f[8] != Version)
                     {
                         Stop();
                         Status = "Different game versions. Both players need the same update.";
@@ -364,7 +364,7 @@ public class Coop : MonoBehaviour
                         break;
                     }
                     Status = "Joined " + PartnerName + "'s expedition.";
-                    game.StartCoopExpedition(stage, seed, difficulty, gods, peaceful);
+                    game.StartCoopExpedition(stage, seed, difficulty, gods, peaceful, f[9] == "1");
                     welcomed = true;
                     foreach (string flag in f[5].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) game.ApplyRemoteFlag(flag);
                     break;
@@ -394,12 +394,12 @@ public class Coop : MonoBehaviour
                         if (enemy != null) enemy.ApplyNetState(new Vector3(F(e[1]), F(e[2]), F(e[3])), F(e[4]), F(e[5]), I(e[6]), e[7] == "1");
                     }
                     break;
-                case "SPAWN":       // An enemy the host made while playing (Anubis's scarabs).
-                    if (IsClient && Mummy.FindNet(I(f[1])) == null)
+                case "SPAWN":       // Anubis's swarm or a wandering scarab.
+                    if (IsClient && f.Length == 9 && I(f[2]) == (int)EnemyKind.Scarab && Mummy.FindNet(I(f[1])) == null)
                     {
-                        Mummy spawned = Mummy.Spawn(new Vector3(F(f[3]), F(f[4]), F(f[5])), game.View.root, "coop", F(f[6]), (EnemyKind)I(f[2]));
+                        Mummy spawned = Mummy.Spawn(new Vector3(F(f[3]), F(f[4]), F(f[5])), game.View.root, "coop", F(f[6]), EnemyKind.Scarab, f[7] == "1");
                         spawned.netId = I(f[1]);
-                        spawned.Wake();
+                        if (!spawned.Roaming) spawned.Wake();
                     }
                     break;
                 case "HIT":         // The joining explorer struck an enemy; the host applies it.
@@ -420,7 +420,8 @@ public class Coop : MonoBehaviour
                         foreach (string token in f[1].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
                         {
                             Mummy fallen = Mummy.FindNet(I(token));
-                            if (fallen != null) { fallen.gameObject.SetActive(false); Destroy(fallen.gameObject); }
+                            if (fallen != null && fallen.Roaming) fallen.Burrow();
+                            else if (fallen != null) { fallen.gameObject.SetActive(false); Destroy(fallen.gameObject); }
                         }
                     break;
                 case "BANK": game.ApplyRemoteBank(f[1]); break;
@@ -459,10 +460,12 @@ public class Coop : MonoBehaviour
         GameController game = GameController.Instance;
         GameState s = game.State;
         Debug.Log("[Coop] sending welcome for level " + s.level);
-        Send("WELCOME", s.level, s.layoutSeed, s.difficulty, string.Join(",", s.gods), string.Join(",", s.flags), Profiles.CurrentSafe, s.peaceful ? 1 : 0, Version);
+        Send("WELCOME", s.level, s.layoutSeed, s.difficulty, string.Join(",", s.gods), string.Join(",", s.flags), Profiles.CurrentSafe, s.peaceful ? 1 : 0, Version, s.expandedRooms ? 1 : 0);
         if (s.cheated) Send("ASSIST");
         Send("SYNC", string.Join(",", NetIds.Taken), string.Join(",", s.banked), string.Join(",", NetIds.OpenedWalls), game.LevelFinished ? 1 : 0);
         game.SendLateJoinState();
+        foreach (Mummy enemy in Mummy.All)
+            if (enemy.Roaming && !enemy.IsDead) enemy.SendSpawn();
     }
 
     // ----- Finding games on the home network -----

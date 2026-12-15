@@ -9,7 +9,8 @@ from functools import lru_cache
 
 # GameState.SatchelSize and GameController.SolvePuzzle.
 PACK_SIZE = 8
-CONSUMED = {"bronze key", "stone weight"}
+CONSUMED = {"bronze key", "stone weight", "rope", "grain", "iron weight", "cedar plank",
+            "brass cog", "feather", "stone cube", "copper rod", "oil flask"}
 
 
 def check_level(level):
@@ -26,6 +27,13 @@ def check_level(level):
     goals = {p["flag"] for p in puzzles}
     relics = set(level["relics"])
     tools = {item for p in puzzles for item in p["needs"]}
+    # QuestItems.Consumed keeps shared tools until their last use.
+    installations = {item: {p["flag"] for p in puzzles if item in p["needs"]}
+                     for item in tools & CONSUMED}
+
+    @lru_cache(None)
+    def spent(flags):
+        return frozenset(item for item, uses in installations.items() if uses <= flags)
     if number == 1:
         require("lamp" in level["rooms"][0]["items"], "missing starting lamp")
     final = number == 6
@@ -73,8 +81,7 @@ def check_level(level):
         if pack & relics and hotspots["altar"]["room"] in open_rooms:
             yield flags, pack - relics, banked | (pack & relics)
         if len(pack) < PACK_SIZE:
-            spent = {item for p in puzzles if p["flag"] in flags for item in p["needs"] if item in CONSUMED}
-            taken = pack | banked | spent
+            taken = pack | banked | spent(flags)
             for item, room in sources.items():
                 if room in open_rooms and item not in taken:
                     yield flags, pack | {item}, banked
@@ -89,7 +96,8 @@ def check_level(level):
             needs = set(puzzle["needs"])
             if (hotspots[key]["room"] in open_rooms and needs <= pack
                     and set(puzzle.get("requires", ())) <= flags):
-                yield flags | {puzzle["flag"]}, pack - (needs & CONSUMED), banked
+                solved = flags | {puzzle["flag"]}
+                yield solved, pack - spent(solved), banked
 
     # Each move increases (number solved, number banked, pack size) in
     # lexicographic order. Thus any unwinnable state leads to a dead end.

@@ -24,18 +24,19 @@ public class GameState
     public List<string> weapons = new List<string> { "fists", "pistol" };
     public string weapon = "fists";
     public int arrows, flasks, potions;
+    public GunAmmo ammo = new GunAmmo();
     public bool hasShield;
     public float stamina = 100f, maxStamina = 100f;
 
     [System.NonSerialized] public Dictionary<int, string> niches = new Dictionary<int, string>(); // Final chamber: niche number -> god.
     public bool won;
     public int layoutSeed;
+    public bool expandedRooms = true;
     public int coins, idols;      // Hidden treasure found.
     public int armorFound, armorCharges;   // Magic armour sets found, and blows it can still absorb.
     public int crystalLevel;      // Level whose gate answer the Crystal of Thoth has revealed.
     public float breath = 15f;    // Seconds of air when under water.
-    public int peekLevel;         // Level whose full map the golden idol reveals once (0 = none).
-    public bool peekUsed;      // Decides where tools are hidden; new for each expedition.
+    public int peekLevel;         // Destination of the idol preview, visible only on the preceding floor.
     public int mummiesDefeated;
     public List<string> treasures = new List<string>();   // Deben and amulets from broken jars (see Collectibles.cs).
     public bool peaceful;         // Version 2.14: no enemies (chosen, or locked by parental controls).

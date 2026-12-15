@@ -4,7 +4,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Player,
-    [ValidateSet('Regression','Progression','Campaign','Coop','Storage','Input','Audio','Updates','Intro','Bench','All')][string]$Suite='Campaign',
+    [ValidateSet('Regression','Progression','Ammo','Encounters','Chambers','Halls','Ibis','Surprises','Tools','Campaign','Coop','Storage','Input','Audio','Updates','Intro','Bench','All')][string]$Suite='Campaign',
     [string]$Output, [string]$SignedFixture,
     [ValidateRange(1,999999)][int]$Seed=8963
 )
@@ -54,7 +54,7 @@ function Complete-PlayerCheck($Check,[string]$Pass) {
 }
 
 function Invoke-StorageChecks {
-    foreach ($name in @('profiles','future','saves','legacy215','upgrade')) {
+    foreach ($name in @('profiles','future','saves','reset','legacy215','upgrade')) {
         $token=[Guid]::NewGuid().ToString('N')
         if ($name -in @('profiles','future','legacy215')) {
             $testRoot=Join-Path $env:USERPROFILE 'AppData/LocalLow/DigitalRCS/Pyramid 3D/savetest'
@@ -103,7 +103,8 @@ function Invoke-PartnerChecks {
     try { Complete-PlayerCheck $guest '\[QA\] PASS guest' } finally { Complete-PlayerCheck $server '\[QA\] PASS host' }
     $fixture=Join-Path $env:USERPROFILE 'AppData/LocalLow/DigitalRCS/Pyramid 3D/savetest'
     Copy-Item -LiteralPath (Join-Path $fixture "slot-qa-$id-host/trade.png") -Destination $Output
-    foreach ($file in 'quantity.png','partner-khopesh.png','partner-fists.png') {
+    Copy-Item -LiteralPath (Join-Path $fixture "slot-qa-$id-host/ammo-picker.png") -Destination $Output
+    foreach ($file in 'ammo-trade.png','quantity.png','partner-khopesh.png','partner-fists.png') {
         Copy-Item -LiteralPath (Join-Path $fixture "slot-qa-$id-guest/$file") -Destination $Output
     }
 }
@@ -127,6 +128,12 @@ if ($Suite -in @('Audio','All')) {
     $fixture=Join-Path $testRoot ("slot-qa-"+$check.Slot)
     foreach ($file in 'mix.wav','audio-page.png') {
         Copy-Item -LiteralPath (Join-Path $fixture $file) -Destination $Output
+    }
+}
+foreach ($scenario in 'ammo','encounters','chambers','halls','ibis','surprises','tools') {
+    if ($Suite -in @('Regression',$scenario,'All')) {
+        $check=Start-PlayerCheck $scenario "-force-d3d11 -preset low -localcoop -savetest -regression $scenario"
+        Complete-PlayerCheck $check ("\[QA\] PASS " + $scenario)
     }
 }
 if ($Suite -in @('Regression','Progression','All')) {

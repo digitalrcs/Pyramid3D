@@ -531,7 +531,10 @@
     },
     {
       "hotspot": "ankh",
-      "action": "Fit the copper rod",
+      "action": "Connect the ankh",
+      "cue": "The copper must touch both gold contacts before the circuit closes.",
+      "options": ["Close clasp","Join contacts","Touch stone"],
+      "answer": ["Join contacts","Close clasp"],
       "needs": [
         "copper rod"
       ],
@@ -541,7 +544,7 @@
       "hints": [
         "The gap calls for a conductor.",
         "Look for the copper rod in open rooms and passage alcoves.",
-        "Carry COPPER ROD here and FIT ROD."
+        "Join both contacts with the rod, then close the clasp."
       ],
       "command": "fit rod"
     },

@@ -97,7 +97,7 @@ public static class ExplorerModel
     };
 
     // How far below the left hand the carried lamp hangs (third person), in metres.
-    public static float LampDrop = 0.15f;
+    public static float LampDrop = ExplorerHands.GripHeight;
 
     // Developer console commands for checking the model (DevConsole passes on any it does not know):
     //   thirdperson            switch between first and third person

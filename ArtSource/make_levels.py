@@ -24,13 +24,22 @@ READABLE = {
 }
 
 # The 3D details for each level. "puzzles" maps a text-game command to the
-# hotspot that performs it, plus optional choice options and answer.
+# hotspot and action. Choice puzzles add options and an answer. Tool puzzles
+# also supply a visible clue and a final hint for the 3D interaction.
 LEVELS_3D = {
     2: {
         "hotspots": [("wheel", "west", "wheel", "w", "Sluice wheel"), ("scales", "east", "scales", "e", "Unbalanced scales"),
                      ("ledge", "gallery", "ledge", "ne", "Broken bridge")],
-        "puzzles": {"oil wheel": ("wheel", "Oil the wheel"), "turn wheel": ("wheel", "Turn the wheel"),
-                    "place weight": ("scales", "Place the iron weight"), "lay plank": ("ledge", "Lay the cedar plank")},
+        "puzzles": {"oil wheel": ("wheel", "Free the rusted wheel",
+                        ["Oil the rim", "Oil the axle", "Oil the handle"], ["Oil the axle"],
+                        "Only the central axle is rusted. Oil must reach the bearing.",
+                        "Oil the axle before turning the wheel."),
+                    "turn wheel": ("wheel", "Turn the wheel"),
+                    "place weight": ("scales", "Place the iron weight"),
+                    "lay plank": ("ledge", "Span the gap with cedar",
+                        ["Lower board", "Line up slots", "Slide across"], ["Line up slots", "Slide across", "Lower board"],
+                        "The board must slide out level before its ends can rest in the slots.",
+                        "Line up the slots, slide the board across, then lower it into place.")},
         "blocks": {"west": ("door", "The flooded stacks are sealed. The sluice works control the water."),
                    "east": ("door", "A gate hangs from the unbalanced scales."),
                    "north": ("chasm", "The bridge is missing its central plank.")},
@@ -40,7 +49,11 @@ LEVELS_3D = {
     3: {
         "hotspots": [("mirror", "west", "mirror", "w", "Tarnished mirror"), ("engine", "east", "engine", "e", "Star engine"),
                      ("dial", "gallery", "dial", "ne", "Mirror dial")],
-        "puzzles": {"polish mirror": ("mirror", "Polish the mirror"), "fit cog": ("engine", "Fit the brass cog"),
+        "puzzles": {"polish mirror": ("mirror", "Polish the mirror"),
+                    "fit cog": ("engine", "Engage the brass cog",
+                        ["Engage teeth", "Align marks", "Turn crank"], ["Align marks", "Engage teeth"],
+                        "The marks on the two wheels must meet before the teeth can mesh.",
+                        "Align the marks and engage the teeth of the brass cog."),
                     "set orion": ("engine", "Set a constellation", ["Sirius", "Betelgeuse", "Orion", "Rigel"], ["Orion"]),
                     "turn east": ("dial", "Turn the mirror dial", ["North", "East", "South", "West"], ["East"])},
         "blocks": {"west": ("door", "The lunar shrine is shuttered. Its mirror is tarnished."),
@@ -53,7 +66,14 @@ LEVELS_3D = {
         "hotspots": [("bell", "west", "bell", "w", "Bronze bell"), ("reed", "east", "reed", "e", "Reed recess"),
                      ("plate", "gallery", "plate", "ne", "Tuning plate")],
         "puzzles": {"strike sun river moon": ("bell", "Strike a mark on the bell", ["Sun", "River", "Moon"], ["Sun", "River", "Moon"]),
-                    "play flute": ("reed", "Play the reed flute"), "sound fork": ("plate", "Sound the tuning fork")},
+                    "play flute": ("reed", "Echo the reed door",
+                        ["High note", "Low note", "Middle note"], ["Low note", "High note", "Low note"],
+                        "The reed carving rises from the water to the sun, then returns to the water.",
+                        "Play low, high, then low on the reed flute."),
+                    "sound fork": ("plate", "Make the bridge sing",
+                        ["Touch plate", "Mute fork", "Strike fork"], ["Strike fork", "Touch plate"],
+                        "Strike the fork, then let the stone carry its vibration.",
+                        "Strike the tuning fork, then touch its stem to the plate beside the shaft.")},
         "blocks": {"west": ("door", "The mask vault is sealed. The bell above must sound in the right order."),
                    "east": ("door", "The musician's tomb is sealed. Only a reed may answer a reed."),
                    "north": ("chasm", "Nothing but a faint hum spans the ravine. Make the bridge sing before crossing.")},
@@ -65,7 +85,10 @@ LEVELS_3D = {
                      ("serpent", "gallery", "serpent", "e", "Stone serpent")],
         "puzzles": {"place feather": ("scales", "Place the feather"), "reflect name": ("veil", "Hold up the bronze mirror"),
                     "say amen": ("veil", "Speak a name", ["NEMA", "AMEN", "MANE", "MEAN"], ["AMEN"]),
-                    "show mirror": ("serpent", "Show the serpent its reflection")},
+                    "show mirror": ("serpent", "Turn the bronze mirror",
+                        ["Face the sun", "Face the floor", "Face the eyes"], ["Face the eyes"],
+                        "The inscription reads “Let the watcher behold itself.”",
+                        "Turn the bronze mirror towards the serpent’s eyes.")},
         "blocks": {"west": ("door", "The jade sanctuary is sealed. The scales must balance first."),
                    "east": ("door", "A stone veil hangs over the crypt. Above it is written NEMA."),
                    "north": ("guard", "A stone serpent blocks the way east. Let the watcher behold itself.")},
@@ -75,7 +98,11 @@ LEVELS_3D = {
     6: {
         "hotspots": [("scales", "west", "scales", "w", "Scales of eternity"), ("ankh", "east", "ankhmech", "e", "Ankh mechanism"),
                      ("iris", "gallery", "dial", "ne", "Solar iris")],
-        "puzzles": {"place cube": ("scales", "Place the stone cube"), "fit rod": ("ankh", "Fit the copper rod"),
+        "puzzles": {"place cube": ("scales", "Place the stone cube"),
+                    "fit rod": ("ankh", "Connect the ankh",
+                        ["Close clasp", "Join contacts", "Touch stone"], ["Join contacts", "Close clasp"],
+                        "The copper must touch both gold contacts before the circuit closes.",
+                        "Join both contacts with the rod, then close the clasp."),
                     "turn east": ("iris", "Turn the solar iris", ["North", "East", "South", "West"], ["East"])},
         "blocks": {"west": ("door", "The feather shrine is sealed. The scales want stone."),
                    "east": ("door", "The chamber of ages is sealed. The ankh mechanism lacks a conductor."),
@@ -165,6 +192,9 @@ def build(level):
                  "response": response, "hints": hints, "command": command}
         if len(spec) > 2:
             entry["options"], entry["answer"] = spec[2], spec[3]
+        if len(spec) == 6:
+            entry["cue"] = spec[4]
+            entry["hints"] = [*hints[:-1], spec[5]]
         puzzle_list.append(entry)
 
     combat = COMBAT[number]

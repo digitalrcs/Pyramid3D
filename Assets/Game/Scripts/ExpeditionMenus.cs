@@ -52,7 +52,7 @@ public partial class Hud
     {
         ShowMain();
         if (view == "name") BeginSolo();
-        else if (view == "difficulty") { explorerName = Profiles.Current; Change(FrontPage.Difficulty); }
+        else if (view == "difficulty") ChooseDifficulty();
         else if (view == "help") Change(FrontPage.Help);
 #if PYRAMID_QA
         else if (view == "update" && RunOptions.Regression) Change(FrontPage.Update);
@@ -63,6 +63,12 @@ public partial class Hud
     {
         explorerName = Profiles.Current;
         Change(FrontPage.Explorer);
+    }
+
+    internal void ChooseDifficulty()
+    {
+        explorerName = Profiles.Current;
+        Change(FrontPage.Difficulty);
     }
 
     void RefreshSummary()

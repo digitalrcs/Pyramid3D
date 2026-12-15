@@ -88,6 +88,28 @@ public partial class Hud
         DrawEquipment(state, right, bottom);
         DrawWeaponWheel(state);
         DrawBoss();
+        DrawChestReceipt(game.View?.supplies);
+    }
+
+    // Separate from the scrolling message and subtitle areas so room dialogue
+    // and automatic saves can't immediately displace the list of supplies.
+    void DrawChestReceipt(SurveySupplies supplies)
+    {
+        if (supplies?.Collected == null || game.Player == null || game.Player.WheelOpen) return;
+        float remaining = supplies.ReceiptUntil - Time.time;
+        if (remaining <= 0) return;
+        float s = scale;
+        float width = Mathf.Max(420 * s, Styled(text, MiddleCenter, 24).CalcSize(Content(supplies.Collected)).x + 96 * s);
+        width = Mathf.Min(width, Screen.width - 64 * s);
+        var panel = new Rect((Screen.width - width) * .5f, 121 * s, width, 80 * s);
+        Color fade = new Color(1, 1, 1, Mathf.Clamp01(remaining / .45f));
+        Fill(panel, deep * fade);
+        Fill(new Rect(panel.x, panel.y, width, 2 * s), amber * fade);
+        Draw(Mark.Pack, panel.center.x - 119 * s, panel.y + 23 * s, 23 * s, amber * fade);
+        Label(new Rect(panel.x + 17 * s, panel.y + 8 * s, width, 30 * s),
+            "SUPPLIES COLLECTED", 19 * s, amber * fade, true, MiddleCenter);
+        Label(new Rect(panel.x + 14 * s, panel.y + 36 * s, width - 28 * s, 35 * s),
+            supplies.Collected, 24 * s, ivory * fade, true, MiddleCenter);
     }
 
     static void Meter(Rect band, float fraction, Color tint)
@@ -122,7 +144,7 @@ public partial class Hud
         int ammo = state.weapon switch
         {
             "bow" => state.arrows, "flask" => state.flasks, "dynamite" => state.dynamite,
-            "scarabbomb" => state.scarabBombs, _ => -1
+            "scarabbomb" => state.scarabBombs, _ => Settings.Current.limitedAmmo ? state.ammo.Count(state.weapon) : -1
         };
         if (gearName == null || gear != (state.weapon, ammo))
         {
@@ -130,14 +152,17 @@ public partial class Hud
             gearName = Weapons.Get(state.weapon).display + (ammo < 0 ? "" : "   × " + ammo);
         }
         Shade(432 * s, 142 * s, true, true);
-        Label(new Rect(right - 290 * s, bottom - 70 * s, 290 * s, 38 * s), gearName, 24 * s, ivory, true, MiddleRight);
+        Label(new Rect(right - 370 * s, bottom - 70 * s, 370 * s, 38 * s), gearName, 24 * s,
+            ammo == 0 ? new Color(1f, .48f, .29f) : ivory, true, MiddleRight);
         string wheel = Controls.Name("Weapon wheel (hold)");
         if (wheel != wheelLabel)
         {
             wheelLabel = wheel;
             help = PadInput.Active ? wheel + "   Weapons" : "Hold " + wheel + "   Weapon wheel";
         }
-        Label(new Rect(right - 266 * s, bottom - 34 * s, 266 * s, 32 * s), help, 18 * s, amber, false, MiddleRight);
+        bool empty = ammo == 0 && Weapons.IsGun(state.weapon);
+        Label(new Rect(right - 355 * s, bottom - 34 * s, 355 * s, 32 * s),
+            empty ? "Empty   ·   Find an expedition chest" : help, 18 * s, amber, false, MiddleRight);
         if (game.Player != null && game.Player.BowDraw > 0f)
             Meter(new Rect(Screen.width * 0.5f - 40 * s, Screen.height * 0.5f + 38 * s, 80 * s, 5 * s), game.Player.BowDraw, amber);
     }
@@ -152,7 +177,7 @@ public partial class Hud
     {
         PlayerController player = game.Player;
         if (game.Paused || player == null || player.WheelOpen || game.MapOpen) return;
-        float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f;
+        float cx = Screen.width * 0.5f, cy = Screen.height * (0.5f - player.ReticleLift);
         Interactable target = player.Target;
         bool ready = target != null && target.isActiveAndEnabled;
         int choice = Settings.Current.crosshairSize;
@@ -161,7 +186,21 @@ public partial class Hud
         Color colour = CrosshairColours[Settings.Current.crosshairColour];
         Draw(Mark.Dot, cx, cy, dot + 3 * pixel, Color.black);
         Draw(Mark.Dot, cx, cy, dot, colour);
-        if (ready || choice > 0)
+        if (!ready && Weapons.IsGun(game.State.weapon) && choice > 0)
+        {
+            float gap = dot * .6f + (3 + 130 * player.ReticleLift) * pixel;
+            float length = (choice == 1 ? 6 : 9) * pixel;
+            void Tick(float x, float y, float w, float h)
+            {
+                Fill(new Rect(x-pixel, y-pixel, w+2*pixel, h+2*pixel), deep);
+                Fill(new Rect(x, y, w, h), colour);
+            }
+            Tick(cx-gap-length, cy-pixel, length, 2*pixel);
+            Tick(cx+gap, cy-pixel, length, 2*pixel);
+            Tick(cx-pixel, cy-gap-length, 2*pixel, length);
+            Tick(cx-pixel, cy+gap, 2*pixel, length);
+        }
+        else if (ready || choice > 0)
         {
             float r = dot * 2 + (ready ? 22 : 12) * pixel;
             Color ring = ready ? amber : colour;

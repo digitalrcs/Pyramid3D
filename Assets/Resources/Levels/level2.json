@@ -480,7 +480,10 @@
   "puzzles": [
     {
       "hotspot": "wheel",
-      "action": "Oil the wheel",
+      "action": "Free the rusted wheel",
+      "cue": "Only the central axle is rusted. Oil must reach the bearing.",
+      "options": ["Oil the rim","Oil the axle","Oil the handle"],
+      "answer": ["Oil the axle"],
       "needs": [
         "oil flask"
       ],
@@ -490,7 +493,7 @@
       "hints": [
         "Rust binds the wheel.",
         "The oil flask is in Drowned Treasury.",
-        "Carry OIL FLASK here and OIL WHEEL."
+        "Oil the axle before turning the wheel."
       ],
       "command": "oil wheel"
     },
@@ -528,7 +531,10 @@
     },
     {
       "hotspot": "ledge",
-      "action": "Lay the cedar plank",
+      "action": "Span the gap with cedar",
+      "cue": "The board must slide out level before its ends can rest in the slots.",
+      "options": ["Lower board","Line up slots","Slide across"],
+      "answer": ["Line up slots","Slide across","Lower board"],
       "needs": [
         "cedar plank"
       ],
@@ -538,7 +544,7 @@
       "hints": [
         "The gap is narrow enough for a board.",
         "Look for the cedar plank in open rooms and passage alcoves.",
-        "Carry CEDAR PLANK here and LAY PLANK."
+        "Line up the slots, slide the board across, then lower it into place."
       ],
       "command": "lay plank"
     },

@@ -5,8 +5,10 @@ using UnityEngine;
 // No camera shake, inventory updates or network authority belongs here.
 internal sealed class ExplorerHands
 {
+    internal const float GripHeight = .345f, FlameHeight = .135f;
     readonly GameObject model;
-    readonly Transform frame, right, left, upper, lower, hip;
+    readonly Transform frame, right, left, upper, lower, hip, thighL, thighR;
+    GameObject beltLoop;
     public readonly Fingers Left, Right;
 
     public ExplorerHands(GameObject model, CharacterAnimation acting)
@@ -21,6 +23,8 @@ internal sealed class ExplorerHands
         Left = new Fingers(model, true);
         upper = acting.Bone("upperarm_l");
         lower = acting.Bone("lowerarm_l");
+        thighL = acting.Bone("thigh_l");
+        thighR = acting.Bone("thigh_r");
     }
 
     // Fallback rigid model, without an armature.
@@ -30,6 +34,65 @@ internal sealed class ExplorerHands
         this.left = left;
         this.hip = hip;
     }
+
+    internal static bool NeedsBelt(string id, bool blocking) =>
+        blocking || Weapons.TwoHanded(id) || (!string.IsNullOrEmpty(id) && ExplorerModel.SupportGrips.ContainsKey(id));
+
+    // Local X runs along the handle. A folded keeper wraps around it while
+    // the longer strap runs back to the belt just behind the satchel.
+    internal GameObject CreateLamp(Transform parent)
+    {
+        var lamp = Shapes.ItemModel("lamp", parent);
+        beltLoop = Shapes.Root("Lamp belt loop", lamp.transform, Vector3.up * GripHeight);
+        var loop = beltLoop.transform;
+        var leather = Art.Named("w_leather");
+        var brass = Art.Named("gilt");
+        var tab = new Vector3(0, .103f, -.212f);
+        var fold = new Vector3(0, .029f, -.012f);
+        Shapes.Part(PrimitiveType.Cube, "Belt tab", loop, tab, new Vector3(.052f, .068f, .015f), leather);
+        var hanger = Shapes.Part(PrimitiveType.Cube, "Leather hanger", loop, (tab + fold) * .5f,
+            new Vector3(.036f, (tab - fold).magnitude, .009f), leather);
+        hanger.transform.localRotation = Quaternion.FromToRotation(Vector3.up, tab - fold);
+        for (int side = -1; side <= 1; side += 2)
+            Shapes.Part(PrimitiveType.Cube, "Handle keeper", loop, new Vector3(0, .009f, side * .014f),
+                new Vector3(.033f, .049f, .008f), leather);
+        Shapes.Part(PrimitiveType.Cube, "Brass clip", loop, new Vector3(0, -.015f, 0),
+            new Vector3(.036f, .008f, .038f), brass);
+        Shapes.Part(PrimitiveType.Cube, "Clasp", loop, new Vector3(0, .024f, 0),
+            new Vector3(.04f, .012f, .04f), brass);
+        Shapes.Part(PrimitiveType.Cylinder, "Stud", loop, tab + Vector3.forward * .012f,
+            new Vector3(.015f, .005f, .015f), brass, false, new Vector3(90, 0, 0));
+        beltLoop.SetActive(false);
+        return lamp;
+    }
+
+    // Use the thigh joints to follow pelvis yaw without tipping the lantern
+    // with every stride. Hang it behind the bag, visible over the shoulder.
+    Vector3 WaistRight
+    {
+        get
+        {
+            if (!thighL || !thighR) return frame.right;
+            var side = Vector3.ProjectOnPlane(thighR.position - thighL.position, Vector3.up);
+            return side.sqrMagnitude > .0001f ? side.normalized : frame.right;
+        }
+    }
+
+    Vector3 BeltPosition(out Quaternion turn)
+    {
+        Vector3 waist = thighL && thighR ? (thighL.position + thighR.position) * .5f : hip ? hip.position : frame.position;
+        // The old rigid explorer can have its torso pivot on the floor.
+        if (waist.y - frame.position.y < .55f) waist = frame.position + Vector3.up * .99f;
+        Vector3 side = WaistRight, front = Vector3.Cross(side, Vector3.up);
+        turn = Quaternion.LookRotation(-front - side * .76f, Vector3.up);
+        return waist - side * .271f - front * .258f - Vector3.up * (GripHeight - .006f);
+    }
+
+#if PYRAMID_QA
+    internal bool OnBelt => beltLoop && beltLoop.activeInHierarchy &&
+        Vector3.Dot(beltLoop.transform.position - (hip ? hip.position : frame.position), WaistRight) < -.15f &&
+        (beltLoop.transform.parent.position - BeltPosition(out _)).sqrMagnitude < .0001f;
+#endif
 
     public GameObject Attach(WeaponInfo info)
     {
@@ -62,7 +125,8 @@ internal sealed class ExplorerHands
         }
 
         bool gripping = held && held.activeInHierarchy;
-        bool belt = Weapons.TwoHanded(id) || id == "pistol" || block || !left;
+        // The full-body pistol animation also uses its supporting hand.
+        bool belt = NeedsBelt(id, block) || id == "pistol" || !left;
         bool support = false;
         if (gripping && ExplorerModel.SupportGrips.TryGetValue(id, out Vector3 offset))
         {
@@ -76,22 +140,31 @@ internal sealed class ExplorerHands
         }
         Right?.Close(id == "fists" ? "fists" : gripping && id != "bow" ? id : drawing ? "draw" : "relax");
         Left?.Close(gripping && id == "bow" ? "bow" : support || gripping && id == "pistol" ? "support"
-            : carrying && !belt ? "round" : id == "fists" ? "fists" : "relax");
+            : carrying && !belt ? "lantern" : id == "fists" ? "fists" : "relax");
 
         if (!lamp || !carrying) return;
-        Vector3 f = frame.forward, r = frame.right;
-        Vector3 spot;
-        if (!belt && upper && lower && left && Left != null)
+        if (beltLoop && beltLoop.activeSelf != belt) beltLoop.SetActive(belt);
+        if (belt)
         {
-            var point = upper.position - r * .09f + f * .423f - Vector3.up * .32f;
-            spot = Reach(point, (f + r * .32f).normalized, Vector3.up, "round", .42f);
+            var at = BeltPosition(out var turn);
+            lamp.transform.SetPositionAndRotation(at, turn);
+            return;
         }
-        else if (belt && hip)
-            spot = hip.position - r * .24f + Vector3.down * .12f + f * .05f;
+        Vector3 f = Vector3.ProjectOnPlane(frame.forward, Vector3.up).normalized;
+        Vector3 grip;
+        float drop = GripHeight;
+        if (upper && lower && Left != null)
+        {
+            // Palm down, with the knuckle row parallel to the crossbar.
+            var point = upper.position - frame.right * .259f + f * .335f - Vector3.up * .263f;
+            grip = Reach(point, f, Vector3.down, "lantern", .42f);
+        }
         else
-            spot = left ? left.position + Vector3.down * ExplorerModel.LampDrop - r * .12f + f * .06f
-                        : frame.position + Vector3.up * 1.1f - r * .35f;
-        lamp.transform.SetPositionAndRotation(spot, Quaternion.Euler(0, frame.eulerAngles.y, 0));
+        {
+            grip = left.position + f * .05f - frame.right * .018f;
+            drop = ExplorerModel.LampDrop;
+        }
+        lamp.transform.SetPositionAndRotation(grip - Vector3.up * drop, Quaternion.LookRotation(f, Vector3.up));
     }
 
     Vector3 Reach(Vector3 point, Vector3 finger, Vector3 palm, string pose, float elbow)

@@ -45,6 +45,7 @@ public partial class GameController : MonoBehaviour
     public readonly List<string> ChoiceEntries = new List<string>();
     public string ChoiceFeedback { get; private set; }
     public int ChoiceSteps => choicePuzzle?.answer?.Length ?? 1;
+    public string ChoiceCue => choicePuzzle?.cue;
     public string WordFeedback { get; private set; }
     public int WordSession { get; private set; }
     public bool HasRiddle => State.flags.Contains("word") ||
@@ -195,8 +196,11 @@ public partial class GameController : MonoBehaviour
         PartnerTrade.Reset(!Coop.Active);
         if (WordPromptOpen) CloseWord();
         if (ChoiceOpen) CloseChoice();
-        Level = LevelLoader.Load(number);
+        if (number != State.level) State.expandedRooms = true;
+        Level = LevelLoader.Load(number, State.expandedRooms);
         State.level = number;
+        if (State.peekLevel != number + 1) State.peekLevel = 0;
+        GetComponent<Hud>().ResetMapPreview();
         // Only the first threshold has a lamp pickup. An explorer can leave it behind.
         if (number > 1 && !State.Has("lamp")) State.inventory.Add("lamp");
         lastMechanism = null;
@@ -219,6 +223,7 @@ public partial class GameController : MonoBehaviour
         Art.TextureSet = number % 2 == 0 ? 1 : 0;      // Even levels are built from a different stone.
         TraceLoad("Building level " + number);
         View = WorldBuilder.Build(Level, State.layoutSeed);
+        View.supplies.Show(Settings.Current.limitedAmmo, State);
         TraceLoad("Rooms ready");
         if (titleEar)
         {
@@ -252,9 +257,7 @@ public partial class GameController : MonoBehaviour
         Settings.Apply();
         Say("LEVEL " + number + ": " + Level.name.ToUpperInvariant(), true, true);
         Say(Level.objective, logOnly: true);
-        // Version 2.6.1: remind the player of the idol's vision when it is waiting.
-        if (State.peekLevel == number && !State.peekUsed)
-            Say("The idol's vision is with you: open the map (" + Controls.Name("Map") + ") to see every chamber of this level, once.", true);
+        if (CanPreviewNextMap) Say(PreviewHint(), true);
         EnterRoom(resumed ? State.room : Level.rooms[0].id);
         TraceLoad("Simulation ready");
         if (CanSave && !resumed)
@@ -321,6 +324,7 @@ public partial class GameController : MonoBehaviour
         PadInput.Tick(Paused);
         PhotoKeys();
         UpdateMenus();
+        View?.supplies?.Show(Settings.Current.limitedAmmo, State);
         UpdateCursor();
         if (!Coop.Active && IntroFilm.Playing)
         {
@@ -645,13 +649,15 @@ public partial class GameController : MonoBehaviour
         if (Controls.Pressed("Hint") || padHint) GiveHint();
     }
 
+    public bool CanPreviewNextMap => State != null && State.level < 6 &&
+        (State.crystalLevel == State.level || State.peekLevel == State.level + 1);
+
+    string PreviewHint() => "Open the map (" + Controls.Name("Map") + ") and select Next level to preview level " +
+        (State.level + 1) + " before you leave.";
+
     internal void CloseMap()
     {
-        if (MapOpen && !DevConsole.FullMap && State.peekLevel == State.level && !State.peekUsed)
-        {
-            State.peekUsed = true;
-            SaveSoon();
-        }
+        GetComponent<Hud>().ResetMapPreview();
         MapOpen = false;
         MenuClosedFrame = Time.frameCount;
         UiStyle.ChangedScreen();
@@ -706,6 +712,8 @@ public partial class GameController : MonoBehaviour
         {
             case InteractKind.Item: return "Take " + target.label.ToLowerInvariant();
             case InteractKind.Ankh: return "Take healing ankh";
+            case InteractKind.SupplyChest: return "Open " + target.label;
+            case InteractKind.TrickStone: return "Press the loose stone";
             case InteractKind.Sealed: return "Examine " + target.label.ToLowerInvariant();
             case InteractKind.Shrine: return target.GetComponent<Shrine>() != null && target.GetComponent<Shrine>().lit ? "Rest at the shrine of Ra" : "Light the shrine of Ra";
             case InteractKind.Shop: return "Trade at the stall (" + State.purse + " coins)";
@@ -737,6 +745,10 @@ public partial class GameController : MonoBehaviour
         {
             case InteractKind.Item: PickUp(target); break;
             case InteractKind.Ankh: UseAnkh(target); break;
+            case InteractKind.SupplyChest: View.supplies.Open(this, target); break;
+            case InteractKind.TrickStone:
+                if (View.trick?.Press(this) == true) Coop.Send("FLAG", TrickStone.Flag);
+                break;
             case InteractKind.Sealed: Say(target.message); break;
             case InteractKind.Shrine: target.GetComponent<Shrine>().Light(); break;
             case InteractKind.Hotspot: UseHotspot(target.hotspotId); break;
@@ -876,15 +888,15 @@ public partial class GameController : MonoBehaviour
         if (!State.flags.Add(puzzle.flag)) return;
         Coop.Send("FLAG", puzzle.flag);
         State.score += 25;
-        // The key stays in its lock and the weight on its plate, freeing a place in the satchel.
-        foreach (string left in new[] { "bronze key", "stone weight" })
-            if (System.Array.IndexOf(puzzle.needs, left) >= 0) State.inventory.Remove(left);
+        foreach (string item in puzzle.needs)
+            if (QuestItems.Consumed(Level, item, State.flags)) State.inventory.Remove(item);
         HotspotData solvedAt = FindHotspot(puzzle.hotspot);
         if (solvedAt != null) Voice.ForHotspot(solvedAt.kind, "thanks");
         Say(puzzle.response, true);
         Sound.Play("puzzle", 0.7f, 0f);
         if (IsOpeningFlag(puzzle.flag)) Sound.Play("door_grind", 0.7f, 0f);
         RefreshWorld();
+        PuzzleDemonstration.Play(View.root.Find("Hotspot " + puzzle.hotspot), puzzle);
     }
 
     void DepositRelics()
@@ -1072,10 +1084,19 @@ public partial class GameController : MonoBehaviour
 
     // ----- Co-op: the other explorer changed the shared world (see Coop.cs) -----
 
+    // Guest inventories are session-only. Rejoining this expedition keeps personal supplies
+    // without writing anything to the explorer's solo save.
+    readonly Dictionary<(string explorer, int seed), GunAmmo> guestAmmo = new();
+
     // The joining explorer starts the host's expedition: same level, layout, gods and difficulty.
-    public void StartCoopExpedition(int level, int seed, int difficulty, string[] gods, bool peaceful = false)
+    public void StartCoopExpedition(int level, int seed, int difficulty, string[] gods, bool peaceful = false, bool expanded = true)
     {
         State = new GameState { difficulty = difficulty, layoutSeed = seed, peaceful = peaceful, joinedPartner = true };
+        State.level = level;
+        State.expandedRooms = expanded;
+        var key = (Profiles.CurrentId, seed);
+        if (guestAmmo.TryGetValue(key, out var pouch)) State.ammo = pouch;
+        else guestAmmo[key] = State.ammo;
         ResetForExpedition();
         highestLevelThisRun = level;
         if (gods.Length == 5) State.gods = gods;
@@ -1088,6 +1109,7 @@ public partial class GameController : MonoBehaviour
 
     public void ApplyRemoteFlag(string flag)
     {
+        if (flag == TrickStone.Flag) { View.trick?.Press(this); return; }
         bool tablet = flag == "archive-read" && State.level == 6;
         bool word = flag == "word";
         if (!tablet && !word && !System.Array.Exists(Level.puzzles, p => p.flag == flag)) return;
@@ -1105,6 +1127,8 @@ public partial class GameController : MonoBehaviour
         foreach (PuzzleData puzzle in Level.puzzles) if (puzzle.flag == flag) Say("<color=#9FD8FF>" + Coop.PartnerName + "</color>: " + puzzle.response, true);
         Sound.Play("puzzle", 0.6f, 0f);
         RefreshWorld();
+        foreach (var puzzle in Level.puzzles)
+            if (puzzle.flag == flag) PuzzleDemonstration.Play(View.root.Find("Hotspot " + puzzle.hotspot), puzzle);
     }
 
     public void ApplyRemoteBank(string relic)
@@ -1169,6 +1193,7 @@ public partial class GameController : MonoBehaviour
     // Shows banked relics on the altar, lights the gate hollows, and updates doors.
     void RefreshWorld()
     {
+        if (State.flags.Contains(TrickStone.Flag)) View.trick?.Release(this);
         SaveSoon();         // A puzzle solved or a relic laid on the altar: worth saving (version 2.16).
         foreach (FlagReactor reactor in FindObjectsByType<FlagReactor>())
             reactor.Check(State);
@@ -1264,7 +1289,7 @@ public partial class GameController : MonoBehaviour
         ChoiceFeedback = "";
         ChoiceEntries.Add(picked);
         bool levers = puzzle.hotspot == "levers";
-        Sound.Play(levers ? "dial_click" : puzzle.options.Length == 3 ? "bell_strike" : "dial_click", 0.8f, 0.02f);
+        Sound.Play(puzzle.hotspot == "bell" ? "bell_strike" : "dial_click", 0.8f, 0.02f);
         int step = ChoiceEntries.Count - 1;
         if (step >= puzzle.answer.Length || ChoiceEntries[step] != puzzle.answer[step])
         {
@@ -1277,7 +1302,8 @@ public partial class GameController : MonoBehaviour
             CloseChoice();
             SolvePuzzle(puzzle);
         }
-        else Say(levers ? picked + " thuds down. Somewhere in the wall, a weight shifts..." : picked + ". The note hangs in the air...");
+        else if (levers) Say(picked + " thuds down. Somewhere in the wall, a weight shifts...");
+        else if (puzzle.hotspot == "bell") Say(picked + ". The note hangs in the air...");
     }
 
     static int NicheNumber(string id) => int.Parse(id.Substring(5));
@@ -1461,7 +1487,7 @@ public partial class GameController : MonoBehaviour
         State.health -= amount;
         lastHurt = Time.time;
         Combo = 0;
-        HurtFlash = 0.4f;
+        HurtFlash = amount < 1f ? .1f : .4f;
         Sound.Play("mummy_strike", 0.9f, 0.1f);
         Sound.Play("player_hurt", 0.6f, 0.1f);
         if (State.health <= 0f) Collapse("The blow drives you to your knees. Darkness takes you...");
@@ -1808,8 +1834,9 @@ public partial class GameController : MonoBehaviour
             if (weapon == "khopesh") Sound.Play("sword_draw", 0.8f, 0f);
             if (weapon == "shotgun" && isNew)
             {
-                Banner("HIDDEN ARMOURY", "A double-barrelled shotgun: twice the pistol's punch, and it never runs dry");
-                Say("A shotgun left behind by an earlier expedition. It does twice the pistol's damage with a wide blast, and its cartridges never run out.", true);
+                Banner("HIDDEN ARMOURY", "A double-barrelled shotgun from an earlier expedition");
+                Say("Its wide blast does twice the pistol's damage." +
+                    (Settings.Current.limitedAmmo ? " Find more shells in expedition chests." : ""), true);
             }
             return;
         }
@@ -1848,7 +1875,8 @@ public partial class GameController : MonoBehaviour
             State.crystalLevel = State.level;
             RecordNote(CrystalNote(Level), true);
             Sound.Play("relic", 0.8f, 0f);
-            Say("The Crystal of Thoth glows in your hand, and a word forms in your mind: " + Level.word.ToUpperInvariant() + ". (Saved in your journal.)", true);
+            Say("The Crystal of Thoth reveals " + Level.word.ToUpperInvariant() + " in your journal. " +
+                (CanPreviewNextMap ? PreviewHint() : ""), true);
             return;
         }
         if (item == "golden idol")
@@ -1856,11 +1884,10 @@ public partial class GameController : MonoBehaviour
             State.idols++;
             State.score += 150;
             State.health = Mathf.Min(State.maxHealth, State.health + 40f);
-            State.peekLevel = State.level + 1;
-            State.peekUsed = false;
+            State.peekLevel = State.level < 6 ? State.level + 1 : 0;
             Sound.Play("gate_open", 0.6f, 0f);
-            Say("The golden idol of Horus reveals every chamber the first time you open the map (" + Controls.Name("Map") + ") on the next level.", true);
-            Banner("GOLDEN IDOL OF HORUS", "A vision of the next level: open the map (" + Controls.Name("Map") + ") there to see every chamber, once");
+            if (CanPreviewNextMap) Say(PreviewHint(), true);
+            Banner("GOLDEN IDOL OF HORUS", CanPreviewNextMap ? "Map unlocked for the next level" : "A gift of Horus");
             return;
         }
         switch (item)

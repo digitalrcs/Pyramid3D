@@ -49,11 +49,36 @@ public static class Layout
     const float StraightLength = 12f;    // Length of a special straight stretch.
     const int MaxRiserCm = 34;           // Leave clearance below the explorer's 40 cm step limit.
 
-    public static readonly List<Route> Routes = new List<Route>();
-    public static readonly List<SecretPlan> CorridorSecrets = new List<SecretPlan>();
-    static readonly Dictionary<string, List<Door>> doorsBySide = new Dictionary<string, List<Door>>();
-    static readonly HashSet<Vector2Int> taken = new HashSet<Vector2Int>();
-    public static float LowestFloor;
+    sealed class Floor
+    {
+        public readonly List<Route> routes = new();
+        public readonly List<SecretPlan> secrets = new();
+        public readonly Dictionary<string, List<Door>> doors = new();
+        public readonly Dictionary<Door, ExitData> exits = new();
+        public readonly HashSet<Vector2Int> occupied = new();
+        public float lowest;
+    }
+    static Floor active = new();
+    public static List<Route> Routes => active.routes;
+    public static List<SecretPlan> CorridorSecrets => active.secrets;
+    static Dictionary<string, List<Door>> doorsBySide => active.doors;
+    static HashSet<Vector2Int> taken => active.occupied;
+    public static float LowestFloor { get => active.lowest; private set => active.lowest = value; }
+
+    // Synchronous, on the main thread. The chart borrows the route planner only.
+    // Keep the live floor's exact references, including its stair and doorway data.
+    internal static List<Route> Preview(LevelData level, int layoutSeed)
+    {
+        Floor live = active;
+        active = new Floor();
+        try
+        {
+            Plan(level, FloorSeed(level, layoutSeed));
+            return Routes;
+        }
+        finally { active = live; }
+    }
+    internal static int FloorSeed(LevelData level, int seed) => seed + level.number * 7919;
 
     // ----- Queries used by the builders -----
 
@@ -100,6 +125,7 @@ public static class Layout
         Routes.Clear();
         CorridorSecrets.Clear();
         doorsBySide.Clear();
+        doorExit.Clear();
         taken.Clear();
         LowestFloor = 0f;
 
@@ -217,7 +243,7 @@ public static class Layout
         }
     }
 
-    static readonly Dictionary<Door, ExitData> doorExit = new Dictionary<Door, ExitData>();
+    static Dictionary<Door, ExitData> doorExit => active.exits;
 
     static Door FindDoor(string room, string side, ExitData exit)
     {

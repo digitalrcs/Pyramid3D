@@ -26,6 +26,7 @@ public class RemoteExplorer : MonoBehaviour
 #if PYRAMID_QA
     internal bool Upright => acting && acting.Current != "death" &&
         acting.Bone("head").position.y - transform.position.y > 1.2f;
+    internal bool LampAtBelt => hands?.OnBelt == true;
     internal bool Shows(string item, bool lit) => hasTarget && !fallen && equipped == item &&
         (item == "fists" ? !held : held && held.activeInHierarchy) && lamp && lamp.activeInHierarchy &&
         flame && flame.gameObject.activeInHierarchy == lit;
@@ -69,18 +70,18 @@ public class RemoteExplorer : MonoBehaviour
         var sky = Atmosphere.Bounce(transform, new Vector3(-1.25f, 2.06f, 1.62f),
             new Color(.96f, .91f, .85f), 3.9f, 2.75f);
         Atmosphere.LightLayers(sky, Atmosphere.PartnerLayer);
-        lamp = Shapes.ItemModel("lamp", transform);
-        lamp.transform.localScale = Vector3.one * .6f;
+        lamp = hands.CreateLamp(transform);
         PartnerSurface(lamp);
         flame = lamp.transform.Find("Flame");
         if (flame)
         {
-            Light glow = Atmosphere.Bounce(flame, new Vector3(0, .19f, .14f),
+            Vector3 centre = Vector3.up * ExplorerHands.FlameHeight - flame.localPosition;
+            Light glow = Atmosphere.Bounce(flame, centre,
                 new Color(1f, .71f, .38f), 4.2f, .96f);
             glow.shapeRadius = .48f;
             glow.gameObject.AddComponent<Flicker>().amount = .16f;
             Atmosphere.LightLayers(glow, Atmosphere.WorldLayer);
-            Light wick = Atmosphere.Bounce(flame, new Vector3(0, .08f, 0),
+            Light wick = Atmosphere.Bounce(flame, centre,
                 new Color(1f, .74f, .45f), 2.8f, .28f);
             wick.shapeRadius = .68f;
             Atmosphere.LightLayers(wick, Atmosphere.PartnerLayer);

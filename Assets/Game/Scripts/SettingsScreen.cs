@@ -20,11 +20,10 @@ public class SettingsScreen : MonoBehaviour
         "Set resolution, window mode and frame pacing.",
         "Balance music, sound effects, dialogue and subtitles.",
         "Select an action, then press a new key. Esc cancels.",
-        "Adjust movement, camera, difficulty options and visual feedback.",
+        "Adjust ammo, movement, camera and combat options.",
         "Set up co-op messages, microphone and partner volume.",
         "Manage age-sensitive features for everyone using this PC."
     };
-    static readonly string[] YesNo = { "Off", "On" };
     int page;
     string waitingFor;
     Vector2 scroll;
@@ -267,7 +266,7 @@ public class SettingsScreen : MonoBehaviour
         return current;
     }
 
-    bool Toggle(string name, bool current, string help = null)
+    bool Toggle(string name, bool current, string help = null, string offLabel = "Off", string onLabel = "On")
     {
         GUILayout.BeginHorizontal(GUILayout.MinHeight(RowHeight));
         GUILayout.Label(name, label, GUILayout.Width(360 * scale), GUILayout.Height(RowHeight));
@@ -275,7 +274,7 @@ public class SettingsScreen : MonoBehaviour
         for (int i = 0; i < 2; i++)
         {
             Rect area = GUILayoutUtility.GetRect(199 * scale, RowHeight * 0.88f, GUILayout.Width(199 * scale), GUILayout.Height(RowHeight * 0.88f));
-            if (MenuView.Button(area, YesNo[i], current == (i == 1))) result = i == 1;
+            if (MenuView.Button(area, i == 0 ? offLabel : onLabel, current == (i == 1))) result = i == 1;
         }
         GUILayout.Space(22 * scale);
         if (!string.IsNullOrEmpty(help)) GUILayout.Label(help, small, GUILayout.MinHeight(RowHeight), GUILayout.ExpandWidth(true));
@@ -474,6 +473,9 @@ public class SettingsScreen : MonoBehaviour
     void GameplayPage()
     {
         SettingsData s = Settings.Current;
+        s.limitedAmmo = Toggle("Gun ammo", s.limitedAmmo,
+            "Refill at expedition chests. Unlimited keeps your remaining ammo.",
+            offLabel: "Unlimited", onLabel: "Limited");
         s.mouseSensitivity = Slider("Mouse sensitivity", s.mouseSensitivity, 0.02f, 0.4f, (s.mouseSensitivity * 10f).ToString("0.0"));
         s.invertY = Toggle("Invert mouse up and down", s.invertY);
         s.stickSensitivity = Mathf.Round(Slider("Controller look speed", s.stickSensitivity, 60f, 300f, Mathf.RoundToInt(s.stickSensitivity) + "°/s") / 5f) * 5f;

@@ -126,6 +126,7 @@ public partial class GameController
         if (!string.IsNullOrEmpty(place.room)) State.room = place.room;
         Checkpoint = place.checkpoint;
         SafeSpot = place.position;
+        ExtraEncounters.ClearReturnSpot(View.root, place.position);
         Player.TeleportTo(place.position);
         Player.transform.rotation = Quaternion.Euler(0f, place.facing, 0f);
         RepairMissingKey();

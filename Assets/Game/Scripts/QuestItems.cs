@@ -41,9 +41,16 @@ internal static class QuestItems
 
     public static bool Consumed(LevelData level, string item, ICollection<string> flags)
     {
-        if (item != "bronze key" && item != "stone weight") return false;
+        // Parts stay in the mechanism. Keep anything still needed elsewhere.
+        if (item is not ("bronze key" or "stone weight" or "rope" or "grain" or "iron weight" or
+            "cedar plank" or "brass cog" or "feather" or "stone cube" or "copper rod" or "oil flask")) return false;
+        bool installed = false;
         foreach (var puzzle in level.puzzles)
-            if (flags.Contains(puzzle.flag) && Array.IndexOf(puzzle.needs, item) >= 0) return true;
-        return false;
+        {
+            if (Array.IndexOf(puzzle.needs, item) < 0) continue;
+            if (!flags.Contains(puzzle.flag)) return false;
+            installed = true;
+        }
+        return installed;
     }
 }

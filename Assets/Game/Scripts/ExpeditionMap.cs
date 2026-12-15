@@ -16,6 +16,10 @@ public partial class Hud
     int chartFrame = -10;
     LevelView chartView;
     bool allRooms, developerChart;
+    LevelData previewLevel;
+    LevelData ChartLevel => previewLevel ?? game.Level;
+    public bool PreviewingNext => previewLevel != null;
+    static Key PreviewShortcut => Controls.KeyFor("Map") == Key.N ? Key.P : Key.N;
     internal int MapZoom => zoomStep;
     static readonly Color mapMarker = new Color32(255, 150, 103, 255);
     static readonly Color companion = new Color32(154, 204, 255, 255);
@@ -109,39 +113,62 @@ public partial class Hud
 
     static Vector2 Plan(Vector3 p) => new Vector2(p.x, -p.z);
 
+    public void ResetMapPreview()
+    {
+        previewLevel = null;
+        chartFrame = -10; // Even a same-frame reopen must rebuild the live map.
+    }
+
+    public void ToggleMapPreview()
+    {
+        if (!game.MapOpen || !game.Player || DevConsole.FullMap || !game.CanPreviewNextMap) return;
+        var state = game.State;
+        previewLevel = PreviewingNext ? null : LevelLoader.Load(state.level + 1);
+        Survey(state);
+        chartFrame = Time.frameCount;
+    }
+
     void Survey(GameState state)
     {
         developerChart = DevConsole.FullMap;
         chartView = game.View;
         IndexGoals();
-        allRooms = developerChart || state.peekLevel == state.level && !state.peekUsed;
-        Vector2 low = Plan(game.Player.transform.position), high = low;
+        allRooms = developerChart || PreviewingNext;
+        var level = ChartLevel;
+        // Only the floor plan comes from the next level. Never include the live
+        // explorer, trail, hidden chambers or collectibles in the preview bounds.
+        var routes = PreviewingNext ? Layout.Preview(level, state.layoutSeed) : Layout.Routes;
+        Vector2 low = Plan(PreviewingNext ? WorldBuilder.Center(level.rooms[0]) : game.Player.transform.position), high = low;
         void Include(Vector3 point, float width = 0, float length = 0)
         {
             Vector2 half = new Vector2(width, length) * .5f;
             low = Vector2.Min(low, Plan(point) - half);
             high = Vector2.Max(high, Plan(point) + half);
         }
-        foreach (RoomData room in game.Level.rooms)
+        foreach (RoomData room in level.rooms)
             if (allRooms || state.visited.Contains(room.id))
                 Include(WorldBuilder.Center(room), room.width, room.depth);
-        if (developerChart)
-        {
-            foreach (var area in Secrets.Chambers) Include(area.center, area.size.x, area.size.z);
-            foreach (var area in Underworld.Areas) Include(area.center, area.size.x, area.size.z);
-            foreach (var route in Layout.Routes)
+        if (allRooms)
+            foreach (var route in routes)
             {
                 foreach (var cell in route.floor.Keys) Include(Layout.CellCentre(cell, 0), 1, 1);
                 if (!route.straight) continue;
                 Include(route.straightStart, 3, 3);
                 Include(route.straightEnd, 3, 3);
             }
+        if (developerChart)
+        {
+            foreach (var area in Secrets.Chambers) Include(area.center, area.size.x, area.size.z);
+            foreach (var area in Underworld.Areas) Include(area.center, area.size.x, area.size.z);
             if (Portal.Current) Include(Portal.Current.Centre, 8, 8);
             foreach (var pickup in Interactable.Active)
                 if (pickup && pickup.kind == InteractKind.Item) Include(pickup.transform.position);
         }
-        if (Coop.Partner) Include(Coop.Partner.transform.position);
-        foreach (Vector3 point in game.Trail) Include(point);
+        if (!PreviewingNext)
+        {
+            if (Coop.Partner) Include(Coop.Partner.transform.position);
+            foreach (Vector3 point in game.Trail) Include(point);
+        }
         middle = (high + low) / 2;
         metres = Mathf.Max(32, Mathf.Max(high.x - low.x, (high.y - low.y) * 1.2f) + 12);
         if (developerChart) metres *= 1.06f; // Fit the badges as well as the floors.
@@ -183,6 +210,11 @@ public partial class Hud
                     (Mathf.Abs(span.z) + Portal.OpeningWidth) * pixels, stairsPin);
                 Mark(portal.Centre, 7 * pixels, 7 * pixels, stairsPin);
             }
+            foreach (var secret in WorldBuilder.SecretPlans)
+                Mark(secret.origin, secret.Width * pixels, secret.Width * pixels, purple);
+        }
+        if (allRooms)
+        {
             var path = new Color32(177, 143, 97, 204);
             // Layout removes floor cells in the walls: the physical doorway
             // supplies those metres. Join both thresholds on the chart too.
@@ -191,7 +223,7 @@ public partial class Hud
                 float width = WorldBuilder.DoorWidth * pixels;
                 Mark(door.face - door.outward * (Layout.WallThickness * .5f), width, width, path);
             }
-            foreach (var route in Layout.Routes)
+            foreach (var route in routes)
             {
                 Threshold(route.a);
                 Threshold(route.b);
@@ -202,12 +234,11 @@ public partial class Hud
                 Mark((route.straightStart + route.straightEnd) * .5f,
                     (Mathf.Abs(size.x) + 3) * pixels, (Mathf.Abs(size.z) + 3) * pixels, path);
             }
-            foreach (var secret in WorldBuilder.SecretPlans)
-                Mark(secret.origin, secret.Width * pixels, secret.Width * pixels, purple);
         }
         // A single draw for up to 4,000 individual steps. Never draw a
         // connecting line across a teleport, collapse or hidden area.
-        foreach (Vector3 point in game.Trail) Mark(point, 4, 4, new Color32(255, 219, 132, 213));
+        if (!PreviewingNext)
+            foreach (Vector3 point in game.Trail) Mark(point, 4, 4, new Color32(255, 219, 132, 213));
         ink.SetPixels32(inkPixels);
         ink.Apply(false);
     }
@@ -216,7 +247,7 @@ public partial class Hud
 
     void Zoom(int change)
     {
-        if (zoomStep == 0 && change > 0) pan = Plan(game.Player.transform.position) - middle;
+        if (!PreviewingNext && zoomStep == 0 && change > 0) pan = Plan(game.Player.transform.position) - middle;
         zoomStep = Mathf.Clamp(zoomStep + change, 0, 4);
         if (zoomStep == 0) selectedGoal = null;
         LimitPan();
@@ -231,6 +262,12 @@ public partial class Hud
 
     internal void ReadMapKeys(Keyboard keys, Gamepad pad)
     {
+        if (!DevConsole.FullMap && game.CanPreviewNextMap &&
+            (keys != null && keys[PreviewShortcut].wasPressedThisFrame || pad != null && pad.buttonNorth.wasPressedThisFrame))
+        {
+            ToggleMapPreview();
+            return;
+        }
         if (!ink) return;
         var mouse = Mouse.current;
         float wheel = mouse == null ? 0 : mouse.scroll.ReadValue().y;
@@ -296,17 +333,30 @@ public partial class Hud
     void DrawMap(GameState state)
     {
         if (!game.Player) return;
+        bool canSwitch = !DevConsole.FullMap && game.CanPreviewNextMap;
+        if (PreviewingNext && (!canSwitch || chartView != game.View || chartFrame < Time.frameCount - 1))
+            ResetMapPreview();
         if (!ink || chartView != game.View || chartFrame < Time.frameCount - 1 || developerChart != DevConsole.FullMap)
             Survey(state);
         chartFrame = Time.frameCount;
         var frame = ReadingTable(out float s);
         Rect R(float x, float y, float w, float h) => new Rect(frame.x + x*s, frame.y + y*s, w*s, h*s);
         Rect region = R(47, 142, 780, 650);
-        var rooms = game.Level.rooms;
+        if (canSwitch)
+        {
+            if (MenuView.Button(R(849,26,199,58), "Current level", !PreviewingNext, 21) && PreviewingNext)
+                ToggleMapPreview();
+            if (MenuView.Button(R(1054,26,187,58), "Next level", PreviewingNext, 21) && !PreviewingNext)
+                ToggleMapPreview();
+        }
+        var level = ChartLevel;
+        var rooms = level.rooms;
         int hot = -1;
-        Label(R(47, 22, 764, 64), game.Level.name, 36*s, ivory, true);
-        Label(R(854, 28, 382, 57), "LEVEL " + Number(state.level) + "    /    " + Number(state.visited.Count) +
-            " of " + Number(rooms.Length) + " explored", 22*s, mint, true, MiddleRight);
+        Label(R(47, 22, canSwitch ? 450 : 764, 64), level.name, 36*s, ivory, true);
+        Label(canSwitch ? R(505, 28, 313, 57) : R(854, 28, 382, 57),
+            PreviewingNext ? "LEVEL " + Number(level.number) + "    /    PREVIEW" :
+            "LEVEL " + Number(state.level) + "    /    " + Number(state.visited.Count) + " of " + Number(rooms.Length) + " explored",
+            22*s, PreviewingNext ? amber : mint, true, MiddleRight);
         MenuView.Line(frame.x + 44*s, frame.y + 96*s, 1200*s, MenuView.Rule);
         if (developerChart)
         {
@@ -322,9 +372,18 @@ public partial class Hud
         }
         else
         {
-            Label(R(49, 100, 777, 40), allRooms ? "The idol reveals all chambers until you close the map." :
-                Coop.Active ? "Co-op continues while you read the map." : "The game is paused while you read the map.",
-                20*s, allRooms || Coop.Active ? amber : MenuView.Muted);
+            if (canSwitch)
+            {
+                string source = state.crystalLevel == state.level ? "Crystal of Thoth" : "Golden Idol of Horus";
+                Label(R(49,100,566,40), source + "   •   Preview ends when you leave level " + Number(state.level) + ".",
+                    20*s, amber);
+                string key = PadInput.Active ? PadInput.Label("Lamp") : Controls.KeyLabel(PreviewShortcut);
+                Label(R(620,100,201,40), key + "   Switch maps", 20*s, ivory, true, MiddleRight);
+                if (Coop.Active) Label(R(1060,100,169,40), "Co-op live", 19*s, mint, false, MiddleRight);
+            }
+            else
+                Label(R(49, 100, 777, 40), Coop.Active ? "Co-op continues while you read the map." :
+                    "The game is paused while you read the map.", 20*s, Coop.Active ? amber : MenuView.Muted);
             Label(R(866, 100, 363, 40), "CHAMBERS", 19*s, amber, true);
         }
 
@@ -332,7 +391,7 @@ public partial class Hud
         for (int i = 0; !showGoals && i < rooms.Length; ++i)
         {
             var room = rooms[i];
-            bool known = state.visited.Contains(room.id);
+            bool known = PreviewingNext || state.visited.Contains(room.id);
             if (!known && !allRooms) continue;
             Rect row = R(849, (developerChart ? 155 : 143) + 40*shown++, 392, 39);
             bool selected = UiStyle.Hit(row, out bool hover);
@@ -344,7 +403,7 @@ public partial class Hud
                 pan = Plan(WorldBuilder.Center(room)) - middle;
                 LimitPan();
             }
-            bool current = room.id == state.room;
+            bool current = !PreviewingNext && room.id == state.room;
             if (Event.current.type != EventType.Repaint) continue;
             if (hover || current) Fill(row, hover ? new Color32(98, 79, 45, 245) : new Color32(28, 72, 70, 230));
             Color colour = current ? mint : hover ? amber : known ? ivory : MenuView.Muted;
@@ -353,15 +412,20 @@ public partial class Hud
         }
         if (Event.current.type == EventType.Repaint)
         {
-            if (!developerChart && shown <= 12)
+            if (!allRooms && shown <= 12)
                 MenuView.Text(R(866, 164 + 40*shown, 338, 107),
                     "Select a room to zoom in. New rooms appear as you explore.", 20*s, MenuView.Muted, false, UpperLeft, true);
             PaintChart(region, state, hot, s);
-            Label(R(50, 799, 210, 38), "You", 21*s, mapMarker, true);
-            Label(R(145, 799, 205, 38), "Your route", 21*s, amber);
-            Label(R(328, 799, 239, 38), "Last chamber", 21*s, mint);
-            if (developerChart && Portal.Current) Label(R(517, 799, 136, 38), "Exit stairs", 21*s, stairsPin);
-            if (Coop.Active) Label(R(640, 799, 180, 38), Coop.PartnerName, 21*s, companion, true, MiddleRight);
+            if (PreviewingNext)
+                Label(R(50,799,774,38), "Rooms and passages only. Select a chamber to zoom in.", 21*s, amber);
+            else
+            {
+                Label(R(50, 799, 210, 38), "You", 21*s, mapMarker, true);
+                Label(R(145, 799, 205, 38), "Your route", 21*s, amber);
+                Label(R(328, 799, 239, 38), "Last chamber", 21*s, mint);
+                if (developerChart && Portal.Current) Label(R(517, 799, 136, 38), "Exit stairs", 21*s, stairsPin);
+                if (Coop.Active) Label(R(640, 799, 180, 38), Coop.PartnerName, 21*s, companion, true, MiddleRight);
+            }
             MenuView.Line(frame.x + 43*s, frame.y + 846*s, 1204*s, MenuView.Rule);
             Label(R(45, 858, 621, 59), PadInput.Active ?
                 "LB / RB   Zoom       Right stick   Pan       B   Close" :
@@ -475,18 +539,18 @@ public partial class Hud
         {
             if (clip.Contains(p)) ExpeditionMarks.Draw(ExpeditionMarks.Mark.Dot, p.x, p.y, radius*s, c);
         }
-        var rooms = game.Level.rooms;
+        var rooms = ChartLevel.rooms;
         chamberRects.Clear();
         for (int i = 0; i < rooms.Length; i++)
         {
             var room = rooms[i];
-            bool known = state.visited.Contains(room.id);
+            bool known = PreviewingNext || state.visited.Contains(room.id);
             if (!known && !allRooms) continue;
             var size = new Vector2(room.width, room.depth) * scale;
             var rect = new Rect(At(WorldBuilder.Center(room)) - size*.5f, size);
             if (!clip.Overlaps(rect)) continue;
             if (developerChart) chamberRects.Add(rect);
-            bool current = room.id == state.room;
+            bool current = !PreviewingNext && room.id == state.room;
             Fill(rect, hot == i ? ivory : current ? mint : known ? amber : MenuView.Muted);
             float edge = Mathf.Max(1, (current || hot == i ? 3 : 1.6f) * s);
             Fill(new Rect(rect.x + edge, rect.y + edge, rect.width - 2*edge, rect.height - 2*edge),
@@ -496,6 +560,11 @@ public partial class Hud
         float width = metres * scale;
         var inkRect = new Rect(clip.center - pan*scale - .5f*width*Vector2.one, width*Vector2.one);
         GUI.DrawTexture(inkRect, ink);
+        if (!PreviewingNext && Settings.Current.limitedAmmo)
+            foreach (var chest in game.View.supplies.Chests)
+                if (chest.target && chest.target.isActiveAndEnabled && (allRooms || state.visited.Contains(chest.room)))
+                    ExpeditionMarks.Draw(ExpeditionMarks.Mark.Pack, At(chest.target.transform.position).x,
+                        At(chest.target.transform.position).y, 18*s, mint);
         if (developerChart)
         {
             badges.Clear();
@@ -514,30 +583,33 @@ public partial class Hud
             foreach (var enemy in Mummy.All)
                 if (enemy && enemy.health > 0) Dot(At(enemy.transform.position), 11, new Color(1f,.36f,.28f));
         }
-        Vector2 me = At(game.Player.transform.position);
+        Vector2 me = PreviewingNext ? Vector2.zero : At(game.Player.transform.position);
         for (int i = 0; !showGoals && i < rooms.Length; i++)
         {
             var room = rooms[i];
             if (!allRooms && !state.visited.Contains(room.id)) continue;
             Vector2 p = At(WorldBuilder.Center(room));
-            if ((p-me).sqrMagnitude < 31*31*s*s) p.y = me.y + 29*s;
+            if (!PreviewingNext && (p-me).sqrMagnitude < 31*31*s*s) p.y = me.y + 29*s;
             if (!clip.Contains(p)) continue;
             if (developerChart) badges.Add(p);
             Dot(p, 34, deep);
             Label(new Rect(p.x - 17*s, p.y - 16*s, 34*s, 32*s), Number(i+1), 20*s,
-                  room.id == state.room ? mint : ivory, true, MiddleCenter);
+                  !PreviewingNext && room.id == state.room ? mint : ivory, true, MiddleCenter);
         }
         if (developerChart) PaintGoals(origin, scale, clip, inkRect, s);
-        if (Coop.Partner)
+        if (!PreviewingNext)
         {
-            var partner = At(Coop.Partner.transform.position);
-            Dot(partner, 26, deep);
-            Dot(partner, 19, companion);
+            if (Coop.Partner)
+            {
+                var partner = At(Coop.Partner.transform.position);
+                Dot(partner, 26, deep);
+                Dot(partner, 19, companion);
+            }
+            var facing = Plan(game.Player.transform.forward).normalized;
+            Dot(me, 25, deep);
+            Dot(me, 19, mapMarker);
+            for (int i = 0; i < 4; ++i) Dot(me + facing*((9 + i*3)*s), 11-i*2, mapMarker);
         }
-        var facing = Plan(game.Player.transform.forward).normalized;
-        Dot(me, 25, deep);
-        Dot(me, 19, mapMarker);
-        for (int i = 0; i < 4; ++i) Dot(me + facing*((9 + i*3)*s), 11-i*2, mapMarker);
         Label(new Rect(region.width - 61*s, 8*s, 48*s, 38*s), "N ↑", 22*s, ivory, true, MiddleCenter);
         GUI.EndGroup();
     }

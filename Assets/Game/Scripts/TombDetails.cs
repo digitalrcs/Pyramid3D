@@ -5,9 +5,9 @@ using UnityEngine;
 // bevel, ledge or cylinder with its own UV span. The profiles are in metres.
 // Only the surfaces are decorative. Gameplay colliders and save keys stay on
 // the pickup or wall created by WorldBuilder.
-internal static class TombDetails
+internal static partial class TombDetails
 {
-    static Mesh stand, bowl, fireBowl, column;
+    static Mesh stand, fireBowl, column;
     static readonly Dictionary<int, Material[]> finishes = new Dictionary<int, Material[]>();
 
     static Mesh Turn(string name, int sides, int surfaces, params (float y, float r, int finish)[] profile)
@@ -245,38 +245,5 @@ internal static class TombDetails
             (.012f,.201f,1),(-.012f,.193f,0),(-.022f,.183f,3),(.001f,0,3));
         Attach(parent, fireBowl, new[] { Art.Named("w_bronze"), Gilt, Blue, Art.Glow(new Color(.86f,.22f,.035f), 1.45f) })
             .GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-    }
-
-    static Mesh neck, handle;
-
-    // The lamp is carried, set on a pedestal and seen in reflections. Its wick
-    // can go dark independently of the lit metal or the player's light source.
-    public static GameObject Lamp(Transform parent)
-    {
-        if (bowl == null)
-        {
-            bowl = Turn("Chased bronze", 48, 4, (0,0,0), (0,.074f,0), (.011f,.078f,0),
-                (.015f,.078f,1), (.033f,.107f,0), (.044f,.12f,0), (.052f,.126f,1),
-                (.077f,.128f,2), (.081f,.127f,1), (.096f,.113f,0), (.104f,.095f,0),
-                (.107f,.083f,1), (.111f,.069f,2), (.114f,.053f,1), (.124f,.047f,0),
-                (.13f,.05f,1), (.13f,.037f,1), (.115f,.035f,0), (.115f,0,3));
-            neck = Turn("Spout", 24, 2, (0,.041f,0), (.079f,.026f,0), (.084f,.029f,1),
-                (.106f,.029f,0), (.112f,.031f,1), (.12f,.031f,1), (.121f,0,0));
-            handle = Turn("Loop", 36, 1, (-.009f,.047f,0), (-.006f,.056f,0), (.006f,.056f,0),
-                (.009f,.047f,0), (.006f,.037f,0), (-.006f,.037f,0), (-.009f,.047f,0));
-        }
-        var root = Shapes.Root("Model lamp", parent, Vector3.zero);
-        var t = root.transform;
-        var bronze = Art.Named("w_bronze");
-        Attach(t, bowl, new[] { bronze, Gilt, Blue, Art.Basalt() });
-        var spout = Attach(t, neck, new[] { bronze, Gilt }).transform;
-        spout.localPosition = new Vector3(0, .065f, .091f);
-        spout.localEulerAngles = new Vector3(67, 0, 0);
-        var loop = Attach(t, handle, new[] { Gilt }).transform;
-        loop.localEulerAngles = new Vector3(0, 0, 90);
-        loop.localPosition = new Vector3(0, .087f, -.132f);
-        var flame = Firelight.Plume(t, new Vector3(0, .111f, .201f), .096f, .137f, .16f, 1.15f, 59f);
-        flame.SetActive(false);
-        return root;
     }
 }

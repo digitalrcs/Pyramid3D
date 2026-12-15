@@ -198,6 +198,11 @@ public partial class Hud : MonoBehaviour
             GUI.Label(box, (slot != "" ? "<size=" + Mathf.RoundToInt(14 * scale) + ">" + slot + "</size>  " : "") + weapon.display, look);
         }
         string middle = player.WheelChoice >= 0 ? Weapons.Get(state.weapons[player.WheelChoice]).display : PadInput.Active ? "Point the right stick" : "Move the mouse to point";
+        if (player.WheelChoice >= 0 && Settings.Current.limitedAmmo)
+        {
+            int left = state.ammo.Count(state.weapons[player.WheelChoice]);
+            if (left >= 0) middle += "   × " + left;
+        }
         Outlined(new Rect(centre.x - 200 * scale, centre.y - 20 * scale, 400 * scale, 40 * scale), middle, Styled(title, TextAnchor.MiddleCenter, 22f, false));
         Outlined(new Rect(centre.x - 200 * scale, centre.y + 20 * scale, 400 * scale, 30 * scale), "Let go to take it up", Styled(small, TextAnchor.MiddleCenter));
     }
@@ -474,6 +479,7 @@ public partial class Hud : MonoBehaviour
         MenuView.Text(R(60,84,1050,70), game.ChoiceTitle, 40*s, MenuView.Paper, true, TextAnchor.MiddleCenter);
         StoneMenu.Divider(R(266,165,638,30));
         string note = game.ChoiceEntries.Count > 0 ? string.Join("     •     ", game.ChoiceEntries) :
+            !string.IsNullOrEmpty(game.ChoiceCue) ? game.ChoiceCue :
             sequence ? "Choose the correct order. A wrong choice resets the sequence." :
             PadInput.Active ? "Select an option and press A to confirm." : "Select an option or press its number key.";
         bool retry = !string.IsNullOrEmpty(game.ChoiceFeedback);

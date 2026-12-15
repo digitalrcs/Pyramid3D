@@ -510,7 +510,10 @@
     },
     {
       "hotspot": "reed",
-      "action": "Play the reed flute",
+      "action": "Echo the reed door",
+      "cue": "The reed carving rises from the water to the sun, then returns to the water.",
+      "options": ["High note","Low note","Middle note"],
+      "answer": ["Low note","High note","Low note"],
       "needs": [
         "reed flute"
       ],
@@ -520,13 +523,16 @@
       "hints": [
         "A reed must answer the door.",
         "Look for the reed flute in open rooms and passage alcoves.",
-        "Carry REED FLUTE here and PLAY FLUTE."
+        "Play low, high, then low on the reed flute."
       ],
       "command": "play flute"
     },
     {
       "hotspot": "plate",
-      "action": "Sound the tuning fork",
+      "action": "Make the bridge sing",
+      "cue": "Strike the fork, then let the stone carry its vibration.",
+      "options": ["Touch plate","Mute fork","Strike fork"],
+      "answer": ["Strike fork","Touch plate"],
       "needs": [
         "tuning fork"
       ],
@@ -536,7 +542,7 @@
       "hints": [
         "The plate depicts a tuning fork.",
         "Look for the tuning fork in open rooms and passage alcoves.",
-        "Carry TUNING FORK here and SOUND FORK."
+        "Strike the tuning fork, then touch its stem to the plate beside the shaft."
       ],
       "command": "sound fork"
     },

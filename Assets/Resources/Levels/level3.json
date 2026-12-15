@@ -498,7 +498,10 @@
     },
     {
       "hotspot": "engine",
-      "action": "Fit the brass cog",
+      "action": "Engage the brass cog",
+      "cue": "The marks on the two wheels must meet before the teeth can mesh.",
+      "options": ["Engage teeth","Align marks","Turn crank"],
+      "answer": ["Align marks","Engage teeth"],
       "needs": [
         "brass cog"
       ],
@@ -508,7 +511,7 @@
       "hints": [
         "Inspect the missing gear socket.",
         "Look for the brass cog in open rooms and passage alcoves.",
-        "Carry BRASS COG here and FIT COG."
+        "Align the marks and engage the teeth of the brass cog."
       ],
       "command": "fit cog"
     },

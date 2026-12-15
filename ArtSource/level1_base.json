@@ -124,7 +124,7 @@
       "width": 14,
       "depth": 12,
       "height": 8,
-      "description": "A shaft severs the eastern terrace. A bronze ring is fastened to the wall. Scratches on a stone spur across the gap suggest a rope crossing.",
+      "description": "A shaft severs the eastern terrace. A bronze ring on the near ledge stands beside a rolled bridge. The hauling rope is missing.",
       "items": [],
       "offsetX": 0,
       "offsetZ": 10,
@@ -344,17 +344,20 @@
     },
     {
       "hotspot": "ring",
-      "action": "Tie rope",
+      "action": "Rig the rope bridge",
+      "cue": "Marks on the post show a loop, a knot, then a taut line.",
+      "options": ["Pull tight", "Thread ring", "Tie knot"],
+      "answer": ["Thread ring", "Tie knot", "Pull tight"],
       "needs": [
         "rope"
       ],
       "requires": [],
       "flag": "north-open",
-      "response": "The rope holds. You can cross east to the sun terrace.",
+      "response": "The rope draws tight. The bridge unrolls toward the sun terrace.",
       "hints": [
         "Inspect the bronze ring.",
         "A rope hangs in the cistern.",
-        "Carry the rope here and tie it to the ring."
+        "Thread the rope through the bronze ring, tie the knot and pull the line tight."
       ]
     }
   ],

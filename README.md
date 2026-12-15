@@ -4,11 +4,11 @@
 
 Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the scribe's clues, bring three relics back to the altar and open the gate on each floor. At the summit, five names decide whether the chamber lets you leave.
 
-[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.2/Pyramid3D-Setup-2.17.2.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.2/pyramid-intro-2.17.2.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.2)
+[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.3/Pyramid3D-Setup-2.17.3.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.3/pyramid-intro-2.17.3.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.3)
 
-## Windows 2.17.2
+## Windows 2.17.3
 
-1. Run **Pyramid3D-Setup-2.17.2.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
+1. Run **Pyramid3D-Setup-2.17.3.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
 2. Open **Pyramid 3D** from Start. The standard shortcut uses DirectX 11. **Pyramid 3D (DirectX 12)** supports ray tracing on compatible cards and can take longer to start. **Pyramid 3D (safe mode)** uses the Low preset.
 3. Select **Play solo** or **Play co-op**. For exploration without enemies, choose **Peaceful**. There are still traps.
 
@@ -18,7 +18,7 @@ Each level has sixteen rooms. Their connections, stairs and supply locations can
 
 - [Player guide](docs/PlayerGuide.md) · [Printable PDF](docs/Pyramid3D-PlayerGuide.pdf). Also installed with the game.
 - [Secrets and Cheats](docs/SecretsAndCheats.md) · [Printable PDF](docs/Pyramid3D-SecretsAndCheats.pdf). Contains spoilers and developer commands.
-- [Release changes](docs/Release-2.17.2.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
+- [Release changes](docs/Release-2.17.3.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
 
 ### Inside the pyramid
 
@@ -37,7 +37,8 @@ These are in-game views on the High preset. The last three have the HUD hidden. 
 | Walk and look | W A S D and mouse | Left stick and right stick |
 | Pick up the lamp or use the object in sight | E | A |
 | Light the lamp | L | Y |
-| Look at the map | M | View / Share |
+| Open the map | M | View / Share |
+| Switch between the current map and an unlocked next-floor preview | N | Y / Triangle |
 | Open the journal or inventory | J or I | D-pad left or right |
 | Get a hint | H | Tap D-pad down |
 | Switch first and third person | V | Press right stick |
@@ -45,13 +46,15 @@ These are in-game views on the High preset. The last three have the HUD hidden. 
 
 Use **Settings > Controls** for your key bindings and **Settings > Gameplay** for camera and controller options. **Settings > Audio** offers the new adaptive **Chamber orchestra**, the **Classic** score, sound samples, independent volume controls and subtitles. **Settings > Graphics > Hold frame rate** lets the game vary rendering resolution under load.
 
+Choose **Settings > Gameplay > Gun ammo > Limited** to scavenge supplies and trade ammunition with a partner. Each explorer starts with 20 rounds per gun. Unlimited is the default.
+
 ### Keeping progress
 
-**Explorers & scores** manages local profiles. Archive and restore explorers from there. **Continue expedition** returns you to your saved position. If the game cannot load it, the recovery screen offers the applicable backup or level restart choices. A failed write shows a retry option. Close the game before backing up the entire `%USERPROFILE%\AppData\LocalLow\DigitalRCS\Pyramid 3D` folder.
+**Explorers & scores** manages local profiles. Archive and restore explorers from there. **Clear saved games** lets you reset one explorer or all of them and undo the reset before leaving that screen. **Continue expedition** returns you to your saved position. If the game cannot load it, the recovery screen offers the applicable backup or level restart choices. A failed write shows a retry option. Close the game before backing up the entire `%USERPROFILE%\AppData\LocalLow\DigitalRCS\Pyramid 3D` folder.
 
 ### Playing together
 
-Both players need 2.17.2. Open **Play co-op** and choose who hosts. The other explorer can find the game on the same network or type the host's address. The host saves the shared expedition. If a guest leaves with a required quest item, check camp for it. Joining leaves the guest's solo expedition separate.
+Both players need 2.17.3. Open **Play co-op** and choose who hosts. The other explorer can find the game on the same network or type the host's address. The host saves the shared expedition. If a guest leaves with a required quest item, check camp for it. Joining leaves the guest's solo expedition separate.
 
 Text and optional voice travel between players. Use the chat controls to mute, hide messages or turn chat off. **Settings > Family** offers PIN locks for co-op, chat, combat, gore and developer tools. Setup leaves firewall configuration to Windows. Internet hosting via UPnP is opt-in. See [the co-op guide](docs/PlayerGuide.md#10-play-together-co-op) for connection options.
 

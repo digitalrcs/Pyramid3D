@@ -11,6 +11,8 @@ public class ProfileScreen : MonoBehaviour
     string newName = "", confirmArchive, message;
     int index;
     bool archived;
+    bool choosingReset;
+    SaveReset reset;
     List<Profiles.ScoreEntry> scores;
     readonly List<string> details = new List<string>();
 
@@ -22,6 +24,8 @@ public class ProfileScreen : MonoBehaviour
         screen.newName = "";
         screen.message = Profiles.Notice;
         screen.confirmArchive = null;
+        screen.choosingReset = false;
+        screen.reset = null;
         screen.archived = false;
         screen.index = Mathf.Max(0, Profiles.Names.IndexOf(Profiles.Current) / PageSize);
         screen.Refresh();
@@ -52,12 +56,43 @@ public class ProfileScreen : MonoBehaviour
         UiStyle.ChangedScreen();
     }
 
+    internal void ChooseReset()
+    {
+        choosingReset = true;
+        message = "";
+        reset = null;
+        UiStyle.ChangedScreen();
+    }
+
+    internal void ReviewReset(bool everyone)
+    {
+        reset = SaveReset.Prepare(everyone, out message);
+        UiStyle.ChangedScreen();
+    }
+
+    internal void CancelReset()
+    {
+        choosingReset = false;
+        reset = null;
+        UiStyle.ChangedScreen();
+    }
+
+    internal void ApplyReset(bool undo)
+    {
+        if (reset == null || reset.Cleared != undo) return;
+        bool ok = reset.Apply(undo, out message);
+        if (ok == undo) CancelReset(); // Undo finished, or clearing failed before we got an undo step.
+        Refresh();
+        UiStyle.ChangedScreen();
+    }
+
     void Update()
     {
         if (!Open) return;
         if (PadInput.Back() || Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
-            if (confirmArchive != null) confirmArchive = null;
+            if (choosingReset) CancelReset();
+            else if (confirmArchive != null) confirmArchive = null;
             else if (archived) { archived = false; index = 0; }
             else Close();
         }
@@ -76,6 +111,40 @@ public class ProfileScreen : MonoBehaviour
         Text(At(48, 98, 1200, 43), "Each explorer has a separate expedition and settings on this PC.", 23 * s, Paper);
         Line(area.x + 48 * s, area.y + 162 * s, 1214 * s, Rule);
 
+        if (choosingReset)
+        {
+            if (reset == null)
+            {
+                Text(At(48, 212, 1190, 62), "Which saved games do you want to clear?", 34 * s, Gold, true);
+                Text(At(48, 299, 1180, 90), "You’ll confirm your choice before anything changes. Explorer names, settings and high scores will stay on this PC.", 25 * s, Paper, false, TextAnchor.UpperLeft, true);
+                if (Row(At(48, 423, 820, 85), "Current explorer", Profiles.Current)) ReviewReset(false);
+                else if (Row(At(48, 526, 820, 85), "All explorers", "Includes archived explorers on this PC")) ReviewReset(true);
+                else if (Button(At(48, 675, 330, 66), "Cancel", true)) CancelReset();
+            }
+            else if (!reset.Cleared)
+            {
+                Text(At(48, 212, 1190, 62), reset.Everyone ? "Clear all saved games?" : "Clear this saved game?", 34 * s, Gold, true);
+                string scope = reset.Everyone ? "All explorers, including archived explorers" : Profiles.Current;
+                Text(At(48, 294, 1190, 55), scope + "    ·    " + reset.Count + (reset.Count == 1 ? " saved game" : " saved games"), 26 * s, Jade, true);
+                Text(At(48, 379, 1170, 136), "This clears each selected expedition and its backup from Continue. A recovery copy stays in each explorer’s history. Names, settings and high scores are kept.", 25 * s, Paper, false, TextAnchor.UpperLeft, true);
+                if (Button(At(48, 598, 355, 69), "Keep saved games", true)) CancelReset();
+                else if (Row(At(455, 598, 485, 69), reset.Everyone ? "Clear all saved games" : "Clear saved game", danger: true)) ApplyReset(false);
+            }
+            else
+            {
+                Text(At(48, 212, 1190, 62), "Ready to start over", 34 * s, Gold, true);
+                Text(At(48, 301, 1180, 135), "Start a new expedition as " + Profiles.Current + " on level 1. You can still undo the reset before leaving this screen.", 25 * s, Paper, false, TextAnchor.UpperLeft, true);
+                if (Button(At(48, 484, 380, 69), "Choose difficulty", true))
+                {
+                    Close();
+                    GetComponent<Hud>().ChooseDifficulty();
+                }
+                else if (Button(At(455, 484, 300, 69), "Undo reset")) ApplyReset(true);
+                else if (Button(At(785, 484, 300, 69), "Back to list")) CancelReset();
+            }
+            if (!string.IsNullOrWhiteSpace(message)) Text(At(48, 799, 1190, 86), message, 23 * s, Paper, false, TextAnchor.MiddleLeft, true);
+            return;
+        }
         if (confirmArchive != null)
         {
             Text(At(48, 225, 1160, 65), "Archive " + confirmArchive + "?", 34 * s, Gold, true);
@@ -142,6 +211,7 @@ public class ProfileScreen : MonoBehaviour
         }
 
         Text(At(677, 182, 578, 50), "High scores", 26 * s, Jade, true);
+        if (!Profiles.ReadOnly && Button(At(910, 43, 350, 60), "Clear saved games…", false, 22)) ChooseReset();
         if (scores.Count == 0)
             Text(At(677, 264, 536, 115), "Reach the next level to see how your expedition ranks.", 23 * s, Muted, false, TextAnchor.UpperLeft, true);
         for (int i = 0; i < scores.Count; i++)

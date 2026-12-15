@@ -18,10 +18,12 @@ public static class SaveGame
         public string[] gods;
         public string weapon;
         public int arrows, flasks, potions, score, mummiesDefeated;
+        public bool hasAmmo;
+        public GunAmmo ammo;
+        public bool expandedRooms;
         public bool hasShield;
         public int layoutSeed;
         public int coins, idols, peekLevel, armorFound, armorCharges;
-        public bool peekUsed;
         public int difficulty = 1;
         public bool peaceful;            // Version 2.14.
         public List<string> treasures;
@@ -160,9 +162,10 @@ public static class SaveGame
             journal = new List<string>(state.journal), weapons = new List<string>(state.weapons),
             gods = state.gods, weapon = state.weapon,
             arrows = state.arrows, flasks = state.flasks, potions = state.potions,
+            hasAmmo = true, ammo = state.ammo, expandedRooms = state.expandedRooms,
             score = state.score, mummiesDefeated = state.mummiesDefeated, hasShield = state.hasShield,
             layoutSeed = state.layoutSeed,
-            coins = state.coins, idols = state.idols, peekLevel = state.peekLevel, peekUsed = state.peekUsed,
+            coins = state.coins, idols = state.idols, peekLevel = state.peekLevel,
             armorFound = state.armorFound, armorCharges = state.armorCharges, difficulty = state.difficulty, peaceful = state.peaceful,
             treasures = new List<string>(state.treasures),
             purse = state.purse, dynamite = state.dynamite, hasPurse = true, scarabBombs = state.scarabBombs, lives = state.lives, nextLifeScore = state.nextLifeScore,
@@ -259,9 +262,11 @@ public static class SaveGame
                 weapons = data.weapons != null && data.weapons.Count > 0 ? data.weapons : new List<string> { "fists" },
                 weapon = data.weapon ?? "fists",
                 arrows = data.arrows, flasks = data.flasks, potions = data.potions,
+                ammo = data.hasAmmo && data.ammo != null ? data.ammo : new GunAmmo(),
                 score = data.score, mummiesDefeated = data.mummiesDefeated, hasShield = data.hasShield,
                 layoutSeed = data.layoutSeed,
-                coins = data.coins, idols = data.idols, peekLevel = data.peekLevel, peekUsed = data.peekUsed,
+                expandedRooms = data.expandedRooms || place == null,
+                coins = data.coins, idols = data.idols, peekLevel = data.peekLevel,
                 armorFound = data.armorFound, armorCharges = data.armorCharges, difficulty = data.difficulty, peaceful = data.peaceful,
                 treasures = data.treasures ?? new List<string>(),
                 purse = data.purse, dynamite = data.dynamite, scarabBombs = data.scarabBombs, lives = data.lives > 0 ? data.lives : 3, nextLifeScore = data.nextLifeScore,
@@ -269,6 +274,7 @@ public static class SaveGame
                 levelSeconds = data.levelSeconds, levelKills = data.levelKills, levelTreasure = data.levelTreasure, levelMishaps = data.levelMishaps,
                 cheated = data.cheated, crystalLevel = data.crystalLevel,
             };
+            state.ammo.Clamp();
             // Without a place the level starts fresh, so tools found on it are found again.
             if (place == null) state.inventory.RemoveAll(item => item != "lamp");
             bool keptLamp = false;

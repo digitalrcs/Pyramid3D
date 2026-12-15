@@ -23,7 +23,7 @@
 
 using UnityEngine;
 
-public enum EnemyKind { Mummy, Guardian, Scarab, Boss, Skeleton, Cobra, Bat, Scorpion, Wraith, Priest }
+public enum EnemyKind { Mummy, Guardian, Scarab, Boss, Skeleton, Cobra, Bat, Scorpion, Wraith, Priest, RubberDuck, HotDog }
 
 public class Mummy : MonoBehaviour
 {
@@ -39,6 +39,8 @@ public class Mummy : MonoBehaviour
     {
         switch (kind)
         {
+            case EnemyKind.HotDog:
+            case EnemyKind.RubberDuck: return new Stats { health = 55, damage = 6, speed = 3.3f, wake = 6, range = 1.65f, windUp = .48f, rest = 1.15f, height = kind == EnemyKind.HotDog ? 1.13f : 1.33f, radius = .51f, scale = 1f };
             case EnemyKind.Guardian: return new Stats { health = 220, damage = 22, speed = 1.6f, wake = 11, range = 2.2f, windUp = 0.75f, rest = 1.6f, height = 2.1f, radius = 0.45f, scale = 1f, model = "enemy_guardian" };
             case EnemyKind.Skeleton: return new Stats { health = 70, damage = 14, speed = 2.7f, wake = 11, range = 1.9f, windUp = 0.45f, rest = 1.1f, height = 1.8f, radius = 0.35f, scale = 1f, model = "enemy_skeleton" };
             case EnemyKind.Scarab: return new Stats { health = 22, damage = 2, speed = 4.6f, wake = 9, range = 1.0f, windUp = 0.4f, rest = 0.8f, height = 0.4f, radius = 0.22f, scale = 1.2f, model = "enemy_scarab" };
@@ -61,6 +63,8 @@ public class Mummy : MonoBehaviour
     State state = State.Dormant;
     CharacterController body;
     Transform model, legLeft, legRight, armLeft, armRight;
+    ToyMotion toy;
+    internal void EmergeFromStone(Vector3 point) => toy.EmergeFrom(point);
     float attackTimer = 0.8f;
     float windUpTimer, stunTimer, strikeTimer, hurtTimer, deathTimer, walkCycle;
     float groanTimer = 3f;
@@ -84,7 +88,13 @@ public class Mummy : MonoBehaviour
     void OnEnable() { All.Add(this); }
     void OnDisable() { All.Remove(this); }
 
-    public bool IsDead => state == State.Dead;
+    public bool IsDead => state == State.Dead || Burrowing;
+    internal bool Roaming { get; private set; }
+    internal bool Burrowing { get; private set; }
+    ScarabRoaming grounds;
+    internal Vector3[] approach;
+    int footprint;
+    float roamingAge;
 
     // ----- Version 2.13: Anubis waits sealed in his hall -----
     // A sealed enemy is not drawn, cannot be hit and does nothing. GameController.CheckAnubis
@@ -96,7 +106,8 @@ public class Mummy : MonoBehaviour
     float riseTimer;                // Counts down while he rises out of the floor.
     Vector3 riseEnd;
     Light riseLight;
-    const float RiseTime = 2.2f, RiseDepth = 3.2f;
+    const float RiseTime = 2.2f;
+    float RiseDepth => stats.height + 1.5f;
 
     public void Seal()
     {
@@ -113,7 +124,7 @@ public class Mummy : MonoBehaviour
         riseEnd = transform.position;
         transform.position = riseEnd - Vector3.up * RiseDepth;
         riseTimer = RiseTime;
-        GameObject flash = Shapes.Root("Rising light", transform.parent, riseEnd + Vector3.up * 1.5f);
+        GameObject flash = Shapes.Root("Rising light", transform.parent, riseEnd + Vector3.up * (stats.height * .52f));
         riseLight = Atmosphere.PointLight(flash, new Color(1f, 0.75f, 0.35f), 16f, 12f, false);
         Destroy(flash, RiseTime + 1.5f);
         if (GameController.Instance != null) GameController.Instance.OnAnubisEmerges(this);
@@ -202,13 +213,15 @@ public class Mummy : MonoBehaviour
     void Puppet()
     {
         if (!hasNet) { Animate(false, 0f); return; }
-        if (body.enabled) { body.enabled = false; }
+        // Imported models have no colliders. Keep the capsule available for the
+        // guest's hit tests while the host alone advances the enemy AI.
+        if (!body.enabled) body.enabled = true;
         transform.position = Vector3.Lerp(transform.position, netPosition, Mathf.Clamp01(Time.deltaTime * 10f));
         transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0, netYaw, 0), Mathf.Clamp01(Time.deltaTime * 10f));
         hurtTimer -= Time.deltaTime;
         Animate(netWalking, state == State.WindUp ? 0.8f : state == State.Stunned ? -0.6f : 0f);
     }
-    public bool IsHunting => state != State.Dormant && state != State.Dead;
+    public bool IsHunting => state != State.Dormant && !IsDead;
     public bool IsBoss => kind == EnemyKind.Boss;
     public string DisplayName => NameOf(kind);
 
@@ -216,6 +229,8 @@ public class Mummy : MonoBehaviour
     {
         switch (kind)
         {
+            case EnemyKind.RubberDuck: return "The Quackaraoh";
+            case EnemyKind.HotDog: return "The Royal Frank";
             case EnemyKind.Boss: return "Anubis, Guardian of the Stair";
             case EnemyKind.Guardian: return "Tomb guardian";
             case EnemyKind.Scarab: return "Scarab";
@@ -230,21 +245,46 @@ public class Mummy : MonoBehaviour
     }
 
     // Builds an enemy and places it in the level.
-    public static Mummy Spawn(Vector3 position, Transform parent, string roomId, float strength = 1f, EnemyKind kind = EnemyKind.Mummy)
+    public static Mummy Spawn(Vector3 position, Transform parent, string roomId, float strength = 1f, EnemyKind kind = EnemyKind.Mummy, bool roaming = false)
     {
         Stats stats = StatsFor(kind);
+        if (kind == EnemyKind.Boss)
+        {
+            float scale = GameController.Instance.Level.number == 6 ? 2.5f : 2f;
+            stats.scale *= scale;
+            stats.height *= scale;
+            stats.radius = Mathf.Min(1.28f, stats.radius * scale);
+            stats.wake = 48f;
+            stats.range = 3.65f;
+        }
+        roaming &= kind == EnemyKind.Scarab;
+        if (roaming)
+        {
+            // Strays are a nuisance. The placed nests and Anubis's guards keep their stats.
+            stats.damage = .8f;
+            stats.health = 10f;
+            stats.rest = 2f;
+            stats.speed = 5.6f;  // Faster than a walk but easy to outrun.
+            stats.wake = 10f;
+        }
         GameObject root = Shapes.Root(kind.ToString(), parent, position);
         CharacterController controller = root.AddComponent<CharacterController>();
         controller.height = stats.height;
         controller.radius = stats.radius;
         controller.center = new Vector3(0, kind == EnemyKind.Bat ? 1.7f : stats.height / 2f, 0);
-        controller.stepOffset = Mathf.Min(0.3f, stats.height * 0.45f);
+        controller.stepOffset = roaming ? .35f : Mathf.Min(0.3f, stats.height * 0.45f);
 
         Transform model, legLeft = null, legRight = null, armLeft = null, armRight = null;
         // Prefer the rigged, animated model (anim_*.fbx); fall back to the posed parts.
-        GameObject blender = Models.Spawn(RiggedModel(kind), root.transform, Vector3.zero, stats.scale, 0f);
-        CharacterAnimation acting = CharacterAnimation.Attach(blender);
-        if (blender != null && acting == null) { Object.Destroy(blender); blender = null; }
+        bool playful = kind is EnemyKind.RubberDuck or EnemyKind.HotDog;
+        GameObject blender = kind switch
+        {
+            EnemyKind.RubberDuck => RubberDuckArt.Build(root.transform).gameObject,
+            EnemyKind.HotDog => HotDogArt.Build(root.transform).gameObject,
+            _ => Models.Spawn(RiggedModel(kind), root.transform, Vector3.zero, stats.scale, 0f)
+        };
+        CharacterAnimation acting = playful ? null : CharacterAnimation.Attach(blender);
+        if (!playful && blender != null && acting == null) { Object.Destroy(blender); blender = null; }
         // Version 2.8: the sand wraith (a ghostly green mummy) and the fire priest (a scorched
         // red skeleton) keep every texture and detail of the face, only tinted; they used to be
         // painted over in one flat colour.
@@ -276,6 +316,8 @@ public class Mummy : MonoBehaviour
 
         Mummy enemy = root.AddComponent<Mummy>();
         enemy.kind = kind;
+        enemy.Roaming = roaming;
+        if (roaming) enemy.grounds = parent.GetComponent<ScarabRoaming>();
         enemy.stats = stats;
         enemy.roomId = roomId;
         enemy.strength = strength;
@@ -293,6 +335,7 @@ public class Mummy : MonoBehaviour
         }
         enemy.body = controller;
         enemy.model = model;
+        if (playful) enemy.toy = new ToyMotion(model, kind);
         enemy.legLeft = legLeft;
         enemy.legRight = legRight;
         enemy.armLeft = armLeft;
@@ -304,14 +347,20 @@ public class Mummy : MonoBehaviour
             enemy.netId = ++NextNet;
             WorldKeys.Enemy(enemy.netId, kind);
         }
-        else if (Coop.IsHost && Coop.Active)
+        else if ((enemy.Roaming && !Coop.IsClient) || (Coop.IsHost && Coop.Active))
         {
-            enemy.netId = ++NextNet;      // Made during play (Anubis's scarabs): tell the other PC.
-            Coop.Send("SPAWN", enemy.netId, (int)kind, position.x, position.y, position.z, strength);
+            enemy.netId = ++NextNet;      // Allocated after the fixed enemies, including before a late join.
+            if (Coop.IsHost && Coop.Active) enemy.SendSpawn();
         }
         if (acting != null) acting.Loop("idle");
         else if (kind == EnemyKind.Mummy) model.localEulerAngles = new Vector3(8, 0, 0); // Resting, slightly slumped.
         return enemy;
+    }
+
+    internal void SendSpawn()
+    {
+        Vector3 p = transform.position;
+        Coop.Send("SPAWN", netId, (int)kind, p.x, p.y, p.z, strength, Roaming ? 1 : 0);
     }
 
     static string RiggedModel(EnemyKind kind)
@@ -340,6 +389,12 @@ public class Mummy : MonoBehaviour
 
     void Update()
     {
+        if (Burrowing)
+        {
+            model.localPosition += Vector3.down * Time.deltaTime;
+            if (model.localPosition.y <= -.5f) Destroy(gameObject);
+            return;
+        }
         if (state == State.Dead) { UpdateDeath(); return; }
         if (Sealed) return;
         if (riseTimer > 0f) { UpdateRise(); return; }
@@ -348,11 +403,13 @@ public class Mummy : MonoBehaviour
         GameController game = GameController.Instance;
         if (game == null || game.Player == null || (game.Paused && !Coop.Active)) return;
         if (Coop.IsClient && Coop.Active && netId != 0) { Puppet(); return; }     // The host runs this enemy.
+        if (toy != null && toy.Emerging) { toy.Animate(false, 0); return; }
         hunted = Coop.TargetFor(transform.position);
 
         Vector3 toPlayer = hunted.position - transform.position;
         toPlayer.y = 0;
         float distance = toPlayer.magnitude;
+        if (Roaming && Roam(game, distance)) return;
 
         if (state == State.Dormant)
         {
@@ -360,7 +417,7 @@ public class Mummy : MonoBehaviour
             Animate(false, 0f);
             return;
         }
-        if (distance > (IsBoss ? 30f : 26f)) { state = State.Dormant; return; }
+        if (distance > (IsBoss ? 55f : 26f)) { state = State.Dormant; return; }
 
         hurtTimer -= Time.deltaTime;
         knockback = Vector3.MoveTowards(knockback, Vector3.zero, 14f * Time.deltaTime);
@@ -451,6 +508,44 @@ public class Mummy : MonoBehaviour
             if (kind == EnemyKind.Scorpion) Sound.PlayAt("scorpion_click", transform.position + Vector3.up, 0.9f, 0.1f);
             if (kind == EnemyKind.Bat) Sound.PlayAt("bat_screech", transform.position + Vector3.up * 1.7f, 0.8f, 0.15f);
         }
+    }
+
+    // The wanderer walks a short trail before switching to ordinary combat.
+    bool Roam(GameController game, float distance)
+    {
+        if (game.Paused) return true;
+        roamingAge += Time.deltaTime;
+        if (roamingAge > 22f || distance > 22f || game.LevelFinished || !grounds ||
+            grounds.Sanctuary(hunted.position) || grounds.Sanctuary(transform.position))
+        {
+            Burrow();
+            return true;
+        }
+        if (state != State.Dormant || approach == null) return false;
+        if (distance < stats.wake && CanSee(hunted)) { Wake(); return true; }
+        while (footprint < approach.Length)
+        {
+            Vector3 toward = approach[footprint] - transform.position;
+            toward.y = 0f;
+            if (toward.sqrMagnitude < .32f) { footprint++; continue; }
+            FaceToward(toward, 10f);
+            lastWalking = true;
+            Walk(toward.normalized * 4.5f);
+            Animate(true, 0f);
+            Voice();
+            return true;
+        }
+        lastWalking = false;
+        return false;
+    }
+
+    // Leaving a chase is not a kill. The guest mirrors the same retreat.
+    internal void Burrow()
+    {
+        if (IsDead || !Roaming) return;
+        Burrowing = true;
+        body.enabled = false;
+        if (Coop.IsHost && Coop.Active) Coop.Send("DEFEATED", netId);
     }
 
     // ----- Version 2.13: cover in the great halls -----
@@ -550,6 +645,7 @@ public class Mummy : MonoBehaviour
     // Wounds show: the enemy darkens and reddens as its health falls.
     void ShowWear()
     {
+        if (toy != null) return;
         float wear = 1f - Mathf.Clamp01(health / maxHealth);
         if (Mathf.Abs(wear - shownWear) < 0.02f || skin == null) return;
         shownWear = wear;
@@ -572,11 +668,11 @@ public class Mummy : MonoBehaviour
     Vector3 Spread()
     {
         Vector3 push = Vector3.zero;
-        foreach (Collider other in Physics.OverlapSphere(transform.position, 1.1f, ~0, QueryTriggerInteraction.Ignore))
+        foreach (Mummy beetle in All)
         {
-            Mummy beetle = other.GetComponent<Mummy>();
-            if (beetle == null || beetle == this || beetle.kind != EnemyKind.Scarab) continue;
+            if (beetle == null || beetle == this || beetle.kind != EnemyKind.Scarab || beetle.IsDead) continue;
             Vector3 away = transform.position - beetle.transform.position;
+            if (away.sqrMagnitude >= 1.21f) continue;
             away.y = 0;
             if (away.sqrMagnitude > 0.0001f) push += away.normalized * (1.1f - away.magnitude) * 3f;
         }
@@ -592,6 +688,7 @@ public class Mummy : MonoBehaviour
     // The blow lands if the player is still close (and in front, unless it is a slam).
     void Strike(GameController game, float distance)
     {
+        if (toy != null) Sound.PlayAt(toy.call, transform.position + Vector3.up, .4f, .19f);
         state = State.Chasing;
         attackTimer = stats.rest;
         strikeTimer = 0.3f;
@@ -616,6 +713,7 @@ public class Mummy : MonoBehaviour
         Vector3 impact = transform.position + transform.forward * stats.range * 0.65f;
         Vector3 offset = hunted.position - impact;
         offset.y = 0;
+        if (Roaming && (Mathf.Abs(hunted.position.y - transform.position.y) > .65f || !CanSee(hunted))) return;
         if (kind == EnemyKind.Scarab) knockback = transform.forward * 4f;   // The scarab pounces.
         if (distance < stats.range && Vector3.Angle(transform.forward, toPlayer) < 45f && offset.magnitude < stats.range * 0.55f + 0.35f)
         {
@@ -652,6 +750,7 @@ public class Mummy : MonoBehaviour
 
     void Voice()
     {
+        if (toy != null) return;
         groanTimer -= Time.deltaTime;
         if (groanTimer > 0f) return;
         groanTimer = Random.Range(4f, 8f);
@@ -675,6 +774,11 @@ public class Mummy : MonoBehaviour
     {
         if (state != State.Dormant) return;
         state = State.Chasing;
+        if (toy != null)
+        {
+            Sound.PlayAt(toy.call, transform.position + Vector3.up, .5f, .08f);
+            return;
+        }
         if (acting != null) Act(acting.Has("rise") ? "rise" : "idle");
         else if (kind == EnemyKind.Mummy) model.localEulerAngles = Vector3.zero;
         Vector3 mouth = transform.position + Vector3.up * stats.height * 0.9f;
@@ -712,6 +816,7 @@ public class Mummy : MonoBehaviour
     // Legs swing while walking; arms rise during a wind-up (raise 0..1) and drop on the strike.
     void Animate(bool walking, float raise)
     {
+        if (toy != null) { toy.Animate(walking, raise); return; }
         if (acting != null)
         {
             if (state == State.Dormant || !walking) acting.Loop("idle");
@@ -789,7 +894,7 @@ public class Mummy : MonoBehaviour
     // "weapon" is the weapon's id, for how well it works against this enemy.
     public void TakeHit(float damage, Vector3 attackerPosition, bool heavy, string weapon = null, bool fromNetwork = false)
     {
-        if (state == State.Dead || hiddenTimer > 0f || Sealed || riseTimer > 0f) return;
+        if (IsDead || hiddenTimer > 0f || Sealed || riseTimer > 0f) return;
         if (Coop.IsClient && Coop.Active && netId != 0 && !fromNetwork)
         {
             // The host decides the damage; show the blow here straight away.
@@ -797,9 +902,9 @@ public class Mummy : MonoBehaviour
             float shown = damage * (weapon != null ? Weapons.Effect(weapon, kind) : 1f);
             Popups.Add(transform.position + Vector3.up * (Flying ? 2.1f : stats.height + 0.2f), Mathf.RoundToInt(shown).ToString(), Color.white);
             Sound.PlayAt("enemy_hit", transform.position + Vector3.up, 0.6f, 0.15f);
-            GameController.Instance.ComboHit();
+            if (!Roaming) GameController.Instance.ComboHit();
             if (weapon != null) Feel.Hit(false);
-            Carnage.Hit(this, attackerPosition, shown);
+            if (toy == null) Carnage.Hit(this, attackerPosition, shown);
             hurtTimer = 0.2f;
             return;
         }
@@ -811,9 +916,9 @@ public class Mummy : MonoBehaviour
         if (effect >= 1.4f) Popups.Add(top + Vector3.up * 0.35f, "Effective!", new Color(1f, 0.85f, 0.2f));
         else if (effect <= 0.6f) Popups.Add(top + Vector3.up * 0.35f, "Barely scratched", new Color(0.7f, 0.7f, 0.75f));
         Sound.PlayAt("enemy_hit", transform.position + Vector3.up, 0.6f, 0.15f);
-        GameController.Instance.ComboHit();
+        if (!Roaming) GameController.Instance.ComboHit();
         if (weapon != null && !fromNetwork) Feel.Hit(health <= 0f);      // Version 2.17: hit marker and kill tick.
-        Carnage.Hit(this, attackerPosition, damage);
+        if (toy == null) Carnage.Hit(this, attackerPosition, damage);
         ShowWear();
         hurtTimer = 0.2f;
         if (state != State.WindUp && health > 0f) Act("hit");
@@ -826,6 +931,7 @@ public class Mummy : MonoBehaviour
         if (state == State.Dormant) Wake();
         if (health <= 0f)
         {
+            if (toy != null) { Die(); return; }
             if (weapon != null && !fromNetwork) GameController.Instance.FinishingBlow(this);   // Version 2.17: the finishing-move camera.
             // A finishing blow on a big foe, or any heavy kill, plays in slow motion.
             if (maxHealth >= 150f || heavy || state == State.Stunned)
@@ -841,20 +947,35 @@ public class Mummy : MonoBehaviour
     void Die()
     {
         state = State.Dead;
-        SaveGame.NoteDefeated(netId);            // Version 2.16: stays defeated when the expedition continues.
+        if (!Roaming) SaveGame.NoteDefeated(netId); // Wanderers have no persistent spawn key.
         body.enabled = false;
+        if (toy != null)
+        {
+            Sound.PlayAt("toy_deflate", transform.position + Vector3.up, .5f, .08f);
+            var game = GameController.Instance;
+            game.State.score += 50;
+            game.Say(kind == EnemyKind.HotDog ? "That was the wurst.  +50" : "The curse has been unquacked.  +50");
+            game.SaveSoon();
+            return;
+        }
         Carnage.Death(this);
         if (IsBoss) global::Voice.Speak("anubis_fall");
         Act("death", true);
         Vector3 mouth = transform.position + Vector3.up * stats.height * 0.6f;
         Sound.PlayAt(kind == EnemyKind.Scarab ? "scarab_die" : kind == EnemyKind.Boss ? "boss_roar" : kind == EnemyKind.Skeleton ? "skeleton_die" : "mummy_death", mouth, 1f, 0.05f);
-        GameController.Instance.OnMummyDefeated(this);
+        if (Roaming) Codex.FoeDefeated(GameController.Instance.State, kind); // Repeat encounters give no loot or points.
+        else GameController.Instance.OnMummyDefeated(this);
     }
 
     // Topples backward (scarabs flip over), then sinks into the floor and disappears.
     void UpdateDeath()
     {
         deathTimer += Time.deltaTime;
+        if (toy != null)
+        {
+            if (toy.Deflate(deathTimer)) Destroy(gameObject);
+            return;
+        }
         if (acting != null)
         {
             // The death animation does the falling; afterwards the body sinks away.

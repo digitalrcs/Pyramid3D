@@ -62,9 +62,17 @@ public partial class GameController
             case "audio": yield return CheckAudio(); break;
             case "input": yield return CheckInput(); break;
             case "saves": yield return CheckSaves(); break;
+            case "reset": yield return CheckSaveReset(); break;
             case "legacy215": yield return CheckLegacy215(); break;
             case "upgrade": yield return CheckLevels(); break;
             case "progression": yield return CheckProgression(false); break;
+            case "ammo": yield return CheckAmmo(); break;
+            case "chambers": yield return CheckChambers(); break;
+            case "halls": yield return CheckHalls(); break;
+            case "ibis": yield return CheckIbis(); break;
+            case "tools": yield return CheckTools(); break;
+            case "surprises": yield return CheckSurprises(); break;
+            case "encounters": yield return CheckEncounters(); break;
             case "resume-route": yield return CheckProgression(true); break;
             case "profiles": CheckProfiles(); break;
             case "future": Require(Profiles.ReadOnly && !Profiles.Create("New"), "Unsupported index remains read only"); break;
@@ -131,6 +139,64 @@ public partial class GameController
     {
         TitleOpen = true;
         Require(ContinueGame(), "Continue level " + State.level);
+    }
+
+    IEnumerator CheckSaveReset()
+    {
+        Require(TitleOpen && Profiles.Create("Maya"), "Create archived explorer");
+        string archive = SnapshotPath;
+        Require(SaveGame.Save(new GameState { level = 2 }), "Archived expedition");
+        Require(Profiles.Create("Noor"), "Create second explorer");
+        Profiles.Delete("Maya");
+        string other = SnapshotPath;
+        Require(SaveGame.Save(new GameState { level = 3 }), "Second expedition");
+        File.Move(other, other + ".bak"); // A backup alone must also be cleared.
+        Require(Profiles.Create("Sam"), "Select current explorer");
+        Settings.Current.limitedAmmo = true;
+        Settings.Save();
+        var run = new GameState { level = 4, score = 340 };
+        Profiles.Record(run);
+        Require(SaveGame.Save(run) && SaveGame.Save(run) && SaveGame.BackupExists, "Create primary and backup");
+        string original = File.ReadAllText(SnapshotPath);
+        ProfileScreen.Show();
+        var screen = GetComponent<ProfileScreen>();
+        yield return new WaitForSecondsRealtime(.6f);
+        ReviewFrame("explorers");
+        yield return null;
+        screen.ChooseReset();
+        yield return new WaitForSecondsRealtime(.6f);
+        ReviewFrame("reset-choices");
+        yield return null;
+        screen.ReviewReset(true);
+        yield return new WaitForSecondsRealtime(.6f);
+        ReviewFrame("reset-confirm");
+        yield return null;
+        screen.CancelReset();
+        Require(File.ReadAllText(SnapshotPath) == original && SaveGame.BackupExists, "Cancel is harmless");
+        screen.ChooseReset();
+        screen.ReviewReset(false);
+        screen.ApplyReset(false);
+        Require(!SaveGame.Exists && File.Exists(archive) && File.Exists(other + ".bak"), "Clear current only");
+        screen.ApplyReset(true);
+        Require(SaveGame.BackupExists && File.ReadAllText(SnapshotPath) == original, "Undo restores both snapshots");
+        screen.ChooseReset();
+        screen.ReviewReset(true);
+        screen.ApplyReset(false);
+        Require(!SaveGame.Exists && SaveGame.SavedLevel("Sam") == 0 && !File.Exists(archive) && !File.Exists(other + ".bak"), "Clear active and archived expeditions");
+        yield return new WaitForSecondsRealtime(.6f);
+        ReviewFrame("reset-complete");
+        yield return new WaitForSecondsRealtime(.7f);
+        screen.ApplyReset(true);
+        Require(SaveGame.BackupExists && File.Exists(archive) && File.Exists(other + ".bak"), "Undo all");
+        screen.ChooseReset();
+        screen.ReviewReset(true);
+        screen.ApplyReset(false);
+        screen.CancelReset();
+        ProfileScreen.Open = false;
+        Settings.Load();
+        Require(Settings.Current.limitedAmmo && Profiles.BestFor("Sam").score == 340 && Profiles.Archived.Count == 1 && Profiles.Archived[0] == "Maya", "Keep names, settings and scores");
+        Require(!SaveGame.Exists && StartExpedition(1) && State.level == 1 && State.score < 340 && State.ammo.pistol == 20, "Fresh game from level one");
+        Require(SaveReset.Prepare(true, out _) == null, "Reset is title-only");
     }
 
     IEnumerator CheckSaves()
@@ -384,6 +450,56 @@ public partial class GameController
         Debug.Log("[QA] trade " + round + " potions " + State.potions);
     }
 
+    IEnumerator CheckAmmoTrade(bool host)
+    {
+        State.ammo.shotgun = host ? 39 : 24;
+        State.ammo.rifle = host ? 22 : 40;
+        Settings.Current.limitedAmmo = !host;
+        Signal("ammo");
+        yield return SignalFromPeer("ammo");
+        PartnerTrade.Show();
+        yield return Await(() => PartnerTrade.PartnerCount.ContainsKey("ammo:pistol"), "Ammo offer");
+        Require(PartnerTrade.PartnerCount["ammo:pistol"] == 34, "Show the actual reserve");
+        if (host)
+        {
+            PartnerTrade.Choose(this, "ammo:shotgun", true);
+            PartnerTrade.Nudge(5);
+            Require(PartnerTrade.PickAmount == 6, "Ask for six shells");
+            yield return new WaitForSecondsRealtime(.4f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(RunOptions.DataRoot, "ammo-picker.png"));
+            yield return new WaitForSecondsRealtime(.6f);
+            PartnerTrade.Confirm(this);
+            yield return SignalFromPeer("shells");
+            Require(State.ammo.shotgun == 40, "Partial fill");
+            PartnerTrade.Give(this, "ammo:rifle", 3);
+            Require(PartnerTrade.AmmoPending && !SaveNow(), "Ammo in transit");
+            yield return Await(() => !PartnerTrade.Pending, "Full reserve rejected offer");
+            Require(State.ammo.rifle == 22, "Full refund");
+            PartnerTrade.Give(this, "ammo:pistol", 7);
+            yield return Await(() => !PartnerTrade.Pending, "Pistol rounds accepted");
+            Require(State.ammo.pistol == 27, "Unlimited consumes only donated stock");
+            Signal("pistol");
+        }
+        else
+        {
+            yield return Await(() => PartnerTrade.Asked.Exists(r => r.key == "ammo:shotgun" && r.amount == 6), "Ammo request");
+            Require(State.ammo.shotgun == 24, "Request alone makes no transfer");
+            yield return new WaitForSecondsRealtime(.4f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(RunOptions.DataRoot, "ammo-trade.png"));
+            yield return new WaitForSecondsRealtime(.6f);
+            PartnerTrade.Give(this, "ammo:shotgun", 6);
+            Require(PartnerTrade.AmmoPending && PartnerTrade.Acceptable(State, "ammo:shotgun", 40) == 16, "Refund space reserved");
+            yield return Await(() => !PartnerTrade.Pending, "Shell receipt");
+            Require(State.ammo.shotgun == 23, "Five shells returned");
+            Signal("shells");
+            yield return SignalFromPeer("pistol");
+            Require(State.ammo.pistol == 41 && State.ammo.rifle == 40, "Only accepted rounds credited");
+        }
+        Settings.Current.limitedAmmo = true;
+        PartnerTrade.Close();
+        Debug.Log("[QA] Ammo trade " + State.ammo.pistol + "/" + State.ammo.shotgun + "/" + State.ammo.rifle);
+    }
+
     IEnumerator CheckTradeScreen(bool host)
     {
         var weapons = new List<string>(State.weapons);
@@ -445,6 +561,45 @@ public partial class GameController
         else Coop.Instance.Join("127.0.0.1", port);
         yield return Await(() => Coop.Active, "Handshake", 100);
         Require(Coop.PartnerName == (host ? "Guest" : "Host"), "Partner identity");
+        Take("lamp");
+        State.weapon = "rifle";
+        yield return Await(() => Coop.Partner && Coop.Partner.LampAtBelt, "Partner wears belt lamp");
+        Signal("belt");
+        yield return SignalFromPeer("belt");
+        State.weapon = "fists";
+        Settings.Current.limitedAmmo = true;
+        yield return null;
+        var box = View.supplies.Chests[0].target;
+        Interact(box);
+        Require(!box.isActiveAndEnabled && State.ammo.pistol == 34, "Independent expedition chest");
+        Require(View.supplies.Collected?.Contains("Pistol +14") == true, "Personal chest receipt");
+        if (host)
+        {
+            Mummy.Frozen = true;
+            var bug = Mummy.Spawn(WorldBuilder.Center(LevelLoader.FindRoom(Level, "hub")),
+                View.root, "hub", 1, EnemyKind.Scarab, roaming: true);
+            yield return SignalFromPeer("bug");
+            bug.Burrow();
+            Mummy.Frozen = false;
+        }
+        else
+        {
+            yield return Await(() => Mummy.All.Exists(m => m.Roaming), "Synchronized scarab");
+            yield return new WaitForSecondsRealtime(.4f);
+            var bug = Mummy.All.Find(m => m.Roaming);
+            Require(bug && bug.GetComponent<CharacterController>().enabled, "Guest can target wandering scarabs");
+            Signal("bug");
+            yield return Await(() => !bug || bug.Burrowing, "Synchronized retreat");
+        }
+        var toy = View.trick.guest;
+        string key = "toy-" + toy.roomId + "-" + toy.netId + "-" + toy.kind;
+        Signal(key);
+        yield return SignalFromPeer(key);
+        if (!host) Interact(View.trick.button);
+        yield return Await(() => toy.gameObject.activeInHierarchy, "Guest releases shared toy");
+        Require(!View.trick.button.gameObject.activeInHierarchy && State.flags.Contains(TrickStone.Flag), "Stone shared");
+        if (!host) toy.TakeHit(500, Player.transform.position, false);
+        yield return Await(() => !toy || toy.IsDead, "Shared toy defeat");
         Settings.Current.lives = true;
         if (!host)
         {
@@ -471,8 +626,11 @@ public partial class GameController
             Require(Pickup(Scarab) != null && !State.Has(Scarab), "Return pickup survives Continue");
         }
         yield return Await(() => Coop.Active && Pickup(Scarab) != null, "Rejoin with loose scarab");
+        Require(State.ammo.pistol == 34 && !View.supplies.Chests[0].target.isActiveAndEnabled, "No second claim after reconnect");
         Signal("readyAgain");
         yield return SignalFromPeer("readyAgain");
+        Require(!View.trick.button.gameObject.activeInHierarchy && (!View.trick.guest || !View.trick.guest.gameObject.activeInHierarchy),
+            "Defeated toy stays gone on rejoin");
         if (!host)
         {
             Take(Scarab);
@@ -494,6 +652,7 @@ public partial class GameController
         yield return TradeCheck(host, 2, 5, 4, 2, 3, 6);
         yield return TradeCheck(host, 3, 4, 6, 2, 4, 6);
         yield return TradeCheck(host, 4, 6, 6, 3, 6, 6);
+        yield return CheckAmmoTrade(host);
         yield return CheckTradeScreen(host);
 
         if (host)
@@ -519,6 +678,7 @@ public partial class GameController
             yield return SignalFromPeer("done");
         }
         Coop.Instance.Stop();
+        Require(State.ammo.pistol == (host ? 27 : 41), "Reserves travel with each partner");
     }
 }
 #endif

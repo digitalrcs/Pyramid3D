@@ -47,6 +47,16 @@ public static class Profiles
     public static string CurrentId { get { Load(); return list.ids[list.names.IndexOf(list.current)]; } }
     public static string Folder => FolderOf(Current);
 
+    // Only the validated profile index defines which saves belong to this game.
+    internal static IEnumerable<string> SaveFolders(bool everyone)
+    {
+        Load();
+        if (ReadOnly) throw new IOException("Explorer storage is read-only.");
+        if (!everyone) { yield return Folder; yield break; }
+        foreach (string id in list.ids) yield return IdFolder(id);
+        foreach (string id in list.archivedIds) yield return IdFolder(id);
+    }
+
     static string IdFolder(string id)
     {
         if (!Guid.TryParseExact(id, "N", out _)) throw new InvalidDataException("Invalid explorer identifier.");

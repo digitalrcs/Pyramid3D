@@ -99,9 +99,8 @@ internal sealed class VistaSet
         shoulder = action.Bone("upperarm_r");
         elbow = action.Bone("lowerarm_r");
         wrist = ExplorerModel.RightHand(action,actor);
-        lamp = TombDetails.Lamp(Gate);
-        Firelight.Plume(lamp.transform, new Vector3(0,.111f,.201f),.16f,.255f,.85f,1.15f,52000);
-        var pool = Atmosphere.Bounce(lamp.transform,new Vector3(0,.22f,.16f),new Color(1,.57f,.21f),1.75f,56);
+        lamp = TombDetails.Lamp(Gate, outdoor: true);
+        var pool = Atmosphere.Bounce(lamp.transform,Vector3.up * ExplorerHands.FlameHeight,new Color(1,.57f,.21f),1.75f,56);
         pool.shapeRadius = .21f;
     }
 
@@ -113,19 +112,18 @@ internal sealed class VistaSet
             arms.Pose("relax",null,lamp,true,false,false,false);
             return;
         }
-        // At the overlook the explorer carries the bowl out to the right,
-        // silhouetting the wick against the valley. Resolve the grip in the
-        // sampled wrist frame, including any reach lost at full extension.
+        // At the overlook the lantern hangs from the right hand.
+        // Account for any reach lost at full extension.
         arms.Left.Close("relax");
-        arms.Right.Close("round");
+        arms.Right.Close("lantern");
         Vector3 forward = body.forward, side = body.right;
         var hand = shoulder.position + side*.215f + forward*.304f - Vector3.up*.391f;
         var fingers = (forward + side*.54f).normalized;
-        var goal = arms.Right.WristFor(hand, fingers, Vector3.up, "round");
+        var goal = arms.Right.WristFor(hand, fingers, Vector3.down, "lantern");
         FirstPersonArms.Reach(shoulder,elbow,wrist,goal,Vector3.down + side*.3f);
-        arms.Right.Aim(fingers,Vector3.up);
-        lamp.transform.SetPositionAndRotation(hand + (wrist.position - goal),
-            Quaternion.LookRotation((forward + side*1.45f).normalized,Vector3.up));
+        arms.Right.Aim(fingers,Vector3.down);
+        lamp.transform.SetPositionAndRotation(hand + (wrist.position - goal) - Vector3.up * ExplorerHands.GripHeight,
+            Quaternion.LookRotation(fingers,Vector3.up));
     }
 
     public void Glide(float t, bool title)

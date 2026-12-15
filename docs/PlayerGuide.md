@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.2** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.3** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -8,18 +8,18 @@
 
 ## 1. The expedition
 
-You are **Oklahoma Smith**, an archaeologist in the Great Sand Sea in 1936. Six levels lie under the sand. Each has sixteen rooms linked by passages and stairs. Four tasks open the way up.
+You are **Oklahoma Smith**, an archaeologist in the Great Sand Sea in 1936. Six levels lie under the sand. Each has sixteen main rooms linked by passages and stairs. On Levels 1–5, four tasks open the way up.
 
 1. **Find the level's three relics** and lay them on the **relic altar** in the first room.
 2. **Read the scribe's tablet** in the level's study (it is copied into your journal).
 3. **Defeat Anubis** in the great hall of the gate (in a **Peaceful** expedition he bows and lets you pass).
 4. **Speak the answer to the level's riddle** at the gate.
 
-When the gate opens, a stair behind it climbs to a glowing portal. Walk through it to rise to the next level. On the last level, the Chamber of the Gods, you must also place five gods in the order the five tablets describe and invoke them at the throne.
+When the gate opens, a stair behind it climbs to a glowing portal. Walk through it to rise to the next level. On Level 6, the Chamber of the Gods, lay the three relics on the altar and speak the final word at the throne. Once Anubis has fallen or bowed, place five gods in the order the five tablets describe and invoke them at the throne.
 
 ### The hall of Anubis
 
-Each level's gate stands at the head of a great columned hall, far larger and taller than the other rooms, with colossal jackal shrines, carved walls and fallen stones. **Anubis sleeps beneath the dais** until you are ready: once all three relics rest on the altar and the scribe's riddle is in your journal, he rises the moment you step into the hall (speaking the gate's answer also counts as having read the riddle). Until then, walking into the hall shows exactly what is still to do. On level 6 he rises when every offering is on the altar and you have spoken the final word at the throne.
+Each gate stands at the head of a great columned hall with colossal jackal shrines, carved walls and fallen stones. **Anubis sleeps beneath the dais** until you are ready. On Levels 1–5, read the study tablet even if you already know the answer. He rises when you enter the hall with all three relics on the altar and the tablet in your journal. If he is still asleep, the hall tells you what remains to do.
 
 Use the hall: the columns, low walls, column drums, sarcophagi and tumbled blocks stop his charge, and **while he cannot see you he slows to search for you**.
 
@@ -44,10 +44,10 @@ Room positions, passages and where puzzle tools are hidden change with every new
 
 ### Your first visit
 
-1. Run **Pyramid3D-Setup-2.17.2.exe** from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.2). Open **Pyramid 3D** from Start.
+1. Run **Pyramid3D-Setup-2.17.3.exe** from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.3). Open **Pyramid 3D** from Start.
 2. Choose **Play solo**, enter an explorer name and choose a difficulty. Try **Peaceful** to learn the rooms without enemies. Traps still work.
 3. The opening film runs for about a minute. Press a key, click or press **Start** on a controller to skip it.
-4. Aim the centre dot at the lamp. Press **E** to pick it up and **L** to light it. Use **H** for a hint and **M** to get your bearings.
+4. Aim the centre dot at the **hurricane lantern**. Press **E** to pick it up and **L** to light it. Use **H** for a hint and **M** to get your bearings.
 
 ### Main menu
 
@@ -62,6 +62,10 @@ Room positions, passages and where puzzle tools are hidden change with every new
 | **Settings** | Adjust the picture, sound, controls, gameplay, chat and family options. |
 | **Update to** | Review a newer release when one is available. |
 | **Quit game** | Close the game. |
+
+### Start over
+
+Open **Explorers & scores** and choose **Clear saved games…**. Pick **Current explorer** or **All explorers**. The second option includes archived explorers. Check the names before confirming. You can undo the reset before leaving that screen. Names, preferences, high scores and recovery copies stay on this PC.
 
 ### Difficulty
 
@@ -104,7 +108,7 @@ The table shows the default keys. Choose **Settings > Controls** to change the l
 | Change weapon | 1–9, then 0, - and = for weapons 10 to 12; mouse wheel; Q / Z next / previous | LB / RB |
 | Weapon wheel: every weapon in a ring | Hold G or the middle mouse button, point with the mouse, let go | Hold D-pad up, point with the right stick, let go |
 | Drink a healing potion (works mid-fight; heals over 2 seconds) | R | X |
-| Lamp on or off | L | Y |
+| Hurricane lantern on or off | L | Y |
 | First / third person view | V | Press right stick |
 | Map | M | View (Share) |
 | Journal | J | D-pad left |
@@ -137,6 +141,10 @@ Running, attacking, blocking and dodging use **stamina**. It recovers quickly wh
 - **Combo count** — three or more hits in a row without being hurt add to your score.
 
 ### Map (M)
+
+The map opens on **Current level**. With **Limited** gun ammo, mint-green pack symbols mark unopened supply chests in rooms you’ve visited.
+
+After finding the Crystal of Thoth or a Golden Idol of Horus, select **Next level** to see the next floor’s rooms and passages. Its treasures and secret chambers stay hidden. Switch back and forth with **N** or the controller’s **Y / Triangle**. If you assigned **N** to the map, use **P** instead. You can revisit the preview until you ascend. The new floor starts with its normal exploration map.
 
 The map shows visited rooms and your trail. Select a known room to centre the map. Use the mouse wheel or **+ / -** to zoom. Drag or use **W A S D** to pan. On a controller, use **LB / RB** to zoom and the right stick to pan. **Fit map** brings the whole explored area back into view. Solo play pauses while you read. In co-op the world keeps moving.
 
@@ -179,15 +187,16 @@ For the complete floor, choose **Full map & relics** in the developer tools. Sel
 
 ## 5. Exploring
 
-- **Darkness.** Most rooms are pitch dark. The **lamp** waits at the threshold of Level 1. Press **L** to light it. Its light comes from the flame in Oklahoma's hand, a warm glow without glare, so you can see what is ahead.
-- **Your camp** has a lamp, a bronze khopesh, the altar and a trader. Take the lamp before you leave. Return to the altar with each relic.
-- **Puzzle tools** (a bottle, grain, rope, cogs, weights, mirrors and so on) are hidden in rooms and passage alcoves, never in the first room. Each mechanism needs something found elsewhere. Carry tools between rooms in your satchel.
+- **Darkness.** Press **L** to light the **hurricane lantern**. Oklahoma carries it by its handle. When both hands are busy, it hangs from the left side of his belt. Its light follows the flame.
+- **Your camp** has a relic altar and a trader. On Level 1, take the lantern and bronze khopesh before you leave. Return to the altar with each relic.
+- **Puzzle tools** are spread across rooms and passage alcoves. Aim at a mechanism and press **E**. If you see a choice, read the clue and select the actions in order. A wrong step lets you retry without losing the item. Watch the tool move into place when you succeed. Installed parts free up satchel space. Keep reusable tools like the mirror for later puzzles.
+- **Crossings** have a control on the near edge of the gap. Look for the bronze ring, the broken ledge or the tuning plate. Wait for the deck to finish moving before you cross.
 - **Readables.** Tablets and scratched verses hold clues. They are copied into your journal.
 - **History stones.** Every level has at least four round-topped stelae with a soft gold glow, never in the first room. Look at one and press **E** to read a true piece of pyramid history; it is added to the codex in your journal. Read every stone on a level for a **100 point** bonus, shown in the end-of-level summary.
 - **Wall paintings and royal treasures.** Chambers are painted with scenes in the style of the tombs and papyri: the weighing of the heart, a king in the blue crown before a goddess, offering bearers, the sky goddess Nut and the sun boat of Ra. Gold coffins, gold masks on pedestals, the great balance of judgement and statues of Ammit the Devourer stand among the furnishings.
 - **Clay jars.** Break them (strike or shoot). About two in three hold something: coins, amulets, figurines, rings, Book of the Dead scrolls, canopic jars, and rarely a gold coffinette or a gold funerary mask, healing herbs, arrows or scarab bombs. Walk over spilled items to gather them.
 - **Jars with a gold seal** on the lid hold a **healing ankh**. Healing no longer lies in the open: break the sealed jar (a blow or a shot) to free the ankh, then take it with **E**. At full health you can still take it: its healing goes on your belt as a potion, if the belt has room.
-- **Breakable things.** Statues, chests, urns, braziers and coffins also break. Big ones take a few blows.
+- **Breakable things.** Statues, decorative chests, urns, braziers and coffins also break. Big ones take a few blows. Use **E** to open a supply chest.
 - **Passages** branch into alcoves and become stairways where rooms are higher or lower. Explore every branch.
 
 ### Rooms that guard their doors
@@ -196,7 +205,7 @@ Every level has six special rooms:
 
 | Room | How it works |
 | --- | --- |
-| **Store room** | Crowded with jars to smash for coins and supplies. |
+| **Store room** | Break jars for coins and supplies. With **Limited** gun ammo, look for an excavation chest here. |
 | **Hall of three levers** | Pull the levers in the order its scratched verse gives. This opens a treasury that holds one of the level's puzzle tools. |
 | **Guard post** | A tomb guardian carries the bronze key to the vault next door. Defeat it and take the key. |
 | **Vault** | Opened with the guard post's bronze key. |
@@ -228,10 +237,14 @@ Space swims up, C or Ctrl swims down, and you swim where you look. You have **15
 
 You start with your **fists** and Oklahoma Smith's **service pistol**. Other weapons are found in the pyramid and kept for the whole expedition (they do not take satchel space). Number keys follow the order you collected them; the game tells you which key to press when you pick one up.
 
+In **Settings > Gameplay > Gun ammo**, choose **Limited** to collect ammunition from expedition chests and abandoned excavations. Each explorer starts with 20 pistol rounds, 20 shotgun shells and 20 rifle rounds. You can collect ammunition before you find the matching gun. Open **Inventory > Gear** to check your reserves. **Unlimited** is the default. Switching back to Limited restores your remaining counts. The crosshair moves as each shot kicks back.
+
+Open a supply chest once to collect everything that fits. **Supplies collected** shows your exact gains for five seconds. To check again, open the inventory (**I**) and select **Recent events** (**6**). An open chest is empty. If your ammo pouch is full, an ordinary expedition chest stays closed for later. Excavation chests can still give you arrows and a potion if you have room.
+
 | Weapon | Style | Strong against | Weak against |
 | --- | --- | --- | --- |
 | Fists | Quick, weak | Scarabs | Guardians, scorpions, Anubis |
-| Pistol | Ranged, never runs out | Bats, cobras | Wraiths (bullets pass through), guardians, scorpions, Anubis |
+| Pistol | Ranged | Bats, cobras | Wraiths (bullets pass through), guardians, scorpions, Anubis |
 | Khopesh (curved sword) | Balanced | Mummies, fire priests, cobras | — |
 | Spear | Long reach | Cobras, bats, scarabs | — |
 | War axe | Slow, heavy, staggers | Skeletons, guardians, scorpions | — |
@@ -239,7 +252,7 @@ You start with your **fists** and Oklahoma Smith's **service pistol**. Other wea
 | Fire flask | Thrown; flames hurt everything nearby | Mummies, wraiths, scarabs | — |
 | **Scarab bomb** | Thrown; a cloud of natron smoke that kills **every scarab** within 6 m (and any that crawl into it for 3 seconds). Other enemies are only stung | Scarab swarms | Everything else |
 
-Each weapon has its own sound: the pistol cracks, the shotgun booms, the rifle's shot rolls away down the halls, and every blade, haft and fist lands differently. In first person you see Oklahoma's own hands on the weapon and the lamp; with the shotgun, rifle or bow both hands are on the weapon and the lamp hangs at his belt. Guns point where the centre dot is.
+Each weapon has its own sound. The pistol cracks, the shotgun booms, the rifle's shot rolls away down the halls, and every blade, haft and fist lands differently. In first person, watch the lantern move to your belt when you switch to a two-handed weapon.
 
 **Finishing-move camera.** Felling Anubis, a tomb guardian, a giant scorpion or the last enemy in a room cuts to a side view for a moment of slow motion (at most once every few seconds). Turn it off in **Settings > Gameplay**.
 
@@ -255,10 +268,10 @@ Every level's first room, the camp, has a **trader's stall** with a striped awni
 | --- | --- | --- |
 | Copper deben | Clay jars | 1 coin |
 | Silver deben | Clay jars | 3 coins |
-| Gold coin | Hidden chambers | 10 coins |
-| Chest of coins | One in every hidden chamber | 60 coins |
+| Gold coin | Five in each coin chamber | 10 coins |
+| Chest of coins | One in each coin chamber and idol shrine | 60 coins |
 
-A level's clay jars hold about **200 coins** if you break every one. Its hidden chambers hold about **280 more**, so finding them more than doubles what you can spend.
+A level's clay jars hold about **200 coins** if you break every one. The hidden coins and coin chests add **280 coins** on each of Levels 1–5 and **220 coins** on Level 6.
 
 | For sale | What one hit does | Price |
 | --- | --- | --- |
@@ -269,10 +282,10 @@ A level's clay jars hold about **200 coins** if you break every one. Its hidden 
 | Hide shield | Blocks almost every blow | 60 |
 | Magic armour | Absorbs 3 blows | 120 |
 | **Bronze mace** | 40, heavy 92; a mummy falls in 3 hits. Strong against skeletons, fire priests, scarabs and scorpions | 90 |
-| **Hunting rifle** | 320; one shot fells almost any enemy. Slow to reload, never runs dry | 450 |
+| **Hunting rifle** | 320 damage. Slow to reload. | 450 |
 | **Dynamite**, three sticks | Blast of 500 across 8 m; clears a whole room. Throw it well away: it hurts you within 4 m | 480 |
 
-The rifle and dynamite cost more than two levels of jar coins, or about one level with every hidden chamber found. Press the number key beside an item, or click **Buy**. Your purchases and purse are saved with your explorer; in co-op each explorer has their own purse.
+Press the number key beside an item or click **Buy**. Your purchases and purse stay with your explorer. In co-op each explorer has their own purse.
 
 ### Attacking, blocking and dodging
 
@@ -280,22 +293,24 @@ The rifle and dynamite cost more than two levels of jar coins, or about one leve
 - **Block:** hold right click. Blocking just before a blow lands is a **parry**, which stuns the attacker.
 - **Shield:** once found, blocking stops almost every blow.
 - **Dodge:** Space makes a quick dash; blows miss you during it.
-- **Fair fights:** an enemy hurts you only when its blow lands in front of it and within reach. Each blow hits one enemy (a heavy blow at most two), so every scarab in a swarm must be killed.
+- **Melee.** A quick blow hits one enemy. A heavy blow can catch two.
 
 ### Enemies
+
+Watch the passages between rooms. Each floor has two extra sentries on Explorer, three on Adventurer and four on Legend. A lone scarab can also follow you around bends. Its bite does little damage, and it gives no points or loot.
 
 | Enemy | First appears | Notes |
 | --- | --- | --- |
 | Mummy | Level 1 | Grows stronger on each level. Burns well. |
-| Skeleton warrior | Level 1 | Never in the same room as Mummies. Shattered by the axe. |
-| Scarab swarm | Level 1 | Many small enemies; each must be killed. |
-| Tomb guardian | Level 2 | Heavily armoured. One carries the vault key. |
+| Skeleton warrior | Level 1 | Shattered by the axe. |
+| Scarab swarm | Level 1 | A scarab bomb can clear a whole nest. |
+| Tomb guardian | Level 1 | Heavily armoured. One carries the vault key. |
 | Cobra | Level 2 | Spits venom from range. Use the spear. |
 | Tomb bat | Level 3 | Flies and swoops. Use the bow or pistol. |
 | Giant scorpion | Level 4 | Armoured. Use the war axe. |
 | Sand wraith | Level 5 | Vanishes and reappears beside you. Bullets pass through; use fire. |
 | Fire priest | Level 6 | Hurls fireballs. Close in with the khopesh. |
-| **Anubis** | Every gate | The level boss. Sleeps beneath the dais of the gate's great hall until the relics are on the altar and the riddle is read, then rises. Must be defeated before the gate will open. Hide behind the columns and stones: out of sight, he slows. |
+| **Anubis** | Every gate | The level boss. Bring the offerings and read the tablet, or speak the final word at the throne on Level 6. Hide behind columns and stones to slow his pursuit. |
 
 Wounded enemies show a health bar, darken as they are hurt, and stay hurt if you run and come back.
 
@@ -347,7 +362,7 @@ Turn on **Hold frame rate** under **Graphics** to let the game reduce rendering 
 | **Display** | Resolution, window mode, vertical sync, frame rate limit, low latency and performance overlay |
 | **Audio** | Pick **Chamber orchestra** for a score that follows the action or **Classic** for the earlier music. Adjust effects, wind, water, hearths, voices and subtitles separately. Use the samples to compare. |
 | **Controls** | Change a keyboard binding or restore defaults |
-| **Gameplay** | Mouse, controller, field of view, camera shake, finishing camera, limited lives, feedback and combat effects |
+| **Gameplay** | Gun ammo, mouse, controller, field of view, camera shake, finishing camera, limited lives, feedback and combat effects |
 | **Chat** | Co-op text chat, word filter, hiding your partner's messages; voice chat, push to talk or open mic, microphone, microphone volume, automatic level, noise suppression, open mic sensitivity, level meter, microphone test, partner's volume, mute (see section 10) |
 | **Family** | Parental controls (see section 11) |
 
@@ -379,7 +394,8 @@ Choose **Explorers & scores**, type a name and select **Add & use**. Each explor
 | Golden idol | 150 |
 | Open a level's gate | 100 |
 | Defeat Anubis | 200 |
-| Other enemies | 3 (scarab) to 40 (guardian) |
+| Regular enemies | 3 (swarm scarab) to 40 (guardian) |
+| Surprise visitors | 50 each |
 | Combo of 3 or more hits | The combo count, per hit |
 | Combo of 5 / 10 / 20 hits | Stamina refilled / +5 health / +10 coins |
 | Enemy coins | Guardians, scorpions and Anubis drop a few coins; other enemies sometimes drop one or two (never scarabs). Walk over them to gather them. |
@@ -422,18 +438,20 @@ The host keeps track of shared puzzle items, doors, hidden walls, enemies and re
 
 ### Your own gear
 
-Each explorer finds their own basic gear: the lamp, weapons, arrows, fire flasks, healing potions, the shield, magic armour and healing ankhs. When your partner picks one up, yours is still there, so nobody is left in the dark or unarmed.
+Each explorer finds their own lantern, weapons, arrows, fire flasks, healing potions, shield, magic armour and healing ankhs. Each of you can choose your own gun ammo setting. Opening a supply chest leaves your partner’s supplies untouched.
 
 ### Giving and asking
 
 Look at your partner and press **E** (**A** on a controller) to open the trade screen.
+
+You can give or request pistol rounds, shotgun shells and rifle rounds. A transfer uses the sender’s reserve even if the sender plays on Unlimited. Any rounds that won’t fit in the recipient’s reserve go back to the sender.
 
 | Side | What it does |
 | --- | --- |
 | **Give** | Select an item. For supplies, choose a quantity and confirm. Wait for the transfer to finish. |
 | **Ask for** | Request an item from your partner. They decide whether to share. |
 
-Check the inventory for your new total. A full belt can limit how many potions you receive. Wait until a pending trade finishes before leaving the expedition.
+On **Limited**, check **Inventory > Gear** for your new ammo total. A full belt can limit how many potions you receive. Finish an ammo trade before opening a supply chest and wait for any pending trade before leaving the expedition.
 
 ### Chat
 

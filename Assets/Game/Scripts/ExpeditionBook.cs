@@ -107,6 +107,9 @@ public partial class Hud
                 Entry("Healing potions     " + state.potions + " / " + GameController.MaxPotions,
                     "Press " + Controls.Name("Potion") + " to restore " + GameController.PotionHealing + " health over " + GameController.PotionSeconds + " seconds.");
                 Entry("Ammunition", "Arrows   " + state.arrows + "      Fire flasks   " + state.flasks + "      Scarab bombs   " + state.scarabBombs + "      Dynamite   " + state.dynamite);
+                Entry("Gun ammo", Settings.Current.limitedAmmo
+                    ? "Pistol   " + state.ammo.pistol + "      Shotgun   " + state.ammo.shotgun + "      Rifle   " + state.ammo.rifle
+                    : "Unlimited");
                 Entry("Protection", (state.hasShield ? "Hide shield" : "No shield") + "      Armour charges   " + state.armorCharges);
                 Section("Equipment");
                 for (int i = 0; i < state.weapons.Count; i++)

@@ -15,6 +15,7 @@
 //                  fire flasks and dynamite go by number instead
 //   shield         the hide shield
 //   coins, arrows, potion, flask, dynamite    with a number
+//   ammo:pistol, ammo:shotgun, ammo:rifle   finite reserves even in Unlimited mode
 //
 // Messages between the two PCs (sent through Coop.cs):
 //   INVQ                      "what do you carry?"
@@ -44,6 +45,7 @@ public static class PartnerTrade
     static int pendingLevel, lastOffered, lastLevel;
     static GameState owner;
     public static bool Pending => pendingId != 0;
+    public static bool AmmoPending => Pending && AmmoKey(pendingKey);
 
     // Goods in transit must have space to come back. A second trade, the
     // shop, an ankh and regular pickups all use the same capacity rules.
@@ -75,6 +77,7 @@ public static class PartnerTrade
     {
         if (offered <= 0 || string.IsNullOrEmpty(key)) return 0;
         if (key == "potion") return Mathf.Min(BeltSpace(recipient), offered);
+        if (AmmoKey(key)) return Mathf.Clamp(GunAmmo.Capacity(key.Substring(5)) - Have(recipient, key) - Held(recipient, key), 0, offered);
         if (key.StartsWith("item:", StringComparison.Ordinal))
             return Held(recipient, key) == 0 && PackSpace(recipient) > 0 && !recipient.Has(key.Substring(5)) ? 1 : 0;
         if (key == "shield" || key.StartsWith("weapon:", StringComparison.Ordinal))
@@ -124,11 +127,13 @@ public static class PartnerTrade
 
     // ----- What there is -----
 
-    public static bool Counted(string key) => key == "coins" || key == "arrows" || key == "potion" || key == "flask" || key == "dynamite";
+    static bool AmmoKey(string key) => key is "ammo:pistol" or "ammo:shotgun" or "ammo:rifle";
+    public static bool Counted(string key) => AmmoKey(key) || key is "coins" or "arrows" or "potion" or "flask" or "dynamite";
 
     // How many this explorer has (1 or 0 for single things).
     public static int Have(GameState s, string key)
     {
+        if (AmmoKey(key)) return s.ammo.Count(key.Substring(5));
         if (key.StartsWith("item:")) return s.inventory.Contains(key.Substring(5)) ? 1 : 0;
         if (key.StartsWith("weapon:")) return s.weapons.Contains(key.Substring(7)) ? 1 : 0;
         switch (key)
@@ -149,7 +154,8 @@ public static class PartnerTrade
         List<string> list = new List<string>();
         foreach (string item in s.inventory) if (!list.Contains("item:" + item)) list.Add("item:" + item);
         foreach (string weapon in s.weapons) if (weapon != "fists" && weapon != "pistol" && weapon != "flask" && weapon != "dynamite" && weapon != "scarabbomb") list.Add("weapon:" + weapon);   // Flasks and dynamite go by number.
-        foreach (string key in new[] { "coins", "arrows", "potion", "flask", "dynamite", "shield" }) if (Have(s, key) > 0) list.Add(key);
+        foreach (string key in new[] { "coins", "arrows", "potion", "flask", "dynamite", "shield", "ammo:pistol", "ammo:shotgun", "ammo:rifle" })
+            if (Have(s, key) > 0) list.Add(key);
         return list;
     }
 
@@ -159,7 +165,12 @@ public static class PartnerTrade
         if (key.StartsWith("item:")) return key.Substring(5);
         if (key.StartsWith("weapon:")) return Weapons.Get(key.Substring(7)).display;
         if (key == "shield") return "Hide shield";
-        string name = key == "coins" ? "Coins" : key == "arrows" ? "Arrows" : key == "potion" ? "Healing potions" : key == "flask" ? "Fire flasks" : key == "dynamite" ? "Dynamite" : key;
+        string name = key switch
+        {
+            "coins" => "Coins", "arrows" => "Arrows", "potion" => "Healing potions", "flask" => "Fire flasks",
+            "dynamite" => "Dynamite", "ammo:pistol" => "Pistol rounds", "ammo:shotgun" => "Shotgun shells",
+            "ammo:rifle" => "Rifle rounds", _ => key
+        };
         return count >= 0 ? name + " (" + count + ")" : name;
     }
 
@@ -167,6 +178,11 @@ public static class PartnerTrade
     public static string Amount(string key, int amount)
     {
         if (!Counted(key)) return key.StartsWith("item:") ? "the " + key.Substring(5) : "the " + Label(key).ToLowerInvariant();
+        if (AmmoKey(key))
+        {
+            string rounds = Label(key).ToLowerInvariant();
+            return amount + " " + (amount == 1 ? rounds.TrimEnd('s') : rounds);
+        }
         string one = key == "coins" ? "coin" : key == "arrows" ? "arrow" : key == "potion" ? "healing potion" : key == "flask" ? "fire flask" : "stick of dynamite";
         string many = key == "coins" ? "coins" : key == "arrows" ? "arrows" : key == "potion" ? "healing potions" : key == "flask" ? "fire flasks" : "sticks of dynamite";
         return amount + " " + (amount == 1 ? one : many);
@@ -246,6 +262,7 @@ public static class PartnerTrade
     static bool Remove(GameState s, string key, int amount)
     {
         if (Have(s, key) < amount) return false;
+        if (AmmoKey(key)) return s.ammo.Change(key.Substring(5), -amount);
         if (key.StartsWith("item:"))
         {
             string item = key.Substring(5);
@@ -275,6 +292,7 @@ public static class PartnerTrade
     // Puts what the partner handed over into this explorer's pack.
     static void Add(GameState s, string key, int amount)
     {
+        if (AmmoKey(key)) { s.ammo.Change(key.Substring(5), amount); return; }
         if (key.StartsWith("item:")) { s.inventory.Add(key.Substring(5)); return; }
         if (key.StartsWith("weapon:")) { string weapon = key.Substring(7); if (!s.weapons.Contains(weapon)) s.weapons.Add(weapon); return; }
         switch (key)

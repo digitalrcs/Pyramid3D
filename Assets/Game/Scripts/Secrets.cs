@@ -27,7 +27,8 @@ public class SecretPlan
     public Vector3 origin;     // Middle of the wall opening at floor height (in the wall's thickness).
     public Vector3 outward;    // From the room or passage into the chamber.
 
-    public bool Hidden => kind == "coins" || kind == "idol";
+    public bool Collection => kind is "healer" or "scribe" or "jeweller" or "outfitter";
+    public bool Hidden => kind == "coins" || kind == "idol" || Collection;
     public float Width => Hidden ? Secrets.OpeningWidth : Underworld.ArchWidth;
     public float Height => Hidden ? Secrets.OpeningHeight : Underworld.ArchHeight;
 }
@@ -73,6 +74,16 @@ public static class Secrets
         kinds.Add(level.number % 2 == 0 ? "dungeon" : "water");
         for (int i = plan.Count; i < CoinRoomsPerLevel; i++) kinds.Add("coins");
         if (level.number <= IdolLevels) kinds.Add("idol");
+        // Add to the end so every pre-existing wall keeps its side and random offset.
+        // All six pairings appear in a full expedition.
+        var pair = level.number switch
+        {
+            1 => ("healer", "outfitter"), 2 => ("scribe", "jeweller"),
+            3 => ("outfitter", "scribe"), 4 => ("jeweller", "healer"),
+            5 => ("healer", "scribe"), _ => ("jeweller", "outfitter")
+        };
+        kinds.Add(pair.Item1);
+        kinds.Add(pair.Item2);
 
         HashSet<string> used = new HashSet<string>();
         foreach (string kind in kinds)
@@ -81,13 +92,16 @@ public static class Secrets
                 if (used.Contains(candidate.room + ":" + candidate.side)) continue;
                 RoomData room = LevelLoader.FindRoom(level, candidate.room);
                 bool open = kind == "dungeon" || kind == "water";
+                bool collection = !open && kind != "coins" && kind != "idol";
+                if (collection && (room.id == "gate" || plan.Exists(p => p.room == room.id && !p.inCorridor)
+                    || System.Array.Exists(level.hotspots, h => h.room == room.id && h.slot == candidate.side.Substring(0, 1)))) continue;
                 if (open && Mathf.Abs(room.floor) > 0.01f) continue;     // Dungeons and grottos only below ground-level rooms.
                 Vector3 outward = Out(candidate.side);
                 Vector3 along = new Vector3(Mathf.Abs(outward.z), 0, Mathf.Abs(outward.x));
                 float inner = candidate.side == "north" || candidate.side == "south" ? room.depth / 2f : room.width / 2f;
                 float wallLength = candidate.side == "north" || candidate.side == "south" ? room.width : room.depth;
                 // Open archways sit near the middle of the wall; hidden doors toward one end.
-                float offset = (random.Next(2) == 0 ? -1 : 1) * wallLength * (open ? 0.12f : 0.27f);
+                float offset = collection ? 0 : (random.Next(2) == 0 ? -1 : 1) * wallLength * (open ? 0.12f : 0.27f);
                 Vector3 face = WorldBuilder.Center(room) + outward * (inner + 1f) + along * offset;
                 float reach = kind == "dungeon" ? 30f : kind == "water" ? 33f : Depth + 1.5f;
                 float half = kind == "dungeon" ? 9f : kind == "water" ? 6f : 3.5f;
@@ -159,7 +173,10 @@ public static class Secrets
         // The chamber: floor, ceiling and painted walls.
         float width = 4f, height = 3.2f;
         Vector3 c = new Vector3(0, 0, wallThickness / 2f + Depth / 2f);
-        Material paint = Art.Carving(secret.idol ? "Aswan" : "BlueFaience", Vector2.one);
+        Material paint = Art.Carving(secret.kind switch
+        {
+            "idol" or "jeweller" => "Aswan", "scribe" or "outfitter" => "Registry", _ => "BlueFaience"
+        }, Vector2.one);
         Shapes.Part(PrimitiveType.Cube, "Floor", root, c + new Vector3(0, -0.25f, 0), new Vector3(width + 2, 0.5f, Depth + 0.2f), Art.Floor(new Vector2(1, 1)), true);
         Shapes.Part(PrimitiveType.Cube, "Ceiling", root, c + new Vector3(0, height + 0.25f, 0), new Vector3(width + 2, 0.5f, Depth + 0.2f), Art.Carving("Nut", Vector2.one), true);
         Shapes.Part(PrimitiveType.Cube, "Back", root, c + new Vector3(0, height / 2f, Depth / 2f + 0.5f), new Vector3(width + 2, height, 1f), paint, true);
@@ -172,13 +189,41 @@ public static class Secrets
         Atmosphere.PointLight(glow, new Color(1f, .75f, .44f), 5.6f, 2.19f, false);
         Firelight.HangingBowl(glow.transform, height - 2.53f, .76f);
         glow.AddComponent<Flicker>();
-        Atmosphere.Bounce(root, c + new Vector3(0, 1.62f, 1.8f), new Color(.3f, .7f, 1f), 3.5f, .68f);
+        Color wash = secret.kind switch
+        {
+            "healer" => new Color(.22f, 1f, .63f), "jeweller" => new Color(1f, .52f, .19f),
+            "scribe" => new Color(.44f, .52f, 1f), "outfitter" => new Color(1f, .8f, .46f),
+            _ => new Color(.3f, .7f, 1f)
+        };
+        Atmosphere.Bounce(root, c + new Vector3(0, 1.62f, 1.8f), wash, 3.5f, secret.Collection ? 1.8f : .68f);
         var relief = Shapes.Part(PrimitiveType.Quad, "Treasury relief", root,
             c + new Vector3(0, 1.84f, Depth / 2f - .02f), new Vector3(3.31f, 1.04f, 1f),
-            secret.idol ? Art.SunLintel() : Art.TempleBand(false, 3.31f, 1.04f));
+            secret.idol || secret.kind == "jeweller" ? Art.SunLintel() : Art.TempleBand(false, 3.31f, 1.04f));
         relief.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
         Vector3 world(Vector3 local) => root.TransformPoint(local);
+        Bounds bounds = new Bounds(world(c + Vector3.up * 1.5f), Vector3.zero);
+        bounds.Encapsulate(world(c + new Vector3(-width / 2f, 0, -Depth / 2f)));
+        bounds.Encapsulate(world(c + new Vector3(width / 2f, height, Depth / 2f)));
+        Chambers.Add(bounds);
+        if (secret.Collection)
+        {
+            // These are existing collectibles and counted supplies, never quest items.
+            var (name, left, middle, right) = secret.kind switch
+            {
+                "healer" => ("House of Healing", "healing herbs", "healing potion", "isis knot"),
+                "scribe" => ("Scribe’s Archive", "ushabti figurine", "book of the dead scroll", "eye of horus"),
+                "jeweller" => ("Royal Jeweller’s Vault", "gold signet ring", "broad collar", "scarab amulet"),
+                _ => ("Expedition Stores", "arrows", "scarab bombs", "fire flasks")
+            };
+            hidden.discovery = name;
+            root.name = name;
+            HiddenRoomArt.Dress(root, secret.kind);
+            WorldBuilder.PlaceItemAt(left, world(new Vector3(-1.14f, 0, 3.65f)), parent);
+            WorldBuilder.PlaceItemAt(middle, world(new Vector3(0, 0, 4.24f)), parent);
+            WorldBuilder.PlaceItemAt(right, world(new Vector3(1.14f, 0, 3.65f)), parent);
+            return;
+        }
         if (secret.idol)
         {
             var stand = Shapes.Root("Offering stand", root, c + Vector3.forward);
@@ -218,10 +263,6 @@ public static class Secrets
         Shapes.Jar(root, c + new Vector3(-1.5f, 0, 2f), 0.9f);
         Shapes.Jar(root, c + new Vector3(1.5f, 0, 2f), 0.8f);
 
-        Bounds bounds = new Bounds(world(c + Vector3.up * 1.5f), Vector3.zero);
-        bounds.Encapsulate(world(c + new Vector3(-width / 2f, 0, -Depth / 2f)));
-        bounds.Encapsulate(world(c + new Vector3(width / 2f, height, Depth / 2f)));
-        Chambers.Add(bounds);
     }
 
     public static bool InsideAChamber(Vector3 point)
@@ -235,6 +276,7 @@ public static class Secrets
 public class HiddenWall : MonoBehaviour
 {
     public bool idol;
+    internal string discovery;
     bool opening;
     float sunk;
     Renderer[] cracks;
@@ -292,7 +334,13 @@ public class HiddenWall : MonoBehaviour
         opening = true;
         if (!fromPartner) { int id = NetIds.IdOf(gameObject); if (id != 0) { NetIds.OpenedWalls.Add(id); Coop.Send("WALL", id); } }
         Sound.PlayAt("door_grind", transform.position + Vector3.up, 1f, 0.05f);
-        GameController.Instance.Say(idol ? "The wall grinds away... a gleam of gold in the dark. A hidden shrine!" : "The wall grinds away. A hidden chamber!", true);
+        if (discovery != null)
+        {
+            GameController.Instance.Banner(discovery.ToUpperInvariant(), "Hidden chamber discovered");
+            GameController.Instance.Say("The wall slides down to reveal the " + discovery + ".", true);
+        }
+        else GameController.Instance.Say(idol ? "The wall grinds away... a gleam of gold in the dark. A hidden shrine!" : "The wall grinds away. A hidden chamber!", true);
+        GameController.Instance.SaveSoon();
         GameController.Instance.Shake(0.15f);
     }
 

@@ -4,7 +4,7 @@
 
 using UnityEngine;
 
-public enum InteractKind { Item, Ankh, Hotspot, Sealed, Shrine, Shop, Partner, History }   // Shop: the trader's stall (version 2.8). Partner: the other co-op explorer (2.12). History: a history stone (2.17).
+public enum InteractKind { Item, Ankh, Hotspot, Sealed, Shrine, Shop, Partner, History, SupplyChest, TrickStone }
 
 public class Interactable : MonoBehaviour
 {

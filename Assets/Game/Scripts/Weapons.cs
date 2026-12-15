@@ -12,7 +12,7 @@
 //
 // Version 2.8: three more, sold only at the trader's stall in the camp (Shop.cs):
 //   Bronze mace   - a heavy flanged club; smashes bone and shell.
-//   Hunting rifle - one huge, slow shot that fells almost anything; never runs dry.
+//   Hunting rifle - one huge, slow shot that fells almost anything.
 //   Dynamite      - thrown; the blast clears a whole room (sold three sticks at a time).
 //
 // Version 2.17: the scarab bomb, a small sealed clay pot of natron, resin and burning
@@ -45,7 +45,7 @@ public static class Weapons
         new WeaponInfo { id = "axe", display = "War axe", model = "weapon_axe", damage = 44, heavyFactor = 2.2f, reach = 1.5f, radius = 1.1f, cooldown = 0.95f, stamina = 22 },
         new WeaponInfo { id = "bow", display = "Bow", model = "weapon_bow", damage = 45, heavyFactor = 1f, reach = 0f, radius = 0f, cooldown = 0.6f, stamina = 10, ranged = true },
         // Version 2.6: found in the hidden armoury on Level 2. Twice the pistol's damage,
-        // a wider blast, a slower reload, and like the pistol it never runs out.
+        // a wider blast and a slower reload.
         new WeaponInfo { id = "shotgun", display = "Shotgun", model = "", damage = 48, heavyFactor = 1f, reach = 0f, radius = 0f, cooldown = 0.85f, stamina = 0, ranged = true },
         new WeaponInfo { id = "flask", display = "Fire flask", model = "weapon_flask", damage = 70, heavyFactor = 1f, reach = 0f, radius = 3f, cooldown = 0.9f, stamina = 8, ranged = true },
         new WeaponInfo { id = "mace", display = "Bronze mace", model = "weapon_mace", damage = 40, heavyFactor = 2.3f, reach = 1.4f, radius = 1.05f, cooldown = 0.7f, stamina = 16 },

@@ -539,7 +539,10 @@
     },
     {
       "hotspot": "serpent",
-      "action": "Show the serpent its reflection",
+      "action": "Turn the bronze mirror",
+      "cue": "The inscription reads “Let the watcher behold itself.”",
+      "options": ["Face the sun","Face the floor","Face the eyes"],
+      "answer": ["Face the eyes"],
       "needs": [
         "bronze mirror"
       ],
@@ -549,7 +552,7 @@
       "hints": [
         "The watcher must behold itself.",
         "Look for the bronze mirror in open rooms and passage alcoves.",
-        "Carry BRONZE MIRROR here and SHOW MIRROR."
+        "Turn the bronze mirror towards the serpent’s eyes."
       ],
       "command": "show mirror"
     },
