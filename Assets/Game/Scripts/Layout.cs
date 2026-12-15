@@ -47,6 +47,7 @@ public static class Layout
     public const int Clearance = 2;      // Squares kept free either side of a passage's centre line.
     const int StubLength = 4;            // Straight squares out of every doorway.
     const float StraightLength = 12f;    // Length of a special straight stretch.
+    const int MaxRiserCm = 34;           // Leave clearance below the explorer's 40 cm step limit.
 
     public static readonly List<Route> Routes = new List<Route>();
     public static readonly List<SecretPlan> CorridorSecrets = new List<SecretPlan>();
@@ -282,22 +283,17 @@ public static class Layout
         for (int i = 1; i < path.Count; i++) route.line.Add(path[i]);
         for (int i = stubB.Count - 2; i >= 0; i--) route.line.Add(stubB[i]);
 
-        // Heights: level near both doorways, a stairway in between.
-        float hA = a.face.y, hB = b.face.y;
-        int n = route.line.Count;
-        int first = StubLength - 1, last = n - StubLength;
-        int steps = Mathf.Max(1, last - first);
-        if (Mathf.Abs(hB - hA) / steps > 0.34f) Debug.LogWarning("[Layout] Steep stairway between " + route.exit.from + " and " + route.exit.to);
-        for (int i = 0; i < n; i++)
+        // The 3x3 floor squares overlap at bends, so one physical step can
+        // span several height increments. Keep the original landings unless
+        // the resulting stairs need more run, as in the final gallery.
+        LayFloor(route, StubLength - 1, route.line.Count - StubLength);
+        if (a.face.y != b.face.y && SteepStep(route, out _))
         {
-            float t = Mathf.Clamp01((i - first) / (float)steps);
-            float h = Mathf.Abs(hB - hA) < 0.01f ? hA : hA + (hB - hA) * t;
-            for (int dx = -1; dx <= 1; dx++)
-                for (int dz = -1; dz <= 1; dz++)
-                {
-                    Vector2Int c = route.line[i] + new Vector2Int(dx, dz);
-                    if (!route.floor.ContainsKey(c)) route.floor[c] = h;
-                }
+            route.floor.Clear();
+            // The final cell is already painted by the penultimate square.
+            LayFloor(route, 1, route.line.Count - 2);
+            if (SteepStep(route, out int cm))
+                Debug.LogWarning("[Layout] " + cm + " cm step between " + route.exit.from + " and " + route.exit.to);
         }
 
         // The doorways: the squares inside each wall stay open (the room's floor and
@@ -319,6 +315,40 @@ public static class Layout
                     taken.Add(pair.Key + new Vector2Int(dx, dz));
     }
 
+    static void LayFloor(Route route, int first, int last)
+    {
+        float hA = route.routeStart.face.y, hB = route.b.face.y;
+        int steps = Mathf.Max(1, last - first);
+        for (int i = 0; i < route.line.Count; i++)
+        {
+            float t = Mathf.Clamp01((i - first) / (float)steps);
+            float h = Mathf.Abs(hB - hA) < 0.01f ? hA : hA + (hB - hA) * t;
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    Vector2Int c = route.line[i] + new Vector2Int(dx, dz);
+                    if (!route.floor.ContainsKey(c)) route.floor[c] = h;
+                }
+        }
+    }
+
+    // Passages.Build rounds floor boxes to centimetres. Check both walking
+    // directions, including the thresholds, before lifting the test capsule.
+    static bool SteepStep(Route route, out int cm)
+    {
+        int previous = Mathf.RoundToInt(route.a.face.y * 100f);
+        foreach (Vector2Int cell in route.line)
+        {
+            if (!route.floor.TryGetValue(cell, out float height)) continue;
+            int current = Mathf.RoundToInt(height * 100f);
+            cm = Mathf.Abs(current - previous);
+            if (cm > MaxRiserCm) return true;
+            previous = current;
+        }
+        cm = Mathf.Abs(Mathf.RoundToInt(route.b.face.y * 100f) - previous);
+        return cm > MaxRiserCm;
+    }
+
     // Test aid: walks a capsule the size of the explorer through every open passage,
     // from inside one room to inside the other, and lists anything that blocks it.
     public static List<string> CheckWalkable()
@@ -326,6 +356,8 @@ public static class Layout
         List<string> problems = new List<string>();
         foreach (Route route in Routes)
         {
+            if (SteepStep(route, out int cm))
+                problems.Add(route.exit.from + " to " + route.exit.to + ": step too high (" + cm + " cm)");
             List<Vector3> points = new List<Vector3>();
             bool sealedStretch = route.straight && !string.IsNullOrEmpty(route.exit.requiresFlag);
             if (!route.straight || !sealedStretch) points.Add(route.a.face - route.a.outward * 2.5f);

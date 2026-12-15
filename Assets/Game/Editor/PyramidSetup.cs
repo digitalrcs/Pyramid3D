@@ -60,7 +60,9 @@ public static class PyramidSetup
             scenes = new[] { ScenePath },
             locationPathName = path,
             target = BuildTarget.StandaloneWindows64,
-            options = BuildOptions.None,
+            // SetUp regenerates the scene. Do not reuse serialized level data
+            // from a previous player after its scripts or resources change.
+            options = BuildOptions.CleanBuildCache,
             extraScriptingDefines = defines
         };
         var report = BuildPipeline.BuildPlayer(options);

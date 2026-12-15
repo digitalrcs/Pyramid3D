@@ -524,7 +524,7 @@
       "response": "The scales settle and the feather shrine opens.",
       "hints": [
         "The scale calls for stone, not a feather.",
-        "Find the stone cube at the ankh mechanism.",
+        "The stone cube is in Golden Treasury.",
         "Carry STONE CUBE here and PLACE CUBE."
       ],
       "command": "place cube"
@@ -540,7 +540,7 @@
       "response": "The copper rod completes the circuit. The chamber of ages opens.",
       "hints": [
         "The gap calls for a conductor.",
-        "A copper rod lies by the scales.",
+        "Look for the copper rod in open rooms and passage alcoves.",
         "Carry COPPER ROD here and FIT ROD."
       ],
       "command": "fit rod"

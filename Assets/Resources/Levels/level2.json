@@ -489,7 +489,7 @@
       "response": "Oil works into the rust. The wheel will turn.",
       "hints": [
         "Rust binds the wheel.",
-        "The weighing room holds oil.",
+        "The oil flask is in Drowned Treasury.",
         "Carry OIL FLASK here and OIL WHEEL."
       ],
       "command": "oil wheel"
@@ -521,7 +521,7 @@
       "response": "The pans settle level. The heron's vault opens.",
       "hints": [
         "The empty scale bears the outline of a weight.",
-        "The sluice works hold an iron weight.",
+        "Look for the iron weight in open rooms and passage alcoves.",
         "Carry IRON WEIGHT here and PLACE WEIGHT."
       ],
       "command": "place weight"
@@ -537,7 +537,7 @@
       "response": "The cedar bridges the ledges. The grotto is accessible east.",
       "hints": [
         "The gap is narrow enough for a board.",
-        "Search the keeper's study.",
+        "Look for the cedar plank in open rooms and passage alcoves.",
         "Carry CEDAR PLANK here and LAY PLANK."
       ],
       "command": "lay plank"

@@ -5,6 +5,8 @@ import sys
 import tempfile
 from unittest.mock import patch
 
+from check_progression import check_campaign
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ArtSource"))
 import rebuild_levels as campaign
 
@@ -17,6 +19,7 @@ def require(truth, label):
 def main():
     source = campaign.build()
     require(not campaign.compare(source, campaign.LIVE), "Campaign drift")
+    check_campaign([campaign.read(campaign.LIVE / name) for name in source])
     for edit, expected in (
         (lambda d: d["rooms"].pop(), "16 rooms"),
         (lambda d: d["exits"][0].update(to="unknown"), "invalid exit"),

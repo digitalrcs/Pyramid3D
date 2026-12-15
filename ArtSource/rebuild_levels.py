@@ -89,6 +89,14 @@ def build():
         number = data["number"]
         apply_layouts.apply(data)
         grand_halls.expand(data)
+        # The original text adventure had fixed item locations. The Windows
+        # player resolves the second hint against the live pickup instead.
+        for puzzle in data["puzzles"]:
+            if puzzle["needs"] and "bronze key" not in puzzle["needs"] and not puzzle.get("requires"):
+                tool = puzzle["needs"][0]
+                reward = next((r for r in data["rooms"] if r.get("keepItems") and tool in r["items"]), None)
+                puzzle["hints"][1] = (f"The {tool} is in {reward['name']}." if reward else
+                                      f"Look for the {tool} in open rooms and passage alcoves.")
         for room in data["rooms"]:
             if room["id"] in ("gallery", "x-vault", POTIONS[number]):
                 room["items"].append("healing potion")

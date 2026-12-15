@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.1** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.2** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -44,7 +44,7 @@ Room positions, passages and where puzzle tools are hidden change with every new
 
 ### Your first visit
 
-1. Run **Pyramid3D-Setup-2.17.1.exe** from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.1). Open **Pyramid 3D** from Start.
+1. Run **Pyramid3D-Setup-2.17.2.exe** from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.2). Open **Pyramid 3D** from Start.
 2. Choose **Play solo**, enter an explorer name and choose a difficulty. Try **Peaceful** to learn the rooms without enemies. Traps still work.
 3. The opening film runs for about a minute. Press a key, click or press **Start** on a controller to skip it.
 4. Aim the centre dot at the lamp. Press **E** to pick it up and **L** to light it. Use **H** for a hint and **M** to get your bearings.
@@ -171,7 +171,9 @@ Lists the **satchel** (puzzle tools and relics, up to **8 items**), weapons, sup
 
 ### Hints (H)
 
-Press H in a room with an unsolved puzzle for a hint about it. Press again for a more direct hint.
+Aim at a mechanism and press **H**. Press again to find the missing tool in your expedition. Look for a blue glow around tools and gold around relics. Back at the altar, **H** helps you track down an outstanding offering. These hints leave your score unassisted.
+
+For the complete floor, choose **Full map & relics** in the developer tools. Select a bright entry to zoom to it. This marks the run **Assisted**. See *Secrets and Cheats* for the controls.
 
 ---
 

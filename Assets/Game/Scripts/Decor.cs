@@ -79,7 +79,7 @@ public static class Decor
             // painted front on the side that arrives in Unity as +Z, so +Z must point at the
             // room centre (version 2.6.2: it pointed at the wall, hiding the stelae faces).
             float yaw = Quaternion.LookRotation(toCentre).eulerAngles.y;
-            Place(model, spot, yaw, parent);
+            Place(room, model, spot, yaw, parent);
             taken.Add(spot);
             placed++;
         }
@@ -112,7 +112,7 @@ public static class Decor
         PlaceTorch(room, centre, "west", new[] { 0.3f, -0.3f, 0f }, parent);
     }
 
-    static void Place(string model, Vector3 position, float yaw, Transform parent)
+    static void Place(RoomData room, string model, Vector3 position, float yaw, Transform parent)
     {
         GameObject root = Shapes.Root(model, parent, position);
         GameObject shape = Models.Spawn(model == "decor_anubis" ? "Sanctum/Guardian" : model, root.transform, Vector3.zero, 1f, yaw);
@@ -123,6 +123,23 @@ public static class Decor
         BoxCollider collider = root.AddComponent<BoxCollider>();
         collider.center = bounds.center - position;
         collider.size = bounds.size;
+        // A rotated statue or a fallen column can reach through the doorway
+        // even when its pivot is clear. Fit the whole prop (including its
+        // collider) without changing the sequence or identity of saved objects.
+        float scale = 1f;
+        foreach (string side in new[] { "north", "south", "east", "west" })
+            foreach (Door door in Layout.DoorsOn(room.id, side))
+            {
+                Vector3 along = Layout.Along(side);
+                float depth = Vector3.Dot(door.face - bounds.center, door.outward);
+                if (depth - Mathf.Abs(Vector3.Dot(bounds.extents, door.outward)) > 2.5f) continue;
+                float offset = Vector3.Dot(door.face - position, along);
+                float reach = Mathf.Abs(Vector3.Dot(bounds.extents, along)) +
+                    Mathf.Sign(offset) * Vector3.Dot(bounds.center - position, along);
+                if (reach > 0f)
+                    scale = Mathf.Min(scale, (Mathf.Abs(offset) - .85f) / reach);
+            }
+        root.transform.localScale = Vector3.one * Mathf.Clamp(scale, .35f, 1f);
         Breakable.Make(root, false);        // Statues, chests and urns break when struck or shot.
     }
 

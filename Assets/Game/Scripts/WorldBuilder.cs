@@ -964,6 +964,8 @@ public static class WorldBuilder
             Atmosphere.Bounce(root.transform, new Vector3(-0.28f, 1.25f, -0.22f), new Color(1f, 0.81f, 0.47f), 2.3f, 0.18f);
         else if (plinth && starter)
             Atmosphere.Bounce(root.transform, new Vector3(.21f, 1.4f, -.22f), new Color(1f, .77f, .37f), 2.7f, .35f);
+        else if (plinth && QuestItems.Required(GameController.Instance?.Level, item))
+            Atmosphere.Bounce(root.transform, new Vector3(.18f, 1.21f, -.15f), new Color(.55f, .82f, 1f), 2f, .28f);
         return root;
     }
 

@@ -1,6 +1,6 @@
 # Pyramid 3D | Secrets and Cheats
 
-**Player Guide addendum · Windows 2.17.1** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Player Guide addendum · Windows 2.17.2** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -17,7 +17,7 @@ Every level hides **two coin chambers**, and Levels 1 to 5 also hide a **golden 
 - **Your lit lamp finds them** (version 2.17). Within about seven metres of a false wall the lamp's flame catches the draught: the cracks show from further away and **glint gold**, and the first time you are told that the flame leans toward the wall. Without the lamp lit, the cracks show only within a few steps.
 - Walk slowly along blank walls with your lamp lit, and watch for the cracks.
 - Hidden chambers are always optional: they are never in the first room and never on the way to the gate. Finding every one on a level counts toward its **gold rating** and its codex completion.
-- Hidden chambers **never appear on the map**, and walking inside one leaves no trail. A blank space on the map beside a room is a good sign something is behind the wall.
+- Hidden chambers stay off the exploration map, and walking inside one leaves no trail. A blank space on the map beside a room is a good sign something is behind the wall.
 
 ### Opening a false wall
 
@@ -114,6 +114,14 @@ Remember the gate also needs all three relics on the altar, the level's tablet i
 | 5 | Middle, West, East |
 | 6 | West, East, Middle |
 
+### Level 4 • The Halls of Echoes
+
+Tools can move between expeditions. Aim at the mechanism and press **H** again to find the tool in your current game.
+
+- **Amber Mask** — From Whispering Hall, head west through Bell Chamber to the Hall of Bronze Levers. Pull **East, Middle, West**. Take the **wooden mallet** from Silent Treasury. Return to the bell and strike **Sun, River, Moon**. Go north into Mask Vault.
+- **Golden Reed** — Play the **reed flute** at the Reed Door east of Whispering Hall. Search the Musician's Tomb to the north.
+- **Echo Pearl** — Take the **tuning fork** to Echo Crossing. Aim at the **tuning plate**, use the fork and cross the bridge east to Pearl Niche. The sun mirror in the same room opens a different chamber.
+
 ### Sealed chambers
 
 The level's study (on Level 1, the **Scribe's alcove**) is always open: walk in from the gallery room with your lamp lit. The **sealed door inside the study** leads to the sealed chamber, and it is opened by a mechanism back in the gallery room.
@@ -179,6 +187,7 @@ Gameplay assists mark the expedition and its score **Assisted**. To keep a regul
 
 Open the pause menu with **Esc** and type **khufu**, or start the game with `Pyramid3D.exe -dev`. Family settings can lock the tools. Press the key left of **1** (tilde on a US keyboard) to open or close them.
 
+- Choose **Full map & relics** to reveal the floor. Select a bright row to zoom to its marker. Dim rows tell you what you carry, have used or have placed on the altar. Press **M** to close and reopen the map.
 - Choose **Inspect**, **Assists**, **Travel**, **Puzzles**, **View**, **Co-op** or **Game**. Use the search box to narrow the list.
 - Select a command to put it in the input box. Check the arguments before choosing **Run** or pressing **Enter**.
 - Use **Tab** to complete a command and **Up / Down** for history. **Page Up / Page Down** scroll the log.
@@ -193,8 +202,9 @@ Open the pause menu with **Esc** and type **khufu**, or start the game with `Pyr
 | `heal` | Restore health, stamina and breath |
 | `kill` | Defeat every enemy on the level |
 | `level N` (or `goto N`), `next` | Jump to level 1–6, or the next level, with the lamp and a sword |
-| `map` | Full map: every room, hidden chamber, dungeon and grotto, treasure, items and enemies (toggle) |
-| `reveal` | Open every hidden wall and turn on the full map |
+| `map` | Open the full map with hidden areas, treasure, enemies, relics and puzzle tools. Repeating it keeps the map on. |
+| `map off` | Restore the exploration map. The Assisted label remains. |
+| `reveal` | Open every hidden wall and show the full map |
 | `treasure` | Collect this level's coins, idol, armour and crystal |
 | `relics` | Collect this level's relics (you still lay them on the altar; `anubis` does both and reads the riddle) |
 | `collect` | Collect every item on the level |

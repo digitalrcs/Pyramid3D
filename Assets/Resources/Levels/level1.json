@@ -488,7 +488,7 @@
       "response": "The bottle fills with clear water.",
       "hints": [
         "The cistern can replenish a small vessel.",
-        "Carry the bottle from the threshold.",
+        "The bottle is in Sand Treasury.",
         "Bring the bottle here and use the cistern."
       ]
     },
@@ -520,7 +520,7 @@
       "response": "The ibis turns to its meal. The northern arch is clear.",
       "hints": [
         "The bird's bowl is empty.",
-        "Grain waits at the star basin.",
+        "Look for the grain in open rooms and passage alcoves.",
         "Carry the grain here and feed the ibis."
       ]
     },
@@ -535,7 +535,7 @@
       "response": "The rope holds. You can cross east to the sun terrace.",
       "hints": [
         "Inspect the bronze ring.",
-        "A rope hangs in the cistern.",
+        "Look for the rope in open rooms and passage alcoves.",
         "Carry the rope here and tie it to the ring."
       ]
     },
@@ -588,7 +588,7 @@
       "response": "The plate sinks under the stone weight. A sealed door nearby slides open.",
       "hints": [
         "A pressure plate needs something heavy.",
-        "A stone weight lies somewhere on this level.",
+        "Look for the stone weight in open rooms and passage alcoves.",
         "Carry the stone weight to the plate in the gallery."
       ]
     }

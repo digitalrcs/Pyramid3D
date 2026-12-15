@@ -197,6 +197,10 @@ public partial class GameController : MonoBehaviour
         if (ChoiceOpen) CloseChoice();
         Level = LevelLoader.Load(number);
         State.level = number;
+        // Only the first threshold has a lamp pickup. An explorer can leave it behind.
+        if (number > 1 && !State.Has("lamp")) State.inventory.Add("lamp");
+        lastMechanism = null;
+        State.hintsGiven.Clear();
         State.flags.Clear();
         State.banked.Clear();
         State.visited.Clear();
@@ -409,7 +413,7 @@ public partial class GameController : MonoBehaviour
             foreach (string relic in Level.relics) if (!State.banked.Contains(relic)) left++;
             if (left > 0) todo.Add(left + (left == 1 ? " relic" : " relics") + " to the altar");
             if (FindHotspotKind("throne") != "") { if (!State.flags.Contains("word")) todo.Add("speak the final word at the throne"); }
-            else if (!State.journal.Contains(TabletText(State.level)) && !State.flags.Contains("word")) todo.Add("read the tablet in the study");
+            else if (!State.journal.Contains(TabletText(State.level))) todo.Add("read the tablet in the study");
             return "Still to do: " + string.Join(", ", todo);
         }
         List<string> needed = new List<string>();
@@ -417,7 +421,7 @@ public partial class GameController : MonoBehaviour
         foreach (string relic in Level.relics) if (!State.banked.Contains(relic)) missing++;
         if (missing > 0) needed.Add(missing + " more relic" + (missing == 1 ? " rests" : "s rest") + " on the altar in the first room");
         if (FindHotspotKind("throne") != "") { if (!State.flags.Contains("word")) needed.Add("the final word is spoken at the throne"); }
-        else if (!State.journal.Contains(TabletText(State.level)) && !State.flags.Contains("word")) needed.Add("the scribe's tablet in the study is read (it goes into your journal)");
+        else if (!State.journal.Contains(TabletText(State.level))) needed.Add("the scribe's tablet in the study is read (it goes into your journal)");
         return needed.Count == 0 ? "an explorer enters his hall" : string.Join(" and ", needed);
     }
 
@@ -432,7 +436,7 @@ public partial class GameController : MonoBehaviour
     {
         foreach (string relic in Level.relics) if (!State.banked.Contains(relic)) return false;
         if (FindHotspotKind("throne") != "") return State.flags.Contains("word");
-        return State.journal.Contains(TabletText(State.level)) || State.flags.Contains("word");   // The riddle read, or its answer already spoken.
+        return State.journal.Contains(TabletText(State.level));
     }
 
     internal static bool InsideRoom(RoomData room, Vector3 position)
@@ -643,7 +647,7 @@ public partial class GameController : MonoBehaviour
 
     internal void CloseMap()
     {
-        if (MapOpen && State.peekLevel == State.level && !State.peekUsed)
+        if (MapOpen && !DevConsole.FullMap && State.peekLevel == State.level && !State.peekUsed)
         {
             State.peekUsed = true;
             SaveSoon();
@@ -679,6 +683,7 @@ public partial class GameController : MonoBehaviour
         if (room == null) return;
         if (State.room == roomId && State.visited.Contains(roomId)) return; // Already here.
         State.room = roomId;
+        lastMechanism = null;
         if (State.visited.Add(roomId))
         {
             Say(room.name.ToUpperInvariant(), true, true);
@@ -855,6 +860,7 @@ public partial class GameController : MonoBehaviour
         if (hotspot.kind == "niche") { OpenNicheChoice(NicheNumber(hotspot.id)); return; }
 
         PuzzleData puzzle = NextPuzzle(id);
+        lastMechanism = id;
         if (puzzle == null) { Say("The " + hotspot.label.ToLowerInvariant() + " is already settled."); return; }
 
         List<string> missing = new List<string>();
@@ -1342,20 +1348,98 @@ public partial class GameController : MonoBehaviour
 
     // ----- Hints -----
 
-    void GiveHint()
-    {
-        string key = State.level + ":" + State.room;
-        State.hintsGiven.TryGetValue(key, out int index);
-        State.hintsGiven[key] = index + 1;
+    string lastMechanism;
 
+    // A room can have two mechanisms, and one mechanism can have successive stages.
+    PuzzleData HintPuzzle()
+    {
+        Interactable target = Player.Target;
+        string aimed = target && target.kind == InteractKind.Hotspot ? target.hotspotId : null;
+        PuzzleData first = null, recent = null;
         foreach (PuzzleData puzzle in Level.puzzles)
         {
-            HotspotData hotspot = FindHotspot(puzzle.hotspot);
-            if (hotspot == null || hotspot.room != State.room || State.flags.Contains(puzzle.flag)) continue;
-            Say("Hint: " + puzzle.hints[Mathf.Min(index, puzzle.hints.Length - 1)]);
+            if (State.flags.Contains(puzzle.flag) || FindHotspot(puzzle.hotspot)?.room != State.room) continue;
+            if (puzzle.hotspot == aimed) return puzzle;
+            if (puzzle.hotspot == lastMechanism) recent ??= puzzle;
+            first ??= puzzle;
+        }
+        return recent ?? first;
+    }
+
+    string MechanismRoom(HotspotData spot) => LevelLoader.FindRoom(Level, spot.room).name;
+
+    string FindOffering(string item)
+    {
+        Interactable pickup = QuestItems.Pickup(item);
+        if (!pickup)
+        {
+            if (guestItems.Contains(item)) return "Your partner carries the " + item + ".";
+            if (item == "bronze key")
+                foreach (Mummy guard in Mummy.All)
+                    if (guard && guard.carriesKey && !guard.IsDead)
+                        return "The guardian in " + QuestItems.Location(Level, guard.transform.position) + " carries the bronze key.";
+            return Coop.Active ? "Check your partner’s pack for the " + item + "." : "The " + item + " is not on the floor. Check your pack and the altar.";
+        }
+        Vector3 at = pickup.transform.position;
+        RoomData room = QuestItems.RoomAt(Level, at);
+        if (room == null) return "Search the passage for the " + item + " (" + QuestItems.Location(Level, at) + ").";
+        string where = "Find the " + item + " in " + room.name + ".";
+        foreach (ExitData exit in Level.exits)
+        {
+            if (exit.to != room.id || string.IsNullOrEmpty(exit.requiresFlag) || State.flags.Contains(exit.requiresFlag)) continue;
+            foreach (PuzzleData step in Level.puzzles)
+            {
+                if (step.flag != exit.requiresFlag) continue;
+                HotspotData lockAt = FindHotspot(step.hotspot);
+                return where + " First use the " + lockAt.label.ToLowerInvariant() + " in " + MechanismRoom(lockAt) + ".";
+            }
+        }
+        Vector3 delta = at - WorldBuilder.Center(room);
+        string side = (delta.z > 1 ? "north" : delta.z < -1 ? "south" : "")
+            + (delta.x > 1 ? "east" : delta.x < -1 ? "west" : "");
+        return side.Length > 0 ? where + " Check the " + side + " side." : where;
+    }
+
+    internal string PuzzleHint(PuzzleData puzzle, int index)
+    {
+        if (puzzle.needs.Length > 0)
+        {
+            foreach (string item in puzzle.needs)
+                if (!State.Has(item) && (index > 0 || lastMechanism == puzzle.hotspot || item == "bronze key"))
+                    return FindOffering(item);
+            if (State.HasAll(puzzle.needs))
+            {
+                foreach (string required in puzzle.requires)
+                    if (!State.flags.Contains(required))
+                        foreach (PuzzleData step in Level.puzzles)
+                            if (step.flag == required) return step.action + " in " + MechanismRoom(FindHotspot(step.hotspot)) + " first.";
+                if (index == 1 || !puzzle.IsChoice)
+                    return puzzle.action + " here. You have the " + string.Join(" and ", puzzle.needs) + ".";
+            }
+        }
+        return puzzle.hints.Length == 0 ? puzzle.action : puzzle.hints[Mathf.Min(index, puzzle.hints.Length - 1)];
+    }
+
+    internal void GiveHint()
+    {
+        PuzzleData puzzle = HintPuzzle();
+        if (puzzle != null)
+        {
+            State.hintsGiven.TryGetValue(puzzle.flag, out int index);
+            State.hintsGiven[puzzle.flag] = index + 1;
+            Say("Hint: " + PuzzleHint(puzzle, index));
             return;
         }
-        if (State.room == Level.rooms[0].id) Say("Hint: Lay every relic on this altar. Then read the tablet in the study and speak its answer at the gate.");
+        if (State.room == Level.rooms[0].id)
+        {
+            foreach (string relic in Level.relics)
+                if (State.Has(relic)) { Say("Hint: Lay the " + relic + " on the altar here."); return; }
+            foreach (string relic in Level.relics)
+                if (!State.banked.Contains(relic)) { Say("Hint: " + FindOffering(relic)); return; }
+            HotspotData tablet = FindHotspot("tablet");
+            Say("Hint: Read the " + tablet.label.ToLowerInvariant() + " in " + MechanismRoom(tablet)
+                + ". Then speak the answer at the " + (FindHotspotKind("throne") != "" ? "throne." : "gate."));
+        }
         else if (FindHotspotKind("gate") == State.room) Say(SealedBoss() != null
                 ? "Hint: Anubis rises when " + AnubisWaitsFor() + (State.peaceful ? ". He will let you pass" : ". Defeat him") + ", then speak the answer to the tablet's riddle here."
                 : "Hint: Bring all relics to the altar, read the tablet in the study, then speak the answer to its riddle here.");
@@ -1552,11 +1636,32 @@ public partial class GameController : MonoBehaviour
     public void Drop(string item, Vector3 position)
     {
         if (Coop.Active && Coop.IsClient) return;
+        if (item == "bronze key")
+        {
+            // Peaceful guards disappear again on Continue. Never mint a second key.
+            if (State.Has(item) || guestItems.Contains(item) || QuestItems.Consumed(Level, item, State.flags)
+                || QuestItems.Pickup(item)) return;
+            position = KeyDropPosition(position);
+        }
         GameObject thing = item == "ankh" ? WorldBuilder.PlaceAnkhAt(position, View.root) : WorldBuilder.PlaceItemAt(item, position, View.root, item == "bronze key");
         int id = NetIds.TagDrop(thing);
         Spill(thing, item);
         drops.Add(thing); dropItems.Add(item);      // Version 2.16: saved while it lies on the floor.
         if (Coop.Active) Coop.Send("DROP", item, position.x, position.y, position.z, id);
+    }
+
+    // Also repair older drops saved inside a wall. The host sends the resolved position.
+    Vector3 KeyDropPosition(Vector3 at)
+    {
+        foreach (var hit in Physics.OverlapBox(at + Vector3.up * .64f, new Vector3(.34f, .54f, .34f),
+            Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.GetComponentInParent<Mummy>() || hit.GetComponentInParent<PlayerController>() ||
+                hit.GetComponentInParent<Interactable>()?.kind == InteractKind.Item) continue;
+            Say("The bronze key is waiting at the level entrance.", true);
+            return ReturnSpot(0);
+        }
+        return at;
     }
 
     public void ApplyRemoteDrop(string item, Vector3 position, int id)
@@ -1591,7 +1696,7 @@ public partial class GameController : MonoBehaviour
         if (mummy.carriesKey)
         {
             Say("The guardian drops a heavy bronze key.", true);
-            Drop("bronze key", mummy.transform.position + Vector3.forward * 0.8f);
+            Drop("bronze key", mummy.transform.position);
         }
         switch (mummy.kind)
         {

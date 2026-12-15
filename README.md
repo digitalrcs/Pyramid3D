@@ -4,19 +4,21 @@
 
 Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the scribe's clues, bring three relics back to the altar and open the gate on each floor. At the summit, five names decide whether the chamber lets you leave.
 
-[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.1/Pyramid3D-Setup-2.17.1.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.1/pyramid-intro-2.17.1.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.1)
+[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.2/Pyramid3D-Setup-2.17.2.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.2/pyramid-intro-2.17.2.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.2)
 
-## Windows 2.17.1
+## Windows 2.17.2
 
-1. Run **Pyramid3D-Setup-2.17.1.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
+1. Run **Pyramid3D-Setup-2.17.2.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
 2. Open **Pyramid 3D** from Start. The standard shortcut uses DirectX 11. **Pyramid 3D (DirectX 12)** supports ray tracing on compatible cards and can take longer to start. **Pyramid 3D (safe mode)** uses the Low preset.
 3. Select **Play solo** or **Play co-op**. For exploration without enemies, choose **Peaceful**. There are still traps.
+
+Stuck on a puzzle? Aim at the mechanism and press **H** again to locate the missing tool in your expedition. At the starting altar, **H** points you to a missing relic. **Full map & relics** in the developer tools shows the complete floor and marks your expedition Assisted.
 
 Each level has sixteen rooms. Their connections, stairs and supply locations can change between expeditions. The campaign takes you from the Buried Gate through the Drowned Archive, Observatory, Halls of Echoes and Hall of Judgment to the Chamber of the Gods.
 
 - [Player guide](docs/PlayerGuide.md) · [Printable PDF](docs/Pyramid3D-PlayerGuide.pdf). Also installed with the game.
 - [Secrets and Cheats](docs/SecretsAndCheats.md) · [Printable PDF](docs/Pyramid3D-SecretsAndCheats.pdf). Contains spoilers and developer commands.
-- [Release changes](docs/Release-2.17.1.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
+- [Release changes](docs/Release-2.17.2.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
 
 ### Inside the pyramid
 
@@ -49,7 +51,7 @@ Use **Settings > Controls** for your key bindings and **Settings > Gameplay** fo
 
 ### Playing together
 
-Both players need 2.17.1. Open **Play co-op** and choose who hosts. The other explorer can find the game on the same network or type the host's address. The host saves the shared expedition. If a guest leaves with a required quest item, check camp for it. Joining leaves the guest's solo expedition separate.
+Both players need 2.17.2. Open **Play co-op** and choose who hosts. The other explorer can find the game on the same network or type the host's address. The host saves the shared expedition. If a guest leaves with a required quest item, check camp for it. Joining leaves the guest's solo expedition separate.
 
 Text and optional voice travel between players. Use the chat controls to mute, hide messages or turn chat off. **Settings > Family** offers PIN locks for co-op, chat, combat, gore and developer tools. Setup leaves firewall configuration to Windows. Internet hosting via UPnP is opt-in. See [the co-op guide](docs/PlayerGuide.md#10-play-together-co-op) for connection options.
 
@@ -68,6 +70,7 @@ if ($LASTEXITCODE) { throw 'Unity build failed' }
 ./Tools/test-player.ps1 -Player ./Builds/Windows/Pyramid3D.exe -Suite All
 ```
 
+- **Progression** uses the QA player to check all six floors. It reloads saves, targets pickups, retries wrong answers, verifies all offerings, tests both directions of every passage and checks the final invocation. Set `-Seed` to reproduce a particular layout.
 - **All** requires the QA build and runs migration, recovery, co-op, input, audio, update, campaign, intro and frame timing checks. Supply `-SignedFixture` with a trusted existing signed game EXE to include the publisher check.
 - **Campaign**, **Intro** and **Bench** also work with a release player. **Intro** plays the full score and measures frame times without writing images. **Bench** samples levels 1, 4 and 6. Each invocation writes a fresh result folder under `Builds/Checks`.
 - To screen the film once, run `Pyramid3D.exe -force-d3d11 -playintro -showtest`. To save two stills per shot, replace `-playintro` with `-captureintro <new-folder>`. [The recorder](Tools/record-intro.ps1) renders fixed-rate frames and combines the score and location sound.

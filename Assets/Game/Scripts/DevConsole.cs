@@ -95,7 +95,7 @@ public partial class DevConsole : MonoBehaviour
         {
             Unlocked = true;
             Sound.Play("relic", 0.8f, 0f);
-            game.Say("Developer console unlocked. Press ~ to open it.", true);
+            game.Say("Developer tools unlocked. Press ~ for the full map and relic locations.", true);
         }
     }
 
@@ -174,7 +174,16 @@ public partial class DevConsole : MonoBehaviour
                 else { FullMap = false; game.MapOpen = true; }
                 Close();
                 break;
-            case "map": MarkAssisted(); FullMap = !FullMap; game.MapOpen = FullMap; Print("Full map " + (FullMap ? "ON (M opens and closes the map)." : "off.")); break;
+            case "map":
+                if (rest.Equals("off", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    if (FullMap && game.MapOpen) game.CloseMap();
+                    FullMap = false;
+                    Print("Exploration map restored.");
+                }
+                else if (rest.Length == 0 || rest.Equals("on", System.StringComparison.OrdinalIgnoreCase)) ShowFullMap();
+                else Print("Use map to see relics and tools, or map off to restore the exploration map.");
+                break;
             case "reveal": MarkAssisted(); Reveal(); break;
             case "treasure": Collect(item => item.StartsWith("gold coin") || item == "golden idol" || item == "magic armor" || item == "crystal of thoth", "treasure"); break;
             case "relics": Collect(item => System.Array.IndexOf(game.Level.relics, item) >= 0, "relics"); break;
@@ -408,25 +417,48 @@ public partial class DevConsole : MonoBehaviour
         Print("Now on level " + level + ": " + game.Level.name + ".");
     }
 
+    void ShowFullMap()
+    {
+        MarkAssisted();
+        // The HUD gives books, prompts and the console precedence over the chart.
+        if (game.JournalOpen || game.InventoryOpen || game.ShopOpen) game.GetComponent<Hud>().ClosePage();
+        if (PartnerTrade.Open) PartnerTrade.Close();
+        if (game.ChoiceOpen) game.CloseChoice();
+        if (game.WordPromptOpen) game.CloseWord();
+        game.MenuOpen = false;
+        FullMap = true;
+        game.MapOpen = true;
+        Print("Full map on. Press " + Controls.Name("Map") + " to reopen it. Use map off to restore the exploration map.");
+        Close();
+    }
+
     void Reveal()
     {
         int opened = 0;
         foreach (HiddenWall wall in FindObjectsByType<HiddenWall>()) { wall.Open(); opened++; }
-        FullMap = true;
-        game.MapOpen = true;
-        Print("Opened " + opened + " hidden wall" + (opened == 1 ? "" : "s") + ". Full map ON: treasure is gold, items blue, enemies red.");
+        Print("Opened " + opened + " hidden wall" + (opened == 1 ? "" : "s") + ".");
+        ShowFullMap();
     }
 
     void Collect(System.Predicate<string> wanted, string what)
     {
-        int taken = 0;
+        int taken = 0, remaining = 0, requested = 0;
         foreach (Interactable thing in FindObjectsByType<Interactable>())
         {
-            if (thing == null || thing.kind != InteractKind.Item || !wanted(thing.itemName)) continue;
+            if (!thing || !thing.isActiveAndEnabled || thing.kind != InteractKind.Item || !wanted(thing.itemName)) continue;
+            bool claim = Coop.IsClient && Coop.Active && QuestItems.Required(game.Level, thing.itemName)
+                && PartnerTrade.PackSpace(game.State) > 0 && NetIds.IdOf(thing.gameObject) > 0;
             game.Interact(thing);
-            if (thing == null || !thing.gameObject.activeSelf) { MarkAssisted(); taken++; }
+            if (!thing || !thing.isActiveAndEnabled) taken++;
+            else if (claim) requested++;
+            else remaining++;
         }
-        Print(taken == 0 ? "No " + what + " left on this level." : "Collected " + taken + " " + what + ".");
+        if (taken + requested > 0) MarkAssisted();
+        if (taken + requested + remaining == 0) { Print("No loose " + what + " found on this level."); return; }
+        if (taken > 0) Print("Collected " + taken + " " + what + ".");
+        if (requested > 0) Print("Requested " + requested + " pickups from the host.");
+        if (remaining > 0) Print("Still on the map — " + remaining + ". " +
+            (PartnerTrade.PackSpace(game.State) == 0 ? "Your satchel is full. Bring relics to the altar." : "Check your carrying limits."));
     }
 
     // How many items are left on this level: basic gear (each co-op explorer has their own) and shared.

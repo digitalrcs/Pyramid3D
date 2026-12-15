@@ -491,7 +491,7 @@
       "response": "The scales balance. The jade sanctuary opens.",
       "hints": [
         "The carving shows what balances a heart.",
-        "Find the feather by the veiled doorway.",
+        "The feather is in Treasury of Offerings.",
         "Carry FEATHER here and PLACE FEATHER."
       ],
       "command": "place feather"
@@ -507,7 +507,7 @@
       "response": "In the mirror you read AMEN. Speak it here.",
       "hints": [
         "The name is backward.",
-        "A mirror rests beside the heart scales.",
+        "Look for the bronze mirror in open rooms and passage alcoves.",
         "Carry BRONZE MIRROR here and REFLECT NAME."
       ],
       "command": "reflect name"
@@ -548,7 +548,7 @@
       "response": "The serpent studies its own gaze. You slip past to the east.",
       "hints": [
         "The watcher must behold itself.",
-        "Bring the mirror from the scales.",
+        "Look for the bronze mirror in open rooms and passage alcoves.",
         "Carry BRONZE MIRROR here and SHOW MIRROR."
       ],
       "command": "show mirror"
@@ -602,7 +602,7 @@
       "response": "The plate sinks under the stone weight. A sealed door nearby slides open.",
       "hints": [
         "A pressure plate needs something heavy.",
-        "A stone weight lies somewhere on this level.",
+        "Look for the stone weight in open rooms and passage alcoves.",
         "Carry the stone weight to the plate in the gallery."
       ]
     }

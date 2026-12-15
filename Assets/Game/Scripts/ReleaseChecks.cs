@@ -64,6 +64,8 @@ public partial class GameController
             case "saves": yield return CheckSaves(); break;
             case "legacy215": yield return CheckLegacy215(); break;
             case "upgrade": yield return CheckLevels(); break;
+            case "progression": yield return CheckProgression(false); break;
+            case "resume-route": yield return CheckProgression(true); break;
             case "profiles": CheckProfiles(); break;
             case "future": Require(Profiles.ReadOnly && !Profiles.Create("New"), "Unsupported index remains read only"); break;
             case "host": case "guest": yield return CheckLink(task == "host"); break;

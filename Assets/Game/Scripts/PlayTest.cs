@@ -102,6 +102,17 @@ public class PlayTest : MonoBehaviour
                 if (puzzle.IsChoice)
                 {
                     if (!game.ChoiceOpen) { fail("choice did not open for " + puzzle.action); yield break; }
+#if PYRAMID_QA
+                    // A mistake even on the final step must allow a complete retry.
+                    if (stopAtGate)
+                    {
+                        int last = puzzle.answer.Length - 1;
+                        for (int i = 0; i < last; ++i) game.Choose(System.Array.IndexOf(puzzle.options, puzzle.answer[i]));
+                        game.Choose(System.Array.FindIndex(puzzle.options, option => option != puzzle.answer[last]));
+                        if (!game.ChoiceOpen || game.State.flags.Contains(puzzle.flag) || game.ChoiceEntries.Count != 0)
+                        { fail("cannot retry " + puzzle.action); yield break; }
+                    }
+#endif
                     foreach (string answer in puzzle.answer) game.Choose(System.Array.IndexOf(puzzle.options, answer));
                 }
                 if (!game.State.flags.Contains(puzzle.flag)) { fail("puzzle not solved: " + puzzle.action); yield break; }
@@ -113,19 +124,36 @@ public class PlayTest : MonoBehaviour
             if (!game.State.flags.Contains(puzzle.flag)) { fail("puzzle cannot be reached or solved: " + puzzle.action + " (" + puzzle.flag + ")"); yield break; }
         Debug.Log("PLAYTEST level " + level.number + ": " + level.rooms.Length + " rooms, " + level.puzzles.Length + " puzzles solved, score " + game.State.score);
 
-        // Defeat the gate's guardian (the test does not fight, it just settles the matter).
-        // Version 2.13: he waits sealed under the dais, so first he rises (that takes a moment).
-        foreach (Mummy enemy in FindObjectsByType<Mummy>())
-            if (enemy.IsBoss) enemy.Emerge();
-        yield return new WaitForSeconds(2.6f);
-        foreach (Mummy enemy in FindObjectsByType<Mummy>())
-            if (enemy.IsBoss) enemy.TakeHit(100000f, enemy.transform.position + Vector3.forward, true);
-        yield return new WaitForSeconds(0.2f);
-
+        // Never force the guardian out of the dais. Verify the actual prerequisites,
+        // then enter the hall and let CheckAnubis respond to the explorer.
         game.Interact(FindHotspot("altar"));
         game.Interact(FindHotspot("tablet"));
-        game.Interact(FindHotspot("gate"));      // Opens the word prompt.
-        game.SubmitWord(level.word);
+        foreach (string relic in level.relics)
+            if (!game.State.banked.Contains(relic)) { fail("missing offering " + relic); yield break; }
+        if (level.number == 6 && !game.State.flags.Contains("word"))
+        {
+            game.Interact(FindHotspot("gate"));
+            game.SubmitWord(level.word);
+        }
+        if (!game.ReadyForAnubis() || game.DevGoToHall() == null)
+        { fail("hall prerequisites: " + game.AnubisWaitsFor()); yield break; }
+        yield return new WaitForSeconds(.6f);
+        if (game.SealedBoss() != null) { fail("Anubis did not rise"); yield break; }
+        if (!game.State.peaceful)
+        {
+            yield return new WaitForSeconds(2.5f);
+            foreach (Mummy enemy in FindObjectsByType<Mummy>())
+                if (enemy.IsBoss) enemy.TakeHit(100000f, enemy.transform.position + Vector3.forward, true);
+        }
+        float deadline = Time.time + 12f;
+        while (game.BossAlive() && Time.time < deadline) yield return null;
+        if (game.BossAlive()) { fail("Anubis still blocks the gate"); yield break; }
+        if (level.number != 6)
+        {
+            game.Interact(FindHotspot("gate"));
+            game.SubmitWord(level.word);
+        }
+        Debug.Log("PLAYTEST altar and guardian cleared on level " + level.number + ": " + string.Join(", ", level.relics));
 
         if (level.number == 6)
         {

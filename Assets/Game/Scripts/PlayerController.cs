@@ -757,7 +757,7 @@ public class PlayerController : MonoBehaviour
     // Finds what the centre dot points at. First a straight line from the eye;
     // if that misses, the usable object closest to the line of sight (within a
     // small angle and in clear view) is chosen, so aiming need not be exact.
-    void FindTarget()
+    internal void FindTarget()
     {
         Target = null;
         Vector3 eye = view.transform.position;

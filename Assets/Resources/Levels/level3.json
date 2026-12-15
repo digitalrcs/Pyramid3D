@@ -491,7 +491,7 @@
       "response": "Moonlight returns to the mirror. The lunar shutter opens.",
       "hints": [
         "The mirror cannot reflect through tarnish.",
-        "There is a polishing cloth at the star engine.",
+        "The polishing cloth is in Moon Treasury.",
         "Carry POLISHING CLOTH and POLISH MIRROR here."
       ],
       "command": "polish mirror"
@@ -507,7 +507,7 @@
       "response": "The engine begins to turn, awaiting a constellation.",
       "hints": [
         "Inspect the missing gear socket.",
-        "Find the cog in the study.",
+        "Look for the brass cog in open rooms and passage alcoves.",
         "Carry BRASS COG here and FIT COG."
       ],
       "command": "fit cog"
@@ -611,7 +611,7 @@
       "response": "The plate sinks under the stone weight. A sealed door nearby slides open.",
       "hints": [
         "A pressure plate needs something heavy.",
-        "A stone weight lies somewhere on this level.",
+        "Look for the stone weight in open rooms and passage alcoves.",
         "Carry the stone weight to the plate in the gallery."
       ]
     }

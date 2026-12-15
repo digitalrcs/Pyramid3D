@@ -493,7 +493,7 @@
       "response": "Three notes resolve into one. The mask vault opens.",
       "hints": [
         "Read the order beneath the bell.",
-        "You need the wooden mallet from the study.",
+        "The wooden mallet is in Silent Treasury.",
         "Carry WOODEN MALLET and STRIKE SUN RIVER MOON."
       ],
       "command": "strike sun river moon",
@@ -519,7 +519,7 @@
       "response": "The reed door answers your tune and opens.",
       "hints": [
         "A reed must answer the door.",
-        "A flute rests in the bell chamber.",
+        "Look for the reed flute in open rooms and passage alcoves.",
         "Carry REED FLUTE here and PLAY FLUTE."
       ],
       "command": "play flute"
@@ -535,7 +535,7 @@
       "response": "The bridge becomes visible in vibrating dust. Cross east.",
       "hints": [
         "The plate depicts a tuning fork.",
-        "Find the fork at the reed door.",
+        "Look for the tuning fork in open rooms and passage alcoves.",
         "Carry TUNING FORK here and SOUND FORK."
       ],
       "command": "sound fork"

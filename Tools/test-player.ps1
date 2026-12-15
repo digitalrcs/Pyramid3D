@@ -4,7 +4,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Player,
-    [ValidateSet('Regression','Campaign','Coop','Storage','Input','Audio','Updates','Intro','Bench','All')][string]$Suite='Campaign',
+    [ValidateSet('Regression','Progression','Campaign','Coop','Storage','Input','Audio','Updates','Intro','Bench','All')][string]$Suite='Campaign',
     [string]$Output, [string]$SignedFixture,
     [ValidateRange(1,999999)][int]$Seed=8963
 )
@@ -127,6 +127,15 @@ if ($Suite -in @('Audio','All')) {
     $fixture=Join-Path $testRoot ("slot-qa-"+$check.Slot)
     foreach ($file in 'mix.wav','audio-page.png') {
         Copy-Item -LiteralPath (Join-Path $fixture $file) -Destination $Output
+    }
+}
+if ($Suite -in @('Regression','Progression','All')) {
+    $check=Start-PlayerCheck 'progression' '-force-d3d11 -preset low -localcoop -savetest -regression progression'
+    Complete-PlayerCheck $check '\[QA\] PASS progression'
+    foreach ($level in 1..6) {
+        if (!(Select-String -LiteralPath $check.Log -SimpleMatch "[Route] Cleared level $level including" -Quiet)) {
+            throw "Missing puzzle and gate verification for level $level."
+        }
     }
 }
 if ($Suite -in @('Regression','Input','All')) {

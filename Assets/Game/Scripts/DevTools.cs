@@ -39,7 +39,7 @@ public partial class DevConsole
         new Entry(1, "god", "Toggle damage immunity"),
         new Entry(1, "fly", "Toggle free flight through walls"),
         new Entry(1, "freeze", "Pause or resume enemy movement"),
-        new Entry(1, "map", "Toggle the full map"),
+        new Entry(1, "map", "Find every relic and puzzle tool. Use map off to reset."),
         new Entry(1, "heal", "Restore health, breath and stamina"),
         new Entry(1, "give ITEM", "Add supplies or gear, e.g. give potion"),
         new Entry(1, "wield ID", "Equip a game item by ID"),
@@ -268,7 +268,12 @@ public partial class DevConsole
             Text(At(142, 730, split - 284, 46), (page + 1) + " / " + pages, 20 * s, Muted, false, TextAnchor.MiddleCenter);
             if (Button(At(split - 140, 730, 140, 46), "Next", false, 19)) page = (page + 1) % pages;
         }
-        Text(At(split + 36, 213, 230, 39), "Command log", 20 * s, Muted);
+        Text(At(split + 36, 213, 186, 39), "Command log", 20 * s, Muted);
+        if (Button(At(inner - 384, 208, 243, 45), "Full map & relics", true, 21))
+        {
+            Run("map");
+            return;
+        }
         if (Button(At(inner - 131, 214, 126, 36), "Clear log", false, 18)) lines.Clear();
         DrawLog(At(split + 36, 258, inner - split - 36, 518), s);
         Line(panel.x + 48 * s, panel.y + 800 * s, inner * s, Rule);
