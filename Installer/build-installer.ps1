@@ -7,6 +7,7 @@
 param(
     [switch]$GameOnly, [switch]$SkipGame, [switch]$NoSign, [switch]$Release,
     [string]$Trailer, [string]$Notes,
+    [ValidatePattern('^[0-9a-f]{32}$')][string]$ShaderCacheFrom,
     [string]$Unity = 'C:\Program Files\Unity\Hub\Editor\6000.6.0f1\Editor\Unity.exe'
 )
 $ErrorActionPreference = 'Stop'
@@ -57,6 +58,14 @@ if (!$SkipGame) {
     if ($LASTEXITCODE) { throw 'Cannot export the selected source revision.' }
     & tar.exe -xf $archive -C $clean
     if ($LASTEXITCODE) { throw 'Cannot extract the project.' }
+    # Optional for repeat builds on the same PC. Reuse only Unity's keyed
+    # shader cache. Scenes, scripts and player data are always rebuilt.
+    if ($ShaderCacheFrom) {
+        $cache = Join-Path $builds "Packaging/$ShaderCacheFrom/Project/Library/ShaderCache"
+        if (!(Test-Path -LiteralPath $cache -PathType Container)) { throw 'Missing local shader cache.' }
+        & robocopy.exe $cache (Join-Path $clean 'Library/ShaderCache') /E /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+        if ($LASTEXITCODE -gt 7) { throw 'Cannot stage the local shader cache.' }
+    }
     Write-Host "Building $version at $commit. Unity log $log"
     $arguments = '-batchmode -quit -projectPath "' + $clean + '" -executeMethod PyramidSetup.BuildWindows -logFile "' + $log + '"'
     $process = Start-Process -FilePath $Unity -ArgumentList $arguments -WindowStyle Hidden -PassThru
