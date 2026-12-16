@@ -329,7 +329,7 @@ public class SettingsScreen : MonoBehaviour
         else GUILayout.Label("Ray tracing is unavailable on this graphics device.", small);
         s.reflections = Toggle("Reflections", s.reflections);
         s.shadows = Choice("Shadows", s.shadows, new[] { "Off", "Low", "Medium", "High" }, "Some changes take effect on the next level.");
-        s.volumetricFog = Toggle("Fog and light shafts", s.volumetricFog);
+        s.volumetricFog = Toggle("Fog and light shafts", s.volumetricFog, "Floor mist settles over eight seconds of play after you switch fog off.");
         s.ambientOcclusion = Toggle("Ambient occlusion", s.ambientOcclusion, "Deepen shadows where surfaces meet.");
         s.textures = Choice("Texture quality", s.textures, new[] { "Full", "Half", "Quarter" });
         s.antialiasing = Choice("Anti-aliasing", s.antialiasing, new[] { "Off", "FXAA (fast)", "SMAA", "TAA (best)" });

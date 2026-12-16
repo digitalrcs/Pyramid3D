@@ -4,11 +4,13 @@
 
 Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the scribe's clues, bring three relics back to the altar and open the gate on each floor. At the summit, five names decide whether the chamber lets you leave.
 
-[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.4/Pyramid3D-Setup-2.17.4.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.4/pyramid-intro-2.17.4.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.4)
+[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.5/Pyramid3D-Setup-2.17.5.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.5/pyramid-intro-2.17.5.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.5)
 
-## Windows 2.17.4
+## Windows 2.17.5
 
-1. Run **Pyramid3D-Setup-2.17.4.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
+Follow the low mist through winding passages on all six floors. In the Sluice works on level 2, look up to see cold air falling through a bronze grille. Switch **Fog and light shafts** under **Settings > Graphics** to watch the mist settle or return.
+
+1. Run **Pyramid3D-Setup-2.17.5.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
 2. Open **Pyramid 3D** from Start. The standard shortcut uses DirectX 11. **Pyramid 3D (DirectX 12)** supports ray tracing on compatible cards and can take longer to start. **Pyramid 3D (safe mode)** uses the Low preset.
 3. Select **Play solo** or **Play co-op**. For exploration without enemies, choose **Peaceful**. There are still traps.
 
@@ -18,7 +20,7 @@ Each level has sixteen rooms. Their connections, stairs and supply locations can
 
 - [Player guide](docs/PlayerGuide.md) · [Printable PDF](docs/Pyramid3D-PlayerGuide.pdf). Also installed with the game.
 - [Secrets and Cheats](docs/SecretsAndCheats.md) · [Printable PDF](docs/Pyramid3D-SecretsAndCheats.pdf). Contains spoilers and developer commands.
-- [Release changes](docs/Release-2.17.4.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
+- [Release changes](docs/Release-2.17.5.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
 
 ### Inside the pyramid
 
@@ -54,7 +56,7 @@ Choose **Settings > Gameplay > Gun ammo > Limited** to scavenge supplies and tra
 
 ### Playing together
 
-Both players need 2.17.4. Open **Play co-op** and choose who hosts. The other explorer can find the game on the same network or type the host's address. The host saves the shared expedition. If a guest leaves with a required quest item, check camp for it. Joining leaves the guest's solo expedition separate.
+Both players need 2.17.5. Open **Play co-op** and choose who hosts. The other explorer can find the game on the same network or type the host's address. The host saves the shared expedition. If a guest leaves with a required quest item, check camp for it. Joining leaves the guest's solo expedition separate.
 
 Text and optional voice travel between players. Use the chat controls to mute, hide messages or turn chat off. **Settings > Family** offers PIN locks for co-op, chat, combat, gore and developer tools. Setup leaves firewall configuration to Windows. Internet hosting via UPnP is opt-in. See [the co-op guide](docs/PlayerGuide.md#10-play-together-co-op) for connection options.
 

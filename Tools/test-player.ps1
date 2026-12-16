@@ -4,7 +4,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Player,
-    [ValidateSet('Regression','Progression','Ammo','Encounters','Chambers','Halls','Ibis','Surprises','Tools','Ascent','Campaign','Coop','Storage','Input','Audio','Updates','Intro','Bench','All')][string]$Suite='Campaign',
+    [ValidateSet('Regression','Progression','Ammo','Encounters','Chambers','Halls','Ibis','Surprises','Tools','Ascent','Mist','Campaign','Coop','Storage','Input','Audio','Updates','Intro','Bench','All')][string]$Suite='Campaign',
     [string]$Output, [string]$SignedFixture,
     [ValidateRange(1,999999)][int]$Seed=8963
 )
@@ -128,6 +128,17 @@ if ($Suite -in @('Audio','All')) {
     $fixture=Join-Path $testRoot ("slot-qa-"+$check.Slot)
     foreach ($file in 'mix.wav','audio-page.png') {
         Copy-Item -LiteralPath (Join-Path $fixture $file) -Destination $Output
+    }
+}
+if ($Suite -in @('Mist','Regression','All')) {
+    $check=Start-PlayerCheck 'mist' '-force-d3d11 -preset high -localcoop -savetest -regression mist -capturechecks' ([guid]::NewGuid().ToString('N')) 1600 900
+    Complete-PlayerCheck $check '\[QA\] PASS mist'
+    $fixture=Join-Path $env:USERPROFILE ('AppData/LocalLow/DigitalRCS/Pyramid 3D/savetest/slot-qa-'+$check.Slot)
+    $shots = @('hall','cistern','vent','basin','walk','arch','clear','fall','ceiling','through','drain','settle')
+    $shots += 'restart','descend','gap'
+    foreach ($floor in 2..6) { $shots += "hall-$floor","room-$floor" }
+    foreach ($shot in $shots) {
+        Copy-Item -LiteralPath (Join-Path $fixture "mist-$shot.png") -Destination $Output
     }
 }
 if ($Suite -in @('Ascent','Regression','All')) {

@@ -54,6 +54,15 @@ internal static class Firelight
         return true;
     }
 
+    // Mist samples the same tileable noise and closed unit cube as fire.
+    // Neither consumer changes the texture or the mesh after creation.
+    internal static bool TryGetVolume(out Mesh cube, out Texture flow)
+    {
+        flow = Ready() ? fire.GetTexture("_Eddies") : null;
+        cube = box;
+        return cube && flow;
+    }
+
     // The returned root is always at the wick or fire bed, so a change in
     // height cannot pull the fire away from its support.
     public static GameObject Plume(Transform parent, Vector3 foot, float width, float height,

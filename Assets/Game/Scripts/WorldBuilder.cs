@@ -177,6 +177,7 @@ public static class WorldBuilder
         ExtraEncounters.Build(level, view.root, layoutSeed);
         NetIds.Building = false;
         ScarabRoaming.Install(level, view.root);
+        CisternMist.Build(level, view.root);
         RoomData start = level.rooms[0];
         view.playerStart = Center(start) + new Vector3(0, 0.2f, -start.depth / 2f + 2.5f);
         return view;
@@ -209,7 +210,7 @@ public static class WorldBuilder
     }
 
     // Offset from the room centre for a named slot, 1.6 m in from the walls.
-    static Vector3 SlotOffset(RoomData room, string slot)
+    internal static Vector3 SlotOffset(RoomData room, string slot)
     {
         float x = room.width / 2f - 1.6f, z = room.depth / 2f - 1.6f;
         switch (slot)

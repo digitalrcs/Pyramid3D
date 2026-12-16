@@ -1,6 +1,6 @@
 # Pyramid 3D store notes
 
-Working copy for Windows 2.17.4. Review the final store build, platform services and regional questionnaires before submitting. This document describes the standalone edition.
+Working copy for Windows 2.17.5. Review the final store build, platform services and regional questionnaires before submitting. This document describes the standalone edition.
 
 ## Short description
 

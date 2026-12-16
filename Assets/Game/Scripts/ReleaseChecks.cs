@@ -61,6 +61,7 @@ public partial class GameController
             case "updates": yield return CheckUpdates(); break;
             case "audio": yield return CheckAudio(); break;
             case "ascent": yield return CheckAscent(); break;
+            case "mist": yield return CheckMist(); break;
             case "input": yield return CheckInput(); break;
             case "saves": yield return CheckSaves(); break;
             case "reset": yield return CheckSaveReset(); break;

@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.4** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.5** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -48,7 +48,7 @@ Room positions, passages and where puzzle tools are hidden change with every new
 
 ### Your first visit
 
-1. Run **Pyramid3D-Setup-2.17.4.exe** from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.4). Open **Pyramid 3D** from Start.
+1. Run **Pyramid3D-Setup-2.17.5.exe** from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.5). Open **Pyramid 3D** from Start.
 2. Choose **Play solo**, enter an explorer name and choose a difficulty. Try **Peaceful** to learn the rooms without enemies. Traps still work.
 3. The opening film runs for about a minute. Press a key, click or press **Start** on a controller to skip it.
 4. Aim the centre dot at the **hurricane lantern**. Press **E** to pick it up and **L** to light it. Use **H** for a hint and **M** to get your bearings.
@@ -348,6 +348,8 @@ Below 25 health you hear your **heartbeat** and the edges of the screen pulse re
 Open **Settings** from the title screen or the pause menu. Settings are saved per explorer in `settings.json`.
 
 ### Graphics presets
+
+**Fog and light shafts** adds knee-high mist to selected rooms and passages on all six floors. In the Sluice works on level 2, the mist falls from a ceiling vent. Turn fog off and resume play to watch it settle over eight seconds. Turn it back on and fresh mist falls from the grille before it gathers at your feet.
 
 The standard Windows shortcut uses DirectX 11. For ray tracing on a supported card, open **Pyramid 3D (DirectX 12)** from Start. The first launch can take longer while your PC prepares the graphics. On first use the game selects a preset.
 
