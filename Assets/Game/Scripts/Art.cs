@@ -47,6 +47,48 @@ public static class Art
     public static Material Clay() => Plain("clay", new Color(0.62f, 0.36f, 0.22f), 0f, 0.25f);
     public static Material BandageDark() => Plain("bandage_dark", new Color(0.50f, 0.45f, 0.36f), 0f, 0.05f);
 
+    static Material Chitin(string name, bool claw)
+    {
+        var shell = CreatureSurface(name, "chitin", claw ? new Color(.86f,.91f,1f) : Color.white, .92f);
+        shell.SetFloat("_NormalScale", claw ? 1.56f : .52f);
+        shell.SetFloat("_SmoothnessRemapMin", claw ? .23f : .41f);
+        shell.SetFloat("_SmoothnessRemapMax", claw ? .82f : .91f);
+        return shell;
+    }
+
+    // UVs span both wing covers. Bend the colour bands around the pronotum
+    // and let the fluting in the model break up the reflected highlights.
+    static Material JewelCarapace()
+    {
+        const string key = "scarab_jewel";
+        if (cache.TryGetValue(key, out var shell)) return shell;
+        const int size = 128;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, true)
+        {
+            name = "Jewel beetle shell", wrapMode = TextureWrapMode.Clamp
+        };
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            float v = (y + .5f) / size;
+            float hood = 1f - Mathf.SmoothStep(0f, 1f, (v - .31f) * 6f);
+            for (int x = 0; x < size; x++)
+            {
+                float u = (x + .5f) / size - .5f;
+                float band = u * (.98f + .24f * Mathf.Sin(13f * v) * hood);
+                float hue = .408f + band + .046f * Mathf.Sin(39f * u + 1.4f * v)
+                          + hood * (.083f * Mathf.Sin(18f * v + 6f * u) - .06f);
+                float value = .53f + .095f * Mathf.Cos(88f * u + 3f * v) - .4f * u * u;
+                pixels[y * size + x] = Color.HSVToRGB(Mathf.Repeat(hue, 1f), .81f, value);
+            }
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply(true, true);
+        shell = Plain(key, Color.white, .51f, .71f);
+        shell.SetTexture("_BaseColorMap", texture);
+        return shell;
+    }
+
     // The game material for a Blender material name (see ArtSource/build_models.py).
     public static Material Named(string name)
     {
@@ -86,6 +128,21 @@ public static class Art
             case "iron": return Plain("iron", new Color(0.18f, 0.17f, 0.16f), 0.8f, 0.35f);
             case "silver": return WeaponSurface(name, "metal", new Color(.88f, .9f, .98f), .68f, .71f);
             case "sapphire": return Plain("sapphire", new Color(0.08f, 0.2f, 0.85f), 0.2f, 0.95f);
+            case "chitin": return Chitin(name, false);
+            case "chitin_grain": return Chitin(name, true);
+            case "chitin_hinge": return Plain(name, new Color(.215f,.138f,.093f), 0f,.45f);
+            case "chitin_glass": return Plain(name, new Color(.091f,.072f,.06f), 0f,.81f);
+            case "cobra_sand": return Plain(name, new Color(.61f,.45f,.33f), 0f,.39f);
+            case "cobra_russet": return Plain(name, new Color(.43f,.255f,.15f), 0f,.46f);
+            case "cobra_cream": return Plain(name, new Color(.88f,.76f,.57f), 0f,.38f);
+            case "cobra_band": return Plain(name, new Color(.44f,.36f,.32f), 0f,.40f);
+            case "cobra_umber": return Plain(name, new Color(.185f,.102f,.073f), 0f,.44f);
+            case "cobra_eye": return Plain(name, new Color(.035f,.023f,.015f), 0f,.84f);
+            case "scarab_green": return Plain(name, new Color(.11f,.52f,.12f), .49f,.64f);
+            case "scarab_jet": return Plain(name, new Color(.064f,.06f,.073f), .15f,.56f);
+            case "scarab_azure": return Plain(name, new Color(.13f,.20f,.36f), .38f,.68f);
+            case "scarab_copper": return Plain(name, new Color(.47f,.20f,.115f), .33f,.60f);
+            case "scarab_jewel": return JewelCarapace();
             case "obsidian": return Plain("obsidian", new Color(0.04f, 0.03f, 0.05f), 0.1f, 0.95f);
             case "jade": return Plain("jade", new Color(0.15f, 0.55f, 0.32f), 0f, 0.85f);
             case "amber": return Plain("amber", new Color(0.9f, 0.5f, 0.1f), 0f, 0.9f);

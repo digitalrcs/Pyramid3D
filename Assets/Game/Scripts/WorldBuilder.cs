@@ -487,6 +487,7 @@ public static class WorldBuilder
         if (!route.straightOnly)
         {
             Passages.Build(route, parent);
+            PeakedPassage.Build(route, parent);
             if (route.alcove != Vector3.zero) { alcoves.Add(route.alcove); alcoveExits.Add(exit); }
         }
         if (!route.straight) return;

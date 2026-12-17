@@ -108,13 +108,12 @@ public class Mummy : MonoBehaviour
     // ----- Version 2.13: Anubis waits sealed in his hall -----
     // A sealed enemy is not drawn, cannot be hit and does nothing. GameController.CheckAnubis
     // calls Emerge when every relic rests on the altar, the riddle is in the journal (level 6:
-    // the final word is spoken) and an explorer stands in the hall. He then rises out of the
-    // dais in a burst of golden light. In co-op the host decides; the joining PC sees the
+    // the final word is spoken) and an explorer stands in the hall. He forms in a vortex of
+    // red and black smoke. In co-op the host decides; the joining PC sees the
     // enemy's state change and calls Emerge too (ApplyNetState).
     public bool Sealed;
-    float riseTimer;                // Counts down while he rises out of the floor.
-    Vector3 riseEnd;
-    Light riseLight;
+    float riseTimer;
+    bool revealed;
     const float RiseTime = 2.2f;
     float RiseDepth => stats.height + 1.5f;
 
@@ -129,26 +128,27 @@ public class Mummy : MonoBehaviour
     {
         if (!Sealed) return;
         Sealed = false;
-        foreach (Renderer part in GetComponentsInChildren<Renderer>(true)) part.enabled = true;
-        riseEnd = transform.position;
-        transform.position = riseEnd - Vector3.up * RiseDepth;
+        // Keep his real position fixed at the dais, including on the network.
+        // Conceal the mesh until the smoke closes, then part the front bank.
         riseTimer = RiseTime;
-        GameObject flash = Shapes.Root("Rising light", transform.parent, riseEnd + Vector3.up * (stats.height * .52f));
-        riseLight = Atmosphere.PointLight(flash, new Color(1f, 0.75f, 0.35f), 16f, 12f, false);
-        Destroy(flash, RiseTime + 1.5f);
+        revealed = !AnubisStorm.Begin(transform.parent, transform.position, stats.height, RiseTime);
+        if (revealed) ShowAnubis();
         if (GameController.Instance != null) GameController.Instance.OnAnubisEmerges(this);
         Wake();
     }
 
-    // Lifts him out of the dais; the light fades as he arrives.
+    void ShowAnubis()
+    {
+        foreach (Renderer part in skin) if (part) part.enabled = true;
+        revealed = true;
+    }
+
     void UpdateRise()
     {
         riseTimer -= Time.deltaTime;
-        float t = 1f - Mathf.Clamp01(riseTimer / RiseTime);
-        transform.position = riseEnd - Vector3.up * RiseDepth * (1f - Mathf.SmoothStep(0f, 1f, t));
-        if (riseLight != null) riseLight.intensity = Atmosphere.Brightness(12f * (1f - t * 0.8f));
+        if (!revealed && riseTimer <= RiseTime * .51f) ShowAnubis();
         Animate(false, 0f);
-        if (riseTimer <= 0f) { transform.position = riseEnd; if (body != null && !(Coop.IsClient && Coop.Active)) body.enabled = true; }
+        if (riseTimer <= 0f && body != null && !(Coop.IsClient && Coop.Active)) body.enabled = true;
     }
 
     // ----- Version 2.14: Peaceful expeditions (chosen, or locked by parental controls) -----
@@ -211,7 +211,7 @@ public class Mummy : MonoBehaviour
         health = hp;
         ShowWear();
         State wanted = (State)netState;
-        if (Sealed && wanted != State.Dormant) Emerge();       // The host's Anubis has risen.
+        if (Sealed && wanted != State.Dormant && wanted != State.Dead) Emerge();       // The host's Anubis has risen.
         if (wanted == State.Dead && state != State.Dead)
         {
             Cleansed = cleansed && kind == EnemyKind.Scarab;
@@ -260,7 +260,7 @@ public class Mummy : MonoBehaviour
     }
 
     // Builds an enemy and places it in the level.
-    public static Mummy Spawn(Vector3 position, Transform parent, string roomId, float strength = 1f, EnemyKind kind = EnemyKind.Mummy, bool roaming = false)
+    public static Mummy Spawn(Vector3 position, Transform parent, string roomId, float strength = 1f, EnemyKind kind = EnemyKind.Mummy, bool roaming = false, int replicatedId = 0)
     {
         Stats stats = StatsFor(kind);
         if (kind == EnemyKind.Boss)
@@ -312,6 +312,13 @@ public class Mummy : MonoBehaviour
                 for (int m = 0; m < materials.Length; m++) materials[m] = Art.Tinted(materials[m], tint, kind.ToString());
                 part.sharedMaterials = materials;
             }
+        }
+        // Alternate on the shared spawn sequence without consuming gameplay RNG.
+        if (kind == EnemyKind.Scarab)
+        {
+            int variant = replicatedId != 0 ? replicatedId :
+                NetIds.Building || roaming || (Coop.IsHost && Coop.Active) ? NextNet + 1 : All.Count;
+            if ((variant & 1) == 0) stats.model = "enemy_scarab_jewel";
         }
         if (blender == null) blender = Models.Spawn(stats.model, root.transform, Vector3.zero, stats.scale);
         if (blender == null && kind != EnemyKind.Scarab && kind != EnemyKind.Bat && kind != EnemyKind.Cobra && kind != EnemyKind.Scorpion) blender = Models.Spawn("mummy", root.transform, Vector3.zero, stats.height / 1.9f);
@@ -876,6 +883,8 @@ public class Mummy : MonoBehaviour
         }
         if (kind == EnemyKind.Scarab)
         {
+            creature ??= new CreaturePose(model, kind);
+            creature.Animate(walking, walkCycle, raise, state == State.WindUp);
             walkCycle += Time.deltaTime * (walking ? 30f : 2f);
             model.localPosition = new Vector3(0, Mathf.Abs(Mathf.Sin(walkCycle)) * 0.03f, 0);
             model.localEulerAngles = new Vector3(-raise * 25f, 0, Mathf.Sin(walkCycle * 0.5f) * 4f);
@@ -894,39 +903,28 @@ public class Mummy : MonoBehaviour
         model.localEulerAngles = new Vector3(jolt + stagger - lift * 0.1f, 0, sway);
     }
 
-    // Cobra sways, bat flaps and bobs, scorpion scuttles and raises its tail (code animation).
+    CreaturePose creature;
     Transform[] parts;
     void AnimateCreature(bool walking, float raise)
     {
-        if (parts == null) parts = model.GetComponentsInChildren<Transform>();
         walkCycle += Time.deltaTime * (walking ? 9f : 2.5f);
-        foreach (Transform part in parts)
-        {
-            string name = part.name;
-            if (kind == EnemyKind.Cobra && name.StartsWith("Body"))
-            {
-                int index = name.Length > 4 ? name[4] - '0' : 0;
-                part.localEulerAngles = new Vector3(0, Mathf.Sin(walkCycle - index * 0.8f) * (walking ? 14f : 6f), 0);
-            }
-            else if (kind == EnemyKind.Cobra && name == "Head") part.localEulerAngles = new Vector3(-raise * 35f, Mathf.Sin(walkCycle * 0.7f) * 8f, 0);
-            else if (kind == EnemyKind.Bat && (name == "WingL" || name == "WingR"))
-                part.localEulerAngles = new Vector3(0, 0, Mathf.Sin(walkCycle * 2.6f) * 55f * (name == "WingL" ? 1f : -1f));
-            else if (kind == EnemyKind.Scorpion && name.StartsWith("Leg"))
-            {
-                int index = name.Length > 3 ? name[3] - '0' : 0;
-                part.localEulerAngles = new Vector3(0, Mathf.Sin(walkCycle * 1.6f + index * 1.1f) * (walking ? 18f : 3f), 0);
-            }
-            else if (kind == EnemyKind.Scorpion && name == "Tail") part.localEulerAngles = new Vector3(-raise * 40f + Mathf.Sin(walkCycle * 0.5f) * 5f, 0, 0);
-            else if (kind == EnemyKind.Scorpion && (name == "ClawL" || name == "ClawR"))
-                part.localEulerAngles = new Vector3(0, (raise > 0f ? raise * 25f : Mathf.Sin(walkCycle) * 6f) * (name == "ClawL" ? -1f : 1f), 0);
-        }
         if (kind == EnemyKind.Bat)
         {
+            if (parts == null) parts = model.GetComponentsInChildren<Transform>();
+            foreach (Transform part in parts)
+            {
+                string name = part.name;
+                if (name == "WingL" || name == "WingR")
+                    part.localEulerAngles = new Vector3(0, 0, Mathf.Sin(walkCycle * 2.6f) * 55f * (name == "WingL" ? 1f : -1f));
+            }
             float swoop = raise > 0f ? raise * 0.7f : 0f;
             model.localPosition = new Vector3(0, 1.7f + Mathf.Sin(walkCycle * 1.3f) * 0.15f - swoop, 0);
+            return;
         }
-        float jolt = hurtTimer > 0f ? -12f : 0f;
-        if (kind != EnemyKind.Bat) model.localEulerAngles = new Vector3(jolt, 0, 0);
+
+        creature ??= new CreaturePose(model, kind);
+        creature.Animate(walking, walkCycle, raise, state == State.WindUp);
+        model.localEulerAngles = new Vector3(hurtTimer > 0f ? -7f : 0f, 0, 0);
     }
 
     // Called when the player's weapon, arrow or fire hits. "heavy" blows stagger.

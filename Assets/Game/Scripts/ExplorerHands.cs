@@ -159,7 +159,55 @@ internal sealed class ExplorerHands
         return held;
     }
 
-    public void Pose(string id, GameObject held, GameObject lamp, bool carrying, bool block, bool drawing, bool fallen)
+    // The walk and pistol clips animate the shoulders, but their sampled wrist
+    // angle is not a sight line. Solve the firing arm from the intended barrel
+    // pose, keeping the prop attached to the existing per-weapon finger grip.
+    void AimGun(string id, Transform prop, float elevation)
+    {
+        Quaternion barrel = Quaternion.LookRotation(frame.forward, Vector3.up)
+            * Quaternion.Euler(-Mathf.Asin(Mathf.Clamp(elevation, -1f, 1f)) * Mathf.Rad2Deg, 0, 0);
+        Vector3 side = barrel * Vector3.right;
+        bool pistol = id == "pistol";
+        Vector3 origin;
+        if (pistol)
+        {
+            Vector3 centre = (upperR.position + upper.position) * .5f;
+            origin = centre + barrel * new Vector3(.045f, .012f, .572f);
+        }
+        else
+        {
+            // Distances from each model's action to the centre of its butt pad.
+            Vector3 butt = id == "rifle" ? new Vector3(0, -.032f, -.47f) : new Vector3(0, -.03f, -.44f);
+            Vector3 pocket = upperR.position - side * .068f + frame.forward * .045f;
+            origin = pocket - barrel * butt;
+        }
+
+        Quaternion wrist = barrel * Quaternion.Inverse(prop.localRotation);
+        Vector3 target = origin - wrist * prop.localPosition;
+        FirstPersonArms.Reach(upperR, lowerR, right, target, Vector3.down + side * .72f);
+        right.rotation = wrist;
+
+        if (pistol)
+        {
+            // Brace the firing hand from the left, clear of the cylinder.
+            Reach(prop.TransformPoint(-.028f, -.014f, .002f), prop.forward, side, "support", .46f);
+            return;
+        }
+
+        // The opposite shoulder can be well behind the grip during a stride.
+        // Slide the support hand along the wood to stay inside its reach.
+        Vector3 support = ExplorerModel.SupportGrips[id];
+        Vector3 finger = side * .8f + prop.forward * .6f;
+        Vector3 point = prop.TransformPoint(support);
+        Vector3 toWrist = Left.WristFor(point, finger, prop.up, "support") - upper.position;
+        float span = (Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, left.position)) * .99f;
+        float along = Vector3.Dot(toWrist, prop.forward);
+        float maxAlong = Mathf.Sqrt(Mathf.Max(0, span * span - (toWrist - prop.forward * along).sqrMagnitude));
+        point -= prop.forward * Mathf.Clamp(along - maxAlong, 0, support.z - .095f);
+        Reach(point, finger, prop.up, "support", .5f);
+    }
+
+    public void Pose(string id, GameObject held, GameObject lamp, bool carrying, bool block, bool drawing, bool fallen, float elevation = 0f)
     {
         if (id != "fists" || fallen || block) punchStart = float.NegativeInfinity;
         else if (CanPunch) PosePunch();
@@ -174,7 +222,12 @@ internal sealed class ExplorerHands
         // The full-body pistol animation also uses its supporting hand.
         bool belt = NeedsBelt(id, block) || id == "pistol" || !left;
         bool support = false;
-        if (gripping && ExplorerModel.SupportGrips.TryGetValue(id, out Vector3 offset))
+        if (gripping && !block && Weapons.IsGun(id) && upperR && lowerR && right && upper && lower && left && Left != null)
+        {
+            AimGun(id, held.transform, elevation);
+            support = true;
+        }
+        else if (gripping && ExplorerModel.SupportGrips.TryGetValue(id, out Vector3 offset))
         {
             support = true;
             if (upper && lower && left && Left != null)

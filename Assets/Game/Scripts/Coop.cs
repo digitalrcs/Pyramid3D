@@ -400,7 +400,7 @@ public class Coop : MonoBehaviour
                 case "SPAWN":       // Anubis's swarm or a wandering scarab.
                     if (IsClient && f.Length == 9 && I(f[2]) == (int)EnemyKind.Scarab && Mummy.FindNet(I(f[1])) == null)
                     {
-                        Mummy spawned = Mummy.Spawn(new Vector3(F(f[3]), F(f[4]), F(f[5])), game.View.root, "coop", F(f[6]), EnemyKind.Scarab, f[7] == "1");
+                        Mummy spawned = Mummy.Spawn(new Vector3(F(f[3]), F(f[4]), F(f[5])), game.View.root, "coop", F(f[6]), EnemyKind.Scarab, f[7] == "1", replicatedId: I(f[1]));
                         spawned.netId = I(f[1]);
                         if (!spawned.Roaming) spawned.Wake();
                     }

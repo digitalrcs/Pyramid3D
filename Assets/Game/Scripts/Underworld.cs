@@ -158,7 +158,7 @@ public static class Underworld
     {
         Transform root = Frame(room, plan, parent, wallThickness, out Vector3 outward);
         Material stone = Art.Sandstone(new Vector2(2, 2)), dark = Art.DarkStone(), floor = Art.Floor(new Vector2(2, 2));
-        Material ceiling = Art.Ceiling(new Vector2(2, 2)), wet = Art.Water();
+        Material ceiling = Art.Ceiling(new Vector2(2, 2));
         float half = ArchWidth / 2f, start = wallThickness / 2f;
 
         // A short passage to the pool hall.
@@ -197,9 +197,14 @@ public static class Underworld
         Solid(root, "Grotto roof", new Vector3(-w - 1f, 3.5f, g0), new Vector3(w + 1f, 4f, g1 + 1f), ceiling);
         Solid(root, "Rock", new Vector3(-0.6f, -4f, g0 + 3.4f), new Vector3(0.6f, -0.9f, g0 + 4.6f), dark);
 
-        // Water surfaces you see from above (no collision, so you can dive through).
-        GameObject poolTop = Shapes.Part(PrimitiveType.Cube, "Pool water", root, new Vector3(0, WaterLevel, (hall0 + 2f + hall1) / 2f), new Vector3(2 * w, 0.02f, hall1 - hall0 - 2f), wet);
-        GameObject grottoTop = Shapes.Part(PrimitiveType.Cube, "Grotto water", root, new Vector3(0, WaterLevel, (g0 + g1) / 2f), new Vector3(2 * w, 0.02f, g1 - g0), wet);
+        PoolFacade(root, hall1, 5f);
+        PoolFacade(root, g1, 3.5f);
+
+        // Adjacent optical volumes stop at the stone, independent of the
+        // overlapping swim triggers below. No colliders or second camera.
+        WaterVolume(root, "Pool water", w, hall0 + 2f, hall1, 5f);
+        WaterVolume(root, "Tunnel water", 1.5f, t0, t1, -1.2f);
+        WaterVolume(root, "Grotto water", w, g0, g1, 3.5f);
 
         // Where the water is, for swimming and breath.
         AddWater(root, new Vector3(-w, -4f, hall0 + 2f), new Vector3(w, WaterLevel, hall1));
@@ -213,9 +218,76 @@ public static class Underworld
         Atmosphere.PointLight(glow, new Color(0.35f, 0.95f, 1f), 10f, 5f, false);
         GameObject hallGlow = Shapes.Root("Pool glow", root, new Vector3(0, 3f, hall0 + 4f));
         Atmosphere.PointLight(hallGlow, new Color(0.4f, 0.75f, 0.9f), 9f, 2f, false);
+        // Bounced light at each end makes the submerged passage readable
+        // from the opposite direction without illuminating its entire length.
+        Atmosphere.Bounce(root, new Vector3(0, -2.3f, t0 + .4f), new Color(.23f, .69f, .83f), 4.5f, .95f);
+        Atmosphere.Bounce(root, new Vector3(0, -2.3f, t1 - .4f), new Color(.24f, .86f, .83f), 4.5f, 1.2f);
 
         Register(root);
-        AddNotice(root, new Vector3(0, 1f, hall0 + 4f), new Vector3(2 * w, 6f, 8f), "THE FLOODED GROTTO", "Still water fills the hall. Something glimmers far below the surface. (Swim: W to swim where you look, Space up, C down.)");
+        AddNotice(root, new Vector3(0, 1f, hall0 + 4f), new Vector3(2 * w, 6f, 8f), "THE FLOODED GROTTO", "Firelight dances on the water. Something glimmers far below the surface. (Swim: W to swim where you look, Space up, C down.)");
+    }
+
+    // The two lights have matching reflections in GrottoWater. Keep the
+    // flooded gateway clear of solid props and the upper air pocket open.
+    static void PoolFacade(Transform root, float wall, float ceiling)
+    {
+        var gold = Art.Named("gilt");
+        var blue = Art.Carving("BlueFaience", new Vector2(1, 2));
+        void Panel(Vector3 pos, Vector3 size, Material material)
+        {
+            Shapes.Part(PrimitiveType.Cube, "Pool inlay", root, pos, size, material, false);
+        }
+        Panel(new Vector3(0, ceiling - .5f, wall - .06f), new Vector3(8, .93f, .16f), Art.TempleBand(true, 8, .93f));
+        Panel(new Vector3(0, ceiling - 1f, wall - .105f), new Vector3(8, .055f, .21f), gold);
+        Panel(new Vector3(0, WaterLevel + .08f, wall - .025f), new Vector3(8, .10f, .09f), gold);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float x = side * 2.36f;
+            Panel(new Vector3(x, (ceiling - 1f) / 2, wall - .1f), new Vector3(.83f, ceiling + 1f, .25f), blue);
+            for (int edge = -1; edge <= 1; edge += 2)
+                Panel(new Vector3(x + edge * .42f, (ceiling - 1f) / 2, wall - .14f),
+                    new Vector3(.06f, ceiling + 1f, .25f), gold);
+            var bowl = Shapes.Root("Pool lights", root, new Vector3(x, .95f, wall - .23f));
+            TombDetails.Sconce(bowl.transform, 180f);
+            var lamp = bowl.GetComponentInChildren<Light>();
+            if (lamp) lamp.shadows = LightShadows.None;
+        }
+    }
+
+    static Material grottoWater;
+
+    static void WaterVolume(Transform root, string name, float width, float z0, float z1, float roof)
+    {
+        float top = Mathf.Min(roof, WaterLevel);
+        Vector3 centre = new Vector3(0, (top - 4f) * .5f, (z0 + z1) * .5f);
+        Vector3 size = new Vector3(2f * width, top + 4f, z1 - z0);
+        if (!grottoWater)
+        {
+            var shader = Resources.Load<Shader>("Materials/GrottoWater");
+            if (shader && shader.isSupported && Firelight.TryGetVolume(out _, out var noise))
+            {
+                grottoWater = new Material(shader) { name = "Grotto water", hideFlags = HideFlags.DontSave };
+                grottoWater.SetTexture("_Eddies", noise);
+                grottoWater.SetTexture("_Relief", Resources.Load<Texture2D>("Textures/glyphs_painted_diff"));
+            }
+        }
+        if (!grottoWater)
+        {
+            if (roof > WaterLevel)
+                Shapes.Part(PrimitiveType.Cube, name, root, new Vector3(0, top, centre.z),
+                    new Vector3(size.x, .02f, size.z), Art.Water());
+            return;
+        }
+        var waterObject = Shapes.Part(PrimitiveType.Cube, name, root, centre, size, grottoWater);
+        var surface = waterObject.GetComponent<Renderer>();
+        surface.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        surface.receiveShadows = false;
+        surface.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+        var values = new MaterialPropertyBlock();
+        values.SetVector("_Pool", new Vector4(size.x, size.y, size.z, roof - top));
+        // Positions of the existing light sources, relative to each waterline.
+        values.SetVector("_Light", roof > 4f ? new Vector4(0, 3f - top, -1f, 0) : new Vector4(0, 1.1f - top, 0, 1));
+        surface.SetPropertyBlock(values);
     }
 
     static void AddWater(Transform root, Vector3 min, Vector3 max)

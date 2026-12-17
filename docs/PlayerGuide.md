@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.6** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.7** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -23,7 +23,7 @@ On Level 6, the Chamber of the Gods, lay the three relics on the altar and speak
 
 ### The hall of Anubis
 
-Each gate stands at the head of a great columned hall with colossal jackal shrines, carved walls and fallen stones. **Anubis sleeps beneath the dais** until you are ready. On Levels 1–5, read the study tablet even if you already know the answer. He rises when you enter the hall with all three relics on the altar and the tablet in your journal. If he is still asleep, the hall tells you what remains to do.
+Each gate stands at the head of a great columned hall with colossal jackal shrines, carved walls and fallen stones. **Anubis sleeps beneath the dais** until you are ready. On Levels 1–5, read the study tablet even if you already know the answer. Enter the hall with all three relics on the altar and the tablet in your journal. Red and black smoke gathers above the dais. Wait for Anubis to take shape before spending ammunition. If he is still asleep, the hall tells you what remains to do.
 
 Use the hall: the columns, low walls, column drums, sarcophagi and tumbled blocks stop his charge, and **while he cannot see you he slows to search for you**.
 
@@ -48,7 +48,7 @@ Room positions, passages and where puzzle tools are hidden change with every new
 
 ### Your first visit
 
-1. Download [Pyramid3D-Setup-2.17.6.exe](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.6/Pyramid3D-Setup-2.17.6.exe) from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.6). Run Setup, then open **Pyramid 3D** from Start.
+1. Download [Pyramid3D-Setup-2.17.7.exe](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.7/Pyramid3D-Setup-2.17.7.exe) from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.7). Run Setup, then open **Pyramid 3D** from Start.
 2. Choose **Play solo**, enter an explorer name and choose a difficulty. Try **Peaceful** to learn the rooms without enemies. Traps still work.
 3. The opening film runs for about a minute. Press a key, click or press **Start** on a controller to skip it.
 4. Aim the centre dot at the **hurricane lantern**. Press **E** to pick it up and **L** to light it. Use **H** for a hint and **M** to get your bearings.
@@ -204,7 +204,6 @@ For the complete floor, choose **Full map & relics** in the developer tools. Sel
 - **Jars with a gold seal** on the lid hold a **healing ankh**. Healing no longer lies in the open: break the sealed jar (a blow or a shot) to free the ankh, then take it with **E**. At full health you can still take it: its healing goes on your belt as a potion, if the belt has room.
 - **Breakable things.** Statues, decorative chests, urns, braziers and coffins also break. Big ones take a few blows. Use **E** to open a supply chest.
 - **Passages** branch into alcoves and become stairways where rooms are higher or lower. Explore every branch.
-- **A change of music.** One hidden room in each expedition has a framed tribute. Its music loops while you’re inside. Step outside and your usual score fades back in. In co-op, each explorer hears the music for their own location.
 
 ### Rooms that guard their doors
 
@@ -371,7 +370,7 @@ Turn on **Hold frame rate** under **Graphics** to let the game reduce rendering 
 | --- | --- |
 | **Graphics** | Preset, scale, upscaler, Hold frame rate, lighting and surface effects |
 | **Display** | Resolution, window mode, vertical sync, frame rate limit, low latency and performance overlay |
-| **Audio** | Pick **Chamber orchestra** for a score that follows the action or **Classic** for the earlier music. **Music** also controls the tribute room’s soundtrack. Adjust **Character voices** or enable **Subtitles for voices** to read dialogue even with voices muted. |
+| **Audio** | Pick **Chamber orchestra** for a score that follows the action or **Classic** for the earlier music. Adjust **Character voices** or enable **Subtitles for voices** to read dialogue even with voices muted. |
 | **Controls** | Change a keyboard binding or restore defaults |
 | **Gameplay** | Gun ammo, mouse, controller, field of view, camera shake, finishing camera, limited lives, feedback and combat effects |
 | **Chat** | Co-op text chat, word filter, hiding your partner's messages; voice chat, push to talk or open mic, microphone, microphone volume, automatic level, noise suppression, open mic sensitivity, level meter, microphone test, partner's volume, mute (see section 10) |

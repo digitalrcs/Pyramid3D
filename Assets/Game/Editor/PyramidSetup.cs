@@ -333,10 +333,10 @@ public static class PyramidSetup
     }
 }
 
-// Blender models: no cameras, lights or animation; keep material names for Art.Named().
+// Keep material names for Art.Named and retain the rigs used for motion.
 public class ModelImporterSettings : AssetPostprocessor
 {
-    public override uint GetVersion() => 3;
+    public override uint GetVersion() => 4;
 
     void OnPreprocessModel()
     {
@@ -345,7 +345,9 @@ public class ModelImporterSettings : AssetPostprocessor
         importer.importCameras = false;
         importer.importLights = false;
         // Rigged characters (anim_*.fbx) keep their keyframed clips for the legacy Animation component.
-        bool animated = System.IO.Path.GetFileName(assetPath).StartsWith("anim_");
+        // The cobra uses runtime poses. None would bake its weighted coil into a rigid mesh.
+        string file = System.IO.Path.GetFileName(assetPath);
+        bool animated = file.StartsWith("anim_") || file == "enemy_cobra.fbx";
         importer.importAnimation = animated;
         importer.animationType = animated ? ModelImporterAnimationType.Legacy : ModelImporterAnimationType.None;
         if (animated)

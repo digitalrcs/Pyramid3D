@@ -143,16 +143,14 @@ public partial class Hud : MonoBehaviour
         DrawCrosshair();
         DrawFeel(state);
         if (!game.LevelFinished) DrawBanner();
-        DrawSubtitle();
+        float subtitleTop = DrawSubtitle();
+        DrawCombatText(subtitleTop);
         // Version 2.16: a quiet note after the game saves something important.
         if (game.SaveFailed)
             Outlined(new Rect(16 * scale, Screen.height * 0.16f, Screen.width - 32 * scale, 32 * scale),
                 "<color=#FFB588>Save failed. Open the pause menu to retry.</color>", Styled(small, TextAnchor.MiddleCenter, 22));
         else if (Time.unscaledTime - game.LastSaved < 2f)
             Outlined(new Rect(Screen.width - 330 * scale, Screen.height - 137 * scale, 300 * scale, 28 * scale), "<color=#E0B04A>Progress saved</color>", Styled(small, TextAnchor.MiddleRight));
-        if (game.Combo >= 3)
-            Outlined(new Rect(Screen.width / 2f - 200 * scale, Screen.height * 0.62f, 400 * scale, 40 * scale), "<color=#E0B04A><b>Combo x" + game.Combo + "</b></color>",
-                Styled(center, TextAnchor.MiddleCenter, 26f));
 
         // Under water: a blue-green tint and a breath bar.
         if (game.Player != null && game.Player.HeadUnderwater)
@@ -226,9 +224,9 @@ public partial class Hud : MonoBehaviour
     }
 
     // The spoken line, at the bottom centre while it plays.
-    void DrawSubtitle()
+    float DrawSubtitle()
     {
-        if (!Settings.Current.subtitles || Time.unscaledTime > Voice.SubtitleUntil || string.IsNullOrEmpty(Voice.Subtitle)) return;
+        if (!HasSubtitle) return Screen.height;
         float width = Mathf.Min(Screen.width * 0.7f, 1100 * scale);
         GUIStyle style = Styled(text, TextAnchor.MiddleCenter, 24f);
         string line = "<color=#9FD8FF>" + Voice.Speaker + ":</color>  " + Voice.Subtitle;
@@ -236,6 +234,22 @@ public partial class Hud : MonoBehaviour
         Rect area = new Rect((Screen.width - width) / 2f, Screen.height * 0.66f - height / 2f, width, height);   // Above the message log.
         Fill(area, new Color(0, 0, 0, 0.65f));
         Outlined(new Rect(area.x + 20 * scale, area.y, area.width - 40 * scale, area.height), line, style);
+        return area.yMin;
+    }
+
+    // A milestone already names the combo. Give the reward the same space as
+    // the counter and leave room for the actual wrapped dialogue below it.
+    void DrawCombatText(float subtitleTop)
+    {
+        float age = Time.unscaledTime - Feel.CalloutTime;
+        bool reward = age < 1.6f && !string.IsNullOrEmpty(Feel.Callout);
+        if (!reward && game.Combo < 3) return;
+        float y = Mathf.Min(Screen.height * .62f, subtitleTop - 60f * scale);
+        if (y < Screen.height * .53f) y = Screen.height * .39f;
+        float size = reward ? 30f * (1f + .25f * Mathf.Clamp01(1f - age / .15f)) : 26f;
+        string label = reward ? Feel.Callout : "Combo x" + game.Combo;
+        Outlined(new Rect(0, y, Screen.width, 50f * scale), "<color=#F2C25A><b>" + label + "</b></color>",
+            Styled(center, TextAnchor.MiddleCenter, size));
     }
 
     // A large title in the middle of the screen for an important find.
@@ -324,7 +338,7 @@ public partial class Hud : MonoBehaviour
     public static readonly string[] CrosshairColourNames = { "White", "Gold", "Green", "Cyan", "Magenta" };
     static readonly Color[] CrosshairColours = { Color.white, new Color(1f, 0.8f, 0.3f), new Color(0.3f, 1f, 0.4f), new Color(0.3f, 0.95f, 1f), new Color(1f, 0.35f, 0.95f) };
 
-    // Version 2.17 (Feel.cs): the hit marker, multi-kill and combo callouts, the low-health
+    // Version 2.17 (Feel.cs): the hit marker, the low-health
     // pulse and the potion glow.
     void DrawFeel(GameState state)
     {
@@ -342,12 +356,6 @@ public partial class Hud : MonoBehaviour
                 Fill(new Rect(middle.x + gap, middle.y - width / 2f, length, width), colour);
                 GUI.matrix = saved;
             }
-        }
-        float callout = Time.unscaledTime - Feel.CalloutTime;
-        if (callout < 1.6f && !string.IsNullOrEmpty(Feel.Callout))
-        {
-            float grow = 1f + 0.25f * Mathf.Clamp01(1f - callout / 0.15f);
-            Outlined(new Rect(0, Screen.height * 0.67f, Screen.width, 50 * scale), "<color=#F2C25A><b>" + Feel.Callout + "</b></color>", Styled(center, TextAnchor.MiddleCenter, 30f * grow));
         }
         float low = Feel.LowHealth(state);
         if (low > 0f) Edges(new Color(0.7f, 0f, 0f, 0.45f * low));

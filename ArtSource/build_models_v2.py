@@ -247,26 +247,7 @@ def build_shield():
 
 # ----- Enemies -----
 
-def build_enemy_scarab():
-    parts = [sphere("Shell", "obsidian", (0, 0.035, 0.11), (0.12, 0.15, 0.085), 20, 10),
-             sphere("Thorax", "obsidian", (0, -0.1, 0.1), (0.1, 0.065, 0.065), 16, 8),
-             sphere("Face", "obsidian", (0, -0.15, 0.08), (0.065, 0.045, 0.04), 14, 7),
-             box("Seam", "gold", (0, 0.035, 0.193), (0.008, 0.26, 0.012)),
-             ltorus("Rim", "gold", (0, 0.035, 0.095), 0.12, 0.006, scale=(1, 1.25, 1), segments=24),
-             sphere("EyeL", "teal_glow", (-0.04, -0.18, 0.09), (0.016, 0.012, 0.014), 10, 6),
-             sphere("EyeR", "teal_glow", (0.04, -0.18, 0.09), (0.016, 0.012, 0.014), 10, 6)]
-    # Gold-edged clypeus: the toothed "shovel" at the front of the head.
-    for i in range(5):
-        x = -0.04 + i * 0.02
-        parts.append(cylinder("Tooth%d" % i, "gold", (x, -0.17, 0.075), (x * 1.2, -0.2, 0.07), 0.008, 0.002, segments=6))
-    for i, (y, d) in enumerate(((-0.11, -0.05), (-0.06, 0.0), (0.02, 0.06))):
-        for x in (-1, 1):
-            parts.append(ltube("Leg%d%d" % (i, x), "obsidian",
-                              [(0.07 * x, y, 0.08), (0.15 * x, y + d * 0.5, 0.11), (0.2 * x, y + d, 0.05), (0.22 * x, y + d * 1.3, 0.006)],
-                              0.007))
-    parts.append(ltube("AntL", "obsidian", [(-0.03, -0.17, 0.1), (-0.06, -0.21, 0.13), (-0.08, -0.22, 0.14)], 0.004))
-    parts.append(ltube("AntR", "obsidian", [(0.03, -0.17, 0.1), (0.06, -0.21, 0.13), (0.08, -0.22, 0.14)], 0.004))
-    ship("enemy_scarab", [join("Scarab", parts)])
+from build_scarab_enemy import build_enemy_scarab
 
 
 def guardian_face():

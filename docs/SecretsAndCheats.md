@@ -1,6 +1,6 @@
 # Pyramid 3D | Secrets and Cheats
 
-**Player Guide addendum · Windows 2.17.6** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Player Guide addendum · Windows 2.17.7** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -11,12 +11,6 @@
 Every level hides **two coin chambers**, and Levels 1 to 5 also hide a **golden idol shrine**. Which walls hide them changes with every new expedition, so there is no fixed map.
 
 Each floor also has two themed chambers. Search the pedestals for supplies and treasures. You can check your **Secret rooms** count in the inventory.
-
-### A tribute to King's Quest I
-
-One of the twelve hidden coin chambers holds a framed castle scene honouring Roberta Williams and Sierra On-Line. Look on the back wall above the chest. The game picks a chamber for each expedition and keeps it there when you reload.
-
-Step inside to hear the tribute music loop. Your regular score fades back in when you leave. Return after the music fades and the loop starts from the beginning. In co-op, each explorer hears it only when visiting the room. Adjust the volume in **Settings > Audio > Music**.
 
 ### The loose stone
 
@@ -243,7 +237,7 @@ Open the pause menu with **Esc** and type **khufu**, or start the game with `Pyr
 | `gods` (or `order`) | Show the order of the gods for the final chamber's niches, 1 to 5 from left to right (it is shuffled for each new game) |
 | `opengate` | Open the gate without solving the level |
 | `hall` | Stand at the foot of this level's great hall, looking up it (Anubis still sealed under the dais) |
-| `anubis` | Put every relic on the altar, read the riddle (level 6: speak the final word) and enter the hall: Anubis rises |
+| `anubis` | Put every relic on the altar, read the riddle (level 6: speak the final word) and enter the hall: Anubis appears in red and black smoke |
 | `finale` | Go to level 6 and do the same in the hall of the throne: the last fight. Then `kill`, `gods` and invoke at the throne, or type `win` |
 | `win` | Win the game now: the ending film plays, then the victory screen |
 | `ending` | Play only the ending film (any key skips it) |
@@ -284,7 +278,7 @@ Open the pause menu with **Esc** and type **khufu**, or start the game with `Pyr
 
 For example, launch `Pyramid3D.exe -showtest -run "level 4; god; reveal"` to inspect the fourth level.
 
-Seeing the finale quickly: `Pyramid3D.exe -dev -run "finale; god"` (the last fight), `Pyramid3D.exe -dev -run "ending"` (the ending film), `Pyramid3D.exe -dev -run "anubis"` (Anubis rising on level 1).
+Seeing the finale quickly: `Pyramid3D.exe -dev -run "finale; god"` (the last fight), `Pyramid3D.exe -dev -run "ending"` (the ending film), `Pyramid3D.exe -dev -run "anubis"` (Anubis taking shape on Level 1).
 
 ### Fair play
 

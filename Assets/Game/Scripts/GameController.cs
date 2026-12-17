@@ -515,10 +515,11 @@ public partial class GameController : MonoBehaviour
     public void OnAnubisEmerges(Mummy boss)
     {
         Shake(0.8f);
-        Sound.Play("door_grind", 1f, 0f);
-        Banner("Anubis rises", "The guardian of the gate stands before you");
-        Say(State.peaceful ? "The dais cracks open and ANUBIS RISES in a blaze of gold. He looks upon you..."
-            : "The dais cracks open and ANUBIS RISES in a blaze of gold. Use the columns and fallen stones for cover: while he cannot see you, he slows to search.", true);
+        Sound.Play("arrival_air", .87f, 0f);
+        Sound.Play("door_grind", .41f, 0f);
+        Banner("Anubis awakens", "The guardian of the gate takes form");
+        Say(State.peaceful ? "Black smoke coils above the dais. ANUBIS takes shape in the red mist. He looks upon you..."
+            : "Black smoke coils above the dais. ANUBIS takes shape in the red mist. Use the columns and fallen stones for cover: while he cannot see you, he slows to search.", true);
     }
 
     // Version 2.10, for Steam screenshots: F10 hides the HUD (press again to show it), and
@@ -1077,7 +1078,7 @@ public partial class GameController : MonoBehaviour
         {
             Voice.Speak("gate_need");
             Say("The gate requires " + string.Join(" and ", needed) + "."
-                + (SealedBoss() != null ? (State.peaceful ? " Then Anubis rises from the dais and lets you pass." : " Then Anubis rises from the dais, and he must fall before the gate opens.") : ""));
+                + (SealedBoss() != null ? (State.peaceful ? " Then Anubis appears and lets you pass." : " Then Anubis appears, and he must fall before the gate opens.") : ""));
             return;
         }
 

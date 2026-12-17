@@ -666,7 +666,7 @@ def striped_lappet(prefix, centre_top, centre_bottom, facing, across, width_top,
 
 def build_mummy():
     """A tall, lean pharaoh's mummy: fully wrapped in linen, gold usekh collar, gold belt with a long front
-    panel, a tall striped headdress and glowing eyes. Arms hang a little away from the body (A-pose)."""
+    panel, a scarab circlet and glowing eyes. Arms hang a little away from the body (A-pose)."""
     random.seed(41)
     waist, neck = (0, 0, 1.0), (0, 0, 1.72)
 
@@ -674,7 +674,7 @@ def build_mummy():
     z0, z1 = 0.86, 1.80
     rows = by_height([(0.86, 0.09, 0.07), (0.9, 0.14, 0.095), (0.95, 0.158, 0.102), (1.02, 0.148, 0.094),
                       (1.08, 0.125, 0.076), (1.15, 0.134, 0.086), (1.25, 0.152, 0.103), (1.35, 0.163, 0.108),
-                      (1.44, 0.178, 0.108), (1.50, 0.205, 0.098), (1.55, 0.19, 0.088), (1.60, 0.125, 0.072),
+                      (1.44, 0.178, 0.108), (1.50, 0.233, 0.108), (1.55, 0.224, 0.096), (1.60, 0.125, 0.072),
                       (1.65, 0.062, 0.054), (1.70, 0.047, 0.048), (1.80, 0.045, 0.048)], z0, z1)
     torso_sp = spine([(0, 0.005, z0), (0, 0.01, 1.0), (0, 0.016, 1.2), (0, 0.0, 1.42), (0, -0.025, 1.6), (0, -0.045, 1.7),
                       (0, -0.055, z1)], ref=(-1, 0, 0))
@@ -700,14 +700,27 @@ def build_mummy():
     torso_surf = tube_surface(torso_sp, torso_r)
     uz = lambda z: (z - z0) / (z1 - z0)
     t = [loft("TorsoBody", "bandage_dark", torso_surf, 38, 26, rough=0.0025, rough_scale=35)]
-    t += wrap_limb("TW", torso_surf, 0.02, 0.66, 17, width=(0.045, 0.065), turns=(0.8, 1.2), thick=0.005)
+    t += wrap_limb("TW", torso_surf, 0.02, 0.72, 14, width=(0.035, 0.070), turns=(0.8, 1.2), thick=0.005)
     t += wrap_limb("TN", torso_surf, 0.82, 0.99, 5, width=(0.03, 0.04), turns=(0.9, 1.3), thick=0.004)
     for i, (ua, ub, aa, ab) in enumerate(((0.72, 0.25, 0.2, FRONT + 1.3), (0.72, 0.24, math.pi - 0.2, FRONT - 1.4),
                                           (0.74, 0.3, -0.2, -FRONT - 1.2), (0.74, 0.28, math.pi + 0.2, -FRONT + 1.2))):
         t.append(strip_on("TX%d" % i, "bandage", torso_surf, ua, ub, aa, ab, 0.05, 0.005, 0.011, seed=50 + i))
+    # Worn overlapping wrappings trail across the rib cage and shoulder girdle.
+    for side in (-1, 1):
+        t.append(blob("Clavicle", "bandage_dark", (.228 * side, 0, 1.53),
+                      (.103, .069, .068), (0, side * 8, 0), segments=14, rings=8, rough=.002))
+        for k in range(3):
+            t.append(hanging_strip("Sling", "bandage" if k != 1 else "bandage_dark",
+                [(.31 * side, -.019, 1.540 - .021 * k), (.22 * side, -.070, 1.548 - .029 * k),
+                 (.142 * side, -.107, 1.512 - .035 * k), (.04 * side, -.133, 1.452 - .032 * k)],
+                (.2 * side, -1, .21), .048, seed=15 * side + k))
+    t.append(hanging_strip("ChestFray", "bandage", [(-.112, -.119, 1.43), (-.071, -.146, 1.35),
+        (.042, -.155, 1.331), (.144, -.090, 1.37)], (0, -1, 0), .037, seed=94))
+    t.append(hanging_strip("RibFray", "bandage_dark", [(.14, -.071, 1.35), (.138, -.095, 1.28),
+        (.125, -.078, 1.19), (.167, -.053, 1.10)], (.53, -1, 0), .037, seed=86))
     # Gold usekh collar with lapis inlay.
-    low = lambda a: uz(1.43 + 0.1 * abs(math.cos(a)) ** 2)
-    t += usekh("Usekh", torso_surf, low, uz(1.66), beads=36, offset=0.016, thick=0.01,
+    low = lambda a: uz(1.501 + 0.061 * abs(math.cos(a)) ** 2)
+    t += usekh("Usekh", torso_surf, low, uz(1.63), beads=26, offset=0.017, thick=0.008, na=32,
                bands=[("gold", 0, 0.2), ("lapis", 0.2, 0.34), ("gold", 0.34, 0.52), ("lapis", 0.52, 0.66), ("gold", 0.66, 1.0)])
     # Gold belt with lapis studs, and the long front panel hanging from it.
     t.append(shell("Belt", "gold", torso_surf, uz(0.985), uz(1.045), 0, TAU, offset=0.014, thick=0.012, nu=2, na=48))
@@ -717,91 +730,122 @@ def build_mummy():
     p, n = surface_normal(torso_surf, uz(0.99), FRONT)
     top_c = p + n * 0.03
     bottom_c = Vector((0, top_c.y - 0.04, 0.52))
-    t += striped_lappet("Panel", top_c, bottom_c, (0, -1, 0.05), (1, 0, 0), 0.055, 0.065, stripes=9, thick=0.01, mats=("gold", "gold", "lapis"))
+    t += striped_lappet("Panel", top_c, bottom_c, (0, -1, 0.05), (1, 0, 0), 0.055, 0.065, stripes=8, thick=0.009, mats=("bandage_dark", "lapis", "bandage_dark", "gold"))
     t.append(blob("PanelTip", "gold", bottom_c + Vector((0, -0.006, 0)), (0.07, 0.012, 0.018)))
     t.append(hanging_strip("LooseW1", "bandage", [(-0.15, -0.06, 1.0), (-0.17, -0.08, 0.88), (-0.16, -0.07, 0.76), (-0.18, -0.09, 0.66)],
                            (-0.4, -1, 0), 0.04, seed=1))
     t.append(hanging_strip("LooseW2", "bandage_dark", [(0.13, 0.08, 1.0), (0.15, 0.1, 0.9), (0.14, 0.12, 0.8)], (0.3, 1, 0), 0.035, seed=2))
     torso = join("Torso", t, waist)
 
-    # Head: a gaunt wrapped face with glowing eyes under a tall striped headdress.
-    hc = Vector((0, -0.065, 1.87))
-    # Version 2.8: the face is sculpted further: lips drawn back from the teeth, a collapsed
-    # nose with open nostrils, shrunken eyelids over the glowing eyes, and a torn wrapping
-    # across the face. The skin and wrappings carry wrinkle and weave textures.
-    gaunt_face = face_shape(gaunt=1.0, nose=0.6, chin=0.8)
+    # The linen has slipped off a broad lower jaw. Sample rings by height so
+    # the cheekbones, orbital rims and dental arch stay distinct in profile.
+    head_rows = [(-.119, .023, .038, -.083), (-.109, .044, .057, -.088),
+                 (-.094, .057, .067, -.082), (-.067, .067, .078, -.075),
+                 (-.041, .073, .086, -.067), (-.014, .084, .093, -.064),
+                 (.018, .084, .099, -.062), (.059, .087, .100, -.057),
+                 (.095, .079, .084, -.055), (.123, .051, .061, -.053),
+                 (.138, .009, .011, -.052)]
+    u_of = lambda z: (z + .119) / .257
 
-    def mummy_face(z, da, cp):
-        s = gaunt_face(z, da, cp)
-        s -= 0.007 * bump(z, -0.069, 0.006) * bump(da, 0, 0.24) * min(1.0, cp * 2.5)          # Mouth drawn open.
-        s -= 0.004 * bump(z, -0.044, 0.006) * (bump(da, 0.09, 0.03) + bump(da, -0.09, 0.03))   # Nostril holes.
-        s += 0.003 * bump(z, 0.016, 0.004) * bump(abs(da), 0.36, 0.12)                         # Lid edge over each eye.
-        return s
-    head_surf = head_surface(hc, 0.08, 0.096, 0.115, mummy_face)
-    u_of = head_surf.u_of_z
+    def head_surf(u, a):
+        z, d = .257 * u - .119, angle_diff(a, FRONT)
+        x, y, shift = table(head_rows, z)
+        j = abs(d)
+        # Scaphoid temples and hollows below the high cheekbones.
+        r = ellipse(x, y, a, 2.22)
+        r -= .011 * bump(j, 1.14, .22) * bump(z, .02, .037)
+        r += .012 * bump(j, .65, .25) * bump(z, -.018, .012)
+        r -= .021 * bump(j, .77, .24) * bump(z, -.052, .027)
+        r += .008 * bump(j, 1.20, .23) * bump(z, -.077, .017)
+        r += .006 * bump(j, 0, .34) * bump(z, -.101, .010)
+        # A furrowed brow over asymmetric eye sockets and a collapsed nose.
+        r += .013 * bump(j, .35, .30) * bump(z, .016 + j * .020, .011)
+        r -= .021 * bump(j, .37, .217) * bump(z, .001 + d * .003, .015)
+        r += .016 * bump(d, -.014, .10) * bump(z, -.013, .029)
+        r += .009 * bump(j, .125, .062) * bump(z, -.038, .009)
+        r -= .010 * bump(j, .060, .050) * bump(z, -.041, .009)
+        r += .004 * bump(j, .22 + max(0, -.035 - z) * 5.0, .042) * bump(z, -.052, .019)
+        r -= .012 * bump(j, 0, .30) * bump(z, -.070, .010)
+        c = Vector((0, shift, 1.87 + z))
+        return c + Vector((-math.cos(a), -math.sin(a), 0)) * r, c
+
+    head_surf.length = .257
 
     def face_window(u, a):
-        z = math.sin(-1.4 + 2.9 * u) * 0.115
-        da = angle_diff(a, FRONT)
-        if abs(z + 0.069) < 0.008 and abs(da) < 0.22:
-            return 2                                   # The dark gap between the lips.
-        if abs(z + 0.044) < 0.008 and abs(abs(da) - 0.09) < 0.045:
-            return 2                                   # The nostrils.
-        return 1 if (abs(da) < 0.75 and -0.085 < z < 0.035) else 0
-    h = [loft("Skull", "bandage_dark", head_surf, 48, 64, mats=["mummy_skin", "black"], mat_fn=face_window, rough=0.0015, rough_scale=40)]
-    for k, side in enumerate((-1, 1)):
-        p, n = surface_normal(head_surf, u_of(0.002), FRONT + side * 0.36)
-        h.append(blob("Eye%d" % k, "eye_glow", p - n * 0.001, (0.009, 0.005, 0.006), segments=12, rings=6))
-        # Shrunken lids: a heavy upper lid and a thin lower one, both of dried skin.
-        h.append(strip_on("LidUp%d" % k, "mummy_skin", head_surf, u_of(0.01), u_of(0.011), FRONT + side * 0.2, FRONT + side * 0.54, 0.008, 0.004, 0.0, wobble=0.1, seed=70 + k))
-        h.append(strip_on("LidLo%d" % k, "mummy_skin", head_surf, u_of(-0.009), u_of(-0.008), FRONT + side * 0.22, FRONT + side * 0.5, 0.005, 0.003, -0.0005, wobble=0.1, seed=72 + k))
-    # Teeth showing between the shrunken lips, some broken, two missing.
-    rnd = random.Random(617)
-    for k in range(10):
-        da = (k - 4.5) * 0.045
-        if k in (2, 7):
+        z, d = .257 * u - .119, abs(angle_diff(a, FRONT))
+        return 1 if d < 1.33 and -.11 < z < .062 else 0
+
+    h = [loft("Skull", "bandage_dark", head_surf, 46, 64, mats=["mummy_skin"],
+              mat_fn=face_window, rough=.0022, rough_scale=76)]
+    # Use recessed, curved shadows instead of angular dark polygons around the eyes.
+    h.append(blob("Mouth", "black", (0, -.143, 1.801), (.031, .008, .012),
+                  (0, -4, 0), segments=14, rings=7))
+    for k, sign in enumerate((-1, 1)):
+        h.append(blob("Nostril", "black", (.0047 * sign, -.153, 1.829),
+                      (.0049, .0049, .0087), (0, -17 * sign, 0), segments=9, rings=6))
+        p = head_surf(u_of(.001), FRONT + sign * .37)[0]
+        h.append(blob("Socket", "black", p + Vector((.001 * sign, -.001, 0)),
+                      (.022, .009, .012), (0, -8 * sign, 15 * sign), segments=14, rings=7))
+        h.append(blob("Eye%d" % k, "eye_glow", p + Vector((.001 * sign, -.0095, 0)),
+                      (.0068, .0051, .0045), segments=10, rings=6))
+        # The thin folded rims follow the eyelids instead of crossing the eyes.
+        for rim in (-1, 1):
+            points = []
+            for i in range(10):
+                f = i / 9
+                z = .004 * f + rim * (.003 + .0075 * math.sin(f * math.pi))
+                points.append(head_surf(u_of(z), FRONT + sign * (.163 + .412 * f))[0])
+            h.append(ribbon("Lid", "mummy_skin", points, [Vector((0, -1, 0))] * 10,
+                            [.004] * 10, .003, True))
+    for k in range(9):
+        if k in (1, 6):
             continue
-        p, n = surface_normal(head_surf, u_of(-0.069), FRONT + da)
-        tall = 0.007 * rnd.uniform(0.6, 1.0)
-        h.append(rounded_box("Tooth%d" % k, "ivory", p - n * 0.002, (0.0055, 0.004, tall), 0.0012, (0, 0, math.degrees(da))))
-    # A torn wrapping across the face, from the right brow down to the left jaw, clear of both eyes.
-    h.append(strip_on("FaceWrap", "bandage", head_surf, u_of(0.05), u_of(-0.1), FRONT + 0.5, FRONT - 0.95, 0.024, 0.004, 0.003, wobble=0.25, seed=88, per_turn=120))
-    for i, z in enumerate((-0.03, 0.008)):
-        h.append(strip_on("HE%d" % i, "bandage", head_surf, u_of(z - 0.006), u_of(z + 0.006), FRONT + 0.8, FRONT + TAU - 0.8, 0.032, 0.004, 0.003 + 0.002 * i, seed=80 + i))
-    for i, z in enumerate((-0.09, -0.105)):
-        h.append(strip_on("HJ%d" % i, "bandage", head_surf, u_of(z), u_of(z + 0.022), FRONT + 0.7, FRONT + TAU - 0.7, 0.028, 0.004, 0.003 + 0.002 * i, seed=90 + i))
-    # Tall headdress: a flaring gold crown banded in lapis, a striped hood behind and lappets in front of the shoulders.
-    brow = hc.z + 0.035
-    prof = [(0.096, brow), (0.104, brow + 0.04), (0.113, brow + 0.1), (0.12, brow + 0.15), (0.117, brow + 0.168), (0.08, brow + 0.174), (0.0, brow + 0.176)]
-    crown = lathe_surface((0, hc.y + 0.012, 0), prof, 1.0, 1.08)
-    h.append(loft("Crown", "gold", crown, 18, 40, caps=(False, True), rough=0.0008, rough_scale=15))
-    for i in range(4):
-        u_a = 0.07 + i * 0.15
-        h.append(shell("CrownBand%d" % i, "lapis", crown, u_a, u_a + 0.05, 0, TAU, offset=0.001, thick=0.004, nu=1, na=40))
-    h.append(shell("CrownRim", "gold", crown, 0.0, 0.04, 0, TAU, offset=0.002, thick=0.008, nu=1, na=40))
-    # The hood: one lapis cloth flaring out behind the ears, with gold stripes laid over it.
-    hood_lo, hood_hi = u_of(-0.11), u_of(0.04)
-    hood_off = lambda u, a: 0.01 + 0.035 * max(0.0, min(1.0, (hood_hi - u) / (hood_hi - hood_lo)))
-    h.append(shell("Hood", "lapis", head_surf, hood_lo, hood_hi, FRONT + 1.15, FRONT + TAU - 1.15, offset=hood_off, thick=0.008, nu=8, na=24))
-    for i in range(4):
-        z_lo = -0.1 + i * 0.035
-        h.append(shell("HoodStripe%d" % i, "gold", head_surf, u_of(z_lo), u_of(z_lo + 0.014), FRONT + 1.2, FRONT + TAU - 1.2,
-                       offset=lambda u, a: hood_off(u, a) + 0.0085, thick=0.003, nu=1, na=24))
-    for sx in (-1, 1):
-        h += striped_lappet("Lappet%d_" % sx, hc + Vector((sx * 0.09, 0.0, 0.03)), (sx * 0.12, hc.y - 0.035, 1.6), (sx * 0.25, -1, 0.1),
-                            (1, 0.25 * sx, 0), 0.028, 0.042, stripes=9, thick=0.012)
-    # Cobra (uraeus) rearing at the front of the crown.
-    h.append(tube("Uraeus", "gold", [(0, hc.y - 0.105, brow + 0.01), (0, hc.y - 0.125, brow + 0.05), (0, hc.y - 0.13, brow + 0.09), (0, hc.y - 0.145, brow + 0.11)], 0.008, [1.2, 1, 1, 0.8]))
-    h.append(blob("UraeusHood", "gold", (0, hc.y - 0.127, brow + 0.07), (0.02, 0.006, 0.028)))
+        x = (k - 4) * .0065
+        h.append(blob("Tooth", "ivory", (x, -.151 + 7 * x * x, 1.804 + .0015 * math.sin(k) - 7 * x * x),
+                      (.0033, .0034, .0073 - .0012 * (k % 3)), (0, 7 * math.sin(k), 0), segments=7, rings=5))
+
+    # Loose band below the torn cheek, tangled back on itself by the neck.
+    h.append(hanging_strip("JawFray", "bandage_dark", [(-.084, -.089, 1.85), (-.067, -.129, 1.79),
+        (-.019, -.148, 1.749), (.049, -.128, 1.748), (.079, -.105, 1.78)],
+        (0, -1, -.17), .023, seed=83))
+    # Uneven bindings below the jaw, connecting back to the crown behind the ears.
+    for i in range(5):
+        d = .84 + .14 * math.sin(i * 3.4)
+        z = -.095 + .026 * i
+        h.append(strip_on("Temple%d" % i, "bandage", head_surf, u_of(z), u_of(z + .025),
+                          FRONT + d, FRONT + TAU - d, .036, .004, .003 + .002 * (i % 2),
+                          wobble=.28, seed=24 + i, per_turn=24))
+    h.append(strip_on("JawWrap", "bandage_dark", head_surf, u_of(-.114), u_of(-.103),
+                      FRONT - 1.45, FRONT + TAU - 1.45, .020, .005, .005, seed=33, per_turn=28))
+    for i in range(6):
+        # Folded strips slope over one eyebrow and fray around the rear of the head.
+        def lower(a):
+            return u_of(.043 + .015 * i + (.013 - .0018 * i) * math.cos(a + 1.31 * i)
+                        + .0028 * math.cos(5 * a + i))
+        h.append(shell("CrownLinen%d" % i, "bandage_dark" if i == 2 else "bandage", head_surf,
+                       lower, lambda a: min(.996, lower(a) + .097), 0, TAU,
+                       offset=.004 + .002 * (i % 2), thick=.0038, nu=2, na=24, rough=.002))
+    # A surviving funerary circlet, with lapis wings set into a gold scarab mount.
+    h.append(shell("Fillet", "gold", head_surf, u_of(.061), u_of(.072), 0, TAU,
+                   offset=.013, thick=.003, nu=1, na=32, rough=.0008))
+    h.append(blob("ScarabMount", "gold", (0, -.171, 1.937), (.022, .008, .024), segments=12, rings=7))
+    for sign in (-1, 1):
+        h.append(blob("ScarabWing", "lapis", (sign * .008, -.177, 1.934),
+                      (.007, .004, .015), (0, 5 * sign, 0), segments=9, rings=6))
+        side = .088 * sign
+        h.append(hanging_strip("HeadFray", "bandage", [(side * .90, -.121, 1.93), (side, -.094, 1.86),
+                             (side * .97, -.09, 1.77), (side * .80, -.068, 1.687 + .045 * sign)],
+                             (sign, -.88, .04), .032 - .007 * sign, seed=56 + sign))
     head = join("Head", h, neck)
+
 
     limbs, grips = [], {}
     for side, x in (("L", -1), ("R", 1)):
         shoulder = (0.31 * x, 0, 1.53)
         elbow = Vector((0.355 * x, 0.02, 1.25))
         wrist = Vector((0.41 * x, -0.015, 1.0))
-        arm_sp = spine([(0.25 * x, 0.0, 1.565), (0.315 * x, 0.0, 1.51), elbow, wrist], ref=(1, 0, 0))
-        arm_rows = [(0.0, 0.05, 0.05), (0.1, 0.053, 0.053), (0.3, 0.044, 0.042), (0.5, 0.036, 0.034), (0.58, 0.038, 0.035),
+        arm_sp = spine([(0.231 * x, 0.0, 1.547), (0.315 * x, 0.0, 1.51), elbow, wrist], ref=(1, 0, 0))
+        arm_rows = [(0.0, 0.05, 0.05), (0.1, 0.070, 0.065), (0.3, 0.050, 0.045), (0.5, 0.036, 0.034), (0.58, 0.038, 0.035),
                     (0.75, 0.035, 0.031), (0.97, 0.026, 0.02), (1.0, 0.025, 0.019)]
 
         def arm_r(u, a, rows=arm_rows):
@@ -810,7 +854,7 @@ def build_mummy():
 
         arm_surf = tube_surface(arm_sp, arm_r)
         arm = [loft("Arm" + side + "Base", "bandage_dark", arm_surf, 30, 16, rough=0.002, rough_scale=40)]
-        arm += wrap_limb("AW" + side, arm_surf, 0.02, 0.98, 12, width=(0.035, 0.05), turns=(1.0, 1.5))
+        arm += wrap_limb("AW" + side, arm_surf, 0.02, 0.98, 11, width=(0.030, 0.056), turns=(0.8, 1.25))
         M = hand_matrix(elbow - wrist, (x, 0, 0), mirror=(x < 0))
         hp, palm, grip = hand("H" + side, "bandage_dark", wrist, M, size=1.05, curl=(0.25, 0.4, 0.3), thumb_curl=0.25,
                               spread=0.08, length=1.2, thin=0.85, tip_mat="mummy_skin")
@@ -835,7 +879,7 @@ def build_mummy():
 
         leg_surf = tube_surface(leg_sp, leg_r)
         leg = [loft("Leg" + side + "Base", "bandage_dark", leg_surf, 34, 16, rough=0.002, rough_scale=40)]
-        leg += wrap_limb("LW" + side, leg_surf, 0.03, 0.98, 13, width=(0.04, 0.06), turns=(1.0, 1.5))
+        leg += wrap_limb("LW" + side, leg_surf, 0.03, 0.98, 12, width=(0.038, 0.069), turns=(0.9, 1.38))
         foot_surf = foot_surface((0.13 * x, 0.05, 0.05), (0.135 * x, -0.2, 0.03),
                                  [(0, 0.03), (0.2, 0.038), (0.6, 0.043), (0.85, 0.042), (1, 0.022)],
                                  [(0, 0.035), (0.2, 0.05), (0.6, 0.033), (0.85, 0.022), (1, 0.014)], 0.004)
@@ -847,6 +891,8 @@ def build_mummy():
 
     arm_l, leg_l, arm_r, leg_r = limbs
     objects = [torso, head, arm_l, arm_r, leg_l, leg_r]
+    for obj in objects:
+        creature_uv(obj)
     report("mummy", objects, grips)
     export("mummy", objects)
 

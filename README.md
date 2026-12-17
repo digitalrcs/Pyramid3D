@@ -1,21 +1,31 @@
 # Pyramid 3D
 
-![Pyramid 3D 2.17.6 main menu with Play solo selected beside the explorer and the pyramid at sunset](docs/screenshots/main-menu.webp)
+![Anubis takes shape in red and black smoke above the stairs](docs/screenshots/anubis-storm.webp)
 
 Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the scribe's clues, bring three relics back to the altar and open the gate on each floor. At the summit, five names decide whether the chamber lets you leave.
 
-[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.6/Pyramid3D-Setup-2.17.6.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.6/pyramid-intro-2.17.6.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.6)
+[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.7/Pyramid3D-Setup-2.17.7.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.7/pyramid-intro-2.17.7.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.7)
 
-## Windows 2.17.6
+## Windows 2.17.7
 
-When you hear a whisper and your steps slow, look behind you. A daughter of the pharaoh may be following you. Select **Fists**, step closer and land a heavy punch to break her spell. Watch the passages, too. More sentries patrol on harder difficulties and from Level 4 onward.
+Bring the three relics to the altar and read the scribe’s tablet. When you enter the great hall, red light spills across the dais and Anubis takes shape in a whirl of black smoke. Use the columns for cover.
 
-- Watch for a loose block among the carvings. Press it into the wall to uncover a surprise.
-- One hidden gallery holds a framed tribute to **King’s Quest I**, Roberta Williams and Sierra On-Line. Its music loops while you’re inside.
-- Only the **Crystal of Thoth** unlocks a preview of the next level. You can switch back to your current map at any time. The preview ends when you climb through the swirling blue mist.
-- Fire flasks trail flames in flight. Scarab bombs spread a low green fog that lingers for three seconds.
+- Press **V** to switch to third person. Your pistol, shotgun and rifle follow your aim and recoil.
+- Watch a cobra’s tail trace its turns. Look for scorpions with jointed pincers, emerald and jewel scarabs and newly wrapped mummies.
+- Follow peaked passages through the tomb and watch torchlight ripple across flooded grottos.
 
 ### Inside the pyramid
+
+| A mummy in the Sluice Works | The flooded grotto |
+| --- | --- |
+| ![A mummy advances through mist pouring from the ceiling](docs/screenshots/sluice-works.webp) | ![Torchlight reflects in a flooded room beneath carved walls](docs/screenshots/flooded-grotto.webp) |
+| **The black scorpion** | **Emerald and jewel scarabs** |
+| ![A scorpion raises its tail beside a brazier](docs/screenshots/black-scorpion.webp) | ![Two scarabs with green and iridescent shells approach the explorer](docs/screenshots/jewel-scarabs.webp) |
+| **Cobras in the mist** | **The rising passage** |
+| ![Two hooded cobras emerge from the low mist](docs/screenshots/cobras.webp) | ![Carved stones form a peaked passage above the mist](docs/screenshots/peaked-passage.webp) |
+
+<details>
+<summary>More scenes from the tomb</summary>
 
 | The Buried Gate | A daughter of the pharaoh |
 | --- | --- |
@@ -25,6 +35,8 @@ When you hear a whisper and your steps slow, look behind you. A daughter of the 
 | **The crystal’s preview of Level 4** | **The Hall of Anubis** |
 | ![The Next level tab reveals the rooms and passages of the Halls of Echoes](docs/screenshots/crystal-map.webp) | ![Two jackal statues flank the torchlit stairs leading to a gate of swirling blue mist](docs/screenshots/hall-of-anubis.webp) |
 
+</details>
+
 <details>
 <summary>Two scenes from the opening film</summary>
 
@@ -32,13 +44,13 @@ When you hear a whisper and your steps slow, look behind you. A daughter of the 
 | --- | --- |
 | ![The low sun casts long shadows from palms and columns beside the stepped pyramid](docs/screenshots/opening-desert.webp) | ![A jackal statue overlooks two open chests and a mound of gold beneath a painted mural](docs/screenshots/opening-treasure.webp) |
 
-[Watch the 63-second opening film in 1080p at 60 fps](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.6/pyramid-intro-2.17.6.mp4)
+[Watch the 63-second opening film in 1080p at 60 fps](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.7/pyramid-intro-2.17.7.mp4)
 
 </details>
 
 ### Getting started
 
-1. Run **Pyramid3D-Setup-2.17.6.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
+1. Run **Pyramid3D-Setup-2.17.7.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
 2. Open **Pyramid 3D** from Start. The standard shortcut uses DirectX 11. **Pyramid 3D (DirectX 12)** supports ray tracing on compatible cards and can take longer to start. **Pyramid 3D (safe mode)** uses the Low preset.
 3. Select **Play solo** or **Play co-op**. For exploration without enemies, choose **Peaceful**. There are still traps.
 
@@ -48,7 +60,7 @@ Each level has sixteen rooms. Their connections, stairs and supply locations can
 
 - [Player guide](docs/PlayerGuide.md) · [Printable PDF](docs/Pyramid3D-PlayerGuide.pdf). Also installed with the game.
 - [Secrets and Cheats](docs/SecretsAndCheats.md) · [Printable PDF](docs/Pyramid3D-SecretsAndCheats.pdf). Contains spoilers and developer commands.
-- [Release changes](docs/Release-2.17.6.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
+- [Release changes](docs/Release-2.17.7.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
 
 ### Entering the first chamber
 
@@ -74,7 +86,7 @@ Choose **Settings > Gameplay > Gun ammo > Limited** to scavenge supplies and tra
 
 ### Playing together
 
-Both players need 2.17.6. Open **Play co-op** and choose who hosts. The other explorer can find the game on the same network or type the host's address. The host saves the shared expedition. If a guest leaves with a required quest item, check camp for it. Joining leaves the guest's solo expedition separate.
+Both players need 2.17.7. Open **Play co-op** and choose who hosts. The other explorer can find the game on the same network or type the host's address. The host saves the shared expedition. If a guest leaves with a required quest item, check camp for it. Joining leaves the guest's solo expedition separate.
 
 Text and optional voice travel between players. Use the chat controls to mute, hide messages or turn chat off. **Settings > Family** offers PIN locks for co-op, chat, combat, gore and developer tools. Setup leaves firewall configuration to Windows. Internet hosting via UPnP is opt-in. See [the co-op guide](docs/PlayerGuide.md#10-play-together-co-op) for connection options.
 

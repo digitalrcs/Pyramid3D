@@ -54,10 +54,20 @@ if (!$SkipGame) {
     $clean = [IO.Directory]::CreateDirectory((Join-Path $work 'Project')).FullName
     $archive = Join-Path $work 'source.tar'
     $log = Join-Path $work 'build.log'
-    git -C $project archive --format=tar -o $archive $commit -- Assets Packages ProjectSettings VERSION
+    # Unity packages everything under Resources. Keep the gallery files in
+    # the source project only while redistribution permission is pending.
+    $omit = @('Assets/Resources/Music/quest_gallery.ogg','Assets/Resources/RoomArt/QuestTribute.png')
+    $paths = @('Assets','Packages','ProjectSettings','VERSION')
+    foreach ($file in $omit) { $paths += @(":(exclude)$file",":(exclude)$file.meta") }
+    git -C $project archive --format=tar -o $archive $commit -- @paths
     if ($LASTEXITCODE) { throw 'Cannot export the selected source revision.' }
     & tar.exe -xf $archive -C $clean
     if ($LASTEXITCODE) { throw 'Cannot extract the project.' }
+    foreach ($file in $omit) {
+        if ((Test-Path -LiteralPath "$clean/$file") -or (Test-Path -LiteralPath "$clean/$file.meta")) {
+            throw "Unexpected gallery asset in Windows export: $file"
+        }
+    }
     # Optional for repeat builds on the same PC. Reuse only Unity's keyed
     # shader cache. Scenes, scripts and player data are always rebuilt.
     if ($ShaderCacheFrom) {

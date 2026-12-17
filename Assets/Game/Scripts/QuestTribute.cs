@@ -12,6 +12,9 @@ internal sealed class QuestTribute : MonoBehaviour
     internal static SecretPlan Choose(List<SecretPlan> plans, int floor, int seed)
     {
         if (floor != Floor(seed)) return null;
+        // When the optional art or music is absent, use the normal treasury.
+        if (!Resources.Load<Texture2D>("RoomArt/QuestTribute") ||
+            !Resources.Load<AudioClip>("Music/quest_gallery")) return null;
         // Use the finished plan, which can include a chamber off a corridor.
         var rooms = plans.FindAll(p => p.kind == "coins");
         return rooms.Count > 0 ? rooms[new System.Random(seed ^ 0x246dc19).Next(rooms.Count)] : null;

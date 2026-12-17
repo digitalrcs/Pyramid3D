@@ -11,10 +11,44 @@ public partial class GameController
             ScreenCapture.CaptureScreenshot(Path.Combine(RunOptions.DataRoot, name + ".png"));
     }
 
+    void CheckShotRaycasts()
+    {
+        // Keep the geometry far from the live floor. An unordered, full buffer
+        // must still find the nearest wall through the intervening pickups.
+        var root = new GameObject("Shot raycast checks");
+        try
+        {
+            var origin = new Vector3(2000, 2000, 2000);
+            BoxCollider Box(int z)
+            {
+                var go = new GameObject("Hit " + z);
+                go.transform.SetParent(root.transform);
+                go.transform.position = origin + Vector3.forward * z;
+                return go.AddComponent<BoxCollider>();
+            }
+            Box(1).isTrigger = true;
+            Box(2).gameObject.AddComponent<Interactable>().kind = InteractKind.Item;
+            Box(3).gameObject.AddComponent<Interactable>().kind = InteractKind.Ankh;
+            Box(7);
+            var nearest = Box(5);
+            Physics.SyncTransforms();
+            Require(PlayerController.ShotCast(origin, Vector3.forward, 8, out var hit) && hit.collider == nearest,
+                "Ignore triggers, items and ankhs and choose the nearest solid hit");
+            Require(!PlayerController.ShotCast(origin, Vector3.forward, 4, out hit), "No stale hits from the previous shot");
+            for (int i = 9; i < 56; i++) Box(i);
+            Physics.SyncTransforms();
+            Require(PlayerController.ShotCast(origin, Vector3.forward, 60, out hit) && hit.collider == nearest,
+                "A crowded line of fire still hits the nearest surface");
+            Require(!PlayerController.ShotCast(origin, Vector3.back, 60, out hit), "Empty ray after overflow");
+        }
+        finally { Destroy(root); }
+    }
+
     IEnumerator CheckAmmo()
     {
         Require(Profiles.Create("Survey") && StartExpedition(1, true), "Start isolated expedition");
         yield return new WaitForSeconds(.8f);
+        CheckShotRaycasts();
         Require(!Settings.Current.limitedAmmo && !View.supplies.Chests[0].target.isActiveAndEnabled, "Unlimited default");
         State.weapon = "pistol";
         Require(State.ammo.pistol == 20 && State.ammo.shotgun == 20 && State.ammo.rifle == 20, "Twenty per gun at start");
@@ -195,9 +229,66 @@ public partial class GameController
             !fullDig.isActiveAndEnabled, "Dig chest lists only arrows with full pouch and belt");
     }
 
+    void CheckCreatureModels()
+    {
+        var stage = new GameObject("Creature pose verification");
+        try
+        {
+            var snake = Models.Spawn("enemy_cobra", stage.transform, Vector3.zero);
+            var skin = snake.GetComponentInChildren<SkinnedMeshRenderer>();
+            Require(skin && skin.bones.Length == 33, "Cobra has a continuous weighted coil");
+            var bones = skin.bones;
+            System.Array.Sort(bones, (a, b) => string.CompareOrdinal(a.name, b.name));
+            var spine = new CobraSpine(snake.transform);
+            float Length()
+            {
+                float total = 0;
+                for (int n = 1; n < bones.Length; n++) total += Vector3.Distance(bones[n-1].position, bones[n].position);
+                return total;
+            }
+            float rest = Length();
+            Require(rest > 3f && rest < 3.3f, "Coil imports in metres");
+            Vector3 tip = bones[32].position;
+            // The tip must lag a moving neck. A child transform on a rigid
+            // mesh would translate the full distance immediately.
+            for (int n = 0; n < 42; n++)
+            {
+                snake.transform.position += n < 25 ? .05f * Vector3.forward : .05f * Vector3.right;
+                if (n == 25) snake.transform.rotation = Quaternion.Euler(0, 90, 0);
+                spine.Move();
+                if (n == 4) Require(Vector3.Distance(tip, bones[32].position) < .18f, "Tail trails the neck");
+                Require(Mathf.Abs(Length() - rest) < .012f, "No stretching through turns");
+            }
+            Require(Vector3.Distance(bones[0].position, bones[32].position) > 1.1f, "Cobra uncoils to travel");
+            snake.transform.position += Vector3.right * 9f;
+            spine.Move();
+            Require(Vector3.Distance(bones[0].position, bones[32].position) < .9f, "Teleport restores the resting coil");
+
+            foreach (string model in new[] { "enemy_scarab", "enemy_scarab_jewel", "enemy_scorpion" })
+            {
+                bool claw = model == "enemy_scorpion";
+                var animal = Models.Spawn(model, stage.transform, Vector3.zero);
+                var pose = new CreaturePose(animal.transform, claw ? EnemyKind.Scorpion : EnemyKind.Scarab);
+                for (int i = 0; i < (claw ? 8 : 6); i++)
+                    Require(animal.transform.Find("Leg" + i), model + " hip " + i);
+                Transform hinge = animal.transform.Find(claw ? "Tail" : "WingL");
+                Require(hinge && animal.transform.Find(claw ? "ClawR/ThumbR" : "WingR"), model + " articulated parts");
+                var before = hinge.localRotation;
+                pose.Animate(true, 1, .72f, true);
+                Require(Quaternion.Angle(before, hinge.localRotation) > .01f, model + " reacts to wind-up");
+            }
+            var shell = Art.Named("chitin_grain");
+            Require(shell.GetTexture("_NormalMap") == Resources.Load<Texture2D>("Textures/chitin_nor") &&
+                shell.GetTexture("_NormalMap") && shell.GetTexture("_MaskMap") &&
+                shell.GetTexture("_BaseColorMap"), "Pincer pigment, normal and gloss maps");
+        }
+        finally { Destroy(stage); }
+    }
+
     IEnumerator CheckEncounters()
     {
         Require(Profiles.Create("Sentry") && StartExpedition(1), "Start Adventurer");
+        CheckCreatureModels();
         for (int i = 1; i <= 10; ++i)
         {
             int level = i <= 6 ? i : i <= 8 ? 1 : 6;

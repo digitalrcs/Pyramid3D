@@ -352,7 +352,8 @@ public class PlayerController : MonoBehaviour
         else if (arms != null) arms.Show(false);   // Third person or the finishing cut: the first-person arms are hidden.
         // The body is posed in first person too: mirrors show it (version 2.17).
         handWeapons.TryGetValue(state.weapon, out var held);
-        bodyHands?.Pose(state.weapon, held, handLamp, hasLamp, Blocking, BowDraw > 0, fallen);
+        bodyHands?.Pose(state.weapon, held, handLamp, hasLamp, Blocking, BowDraw > 0, fallen,
+            !CinematicView && Weapons.IsGun(state.weapon) ? AimDirection.y : 0f);
     }
 
     // First person: both hands on what they hold (see FirstPersonArms.cs).
@@ -477,22 +478,33 @@ public class PlayerController : MonoBehaviour
         return thing != null && (thing.kind == InteractKind.Item || thing.kind == InteractKind.Ankh);
     }
 
-    // Like Physics.Raycast, but passes through pickups and the explorer himself.
+    // Unity physics queries run synchronously on the main thread. A shotgun uses
+    // this once to aim and then once per pellet, so reuse the normal hit buffer.
+    static readonly RaycastHit[] shotHits = new RaycastHit[32];
+
     public static bool ShotCast(Vector3 from, Vector3 direction, float distance, out RaycastHit result)
     {
         result = default;
-        RaycastHit[] hits = Physics.RaycastAll(from, direction, distance, ~0, QueryTriggerInteraction.Ignore);
-        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-        foreach (RaycastHit hit in hits)
+        var hits = shotHits;
+        int count = Physics.RaycastNonAlloc(from, direction, hits, distance, ~0, QueryTriggerInteraction.Ignore);
+        if (count == hits.Length)
         {
+            // The nonallocating overload can omit the closest hit when full.
+            hits = Physics.RaycastAll(from, direction, distance, ~0, QueryTriggerInteraction.Ignore);
+            count = hits.Length;
+        }
+        bool found = false;
+        for (int i = 0; i < count; i++)
+        {
+            var hit = hits[i];
+            if (found && hit.distance >= result.distance) continue;
             if (IsPickup(hit.collider) || hit.collider.GetComponentInParent<PlayerController>() != null) continue;
             result = hit;
-            return true;
+            found = true;
         }
-        return false;
+        return found;
     }
 
-    // Where projectiles start, and the direction toward whatever the centre dot is on.
     void AimFrom(out Vector3 origin, out Vector3 direction)
     {
         Vector3 look = AimDirection;

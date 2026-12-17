@@ -10,10 +10,10 @@
 # metres, feet on z=0 (except the bat, which is centred on its body). Moving
 # parts are separate objects whose origins sit at their joints, so the game
 # can sway, flap and snap them in code:
-#   enemy_cobra    Body0..Body5 (tail -> neck, pivot at the head-side joint), Head
+#   enemy_cobra    Body0 (coil), Body1..Body5 (neck), Head (hood and face)
 #   enemy_bat      Body, WingL, WingR (pivots at the shoulders; flap about Y)
-#   enemy_scorpion Body, ClawL, ClawR, Tail, Leg0..Leg2 (left, front to back),
-#                  Leg3..Leg5 (right, front to back)
+#   enemy_scorpion Body, ClawL/R, ThumbL/R, Tail, Leg0..Leg3 (left, front to back),
+#                  Leg4..Leg7 (right, front to back)
 #   weapon_pistol  Pistol (origin at the grip)
 # "L" is the creature's own left, which is Blender -X (as on the mummy).
 
@@ -219,120 +219,8 @@ def ship(filename, objects):
     export(filename, objects)
 
 
-# ----- Cobra -----
-
-def build_cobra():
-    # Spine from the tail tip (coiled on the floor behind, +Y) up to the neck, rearing at the front.
-    floor = [(0.30, 0.92), (0.08, 0.98), (-0.16, 0.86), (-0.24, 0.62), (-0.12, 0.40), (0.10, 0.32), (0.16, 0.14)]
-    control = [(x * 0.78, y * 0.78 + 0.03, 0.0) for x, y in floor] + [(0.05, 0.0, 0.02), (0.0, -0.06, 0.22), (0.0, -0.04, 0.48), (0.0, 0.0, 0.70), (0.0, -0.06, 0.86)]
-    points, dist, total = resample(catmull_rom(control), 0.0125)
-    print("  cobra spine length %.2f m" % total)
-
-    def radius_at(f):
-        # Thin tail, thickest about 40% along, slimmer neck.
-        if f < 0.4:
-            return 0.008 + 0.054 * math.sin(f / 0.4 * math.pi / 2) ** 0.8
-        return 0.062 - 0.018 * ((f - 0.4) / 0.6) ** 1.3
-
-    radii = [radius_at(d / total) for d in dist]
-    for i, p in enumerate(points):  # rest the floor part on the ground
-        p.z = max(p.z, radii[i])
-    frame_list = frames(points)
-
-    # Materials: 0 jade scales, 1 gold band, 2 black band, 3 amber belly, 4 obsidian back diamonds.
-    mats = ["jade", "gold", "black", "amber", "obsidian"]
-
-    def colour(i, angle):
-        phase = (dist[i] % 0.11) / 0.11
-        if phase < 0.09:
-            return 1
-        if phase < 0.17 or 0.92 < phase:
-            return 2
-        if math.sin(angle) < -0.55:
-            return 3
-        if 0.45 < phase < 0.7 and math.sin(angle) > 0.8:
-            return 4
-        return 0
-
-    # Six segments, tail to neck; each pivots at its head-side joint.
-    cuts = [0.0, 0.22, 0.40, 0.56, 0.70, 0.84, 1.0]
-    idx = [min(len(points) - 1, int(round(c * (len(points) - 1)))) for c in cuts]
-    parts = []
-    for k in range(6):
-        a, b = idx[k], idx[k + 1]
-        piece = [sweep("Seg%d" % k, mats, points[a:b + 1], radii[a:b + 1], frame_list[a:b + 1],
-                       lambda i, ang, off=a: colour(i + off, ang), sides=18, widen=1.12,
-                       cap_start=(k == 0), cap_end=(k == 5))]
-        if k < 5:  # a hub at the joint so swaying never opens a gap
-            piece.append(sphere("Hub%d" % k, "jade", points[b], (radii[b], radii[b], radii[b]), 18, 9))
-        parts.append(join("Body%d" % k, piece, tuple(points[b])))
-
-    neck = points[-1].copy()
-    head = []
-    # The hood: a cupped, flaring shield around the neck; gold and lapis bands like a royal uraeus on
-    # the front, jade with a black spectacle mark on the back.
-    rows, cols = 16, 19
-    width, height = 0.19, 0.36
-    base_z = neck.z - 0.2
-    grid = []
-    for i in range(rows):
-        v = i / (rows - 1)
-        half = 0.035 + width * math.sin(math.pi * v ** 1.36) ** 0.75
-        row = []
-        for j in range(cols):
-            u = j / (cols - 1) * 2 - 1
-            x = u * half
-            y = neck.y + 0.03 + 0.04 * (1 - v) - 0.075 * u * u * (half / width)
-            row.append(Vector((x, y, base_z + v * height)))
-        grid.append(row)
-
-    def hood_front(i, j):
-        u = abs(j / (cols - 2) * 2 - 1)
-        if u < 0.12 or i < 2:
-            return 0
-        return 1 if i % 2 else 0
-
-    def hood_back(i, j):
-        u, v = j / (cols - 2) * 2 - 1, i / (rows - 2)
-        if ((abs(u) - 0.42) / 0.22) ** 2 + ((v - 0.62) / 0.12) ** 2 < 1:
-            return 3
-        return 2
-
-    head.append(sheet("Hood", ["gold", "lapis", "jade", "black"], grid,
-                      lambda i, j: 0.014 * (1 - 0.6 * abs(j / (cols - 1) * 2 - 1)), hood_front, hood_back))
-    head.append(ellipsoid("HoodNeck", "jade", neck + Vector((0, 0.0, -0.18)), neck + Vector((0, -0.07, 0.14)), 0.05, 0.046))
-
-    hinge = Vector((0, neck.y - 0.08, neck.z + 0.13))
-    skull = sphere("Skull", "jade", hinge + Vector((0, -0.085, 0.012)), (0.062, 0.1, 0.042), 24, 12)
-    crown = sphere("Crown", "gold", hinge + Vector((0, -0.07, 0.04)), (0.045, 0.07, 0.018), 20, 8)
-    brow_l = sphere("BrowL", "obsidian", hinge + Vector((-0.04, -0.12, 0.035)), (0.02, 0.035, 0.012))
-    brow_r = sphere("BrowR", "obsidian", hinge + Vector((0.04, -0.12, 0.035)), (0.02, 0.035, 0.012))
-    eye_l = sphere("EyeL", "eye_glow", hinge + Vector((-0.047, -0.125, 0.022)), (0.014, 0.016, 0.013), 16, 8)
-    eye_r = sphere("EyeR", "eye_glow", hinge + Vector((0.047, -0.125, 0.022)), (0.014, 0.016, 0.013), 16, 8)
-    nose_l = sphere("NostrilL", "black", hinge + Vector((-0.016, -0.18, 0.02)), (0.006, 0.006, 0.004), 8, 4)
-    nose_r = sphere("NostrilR", "black", hinge + Vector((0.016, -0.18, 0.02)), (0.006, 0.006, 0.004), 8, 4)
-    palate = sphere("Palate", "velvet", hinge + Vector((0, -0.09, -0.012)), (0.05, 0.085, 0.012), 18, 8)
-    fang_l = cone("FangL", "ivory", hinge + Vector((-0.024, -0.155, -0.012)), hinge + Vector((-0.022, -0.16, -0.058)), 0.0055, 10)
-    fang_r = cone("FangR", "ivory", hinge + Vector((0.024, -0.155, -0.012)), hinge + Vector((0.022, -0.16, -0.058)), 0.0055, 10)
-    upper = [skull, crown, brow_l, brow_r, eye_l, eye_r, nose_l, nose_r, palate, fang_l, fang_r]
-    for side in (-1, 1):  # a row of small teeth along the upper jaw
-        for t in range(3):
-            upper.append(cone("Tooth%d%d" % (side, t), "ivory", hinge + Vector((side * (0.035 - t * 0.004), -0.07 - t * 0.025, -0.012)),
-                              hinge + Vector((side * (0.035 - t * 0.004), -0.07 - t * 0.025, -0.026)), 0.0025, 6))
-    rotate_about(upper, hinge, math.radians(-14))
-
-    jaw = sphere("Jaw", "jade", hinge + Vector((0, -0.08, -0.014)), (0.05, 0.09, 0.016), 20, 10)
-    tongue_bed = sphere("Tongue", "velvet", hinge + Vector((0, -0.07, -0.002)), (0.036, 0.07, 0.008), 14, 6)
-    chin = sphere("Chin", "amber", hinge + Vector((0, -0.08, -0.024)), (0.042, 0.08, 0.01), 16, 6)
-    lower = [jaw, tongue_bed, chin]
-    rotate_about(lower, hinge, math.radians(28))
-    tip = hinge + Vector((0, -0.17, -0.06))
-    lower.append(tube("Fork", "black", [hinge + Vector((0, -0.08, -0.02)), hinge + Vector((0, -0.14, -0.05)), tip], 0.004))
-    lower.append(tube("ForkL", "black", [tip, tip + Vector((-0.012, -0.03, -0.004))], 0.0025))
-    lower.append(tube("ForkR", "black", [tip, tip + Vector((0.012, -0.03, -0.004))], 0.0025))
-    head += upper + lower
-    parts.append(join("Head", head, tuple(neck)))
-    ship("enemy_cobra", parts)
+from build_cobra import build_cobra
+from build_scorpion import build_scorpion
 
 
 # ----- Bat -----
@@ -475,113 +363,6 @@ def build_bat():
 
     parts = [join("Body", body, (0, 0, 0)), build_bat_wing("L"), build_bat_wing("R")]
     ship("enemy_bat", parts)
-
-
-# ----- Scorpion -----
-
-def build_scorpion():
-    body = []
-    # Cephalothorax shield, then seven overlapping armour plates over an amber underbelly.
-    body.append(sphere("Shield", "obsidian", (0, -0.3, 0.24), (0.165, 0.17, 0.085), 20, 10))
-    body.append(sphere("ShieldRim", "bronze", (0, -0.3, 0.225), (0.172, 0.176, 0.06), 20, 6))
-    body.append(sphere("Underbelly", "amber", (0, 0.06, 0.19), (0.17, 0.42, 0.06), 16, 8))
-    widths = [0.36, 0.40, 0.43, 0.43, 0.40, 0.35, 0.28]
-    for i, w in enumerate(widths):
-        y = -0.15 + i * 0.085
-        z = 0.245 + 0.012 * math.sin(i / 6 * math.pi)
-        body.append(sphere("Plate%d" % i, "obsidian", (0, y, z), (w / 2, 0.068, 0.078), 16, 8))
-        body.append(sphere("Band%d" % i, "bronze", (0, y + 0.035, z - 0.012), (w / 2 + 0.006, 0.03, 0.07), 14, 5))
-        body.append(sphere("Keel%d" % i, "bronze", (0, y - 0.005, z + 0.074), (0.018, 0.04, 0.012), 8, 4))
-    # Eyes: a glowing pair on a raised mound, and three small glowing eyes at each front corner.
-    body.append(sphere("Mound", "obsidian", (0, -0.36, 0.315), (0.04, 0.035, 0.022), 14, 7))
-    for side in (-1, 1):
-        body.append(sphere("EyeM%d" % side, "eye_glow", (side * 0.022, -0.375, 0.33), (0.016, 0.016, 0.014), 10, 5))
-        for t in range(3):
-            body.append(sphere("EyeS%d%d" % (side, t), "eye_glow",
-                               (side * (0.1 + t * 0.018), -0.43 + t * 0.012, 0.27 - t * 0.004), (0.008, 0.008, 0.008), 6, 4))
-        body.append(ellipsoid("Chelicera%d" % side, "bronze", (side * 0.035, -0.42, 0.21), (side * 0.04, -0.5, 0.2), 0.022, 0.018, 10, 5))
-        body.append(cone("Fangtip%d" % side, "amber", (side * 0.04, -0.5, 0.2), (side * 0.03, -0.53, 0.18), 0.01, 8))
-        for i in range(3):  # sockets where the legs join
-            body.append(sphere("Socket%d%d" % (side, i), "bronze", (side * 0.16, (-0.24, -0.06, 0.12)[i], 0.2), (0.035, 0.035, 0.03), 8, 4))
-        body.append(sphere("ClawSocket%d" % side, "bronze", (side * 0.15, -0.4, 0.22), (0.04, 0.04, 0.035), 10, 5))
-    parts = [join("Body", body, (0, 0, 0))]
-
-    # Pincers: arm segments reaching forward to big bulbous hands with curved, notched fingers.
-    for side, s in (("L", -1), ("R", 1)):
-        sh = Vector((s * 0.15, -0.4, 0.22))
-        e1 = Vector((s * 0.35, -0.5, 0.28))
-        e2 = Vector((s * 0.33, -0.7, 0.27))
-        hand_a, hand_b = Vector((s * 0.31, -0.74, 0.27)), Vector((s * 0.29, -0.94, 0.27))
-        claw = [ellipsoid("Femur", "obsidian", sh, e1, 0.035, 0.03, 16, 8),
-                ellipsoid("Patella", "obsidian", e1, e2, 0.04, 0.034, 16, 8),
-                sphere("J1", "bronze", e1, (0.038, 0.038, 0.034), 12, 6),
-                sphere("J2", "bronze", e2, (0.042, 0.042, 0.036), 12, 6),
-                ellipsoid("Hand", "obsidian", hand_a, hand_b, 0.085, 0.065, 18, 9),
-                ellipsoid("HandRidge", "bronze", hand_a + Vector((0, 0.01, 0.045)), hand_b + Vector((0, 0.0, 0.035)), 0.022, 0.012, 12, 6)]
-        fixed = [hand_b + Vector((s * 0.035, -0.0, 0.0)), hand_b + Vector((s * 0.04, -0.07, 0.0)), hand_b + Vector((s * 0.0, -0.14, 0.0))]
-        moving = [hand_b + Vector((s * -0.04, 0.0, 0.0)), hand_b + Vector((s * -0.06, -0.06, 0.01)), hand_b + Vector((s * -0.015, -0.13, 0.01))]
-        claw.append(tube("Fixed", "obsidian", fixed, 0.028, [1.0, 0.75, 0.12]))
-        claw.append(tube("Moving", "obsidian", moving, 0.025, [1.0, 0.75, 0.12]))
-        claw.append(cone("FixedTip", "amber", fixed[2] + Vector((0, 0.012, 0)), fixed[2] + Vector((-s * 0.01, -0.02, 0)), 0.006, 8))
-        claw.append(cone("MovingTip", "amber", moving[2] + Vector((0, 0.012, 0)), moving[2] + Vector((s * 0.01, -0.02, 0)), 0.006, 8))
-        for t in range(4):  # serrated inner edges
-            f = 0.25 + t * 0.15
-            claw.append(cone("ToothF%d" % t, "amber", fixed[0].lerp(fixed[2], f) + Vector((-s * 0.012, 0, 0)),
-                             fixed[0].lerp(fixed[2], f) + Vector((-s * 0.03, -0.005, 0)), 0.006, 6))
-            claw.append(cone("ToothM%d" % t, "amber", moving[0].lerp(moving[2], f) + Vector((s * 0.012, 0, 0)),
-                             moving[0].lerp(moving[2], f) + Vector((s * 0.028, -0.005, 0)), 0.006, 6))
-        parts.append(join("Claw" + side, claw, tuple(sh)))
-
-    # Tail: five swelling segments arching up and forward over the back, a bulb and a glowing sting.
-    pts = [Vector(p) for p in [(0, 0.38, 0.25), (0, 0.55, 0.3), (0, 0.68, 0.41), (0, 0.73, 0.54), (0, 0.68, 0.64), (0, 0.57, 0.68)]]
-    radii = [0.07, 0.066, 0.062, 0.058, 0.056]
-    tail = []
-    for k in range(5):
-        a, b = pts[k], pts[k + 1]
-        ext = (b - a).normalized() * 0.018
-        tail.append(ellipsoid("Seg%d" % k, "obsidian", a - ext, b + ext, radii[k], radii[k] * 0.9, 14, 8))
-        ring = torus("Ring%d" % k, "bronze", tuple(a), radii[k] * 0.92, 0.009, segments=10)
-        orient(ring, b - a)
-        tail.append(ring)
-        mid, d = (a + b) / 2, (b - a).normalized()
-        out = d.cross(Vector((1, 0, 0))).normalized()  # points away from the arch (back / up)
-        if out.dot(Vector((0, 0.5, 1))) < 0:
-            out = -out
-        for side in (-1, 1):
-            spot = mid + out * radii[k] * 0.7 + Vector((side * radii[k] * 0.45, 0, 0))
-            tail.append(cone("Spine%d%d" % (k, side), "bronze", spot, spot + out * 0.03 - d * 0.012, 0.009, 6))
-    bulb_end = Vector((0, 0.45, 0.65))
-    tail.append(ellipsoid("Bulb", "amber", pts[5] - Vector((0, -0.02, 0.0)), bulb_end, 0.06, 0.055, 18, 9))
-    tail.append(torus("BulbRing", "bronze", tuple(pts[5]), 0.05, 0.009, segments=10))
-    orient(tail[-1], bulb_end - pts[5])
-    sting = [bulb_end + Vector((0, 0.01, 0.0)), Vector((0, 0.39, 0.62)), Vector((0, 0.36, 0.56)), Vector((0, 0.37, 0.52))]
-    tail.append(tube("Sting", "obsidian", sting, 0.028, [1.0, 0.7, 0.35, 0.15]))
-    tail.append(cone("StingTip", "ember_glow", Vector((0, 0.368, 0.535)), Vector((0, 0.385, 0.49)), 0.0075, 10))
-    parts.append(join("Tail", tail, tuple(pts[0])))
-
-    # Legs: Leg0..2 on the left (front to back), Leg3..5 on the right.
-    number = 0
-    for s in (-1, 1):
-        for i in range(3):
-            yh = (-0.24, -0.06, 0.12)[i]
-            dy = (-0.14, 0.0, 0.16)[i]
-            hip = Vector((s * 0.16, yh, 0.2))
-            knee = Vector((s * 0.37, yh + dy * 0.45, 0.36))
-            ankle = Vector((s * 0.56, yh + dy * 0.9, 0.11))
-            foot = Vector((s * 0.63, yh + dy * 1.1, 0.0))
-            leg = [ellipsoid("Femur", "bronze", hip, knee, 0.026, 0.022, 12, 6),
-                   ellipsoid("Tibia", "bronze", knee, ankle, 0.022, 0.019, 12, 6),
-                   cylinder("Tarsus", "bronze", ankle, foot, 0.013, 0.006, 10),
-                   sphere("Hip", "obsidian", hip, (0.03, 0.03, 0.028), 10, 5),
-                   sphere("Knee", "obsidian", knee, (0.028, 0.028, 0.026), 10, 5),
-                   sphere("Ankle", "obsidian", ankle, (0.02, 0.02, 0.018), 8, 4),
-                   cone("Claw", "amber", foot + Vector((0, 0, 0.012)), foot + Vector((s * 0.025, dy * 0.1, 0.0)), 0.007, 6)]
-            for t in range(2):  # bristly spurs
-                p = knee.lerp(ankle, 0.3 + t * 0.35)
-                leg.append(cone("Spur%d" % t, "obsidian", p, p + Vector((s * 0.015, 0.012, 0.025)), 0.006, 6))
-            parts.append(join("Leg%d" % number, leg, tuple(hip)))
-            number += 1
-    ship("enemy_scorpion", parts)
 
 
 # ----- Revolver -----
