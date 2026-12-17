@@ -76,6 +76,7 @@ public partial class GameController
             case "ibis": yield return CheckIbis(); break;
             case "companions": yield return CheckCompanions(); break;
             case "cats": yield return CheckTempleCats(); break;
+            case "roomcats": yield return CheckRoomCats(); break;
             case "tools": yield return CheckTools(); break;
             case "surprises": yield return CheckSurprises(); break;
             case "encounters": yield return CheckEncounters(); break;
@@ -678,6 +679,7 @@ public partial class GameController
             Require(State.level == 2 && !LevelFinished && State.banked.Count == 0, "Host portal reset");
             Require(!State.Warded && State.ibisFriend && View.ibis.Joined, "Host brings the bird but needs a fresh ward");
             yield return SignalFromPeer("arrived");
+            yield return CheckSharedHunts(true, port);
             Require(Coop.Active && SaveNow(), "Host saved level two");
             Signal("done");
             yield return Await(() => !Coop.Active, "Guest departure");
@@ -693,6 +695,7 @@ public partial class GameController
             Require(!LevelFinished && State.banked.Count == 0 && State.potions == 6, "Guest portal reset and supply carryover");
             Require(!State.Warded && State.ibisFriend && View.ibis.Joined, "Our friend follows both explorers");
             Signal("arrived");
+            yield return CheckSharedHunts(false, port);
             yield return SignalFromPeer("done");
         }
         Coop.Instance.Stop();

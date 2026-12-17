@@ -39,7 +39,11 @@ public class GameState
     public bool Warded => level > 0 && wardFloor == level;
     public float hauntWait = RoyalHaunting.FirstDelay;
     public float catWait = TempleCat.FirstVisit;
+    // Feeding opens the arch permanently. Only her own kills spend the six hunts.
+    public const int IbisLimit = 6;
     public bool ibisFriend;
+    public int ibisKills;
+    public int IbisRemaining => ibisFriend ? Math.Max(0, IbisLimit - ibisKills) : 0;
     public int crystalLevel;      // Level whose gate answer the Crystal of Thoth has revealed.
     public float breath = 15f;    // Seconds of air when under water.
     public int mummiesDefeated;

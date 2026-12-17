@@ -13,6 +13,7 @@ internal sealed class TempleCatArt
     static readonly int Look = Shader.PropertyToID("_Look");
     readonly MaterialPropertyBlock values = new();
     readonly MeshRenderer skin;
+    readonly float phase;
     float pace, walking, running;
 
     static bool Load()
@@ -53,8 +54,9 @@ internal sealed class TempleCatArt
         return true;
     }
 
-    internal TempleCatArt(Transform animal)
+    internal TempleCatArt(Transform animal, float phase = 0)
     {
+        this.phase = phase;
         if (!Load()) { Debug.LogWarning("[Cats] Missing temple cat mesh or shader."); return; }
         animal.gameObject.AddComponent<MeshFilter>().sharedMesh = cat;
         skin = animal.gameObject.AddComponent<MeshRenderer>();
@@ -76,8 +78,9 @@ internal sealed class TempleCatArt
         walking = Mathf.MoveTowards(walking, distance > .00001f ? 1 : 0, dt * 6f);
         running = Mathf.MoveTowards(running, trot ? 1 : 0, dt * 8f);
         pace = Mathf.Repeat(pace + distance / Mathf.Lerp(.88f, 1.66f, running), 1);
-        values.SetVector(Frames, new Vector4(Mathf.Repeat(Time.time * .235f, 1), pace, walking, running));
-        values.SetVector(Look, new Vector4(Time.time, opacity, coat, 0));
+        float clock = Time.time + phase;
+        values.SetVector(Frames, new Vector4(Mathf.Repeat(clock * .235f, 1), pace, walking, running));
+        values.SetVector(Look, new Vector4(clock, opacity, coat, 0));
         skin.SetPropertyBlock(values);
     }
 }

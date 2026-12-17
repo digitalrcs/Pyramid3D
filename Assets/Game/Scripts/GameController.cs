@@ -1124,13 +1124,14 @@ public partial class GameController : MonoBehaviour
     readonly Dictionary<(string explorer, int seed), int> guestWards = new();
 
     // The joining explorer starts the host's expedition: same level, layout, gods and difficulty.
-    public void StartCoopExpedition(int level, int seed, int difficulty, string[] gods, bool peaceful = false, bool expanded = true, bool friend = false)
+    public void StartCoopExpedition(int level, int seed, int difficulty, string[] gods, bool peaceful = false, bool expanded = true, bool friend = false, int ibisKills = 0)
     {
         State = new GameState { difficulty = difficulty, layoutSeed = seed, peaceful = peaceful, joinedPartner = true };
         State.level = level;
         State.expandedRooms = expanded;
         var key = (Profiles.CurrentId, seed);
         State.ibisFriend = friend;
+        State.ibisKills = ibisKills;
         if (guestWards.TryGetValue(key, out int ward) && ward == level) State.wardFloor = level;
         if (guestAmmo.TryGetValue(key, out var pouch)) State.ammo = pouch;
         else guestAmmo[key] = State.ammo;
@@ -1240,9 +1241,9 @@ public partial class GameController : MonoBehaviour
     {
         View.sun?.Check(State, restored);
         if (State.level == 1) State.ibisFriend = State.flags.Contains("east-open");
-        if (State.ibisFriend && !View.ibis)
+        if (State.IbisRemaining > 0 && !View.ibis)
             View.ibis = IbisCompanion.Build(Shapes.Root("Sacred ibis", View.root, Player.transform.position), false);
-        if (State.ibisFriend) View.ibis.Join(this, restored);
+        if (State.ibisFriend && View.ibis) View.ibis.Join(this, restored);
         if (State.flags.Contains(TrickStone.Flag)) View.trick?.Release(this);
         SaveSoon();         // A puzzle solved or a relic laid on the altar: worth saving (version 2.16).
         foreach (FlagReactor reactor in FindObjectsByType<FlagReactor>())

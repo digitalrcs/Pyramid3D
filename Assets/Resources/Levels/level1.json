@@ -517,7 +517,7 @@
       ],
       "requires": [],
       "flag": "east-open",
-      "response": "The arch opens. The ibis joins you to hunt scarabs and warn of danger. Hide her in Settings > Gameplay.",
+      "response": "The arch opens. The ibis will warn you of danger until she kills six scarabs. Check Gear for her remaining hunts.",
       "hints": [
         "The bird's bowl is empty.",
         "Look for the grain in open rooms and passage alcoves.",

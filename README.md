@@ -110,6 +110,8 @@ if ($LASTEXITCODE) { throw 'Unity build failed' }
 ```
 
 - **Progression** uses the QA player to check all six floors. It reloads saves, targets pickups, retries wrong answers, verifies all offerings, tests both directions of every passage and checks the final invocation. Set `-Seed` to reproduce a particular layout.
+- **RoomCats** walks the QA player through all 36 group encounters. It checks doorway timing, safe escape paths, fading, pause and reload. **Cats** checks the solitary cat in rooms and corridors.
+- **Companions** tests the six-kill ibis limit, its save data, the spirit ward, lighting torches and the sun mirrors. **Coop** also verifies that the host and guest share the hunts after reconnecting.
 - **All** requires the QA build and runs migration, recovery, co-op, input, audio, update, campaign, intro and frame timing checks. Supply `-SignedFixture` with a trusted existing signed game EXE to include the publisher check.
 - **Campaign**, **Intro** and **Bench** also work with a release player. **Intro** plays the full score and measures frame times without writing images. **Bench** samples levels 1, 4 and 6. Each invocation writes a fresh result folder under `Builds/Checks`.
 - To screen the film once, run `Pyramid3D.exe -force-d3d11 -playintro -showtest`. To save two stills per shot, replace `-playintro` with `-captureintro <new-folder>`. [The recorder](Tools/record-intro.ps1) renders fixed-rate frames and combines the score and location sound.
@@ -124,6 +126,7 @@ The scene contains a game controller. The player builds rooms and passages from 
 | Progress | `ExpeditionPersistence.cs`, `WorldKeys.cs`, `GameFiles.cs`, `ExpeditionScore.cs` |
 | Shared progression and trades | `CoopProgress.cs`, `PartnerTrade.cs` |
 | Menus and field map | `StoneMenu.cs`, `ExpeditionMenus.cs`, `ExpeditionMap.cs`, `DevTools.cs` |
+| Temple animals | `IbisCompanion.cs`, `TempleCat.cs`, `RoomCats.cs`, `TempleCatArt.cs`, `FloorRoute.cs` |
 | Cinematics | `IntroFilm.cs`, `FilmSet.cs`, `VistaSet.cs` |
 | Lighting and rooms | `Atmosphere.cs`, `Firelight.cs`, `PassageStone.cs`, `GrandHall.cs` |
 | Patrols and hauntings | `ExtraEncounters.cs`, `Mummy.cs`, `RoyalHaunting.cs`, `RoyalSpiritArt.cs` |

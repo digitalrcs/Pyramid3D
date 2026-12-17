@@ -32,6 +32,7 @@ public static class SaveGame
         public int lives = 3, nextLifeScore;   // Version 2.17 (lives mode).
         public List<string> codex, levelStars;  // Version 2.17: relic codex and star ratings.
         public bool hasHauntClock, ibisFriend;
+        public int ibisKills;
         public float hauntWait, catWait;
         public int wardFloor;
         public float levelSeconds;              // Version 2.17: this level's totals for its summary.
@@ -160,6 +161,7 @@ public static class SaveGame
             schema = Schema, contentRevision = WorldKeys.Revision,
             level = state.level, lampOn = state.lampOn,
             hasHauntClock = true, hauntWait = state.hauntWait, catWait = state.catWait, ibisFriend = state.ibisFriend,
+            ibisKills = state.ibisKills,
             wardFloor = state.Warded ? state.level : 0,
             // Without a place the level starts fresh, so only the lamp may travel (tools stay behind).
             inventory = place != null ? new List<string>(state.inventory) : state.inventory.FindAll(item => item == "lamp"),
@@ -270,6 +272,7 @@ public static class SaveGame
                 wardFloor = data.wardFloor == data.level ? data.level : 0,
                 // Prior expeditions had to feed the ibis to reach the second floor.
                 ibisFriend = data.ibisFriend || (!data.hasHauntClock && data.level > 1),
+                ibisKills = Mathf.Clamp(data.ibisKills, 0, GameState.IbisLimit),
                 inventory = data.inventory ?? new List<string>(), journal = data.journal ?? new List<string>(),
                 weapons = data.weapons != null && data.weapons.Count > 0 ? data.weapons : new List<string> { "fists" },
                 weapon = data.weapon ?? "fists",

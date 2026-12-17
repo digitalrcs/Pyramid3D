@@ -6,7 +6,9 @@ internal sealed class IbisCompanion : MonoBehaviour
 {
     IbisLife life;
     Trap[] traps;
-    bool guarding, joined, onFloor, remoteReady;
+    bool guarding, joined, onFloor, remoteReady, retired;
+    float farewell, lastBow;
+    Material sunDust;
     float nextSearch, nextRoute, nextWarn, warnUntil, cooldown, peckAge, eatingUntil, stuck;
     float bow, travelled, guestBow, guestSpeed;
     Vector3 goal, meal, guestPoint;
@@ -33,10 +35,7 @@ internal sealed class IbisCompanion : MonoBehaviour
 
     internal void Join(GameController game, bool restored)
     {
-        if (joined) return;
-        joined = true;
-        enabled = true;
-        traps = game.View.root.GetComponentsInChildren<Trap>();
+        if (joined || retired) return;
         if (guarding)
         {
             GetComponent<Interactable>().enabled = false;
@@ -44,6 +43,16 @@ internal sealed class IbisCompanion : MonoBehaviour
             // The one-shot greeting destroys itself after the explorer approaches.
             if (TryGetComponent<VoiceTrigger>(out var greeting)) greeting.enabled = false;
         }
+        // A loaded arch must still be passable after the guardian has left.
+        if (game.State.IbisRemaining == 0)
+        {
+            retired = true;
+            life.gameObject.SetActive(false);
+            return;
+        }
+        joined = true;
+        enabled = true;
+        traps = game.View.root.GetComponentsInChildren<Trap>();
         var dish = guarding && !restored ? game.View.root.Find("Feeding bowl") : null;
         if (dish)
         {
@@ -89,6 +98,7 @@ internal sealed class IbisCompanion : MonoBehaviour
         Show();
         if (game.TitleOpen || game.State.won || game.Ascending || (game.Paused && !Coop.Active)) return;
         float dt = Time.deltaTime;
+        if (retired) { Farewell(dt); return; }
         travelled = bow = 0;
         if (Coop.IsClient && Coop.Active)
         {
@@ -100,6 +110,7 @@ internal sealed class IbisCompanion : MonoBehaviour
             bow = guestBow;
         }
         else Move(game, dt);
+        if (retired) return;
         Show();
         if (!game.Paused && Time.time >= nextSearch)
         {
@@ -144,8 +155,12 @@ internal sealed class IbisCompanion : MonoBehaviour
             if (beetle && peckAge >= .16f)
             {
                 Vector3 gap = beetle.transform.position - transform.position;
-                if (gap.sqrMagnitude <= .88f * .88f && FloorRoute.Clear(transform.position, beetle.transform.position))
-                    beetle.Peck();
+                if (gap.sqrMagnitude <= .88f * .88f && FloorRoute.Clear(transform.position, beetle.transform.position)
+                    && beetle.Peck())
+                {
+                    RecordHunt(game, game.State.ibisKills + 1);
+                    if (Coop.Active) Coop.Send("IBISKILLS", game.State.ibisKills);
+                }
                 beetle = null;
             }
             if (peckAge >= .48f) { peckAge = 0; cooldown = Time.time + .42f; nextRoute = 0; }
@@ -187,6 +202,59 @@ internal sealed class IbisCompanion : MonoBehaviour
             stuck = 0;
         }
     }
+
+    // The host counts successful pecks only. A repeated or stale network
+    // update must never buy another hunt or play the farewell twice.
+    internal void RecordHunt(GameController game, int total)
+    {
+        var state = game.State;
+        if (!joined || total <= state.ibisKills || total > GameState.IbisLimit) return;
+        state.ibisKills = total;
+        game.SaveSoon();
+        if (state.IbisRemaining > 0)
+        {
+            if (state.IbisRemaining == 1) game.Say("Your ibis will hunt one more scarab.");
+            return;
+        }
+        joined = false;
+        retired = true;
+        lastBow = bow;
+        beetle = null;
+        game.Say("Your ibis has slain six scarabs. She returns to her shrine.", true);
+        Sound.PlayAt("ibis_call", transform.position + Vector3.up, .44f, .03f);
+        if (!Visible) enabled = false;
+    }
+
+    // Let her finish the peck and lift her head before her feathers turn
+    // to sunlit sand. This is cosmetic. She can no longer hunt or warn.
+    void Farewell(float dt)
+    {
+        farewell += dt;
+        if (!Visible || farewell >= 1.68f)
+        {
+            life.gameObject.SetActive(false);
+            enabled = false;
+            return;
+        }
+        life.Motion(0, lastBow * (1 - Mathf.SmoothStep(0, 1, farewell / .33f)), true);
+        if (farewell < .46f) return;
+        if (!sunDust)
+        {
+            var shader = Resources.Load<Shader>("Materials/IbisFarewell");
+            if (!shader || !shader.isSupported) return;
+            sunDust = new Material(shader) { name = "Sunlit feathers", hideFlags = HideFlags.DontSave };
+            foreach (var part in life.GetComponentsInChildren<Renderer>())
+            {
+                var slots = part.sharedMaterials;
+                for (int i = 0; i < slots.Length; ++i) slots[i] = sunDust;
+                part.sharedMaterials = slots;
+            }
+        }
+        Vector3 p = transform.position;
+        sunDust.SetVector("_Return", new Vector4(p.x, p.y, p.z, (farewell - .46f) / 1.22f));
+    }
+
+    void OnDestroy() { if (sunDust) Destroy(sunDust); }
 
     void Follow(GameController game, Transform leader)
     {

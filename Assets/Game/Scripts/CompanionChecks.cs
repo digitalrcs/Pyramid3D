@@ -109,6 +109,48 @@ public partial class GameController
         PlayerController.LookEnabled = true;
     }
 
+    IEnumerator CheckSharedHunts(bool host, int port)
+    {
+        if (host)
+        {
+            foreach (var foe in Mummy.All.ToArray()) if (foe) foe.gameObject.SetActive(false);
+            View.root.GetComponent<ScarabRoaming>().enabled = false;
+            var centre = WorldBuilder.Center(LevelLoader.FindRoom(Level, "x-store"));
+            WatchFrom(centre + Vector3.back * 2.6f, centre + Vector3.up * .45f);
+            yield return new WaitForSeconds(1.4f);
+            while (State.IbisRemaining > 0)
+            {
+                int previous = State.ibisKills;
+                var scarab = Mummy.Spawn(centre, View.root, "x-store", 1, EnemyKind.Scarab, roaming: true);
+                yield return Await(() => State.ibisKills > previous, "Co-op hunt", 7);
+                Require(State.ibisKills == previous + 1 && (!scarab || scarab.IsDead), "One shared ibis kill");
+                yield return new WaitForSeconds(.5f);
+            }
+        }
+        else
+        {
+            Settings.Current.hideIbis = true;
+            Coop.Send("IBISKILLS", 6); // A guest cannot retire the host's bird.
+            yield return Await(() => State.ibisKills > 0 && State.IbisRemaining > 0, "Host shares the count", 15);
+        }
+        yield return Await(() => State.ibisKills == 6 && !View.ibis.Joined && !View.ibis.Visible, "Shared farewell", 28);
+        Signal("ibisLeft");
+        yield return SignalFromPeer("ibisLeft");
+        if (host)
+            yield return Await(() => !Coop.Active, "Guest leaves after sixth hunt");
+        else
+        {
+            Coop.Instance.Stop();
+            Settings.Current.hideIbis = false;
+            yield return new WaitForSecondsRealtime(2);
+            Coop.Instance.Join("127.0.0.1", port);
+        }
+        yield return Await(() => Coop.Active, "Rejoin after sixth hunt");
+        Require(State.level == 2 && State.ibisFriend && State.ibisKills == 6 && (!View.ibis || !View.ibis.Joined), "A guest cannot bring the ibis back");
+        Signal("ibisRejoin");
+        yield return SignalFromPeer("ibisRejoin");
+    }
+
     IEnumerator CheckCompanions()
     {
         Require(Profiles.Create("Lotus keeper") && StartExpedition(1), "Start companion expedition");
@@ -168,7 +210,7 @@ public partial class GameController
         Take("grain");
         Require(AimFromFloor(bird), "Reach the guardian");
         Interact(bird);
-        Require(State.ibisFriend && View.ibis.Joined && !bird.Shape.enabled && !bird.enabled, "The same bird leaves the arch and no longer blocks it");
+        Require(State.ibisFriend && State.IbisRemaining == 6 && View.ibis.Joined && !bird.Shape.enabled && !bird.enabled, "The same bird leaves the arch and no longer blocks it");
         yield return new WaitForSeconds(3);
         SafeSpot = Player.transform.position;
         Require(SaveNow() && ContinueGame(), "Continue with companion");
@@ -269,6 +311,7 @@ public partial class GameController
         yield return Await(() => !scarab || scarab.IsDead, "Bird pecks a scarab", 6f);
         WatchFrom(Player.transform.position, View.ibis.transform.position + Vector3.up * .52f);
         yield return new WaitForSeconds(.12f);
+        Require(State.IbisRemaining == 5, "Only one hunt spent by a successful peck");
         ReviewFrame("ibis-hunt");
         yield return new WaitForSeconds(.6f);
         Settings.Current.hideIbis = true;
@@ -278,14 +321,81 @@ public partial class GameController
         yield return Await(() => !second || second.IsDead, "A hidden ibis still protects", 6f);
         Settings.Current.hideIbis = false;
         yield return new WaitForSeconds(.25f);
-        Require(View.ibis.Visible, "Show the ibis again");
+        Require(View.ibis.Visible && State.IbisRemaining == 4, "Hiding the ibis does not change the limit");
         var mummy = Mummy.Spawn(centre + Vector3.forward * 2.3f, View.root, "x-store", 1, EnemyKind.Mummy);
         mummy.Wake();
         yield return Await(() => Messages.Exists(m => m.text.Contains("Your ibis calls!")), "Ibis warning", 6f);
         Require(!mummy.IsDead && mummy.health == mummy.maxHealth, "No peck damage to other enemies");
         ReviewFrame("ibis-alert");
         yield return new WaitForSeconds(.6f);
-        Require(StartExpedition(1) && !State.ibisFriend && !State.Warded && !View.ibis.Joined, "Fresh run resets companion");
+        ClearFoes();
+        var ownKill = Mummy.Spawn(centre, View.root, "x-store", 1, EnemyKind.Scarab);
+        ownKill.TakeHit(1000, Player.transform.position, false, "pistol");
+        Require(ownKill.IsDead && !ownKill.Peck() && State.IbisRemaining == 4, "Player kills and failed pecks cost nothing");
+        SafeSpot = Player.transform.position;
+        Require(SaveNow() && ContinueGame() && State.IbisRemaining == 4, "Four hunts on reload");
+        yield return new WaitForSeconds(.3f);
+        ClearFoes();
+        JumpToLevel(3);
+        yield return new WaitForSeconds(.3f);
+        ClearFoes();
+        Require(State.IbisRemaining == 4 && View.ibis.Joined, "A new floor does not refill hunts");
+        centre = WorldBuilder.Center(LevelLoader.FindRoom(Level, "x-store"));
+        WatchFrom(centre + Vector3.back * 2.6f, centre + Vector3.up * .46f);
+        yield return new WaitForSeconds(1.3f);
+        for (int count = 3; count <= 6; ++count)
+        {
+            var foe = Mummy.Spawn(centre, View.root, "x-store", 1, EnemyKind.Scarab, roaming: count == 4);
+            yield return Await(() => !foe || foe.IsDead, "Scarab hunt " + count, 7f);
+            Require(State.ibisKills == count && View.ibis.Joined == (count < 6), "Exact remaining hunts after " + count);
+            if (count == 5)
+            {
+                Require(GetComponent<Hud>().OpenPage(1), "Read the ibis count in Gear");
+                yield return new WaitForSecondsRealtime(.38f);
+                ReviewFrame("ibis-last-hunt");
+                yield return new WaitForSecondsRealtime(.26f);
+                GetComponent<Hud>().ClosePage();
+            }
+            if (count < 6) yield return new WaitForSeconds(.78f);
+        }
+        Require(Messages.Exists(m => m.text.Contains("returns to her shrine")), "Farewell explained");
+        var returning = View.ibis;
+        Vector3 mark = returning.transform.position;
+        Vector3 lookout = mark + Vector3.back * 2.85f + Vector3.right * 1.2f;
+        WatchFrom(lookout, mark + Vector3.up * .55f);
+        var oldFov = Player.view.fieldOfView;
+        Player.view.fieldOfView = 36;
+        Hud.Hidden = true;
+        yield return new WaitForSeconds(.29f);
+        ReviewFrame("ibis-sixth");
+        yield return new WaitForSeconds(.56f);
+        Require(returning.Visible && returning.GetComponentInChildren<Renderer>().sharedMaterial.shader.name == "Pyramid/IbisFarewell",
+            "Sunlit feathers");
+        ReviewFrame("ibis-departure");
+        yield return new WaitForSeconds(.29f);
+        ReviewFrame("ibis-fading");
+        yield return Await(() => !returning.Visible && !returning.enabled, "She leaves", 3);
+        ReviewFrame("ibis-gone");
+        yield return new WaitForSeconds(.22f);
+        Player.view.fieldOfView = oldFov;
+        Hud.Hidden = false;
+        var seventh = Mummy.Spawn(mark, View.root, "x-store", 1, EnemyKind.Scarab);
+        returning.RecordHunt(this, 3);
+        Settings.Current.hideIbis = true;
+        RefreshWorld();
+        Settings.Current.hideIbis = false;
+        yield return new WaitForSeconds(2.4f);
+        Require(!seventh.IsDead && seventh.health == seventh.maxHealth && !returning.Visible && !returning.Joined &&
+            State.IbisRemaining == 0 && State.ibisKills == 6, "No seventh hunt, even after refresh or an old count");
+        Require(SaveNow() && ContinueGame() && !View.ibis && State.ibisKills == 6, "A retired ibis stays gone on reload");
+        JumpToLevel(4);
+        Require(!View.ibis && State.IbisRemaining == 0, "Does not reappear on a new floor");
+        JumpToLevel(1);
+        ApplyRemoteFlag("east-open");
+        Require(SaveNow() && ContinueGame() && State.ibisKills == 6 && State.flags.Contains("east-open") &&
+            !View.ibis.Joined && !View.ibis.Visible && !View.ibis.GetComponent<Collider>().enabled, "The arch stays open after departure");
+        Require(StartExpedition(1) && !State.ibisFriend && State.ibisKills == 0 && !State.Warded && !View.ibis.Joined,
+            "Fresh run resets companion");
         JumpToLevel(2);
         ApplyRemoteFlag("east-open");
         Require(!State.ibisFriend && !View.ibis, "Other east door puzzles cannot give a companion");
@@ -296,7 +406,7 @@ public partial class GameController
         snapshot.hasHauntClock = snapshot.ibisFriend = false;
         snapshot.hauntWait = snapshot.catWait = 0;
         GameFiles.Write(SnapshotPath, JsonUtility.ToJson(snapshot), false);
-        Require(ContinueGame() && State.level == 2 && State.ibisFriend && View.ibis.Joined &&
+        Require(ContinueGame() && State.level == 2 && State.ibisFriend && State.IbisRemaining == 6 && View.ibis.Joined &&
             !State.Warded && State.hauntWait == RoyalHaunting.FirstDelay && State.catWait == TempleCat.FirstVisit,
             "Later floors from old saves start with a friend and no immediate visit");
         PlayerController.LookEnabled = true;

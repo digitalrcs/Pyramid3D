@@ -9,7 +9,7 @@ public partial class Hud
     // scrolls off-screen, even when all six levels of notes are available.
     static readonly string[] Chapters = { "Satchel", "Gear", "Treasures", "Journal", "Codex", "Recent events" };
     readonly List<(string title, string body, Color colour)> entries = new List<(string, string, Color)>();
-    int chapterIndex = -1, bookFrame = -10, bookRevision = -1, pageEvents, pageDiscoveries;
+    int chapterIndex = -1, bookFrame = -10, bookRevision = -1, pageEvents, pageDiscoveries, pageHunts;
     LevelData bookLevel;
     GameState bookState;
     Vector2 pageScroll;
@@ -79,6 +79,7 @@ public partial class Hud
         bookRevision = chapterIndex;
         pageEvents = game.MessageRevision;
         pageDiscoveries = state.codex.Count;
+        pageHunts = state.ibisKills;
         switch (chapterIndex)
         {
             case 0:
@@ -116,7 +117,9 @@ public partial class Hud
                     Entry("Spirit ward", state.Warded ? "Active until you leave this floor." :
                         "Look for a red knot on a blue pedestal or buy one at the stall.", state.Warded);
                 if (state.ibisFriend)
-                    Entry("Sacred ibis", "Hunts scarabs and warns of danger. Change her visibility in Settings > Gameplay.", true);
+                    Entry("Sacred ibis", state.IbisRemaining > 0
+                        ? $"Scarab kills left   {state.IbisRemaining} / {GameState.IbisLimit}     She also warns you of danger."
+                        : "She has slain six scarabs and returned to her shrine.", state.IbisRemaining > 0);
                 Section("Equipment");
                 for (int i = 0; i < state.weapons.Count; i++)
                 {
@@ -250,7 +253,8 @@ public partial class Hud
             if (MenuView.Button(R(39 + i * 203, 109, 199, 59), name, chapterIndex == i, 22)) OpenPage(i);
         }
         if (bookRevision != chapterIndex || bookState != state || bookLevel != game.Level ||
-            pageEvents != game.MessageRevision || pageDiscoveries != state.codex.Count) BindPage(state);
+            pageEvents != game.MessageRevision || pageDiscoveries != state.codex.Count ||
+            pageHunts != state.ibisKills) BindPage(state);
         Label(R(48, 205, 385, 55), pageTitle, 29 * s, amber, true);
         MenuView.Text(R(48, 277, 350, 155), pageDetail, 22 * s, MenuView.Muted, false, UpperLeft, true);
         MenuView.Line(frame.x + 48 * s, frame.y + 442 * s, 350 * s, MenuView.Rule);

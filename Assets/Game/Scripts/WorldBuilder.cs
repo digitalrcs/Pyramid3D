@@ -18,6 +18,7 @@ public class LevelView
     internal SpiritWard ward;
     internal IbisCompanion ibis;
     internal TempleCat cat;
+    internal RoomCats roomCats;
     internal WallTorch[] torches;
     internal SunMirrorLight sun;
     public Transform root;
@@ -187,6 +188,7 @@ public static class WorldBuilder
         NetIds.Building = false;
         ScarabRoaming.Install(level, view.root);
         view.cat = TempleCat.Install(view.root, layoutSeed);
+        view.roomCats = RoomCats.Install(view.root, layoutSeed);
         CisternMist.Build(level, view.root);
         if (!GameController.Instance.State.peaceful)
             view.haunting = RoyalHaunting.Install(level, view.root);

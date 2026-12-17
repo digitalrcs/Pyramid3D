@@ -194,8 +194,8 @@ For the complete floor, choose **Full map & relics** in the developer tools. Sel
 ## 5. Exploring
 
 - **Darkness.** Press **L** to light the **hurricane lantern**. Oklahoma carries it by its handle. When both hands are busy, it hangs from the left side of his belt. When you find a cold wall torch, aim at the bowl with your lantern lit and press **E**. The flame stays lit when you return.
-- **The sacred ibis.** Feed her grain on Level 1. She follows you from floor to floor, pecks scarabs and calls out when she spots danger. To keep the path clear in front of you, choose **Settings > Gameplay > Ibis companion > Hidden**. She still protects you.
-- **The pharaoh’s cats.** Follow the sound of a distant meow and look for two bright eyes in the mist. Stand still to watch a cat stroll past. Get too close and it will slip away. These spirits are harmless, even in Peaceful mode.
+- **The sacred ibis.** Give her grain on Level 1. She warns you of danger and pecks nearby scarabs. After her sixth kill she returns to her shrine. Check **Gear** for the number of hunts left. The count carries across floors and saves. Choose **Settings > Gameplay > Ibis companion > Hidden** to hide her while she helps.
+- **The pharaoh’s cats.** Pause in a doorway and look for eyes in the mist. Groups of ghost cats scatter and fade when you step inside. A lone cat may meow or follow you at a distance in the halls. All of them are harmless, even in Peaceful mode.
 - **Your camp** has a relic altar and a trader. On Level 1, take the lantern and bronze khopesh before you leave. Return to the altar with each relic.
 - **Puzzle tools** are spread across rooms and passage alcoves. Aim at a mechanism and press **E**. If you see a choice, read the clue and select the actions in order. A wrong step lets you retry without losing the item. Watch the tool move into place when you succeed. Installed parts free up satchel space. Keep reusable tools like the mirror for later puzzles.
 - **Crossings** have a control on the near edge of the gap. Look for the bronze ring, the broken ledge or the tuning plate. Wait for the deck to finish moving before you cross.

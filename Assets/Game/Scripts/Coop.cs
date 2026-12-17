@@ -47,7 +47,7 @@ public enum CoopMode { Off, Host, Client }
 public class Coop : MonoBehaviour
 {
     public const int DefaultPort = 47515, DiscoveryPort = 47516;
-    public static readonly string Version = "5-" + WorldKeys.Revision.ToString(CultureInfo.InvariantCulture);
+    public static readonly string Version = "6-" + WorldKeys.Revision.ToString(CultureInfo.InvariantCulture);
     public static Coop Instance;
     public static CoopMode Mode = CoopMode.Off;
     public static bool Active => Mode != CoopMode.Off && Instance != null && Instance.connected && Instance.welcomed;
@@ -221,7 +221,7 @@ public class Coop : MonoBehaviour
     static bool LocalToLevel(string message) => message switch
     {
         "SYNC" or "EN" or "ACT" or "SPAWN" or "HIT" or "HURT" or "FLAG" or "CLAIM" or "GRANT" or "RECEIVED"
-            or "SPIRIT" or "BANISH" or "IBIS"
+            or "SPIRIT" or "BANISH" or "IBIS" or "IBISKILLS"
             or "RETURN" or "TAKE" or "NICHE" or "DEFEATED" or "BANK" or "WALL" or "JAR" or "DROP" or "GATE" or "WIN" => true,
         _ => false
     };
@@ -341,7 +341,7 @@ public class Coop : MonoBehaviour
                     break;
                 case "WELCOME":     // The host tells the joining explorer where the expedition stands.
                     if (!IsClient || welcomed) break;
-                    if (f.Length != 11 || f[8] != Version)
+                    if (f.Length != 12 || f[8] != Version)
                     {
                         Stop();
                         Status = "Different game versions. Both players need the same update.";
@@ -351,6 +351,7 @@ public class Coop : MonoBehaviour
                     if (!int.TryParse(f[1], out int stage) || stage < 1 || stage > 6 ||
                         !int.TryParse(f[2], out int seed) || seed < 0 ||
                         !int.TryParse(f[3], out int difficulty) || difficulty < 0 || difficulty > 2 ||
+                        !int.TryParse(f[11], out int kills) || kills < 0 || kills > GameState.IbisLimit ||
                         gods.Length != 5 || !new HashSet<string>(gods).SetEquals(GameController.GodNames))
                     {
                         Stop();
@@ -368,7 +369,7 @@ public class Coop : MonoBehaviour
                         break;
                     }
                     Status = "Joined " + PartnerName + "'s expedition.";
-                    game.StartCoopExpedition(stage, seed, difficulty, gods, peaceful, f[9] == "1", f[10] == "1");
+                    game.StartCoopExpedition(stage, seed, difficulty, gods, peaceful, f[9] == "1", f[10] == "1", kills);
                     welcomed = true;
                     foreach (string flag in f[5].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) game.ApplyRemoteFlag(flag);
                     break;
@@ -414,6 +415,10 @@ public class Coop : MonoBehaviour
                     break;
                 case "ASSIST": game.State.cheated = true; game.SaveSoon(); break;
                 case "FLAG": game.ApplyRemoteFlag(f[1]); break;
+                case "IBISKILLS":
+                    if (IsClient && f.Length == 3 && int.TryParse(f[1], out int total))
+                        game.View?.ibis?.RecordHunt(game, total);
+                    break;
                 case "IBIS":
                     if (IsClient && f.Length == 9)
                         game.View?.ibis?.ReceivePose(new Vector3(F(f[1]), F(f[2]), F(f[3])),
@@ -478,7 +483,7 @@ public class Coop : MonoBehaviour
         GameController game = GameController.Instance;
         GameState s = game.State;
         Debug.Log("[Coop] sending welcome for level " + s.level);
-        Send("WELCOME", s.level, s.layoutSeed, s.difficulty, string.Join(",", s.gods), string.Join(",", s.flags), Profiles.CurrentSafe, s.peaceful ? 1 : 0, Version, s.expandedRooms ? 1 : 0, s.ibisFriend ? 1 : 0);
+        Send("WELCOME", s.level, s.layoutSeed, s.difficulty, string.Join(",", s.gods), string.Join(",", s.flags), Profiles.CurrentSafe, s.peaceful ? 1 : 0, Version, s.expandedRooms ? 1 : 0, s.ibisFriend ? 1 : 0, s.ibisKills);
         if (s.cheated) Send("ASSIST");
         Send("SYNC", string.Join(",", NetIds.Taken), string.Join(",", s.banked), string.Join(",", NetIds.OpenedWalls), game.LevelFinished ? 1 : 0);
         game.SendLateJoinState();

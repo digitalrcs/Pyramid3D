@@ -9,7 +9,8 @@ internal sealed class TempleCat : MonoBehaviour
     TempleCatArt art;
     System.Random rng;
     ScarabRoaming grounds;
-    Vector3 goal;
+    Vector3 goal, lastObserver;
+    Transform observer;
     float age, linger, rethink, fade, escape, next;
     bool meowed, leaving, following;
     int coat;
@@ -41,7 +42,7 @@ internal sealed class TempleCat : MonoBehaviour
 
     bool Quiet(GameController game)
     {
-        if (grounds.Sanctuary(game.Player.transform.position) || game.View.haunting?.Figure ||
+        if (game.View.roomCats.Active || grounds.Sanctuary(game.Player.transform.position) || game.View.haunting?.Figure ||
             game.Player.HeadUnderwater || Voice.Speaking) return false;
         foreach (var foe in Mummy.All)
             if (foe && foe.IsHunting && (foe.transform.position - game.Player.transform.position).sqrMagnitude < 81f) return false;
@@ -67,6 +68,7 @@ internal sealed class TempleCat : MonoBehaviour
             coat = (coat + 1 + rng.Next(2)) % 3;
             transform.localScale = Vector3.one * Range(1.32f, 1.53f);
             Visiting = true;
+            observer = null;
             meowed = leaving = following = false;
             fade = age = escape = 0;
             linger = Range(15f, 25f);
@@ -103,16 +105,15 @@ internal sealed class TempleCat : MonoBehaviour
         }
         age += dt;
         var at = transform.position;
-        var observer = Nearest(game, at);
+        var nearest = Nearest(game, at);
+        bool entered = observer == nearest && !Fleeing && CrossedThreshold(game.Level, lastObserver, nearest.position, at);
+        observer = nearest;
+        lastObserver = observer.position;
         Vector3 away = Vector3.ProjectOnPlane(at - observer.position, Vector3.up);
         float gap = away.magnitude;
         if (gap <= Vanish || (game.Player.transform.position - at).sqrMagnitude > 22 * 22 ||
             Underworld.InWater(game.Player.transform.position)) { Depart(); return; }
-        if (gap < Shy && !Fleeing)
-        {
-            escape = age;
-            if (!Stroll(away.normalized, 3.8f, true)) leaving = true;
-        }
+        if ((entered || gap < Shy) && !Fleeing) Scatter(away);
         if (age >= linger || (Fleeing && age - escape > 1.12f) || game.View.haunting?.Figure) leaving = true;
         fade = Mathf.MoveTowards(fade, leaving ? 0 : 1, dt * (leaving ? (Fleeing ? 2.8f : .91f) : 1.24f));
         if (fade <= 0 && leaving) { Depart(); return; }
@@ -157,6 +158,23 @@ internal sealed class TempleCat : MonoBehaviour
         // The apparition dissolves rather than ever colliding with a player.
         float proximity = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(Vanish, Shy, gap));
         art.Pose(coat, fade * proximity, travelled, pace > 1.8f);
+    }
+
+    // Re-enabling a controller (for example when restoring a view) can fire
+    // a trigger while already inside. Only a real crossing scares the cat.
+    static bool CrossedThreshold(LevelData level, Vector3 previous, Vector3 current, Vector3 cat)
+    {
+        if (previous == current) return false;
+        foreach (var chamber in level.rooms)
+            if (GameController.InsideRoom(chamber, cat) && GameController.InsideRoom(chamber, current) &&
+                !GameController.InsideRoom(chamber, previous)) return true;
+        return false;
+    }
+
+    void Scatter(Vector3 away)
+    {
+        escape = Mathf.Max(.001f, age);
+        if (!Stroll(away.normalized, 3.8f, true)) leaving = true;
     }
 
     bool Stroll(Vector3 direction, float length, bool retreat)
