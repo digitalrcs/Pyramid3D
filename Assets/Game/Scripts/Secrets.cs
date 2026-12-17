@@ -315,7 +315,6 @@ public class HiddenWall : MonoBehaviour
         {
             told = true;
             game.Say("Your lamp flame leans toward the wall. A draught through a crack in the stone... push it or strike it.");
-            Sound.PlayAt("lamp", transform.position + Vector3.up * 1.3f, 0.35f, 0.1f);
         }
     }
 

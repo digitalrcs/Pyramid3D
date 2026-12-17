@@ -32,7 +32,12 @@ public partial class GameController
         var recording = Player.view.gameObject.AddComponent<MixProbe>();
         recording.Begin();
         yield return new WaitForSecondsRealtime(3);
-        Require(room && room.Bed(0).volume > .1f, "Wind in the camp");
+        Require(room && room.BedCount == 3, "Only three environmental loops");
+        string[] expected = { "dune", "vault", "reservoir" };
+        for (int i = 0; i < expected.Length; i++)
+            Require(room.Bed(i).clip && room.Bed(i).clip.name == expected[i], "Ambient loop " + expected[i]);
+        Require(Sound.Clip("fire_burst") && Sound.Clip("fireball"), "Fire weapons still have effects");
+        Require(room.Bed(0).volume > .1f, "Wind in the camp");
         int cursor = score.Part(0).timeSamples;
         for (int i = 0; i < 5; i++)
         {
@@ -71,7 +76,8 @@ public partial class GameController
         Music.SetVolume(0);
         yield return null;
         yield return null;
-        for (int i = 0; i < 5; i++) Require(score.Part(i).volume == 0 && room.Bed(i).volume == 0, "Mute in pause");
+        for (int i = 0; i < 5; i++) Require(score.Part(i).volume == 0, "Mute music in pause");
+        for (int i = 0; i < room.BedCount; i++) Require(room.Bed(i).volume == 0, "Mute ambience in pause");
         yield return new WaitForSecondsRealtime(1);
         GetComponent<Hud>().ClosePage();
         settings.ambience = .8f;

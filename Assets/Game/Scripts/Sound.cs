@@ -40,7 +40,7 @@ public static class Sound
         "bat_screech" => .19f,
         "cobra_hiss" or "priest_chant" => .29f,
         "wraith_wail" or "dial_click" or "charm" or "resolve" => .39f,
-        "satchel" or "dynamite_fuse" or "mace_hit" or "axe_hit" or "spear_hit" or "wick" => .45f,
+        "satchel" or "dynamite_fuse" or "mace_hit" or "axe_hit" or "spear_hit" => .45f,
         "death" or "parry" or "kill_confirm" or "impact" or "wraith_vanish" or "punch_hit" or "mace_swing" => .52f,
         "gates" or "counterweight" or "offering" or "renew" or "boss_roar" => .55f,
         "find" or "turn" or "exchange" or "dynamite_boom" or "pistol_shot" or "fireball" => .64f,
@@ -61,7 +61,7 @@ public static class Sound
             "relic" or "find_important" => "find", "puzzle" => "turn", "find_coin" => "exchange",
             "gate_open" => "gates", "door_grind" => "counterweight", "mummy_wake" => "awaken",
             "mummy_groan1" => "breath1", "mummy_groan2" => "breath2", "mummy_groan3" => "breath3",
-            "mummy_death" => "lastbreath", "pickup" => "satchel", "lamp" => "wick",
+            "mummy_death" => "lastbreath", "pickup" => "satchel",
             "player_hurt" or "enemy_hit" => "impact", "shrine_activate" => "offering", "ankh_heal" => "renew",
             "combo_up" => "resolve", "find_small" => "charm", _ => name
         };

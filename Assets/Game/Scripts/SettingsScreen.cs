@@ -434,7 +434,7 @@ public class SettingsScreen : MonoBehaviour
         s.master = Level("Master volume", s.master);
         s.music = Level("Music", s.music);
         s.effects = Level("Sound effects", s.effects);
-        s.ambience = Level("Wind, water and hearths", s.ambience);
+        s.ambience = Level("Wind, water and echoes", s.ambience);
         s.voice = Level("Character voices", s.voice);
         s.subtitles = Toggle("Subtitles for voices", s.subtitles, "Show dialogue even with voices muted.");
         Heading("Listen to a sample");

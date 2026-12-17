@@ -2,11 +2,11 @@
 // The pyramid's defences. Each trap is described in the level file and built
 // here; a Trap component then runs it.
 //   spikes   - a floor plate whose bronze spikes shoot up on a rhythm.
-//   firejet  - a cobra-headed vent that roars with flame, then falls quiet.
+//   firejet  - a cobra-headed vent that flickers before a burst of flame.
 //   darts    - a pressure plate in a corridor; step on it and darts fly from the wall.
 //   boulder  - entering the long corridor sets a great stone rolling toward you.
 //   floor    - cracked tiles over a shaft; they crumble a moment after you step on them.
-// Each trap gives a warning (a rattle, a hiss, a click, a rumble, a crack) so a
+// Each trap gives a warning (a rattle, a flicker, a click, a rumble, a crack) so a
 // careful explorer can time a run past it or dodge.
 
 using System.Collections.Generic;
@@ -87,13 +87,6 @@ public class Trap : MonoBehaviour
         trap.moving = column.transform;
         GameObject light = Shapes.Root("Fire light", trap.transform, new Vector3(0, 1.8f, 0));
         trap.glow = Atmosphere.PointLight(light, new Color(1f, 0.5f, 0.15f), 10f, 0f, false);
-        trap.loop = trap.gameObject.AddComponent<AudioSource>();
-        trap.loop.playOnAwake = false;
-        trap.loop.clip = Resources.Load<AudioClip>("Sounds/fire_loop");
-        trap.loop.loop = true;
-        trap.loop.spatialBlend = 1f;
-        trap.loop.maxDistance = 20f;
-        trap.loop.rolloffMode = AudioRolloffMode.Linear;
     }
 
     static void Darts(Vector3 start, Vector3 end, Transform parent, float strength)
@@ -211,26 +204,24 @@ public class Trap : MonoBehaviour
         if (phase == 1 && Near(player, transform.position, 1.25f)) Hurt(game, 18f, player + Vector3.down, false);
     }
 
-    // Quiet 2.8 s, hissing 0.5 s, burning 2.2 s.
+    // Idle 2.8 s, warning flicker 0.5 s, burning 2.2 s.
     void RunFire(GameController game, Vector3 player)
     {
         timer += Time.deltaTime;
-        float quiet = 2.8f, hiss = 0.5f, burn = 2.2f;
-        float t = timer % (quiet + hiss + burn);
-        bool burning = t >= quiet + hiss;
+        float quiet = 2.8f, warning = 0.5f, burn = 2.2f;
+        float t = timer % (quiet + warning + burn);
+        bool burning = t >= quiet + warning;
         moving.gameObject.SetActive(burning || (t >= quiet && Mathf.Sin(t * 50f) > 0.6f));
         if (burning)
         {
             moving.localScale = Vector3.one;
             glow.intensity = Atmosphere.Brightness(8.7f + Mathf.PerlinNoise(Time.time * 9f, 0) * 3);
-            if (!loop.isPlaying && loop.clip != null && !Sound.Muted) loop.Play();
             if (Near(player, transform.position, 1.1f, 3.5f)) Hurt(game, 12f, transform.position, false);
         }
         else
         {
             moving.localScale = new Vector3(.35f, .19f, .35f);
             glow.intensity = Atmosphere.Brightness(t >= quiet ? 1.4f : 0f);
-            if (loop.isPlaying) loop.Stop();
         }
     }
 

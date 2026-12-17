@@ -864,7 +864,6 @@ public partial class GameController : MonoBehaviour
     {
         if (!State.Has("lamp")) { Say("You have no lamp."); return; }
         State.lampOn = !State.lampOn;
-        Sound.Play("lamp", 0.6f);
         Say(State.lampOn ? "The lamp is lit." : "The lamp is extinguished.");
     }
 

@@ -1,7 +1,8 @@
 """Build stereo backgrounds for the opening (63 s) and ending (61 s).
 
 Run after foley.py. Both the player and the trailer mux use these stems, so a
-change to a camera cut needs to be heard here too. These contain no score.
+change to a camera cut needs to be heard here too. Leave campfires and
+braziers silent, as in gameplay. These tracks contain no score.
 """
 from functools import lru_cache
 import subprocess
@@ -40,15 +41,12 @@ def intro():
     s = Score(63, 193603, False)
     layer(s, "dune", .05, 19, .84, 2.1)
     layer(s, "dune", 17, 29, .56, 1., -.32, 7)
-    # Through the palms into the camp, easing in as the camera comes down.
-    layer(s, "hearth", 19.1, 28.26, .58, 2.1, .44, 1.5)
     s.put(22.02, read("satchel"), .14, -.26)
     layer(s, "dune", 27.5, 42.15, .69, 1.25, .15, 12)
     steps(s, 28.09, 34.8, .56, -.13, .19)
     # The sand cuts out and the chamber answers with the sound of the seal.
     s.put(40.68, read("counterweight"), .29, -.14)
     layer(s, "vault", 41.72, 55.8, 1.15, 1.2)
-    layer(s, "hearth", 42.60, 53.78, .37, 1.8, -.62)
     s.put(44.47, read("exchange"), .18, .34)
     s.put(50.28, read("awaken"), .38, -.34)
     layer(s, "dune", 53.52, 62.85, .81, 1.95, -.06, 5.2)
@@ -60,7 +58,6 @@ def end():
     layer(s, "vault", 0, 4.2, 1.06)
     layer(s, "dune", 1.35, 25, .77, 2.5, .17)
     steps(s, 11, 20.8, .64, .26, -.11)
-    layer(s, "hearth", 25.4, 36.23, .52, 2.62, .34)
     layer(s, "dune", 24, 36, .59, 1.5)
     steps(s, 25, 34.6, .53, -.2, .45)
     s.put(35.78, read("folio"), .58, .25)

@@ -37,7 +37,7 @@ public class Projectile : MonoBehaviour
             bool orb = kind == Kind.Fireball;
             float width = orb ? .87f : kind == Kind.Flask ? .38f : .14f;
             var flame = Firelight.Plume(root.transform, Vector3.forward * (orb ? .21f : 0),
-                width, width * 1.66f, 1.16f, 2.3f, 57, crackle: false);
+                width, width * 1.66f, 1.16f, 2.3f, 57);
             flame.transform.localRotation = Quaternion.FromToRotation(Vector3.up, Vector3.back + Vector3.up * .17f);
             if (orb)
             {
