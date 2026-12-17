@@ -68,11 +68,14 @@ public partial class GameController
         Require(AimFromFloor(bird), "Can target the bird from the cistern floor");
         Interact(bird);
         Require(!State.flags.Contains("east-open") && gate.gameObject.activeSelf, "No entry without grain");
+        yield return null;
+        Require(!bird.GetComponent<VoiceTrigger>(), "The one-shot greeting has already finished");
         Take("grain");
         Require(State.Has("grain") && AimFromFloor(bird), "Carry grain to the bird");
         float shut = gate.position.y;
         Interact(bird);
-        Require(State.flags.Contains("east-open"), "Feeding releases the seal");
+        Require(State.flags.Contains("east-open") && View.ibis.Joined && State.ibisFriend,
+            "Feeding after the greeting releases the seal and wins a friend");
         ViewBoth();
         yield return new WaitForSeconds(.7f);
         Require(gate.gameObject.activeSelf && gate.position.y > shut && gate.position.y < shut + 3.6f,

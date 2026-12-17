@@ -84,6 +84,7 @@ public partial class Hud
             case 0:
                 pageTitle = state.inventory.Count + " of " + GameState.SatchelSize + " spaces used";
                 pageDetail = "Bring relics to the altar in " + game.Level.rooms[0].name + " to free up space.";
+                if (state.Warded) Entry("Spirit ward   /   Active", "Ghosts cannot slow you on this floor. The ward takes no satchel space.", true);
                 Section("In your satchel");
                 if (state.inventory.Count == 0) Entry("Your satchel is empty", "Approach an object and press " + Controls.Name("Use") + " to pick it up.");
                 foreach (string item in state.inventory)
@@ -111,6 +112,11 @@ public partial class Hud
                     ? "Pistol   " + state.ammo.pistol + "      Shotgun   " + state.ammo.shotgun + "      Rifle   " + state.ammo.rifle
                     : "Unlimited");
                 Entry("Protection", (state.hasShield ? "Hide shield" : "No shield") + "      Armour charges   " + state.armorCharges);
+                if (!state.peaceful)
+                    Entry("Spirit ward", state.Warded ? "Active until you leave this floor." :
+                        "Look for a red knot on a blue pedestal or buy one at the stall.", state.Warded);
+                if (state.ibisFriend)
+                    Entry("Sacred ibis", "Hunts scarabs and warns of danger. Change her visibility in Settings > Gameplay.", true);
                 Section("Equipment");
                 for (int i = 0; i < state.weapons.Count; i++)
                 {
@@ -328,7 +334,7 @@ public partial class Hud
             Fill(row, hot ? new Color32(41, 63, 61, 250) : new Color32(21, 35, 38, 220));
             if (selection == i) Fill(new Rect(row.x, row.y, 4 * s, row.height), amber);
             float y = 143 + step * i;
-            Label(R(53, y, 42, step - 5), Number(i + 1), 21 * s, MenuView.Muted, false, MiddleCenter);
+            Label(R(53, y, 42, step - 5), Number((i + 1) % 10), 21 * s, MenuView.Muted, false, MiddleCenter);
             Label(R(109, y, 293, step - 5), item.display, 23 * s, ivory, true);
             Label(R(401, y, 153, step - 5), item.price + " coins", 22 * s, amber, false, MiddleRight);
             Label(R(585, y, 202, step - 5), reason == "" ? "Buy" : WorldBuilder.Capitalise(reason), 20 * s,

@@ -31,7 +31,6 @@ header aside {position:absolute; inset:0; padding:10mm 7mm;
 header b {font: bold 8pt 'Segoe UI'; letter-spacing:.33em; color:#ecc37d}
 header h1 {color:#fffbef; font:24pt Georgia,serif; margin:2mm 0}
 h2,h3,h4 {break-after:avoid;line-height:1.2}
-h2:nth-of-type(14) {break-before:page}
 h2 {font: bold 15.5pt Georgia,serif; color:#224d50; border-bottom:.7pt solid #ae873e; padding-bottom:4pt; margin:13pt 0 6pt}
 h3 {font:bold 12pt Georgia,serif; color:#7a4815; margin:12pt 0 4pt}
 h4 {margin:8pt 0 4pt}

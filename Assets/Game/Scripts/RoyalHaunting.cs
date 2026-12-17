@@ -1,22 +1,18 @@
 using UnityEngine;
 
-// A haunting belongs to this floor. One sister at a time may pursue an
-// explorer. Her apparition has no physical collider, so it can cross stone,
-// never blocks a passage and is never a target of area or ranged damage.
+// Both sisters share an expedition clock. Only the host initiates visits,
+// but each explorer's own equipment determines whether the spell binds.
 internal sealed class RoyalHaunting : MonoBehaviour
 {
     internal const float WalkFraction = .24f;
-    internal const float ReturnDelay = 60f;
+    internal const float FirstDelay = 600f, MaxDelay = 840f;
     const float PunchReach = 2.04f;
-    // A banishment grants a reprieve. It is never a permanent quest flag.
-    readonly float[] returnAt = new float[2];
-    float clock, watch;
+    float watch;
     Vector3 trail;
-    enum Phase { Rest, Pursue, Withdraw, Hidden, Freed }
+    enum Phase { Rest, Pursue, Withdraw, Freed }
     Phase phase;
-    readonly RoomData[] homes = new RoomData[2];
     readonly RoyalSpiritArt[] figures = new RoyalSpiritArt[2];
-    readonly int[] blows = new int[2];
+    int blows;
     int sister = -1;
     Transform quarry;
     ScarabRoaming grounds;
@@ -24,19 +20,14 @@ internal sealed class RoyalHaunting : MonoBehaviour
     Vector3 wall, remotePosition;
     Quaternion remoteRotation;
     bool clientSlowed, announced, whispered;
-    internal bool Slowed { get; private set; }
-    internal bool InStone => phase == Phase.Hidden;
+    bool bound;
+    internal bool Slowed => bound && !GameController.Instance.State.Warded;
     internal Transform Figure => sister < 0 ? null : figures[sister].transform.parent;
 
     internal static RoyalHaunting Install(LevelData level, Transform root)
     {
         var haunt = root.gameObject.AddComponent<RoyalHaunting>();
         haunt.grounds = root.GetComponent<ScarabRoaming>();
-        // Neither home is a spawn, a trap room, or the great hall.
-        haunt.homes[0] = LevelLoader.FindRoom(level, "x-store");
-        haunt.homes[1] = LevelLoader.FindRoom(level, "gallery");
-        foreach (var trap in level.traps)
-            if (trap.room == "gallery") haunt.homes[1] = LevelLoader.FindRoom(level, "x-chamber");
         for (int i = 0; i < 2; i++)
         {
             var actor = Shapes.Root("Pharaoh's daughter " + (i + 1), root, Vector3.zero);
@@ -52,7 +43,8 @@ internal sealed class RoyalHaunting : MonoBehaviour
         if (sister >= 0) Figure.gameObject.SetActive(false);
         sister = index;
         opacity = flash = age = 0;
-        Slowed = announced = whispered = false;
+        blows = 0;
+        bound = announced = whispered = false;
         if (index >= 0) Figure.gameObject.SetActive(true);
     }
 
@@ -63,28 +55,29 @@ internal sealed class RoyalHaunting : MonoBehaviour
         phase = Phase.Rest;
     }
 
-    void Seek()
+    void Seek(GameController game, float dt)
     {
-        for (int index = 0; index < homes.Length; index++)
-        {
-            var room = homes[index];
-            if (room == null || clock < returnAt[index]) continue;
-            bool returning = returnAt[index] > 0;
-            Vector3 centre = WorldBuilder.Center(room);
-            Transform nearest = Coop.TargetFor(centre);
-            if ((!returning && !GameController.InsideRoom(room, nearest.position)) || grounds.Sanctuary(nearest.position)) continue;
-            quarry = nearest;
-            Select(index);
-            returnAt[index] = 0;
-            watch = 0;
-            trail = -quarry.forward;
-            Figure.position = returning ? quarry.position + trail * 4.8f :
-                centre + Vector3.right * ((sister == 0 ? -1 : 1) * (room.width * .5f - .5f));
-            untilWall = 10 + sister * 2;
-            phase = Phase.Pursue;
-            Sound.PlayAt("wraith_wail", Figure.position + Vector3.up, .36f, .07f);
-            break;
-        }
+        var state = game.State;
+        state.hauntWait = Mathf.Max(0, state.hauntWait - dt);
+        if (state.hauntWait > 0) return;
+        Transform local = game.DeathTimer <= 0 && !grounds.Sanctuary(game.Player.transform.position)
+            ? game.Player.transform : null;
+        Transform visitor = Coop.Active && Coop.Partner && !Coop.Partner.Fallen &&
+            Coop.Partner.gameObject.activeInHierarchy && !grounds.Sanctuary(Coop.Partner.transform.position)
+            ? Coop.Partner.transform : null;
+        if (!local && !visitor) return;
+        quarry = !local || (visitor && Random.value < .5f) ? visitor : local;
+        Select(Random.Range(0, figures.Length));
+        // Reserve the entire break before the first frame of the visit, so
+        // a save made during a haunting cannot summon a fresh ghost on load.
+        state.hauntWait = Random.Range(FirstDelay, MaxDelay);
+        game.SaveSoon();
+        watch = 0;
+        trail = -quarry.forward;
+        Figure.position = quarry.position + trail * 4.8f;
+        untilWall = Random.Range(12f, 17f);
+        phase = Phase.Pursue;
+        Sound.PlayAt("wraith_wail", Figure.position + Vector3.up, .36f, .07f);
     }
 
     void Update()
@@ -97,19 +90,18 @@ internal sealed class RoyalHaunting : MonoBehaviour
             return;
         }
         if (game.Paused && !Coop.Active) return;
-        if (Mummy.Frozen) { Slowed = false; return; }
+        if (Mummy.Frozen) { bound = false; return; }
         float dt = Time.deltaTime;
         if (Coop.IsClient && Coop.Active)
         {
             if (sister < 0) return;
             Figure.position = Vector3.Lerp(Figure.position, remotePosition, 1 - Mathf.Exp(-16 * dt));
             Figure.rotation = Quaternion.Slerp(Figure.rotation, remoteRotation, 1 - Mathf.Exp(-16 * dt));
-            Slowed = clientSlowed;
+            bound = clientSlowed;
         }
         else
         {
-            clock += dt;
-            if (phase == Phase.Rest) Seek();
+            if (phase == Phase.Rest && !game.Paused) Seek(game, dt);
             if (sister < 0) return;
             if (!quarry || !quarry.gameObject.activeInHierarchy || grounds.Sanctuary(quarry.position) ||
                 (quarry == game.Player.transform ? game.DeathTimer > 0 : !Coop.Partner || Coop.Partner.Fallen) ||
@@ -121,12 +113,11 @@ internal sealed class RoyalHaunting : MonoBehaviour
             age += dt;
             flash = Mathf.MoveTowards(flash, 0, dt * 3);
             MoveSpirit(dt);
-            Slowed = sister >= 0 && quarry == game.Player.transform && Binding(quarry);
+            bound = sister >= 0 && quarry == game.Player.transform && Binding(quarry);
         }
         if (sister < 0) return;
         figures[sister].Pose(Time.time, opacity, flash);
-        // Wait for puzzle dialogue. Slipping into a wall is still the same
-        // visit, so only the first binding speaks to the haunted listener.
+        // Let puzzle dialogue finish. A ward also suppresses the curse line.
         if (Slowed && !whispered && !Voice.Speaking && Time.unscaledTime >= Voice.SubtitleUntil)
         {
             Voice.Speak("daughter_haunt");
@@ -159,22 +150,11 @@ internal sealed class RoyalHaunting : MonoBehaviour
             if (opacity <= 0) Rest();
             return;
         }
-        if (phase == Phase.Hidden)
-        {
-            if (age < 2.4f) return;
-            phase = Phase.Pursue;
-            untilWall = 10 + Random.Range(0f, 4f);
-            age = 0;
-        }
         if (phase == Phase.Withdraw)
         {
             body.position = Vector3.MoveTowards(body.position, wall, 5.4f * dt);
             opacity = Mathf.Min(opacity, (wall - body.position).magnitude * .7f);
-            if (opacity < .01f)
-            {
-                phase = Phase.Hidden;
-                age = opacity = 0;
-            }
+            if (opacity < .01f) Rest();
             return;
         }
 
@@ -216,9 +196,9 @@ internal sealed class RoyalHaunting : MonoBehaviour
         if (facing.sqrMagnitude > .001f) body.rotation = Quaternion.LookRotation(facing);
         opacity = Mathf.MoveTowards(opacity, 1, dt * 1.5f);
         if (age < untilWall) return;
-        untilWall += 1.5f;
-        if (!FindStone(body.position)) return;
-        phase = Phase.Withdraw;
+        // Vanishing into the wall ends this visit, even in a room with
+        // no nearby solid wall where she has to fade in place.
+        phase = FindStone(body.position) ? Phase.Withdraw : Phase.Freed;
         Sound.PlayAt("wraith_vanish", body.position + Vector3.up, .32f, .12f);
     }
 
@@ -262,20 +242,22 @@ internal sealed class RoyalHaunting : MonoBehaviour
         if (phase != Phase.Pursue || Time.time < nextHit) return false;
         nextHit = Time.time + .24f;
         flash = 1;
-        blows[sister] += heavy ? 2 : 1;
-        if (blows[sister] < 2) return true;
+        blows += heavy ? 2 : 1;
+        if (blows < 2) return true;
         var game = GameController.Instance;
-        blows[sister] = 0;
-        returnAt[sister] = clock + ReturnDelay;
-        Slowed = false;
+        bound = false;
         phase = Phase.Freed;
         Sound.PlayAt("wraith_vanish", Figure.position + Vector3.up, .55f, .1f);
-        game.Say("The princess fades. Your steps are free for now.", true);
+        game.Say("The princess fades into the stone.", true);
         return true;
     }
 
 #if PYRAMID_QA
-    internal void AdvanceReprieve(float seconds) => clock += seconds;
+    internal void AdvanceReprieve(float seconds)
+    {
+        var state = GameController.Instance.State;
+        state.hauntWait = Mathf.Max(0, state.hauntWait - Mathf.Max(0, seconds));
+    }
 #endif
 
     // The host moves the spirit. Only the haunted explorer is slowed.
@@ -291,7 +273,7 @@ internal sealed class RoyalHaunting : MonoBehaviour
 
     internal void ReceivePose(int index, Vector3 point, float yaw, float alpha, float hit, bool slow)
     {
-        if (index < -1 || index >= homes.Length || !(point.sqrMagnitude < 1e8f) || !(Mathf.Abs(yaw) < 1e5f)
+        if (index < -1 || index >= figures.Length || !(point.sqrMagnitude < 1e8f) || !(Mathf.Abs(yaw) < 1e5f)
             || !(alpha >= 0 && alpha <= 1 && hit >= 0 && hit <= 1)) return;
         if (index < 0) { Rest(); return; }
         bool start = index != sister;
@@ -301,6 +283,6 @@ internal sealed class RoyalHaunting : MonoBehaviour
         if (start) Figure.SetPositionAndRotation(point, remoteRotation);
         opacity = alpha;
         flash = hit;
-        clientSlowed = slow;
+        bound = clientSlowed = slow;
     }
 }

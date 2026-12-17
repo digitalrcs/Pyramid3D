@@ -15,6 +15,11 @@ public class LevelView
     public SurveySupplies supplies;
     internal TrickStone trick;
     internal RoyalHaunting haunting;
+    internal SpiritWard ward;
+    internal IbisCompanion ibis;
+    internal TempleCat cat;
+    internal WallTorch[] torches;
+    internal SunMirrorLight sun;
     public Transform root;
     public Vector3 playerStart;
     public Transform altarSlots;                        // Banked relics are shown here.
@@ -174,11 +179,14 @@ public static class WorldBuilder
             Secrets.BuildChamber(LevelLoader.FindRoom(level, secret.room), secret, view.root, WallThickness);
             Taken(secret.room).Add(secret.origin - secret.outward * 1.5f);
         }
+        view.torches = view.root.GetComponentsInChildren<WallTorch>();
         view.trick = TrickStone.Build(level, view.root, seed, Taken);
         view.supplies = new SurveySupplies(level, view.root, Taken);
+        view.ward = new SpiritWard(level, view, layoutSeed, Taken);
         ExtraEncounters.Build(level, view.root, layoutSeed);
         NetIds.Building = false;
         ScarabRoaming.Install(level, view.root);
+        view.cat = TempleCat.Install(view.root, layoutSeed);
         CisternMist.Build(level, view.root);
         if (!GameController.Instance.State.peaceful)
             view.haunting = RoyalHaunting.Install(level, view.root);
@@ -770,6 +778,9 @@ public static class WorldBuilder
         RoomData room = LevelLoader.FindRoom(level, hotspot.room);
         if (room == null) return;
         Vector3 offset = SlotOffset(room, hotspot.slot);
+        // Put the mirror on the open side of the southwest colonnade.
+        // From the corner the column and its screen intersect the reflected ray.
+        if (hotspot.kind == "sunmirror") offset.x = 1.48f - room.width * .3f;
         if (hotspot.kind == "niche")
         {
             int number = int.Parse(hotspot.id.Substring(5));   // "niche3" -> 3
@@ -807,7 +818,11 @@ public static class WorldBuilder
                 flag = puzzle.flag;
             }
 
-        if (Props.Build(hotspot, room, t, collider, firstFlag, flag, level)) return;
+        if (Props.Build(hotspot, room, t, collider, firstFlag, flag, level))
+        {
+            if (hotspot.kind == "sunmirror") view.sun = t.GetComponentInChildren<SunMirrorLight>();
+            return;
+        }
 
         switch (hotspot.kind)
         {
@@ -882,15 +897,8 @@ public static class WorldBuilder
 
             case "ibis":
             {
-                GameObject bird = Models.Spawn("ibis_bird", t, Vector3.zero, 1.2f);
-                if (bird != null) bird.AddComponent<IbisLife>();
-                else if (Models.Spawn("ibis", t, Vector3.zero, 1.3f) == null) Shapes.Ibis(t, 1.9f, Art.White());
-                root.AddComponent<VoiceTrigger>().line = "ibis_greet";      // It speaks when the explorer comes near.
-                FlagReactor move = root.AddComponent<FlagReactor>();
-                move.flag = flag;
-                move.effect = FlagEffect.MoveTo;
-                move.target = Center(room) + SlotOffset(room, "ne") + new Vector3(-0.5f, 0, -0.5f);
-                move.speed = 1f;
+                view.ibis = IbisCompanion.Build(root, true);
+                root.AddComponent<VoiceTrigger>().line = "ibis_greet";
                 GameObject bowl = Shapes.Root("Feeding bowl", view.root, Center(room) + offset + new Vector3(-1.4f, 0, -0.4f));
                 GameObject dish = Props.Model("prop_feeding_bowl", bowl.transform);
                 if (dish != null) Hide(Props.Child(dish, "Grain"), flag);

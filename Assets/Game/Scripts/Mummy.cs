@@ -993,6 +993,17 @@ public class Mummy : MonoBehaviour
         }
     }
 
+    // An ibis strike is a host-side scarab kill. It awards normal credit
+    // without player hit markers, weapon bonuses, hit stop or a finishing camera.
+    internal bool Peck()
+    {
+        if (kind != EnemyKind.Scarab || IsDead || Sealed || !isActiveAndEnabled || Mummy.Frozen ||
+            (Coop.IsClient && Coop.Active)) return false;
+        health = 0;
+        Die();
+        return true;
+    }
+
     void Die()
     {
         state = State.Dead;

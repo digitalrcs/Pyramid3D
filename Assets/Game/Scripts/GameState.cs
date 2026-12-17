@@ -34,6 +34,12 @@ public class GameState
     public bool expandedRooms = true;
     public int coins, idols;      // Hidden treasure found.
     public int armorFound, armorCharges;   // Magic armour sets found, and blows it can still absorb.
+    // The ward is personal equipment. It never competes for a quest item slot.
+    public int wardFloor;
+    public bool Warded => level > 0 && wardFloor == level;
+    public float hauntWait = RoyalHaunting.FirstDelay;
+    public float catWait = TempleCat.FirstVisit;
+    public bool ibisFriend;
     public int crystalLevel;      // Level whose gate answer the Crystal of Thoth has revealed.
     public float breath = 15f;    // Seconds of air when under water.
     public int mummiesDefeated;

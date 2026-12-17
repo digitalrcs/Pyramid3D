@@ -63,7 +63,7 @@ function Get-InstallerSources {
     foreach ($font in 'OFL.txt','OFL-CinzelDecorative.txt') {
         $sources["Licenses/$font"] = Join-Path $root "ArtSource/Fonts/$font"
     }
-    foreach ($kind in 'explorer','fonts','glyphs','music','sounds','sounds-v2','textures','voices','weapon-textures') {
+    foreach ($kind in 'cats','explorer','fonts','glyphs','music','sounds','sounds-v2','textures','voices','weapon-textures') {
         $sources["Licenses/LICENSES-$kind.md"] = Join-Path $root "ArtSource/LICENSES-$kind.md"
     }
     return $sources

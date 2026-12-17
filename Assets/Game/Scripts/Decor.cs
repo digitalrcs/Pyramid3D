@@ -108,8 +108,8 @@ public static class Decor
         // Two wall torches on the side walls for a little flickering light.
         // Version 2.4.1: each torch goes on a stretch of solid wall, never over a doorway
         // or a hidden wall, so none hangs in the air.
-        PlaceTorch(room, centre, "east", new[] { -0.3f, 0.3f, 0f }, parent);
-        PlaceTorch(room, centre, "west", new[] { 0.3f, -0.3f, 0f }, parent);
+        PlaceTorch(room, centre, "east", parent);
+        PlaceTorch(room, centre, "west", parent);
     }
 
     static void Place(RoomData room, string model, Vector3 position, float yaw, Transform parent)
@@ -143,33 +143,39 @@ public static class Decor
         Breakable.Make(root, false);        // Statues, chests and urns break when struck or shot.
     }
 
-    static void PlaceTorch(RoomData room, Vector3 centre, string side, float[] shares, Transform parent)
+    static readonly float[] TorchSlots = { -.3f, .3f, 0f, -.16f, .16f, -.23f, .23f, -.38f, .38f };
+
+    static void PlaceTorch(RoomData room, Vector3 centre, string side, Transform parent)
     {
         Vector3 outward = Layout.Out(side);
         float half = side == "east" || side == "west" ? room.width / 2f : room.depth / 2f;
         float length = side == "east" || side == "west" ? room.depth : room.width;
+        bool cold = room.id is "study" or "x-store" or "x-levers" or "west-shrine";
         Physics.SyncTransforms();   // So the walls built a moment ago can be found.
-        foreach (float share in shares)
+        var rotation = Quaternion.LookRotation(-outward);
+        foreach (float share in TorchSlots)
         {
-            float along = share * length;
+            float along = share * length * (side == "east" ? 1 : -1);
             bool clear = true;
             foreach (Door door in Layout.DoorsOn(room.id, side))
                 if (Mathf.Abs(door.offset - along) < 2.6f) clear = false;     // Half a doorway plus the torch.
-            Vector3 spot = centre + outward * (half - 0.05f) + Layout.Along(side) * along + Vector3.up * 2.4f;
-            // There must be solid, ordinary wall just behind the torch.
-            Vector3 inside = spot - outward * 0.5f;
-            if (clear && (!Physics.Raycast(inside, outward, out RaycastHit wall, 1.2f, ~0, QueryTriggerInteraction.Ignore) || wall.collider.GetComponentInParent<HiddenWall>() != null))
-                clear = false;
+            Vector3 spot = centre + outward * (half - 0.05f) + Layout.Along(side) * along + Vector3.up * (cold ? 1.76f : 2.4f);
             if (!clear) continue;
-            AddTorch(spot, Quaternion.LookRotation(-outward).eulerAngles.y, parent);
+            // Look from inside the room so an angled relief cannot hide the
+            // bowl even when the original side wall is directly behind it.
+            Vector3 inside = spot - outward * 1.65f;
+            if (!Physics.Raycast(inside, outward, out RaycastHit wall, 1.95f, ~0, QueryTriggerInteraction.Ignore) ||
+                wall.distance < 1.58f || Vector3.Dot(wall.normal, -outward) < .98f ||
+                wall.collider.GetComponentInParent<HiddenWall>()) continue;
+            if (Physics.CheckBox(spot - outward * .45f + Vector3.up * .4f, new Vector3(.32f, .69f, .39f),
+                rotation, ~0, QueryTriggerInteraction.Ignore)) continue;
+            if (cold && Physics.CheckCapsule(spot - outward * 1.58f - Vector3.up * 1.32f,
+                spot - outward * 1.58f - Vector3.up * .16f, .32f, ~0, QueryTriggerInteraction.Ignore)) continue;
+            GameObject root = Shapes.Root("Wall torch", parent, spot);
+            TombDetails.Sconce(root.transform, rotation.eulerAngles.y,
+                cold ? WallTorch.Key(room.id, side) : null);
             return;
         }
-    }
-
-    static void AddTorch(Vector3 position, float yaw, Transform parent)
-    {
-        GameObject root = Shapes.Root("Wall torch", parent, position);
-        TombDetails.Sconce(root.transform, yaw);
     }
 
     // True when a spot is close to one of the room's doorways (keeps jars out of the way).

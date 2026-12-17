@@ -209,7 +209,7 @@ internal static partial class TombDetails
     // Build this assembly at a known local origin. An imported FBX can
     // carry a pre-rotation on the mesh, which tips a child plume sideways.
     static Mesh reflector;
-    public static void Sconce(Transform parent, float yaw)
+    public static void Sconce(Transform parent, float yaw, string torchFlag = null)
     {
         parent.localRotation = Quaternion.Euler(0, yaw, 0);
         if (!reflector) reflector = Turn("Sunflower back plate", 28, 3,
@@ -227,13 +227,15 @@ internal static partial class TombDetails
         var at = support + Vector3.up * .119f;
         var bowl = Shapes.Root("Torch", parent, at);
         Bowl(bowl.transform);
-        Firelight.Plume(parent, at, .565f, .71f, 1.08f, 1.24f, 74);
+        var plume = Firelight.Plume(parent, at, .565f, .71f, 1.08f, 1.24f, 74);
         foreach (Renderer part in parent.GetComponentsInChildren<Renderer>())
             part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         var glow = Shapes.Root("Flame light", parent, at + new Vector3(0, .188f, .255f));
         var fire = Atmosphere.PointLight(glow, new Color(1f, .704f, .413f), 7.6f, 1.83f, true);
         fire.shapeRadius = .44f;
-        glow.AddComponent<Flicker>();
+        var flicker = glow.AddComponent<Flicker>();
+        if (torchFlag != null)
+            WallTorch.Prepare(parent, torchFlag, bowl, plume, fire, flicker);
     }
 
     public static void Bowl(Transform parent)

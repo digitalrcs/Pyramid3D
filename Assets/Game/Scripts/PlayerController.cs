@@ -461,7 +461,7 @@ public class PlayerController : MonoBehaviour
         {
             var hit = hits[i];
             if (found && hit.distance >= result.distance || hit.collider.transform.IsChildOf(transform)) continue;
-            if (hit.collider.isTrigger && hit.collider.GetComponent<Interactable>()?.kind is not (InteractKind.SupplyChest or InteractKind.TrickStone)) continue;
+            if (hit.collider.isTrigger && hit.collider.GetComponent<Interactable>()?.kind is not (InteractKind.SupplyChest or InteractKind.TrickStone or InteractKind.Ward or InteractKind.Torch)) continue;
             result = hit;
             found = true;
         }

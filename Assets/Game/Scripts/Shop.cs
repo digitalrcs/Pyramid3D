@@ -47,6 +47,7 @@ public static class Shop
         new ShopItem { id = "mace", display = "Bronze mace", price = 90, about = "A flanged bronze head on an old wooden haft. Cracks bone and shell." },
         new ShopItem { id = "rifle", display = "Hunting rifle", price = 450, about = "A rare item from the trader’s private collection." },
         new ShopItem { id = "dynamite", display = "Dynamite, three sticks", price = 480, about = "A bundle of three sticks. Each takes one space in your supply count." },
+        new ShopItem { id = "ward", display = "Spirit ward", price = 40, about = "A knot of red jasper. The pharaoh’s daughters can still visit, but their spell cannot slow you." },
     };
 
     // Coins in the purse for a collected treasure (0 for amulets and the rest).
@@ -66,6 +67,7 @@ public static class Shop
         float mummy = 90f * Difficulty.EnemyHealth * (game.Level != null ? game.Level.mummyStrength : 1f);
         switch (id)
         {
+            case "ward": return "Protects you on this floor. Takes no satchel space.";
             case "potion": return "Heals " + GameController.PotionHealing + " over " + GameController.PotionSeconds + " s";
             case "scarabbombs": return "Kills every scarab within " + ScarabSmoke.Radius + " m";
             case "arrows": return "Hit 45 each (bow, fully drawn)";
@@ -91,6 +93,8 @@ public static class Shop
     // Why an item cannot be bought just now ("" when it can).
     public static string Unavailable(GameState state, ShopItem item)
     {
+        if (item.id == "ward" && state.Warded) return "protected";
+        if (item.id == "ward" && state.peaceful) return "no ghosts";
         if (item.id == "arrows" && !state.weapons.Contains("bow")) return "needs a bow";
         if (item.id == "shield" && state.hasShield) return "owned";
         if (item.id == "potion" && PartnerTrade.BeltSpace(state) == 0) return "belt full (" + GameController.MaxPotions + ")";
@@ -115,6 +119,7 @@ public static class Shop
         state.purse -= item.price;
         switch (id)
         {
+            case "ward": game.View.ward.Equip(game); break;
             case "potion": state.potions++; break;
             case "arrows": state.arrows += 10; break;
             case "flasks": state.flasks += 3; if (!state.weapons.Contains("flask")) state.weapons.Add("flask"); break;

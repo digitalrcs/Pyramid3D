@@ -1,6 +1,6 @@
 # Pyramid 3D | Secrets and Cheats
 
-**Player Guide addendum · Windows 2.17.8** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Player Guide addendum · Windows 2.17.9** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -290,7 +290,10 @@ Viewing the command list does not mark an expedition. Changing gameplay with an 
 
 - The **Crystal of Thoth** (grottos) answers the gate riddle without solving it yourself.
 - Study the **Next level** map before leaving the floor where you found the crystal.
-- A **daughter of the pharaoh** whispers as she slows you to about a quarter of your walking speed. Turn, step closer and land two quick punches or one heavy punch with **Fists**. That sister can return after a minute of play on the same floor. In co-op either explorer can help, but only the haunted explorer slows down and hears her voice.
+- A **daughter of the pharaoh** whispers as she slows you to about a quarter of your walking speed. Turn, step closer and land two quick punches or one heavy punch with **Fists**. The sisters share a timer. The first visit takes at least ten minutes of play. A new visit takes another 10–14 minutes or longer if you are still in a safe area. In co-op either explorer can help, but only the haunted explorer slows down and hears her voice.
+- **Spirit ward.** Look for a red gem on your map after visiting the right room. Pick up the jasper knot or press **0** at the trader’s stall to buy one for **40 coins**. You can wear it with a full satchel. The spell lifts immediately. Find a fresh ward on the next floor.
+- **The ibis** stays with your expedition once you give her the grain. Hiding her in **Settings > Gameplay** keeps her warning calls and scarab hunting active.
+- **Glowing eyes and a meow** mean a ghost cat is nearby. Watch from a distance. The cats carry no treasure and leave you in peace.
 - **Light every shrine of Ra** you pass. You wake at the last one lit when you fall, and every fall costs more than the last.
 - **Gold-sealed jars** always hold a healing ankh. Leave them whole until you need the ankh.
 - The green smoke from a **scarab bomb** lingers for 3 seconds and kills scarabs that crawl in late.

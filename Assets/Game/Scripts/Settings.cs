@@ -63,6 +63,7 @@ public class SettingsData
     public int aimAssist = 1;               // Controller only: 0 off, 1 light, 2 strong.
     public float fieldOfView = 70f;
     public bool cameraShake = true;
+    public bool hideIbis;                // Visibility only. She still protects both explorers.
     public bool limitedAmmo;              // New and existing explorers start with unlimited gun ammo.
     // Version 2.17: off (default): you never die, you black out and wake at the last checkpoint.
     // On: three lives; each black-out costs one, more are earned, and losing the last restarts the level.

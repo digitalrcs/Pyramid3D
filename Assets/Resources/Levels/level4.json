@@ -590,7 +590,7 @@
       "needs": [],
       "requires": [],
       "flag": "chamber-open",
-      "response": "The mirror catches the light and throws a beam across the gallery. A sealed door slides open.",
+      "response": "Sunlight strikes the gilded lotus overhead. The gallery fills with light and the sealed door slides open.",
       "hints": [
         "The sun chamber's door wants light from a certain direction.",
         "The words on the chamber door say which way.",

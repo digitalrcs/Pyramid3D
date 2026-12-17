@@ -35,7 +35,7 @@ public static class Props
             case "levers": Levers(t, lastFlag); Size(collider, 0, 1f, 0, 4.4f, 2f, 1.2f); return true;
             case "keyhole": Keyhole(t, lastFlag); Size(collider, 0, 0.8f, 0, 1f, 1.6f, 1f); return true;
             case "weightplate": WeightPlate(t, lastFlag); Size(collider, 0, 0.4f, 0, 1.6f, 0.8f, 1.6f); return true;
-            case "sunmirror": SunMirror(t, lastFlag); Size(collider, 0, 1.1f, 0, 1.4f, 2.2f, 0.8f); return true;
+            case "sunmirror": SunMirror(t, lastFlag, room, level); Size(collider, 0, 1.1f, 0, 1.4f, 2.2f, 0.8f); return true;
         }
         return false;
     }
@@ -404,7 +404,7 @@ public static class Props
     }
 
     // A bronze mirror on a turning post. Turned the right way, it throws a beam of sunlight.
-    static void SunMirror(Transform t, string litFlag)
+    static void SunMirror(Transform t, string litFlag, RoomData room, LevelData level)
     {
         GameObject turn = Shapes.Root("Turning post", t, Vector3.zero);
         if (Model("prop_mirror", turn.transform) == null)
@@ -413,15 +413,8 @@ public static class Props
             Part(PrimitiveType.Cylinder, "Disc", turn.transform, new Vector3(0, 1.6f, 0), new Vector3(1.05f, 0.02f, 1.25f), Art.Plain("mirror", new Color(0.92f, 0.94f, 0.97f), 1f, 0.98f), new Vector3(90, 0, 0));
         }
         Part(PrimitiveType.Cylinder, "Turntable", t, new Vector3(0, 0.05f, 0), new Vector3(1.1f, 0.05f, 1.1f), Art.Basalt());
-        FlagReactor spin = turn.AddComponent<FlagReactor>();
-        spin.flag = litFlag;
-        spin.effect = FlagEffect.Tilt;
-        spin.tiltTo = new Vector3(0, 60, 0);
-        GameObject beam = Part(PrimitiveType.Cylinder, "Sunbeam", t, new Vector3(0, 1.6f, 3f), new Vector3(0.25f, 3f, 0.25f), Art.Glow(new Color(1f, 0.85f, 0.45f), 3f), new Vector3(90, 0, 0));
-        WorldBuilder.Hide(beam, litFlag);
-        GameObject glow = Shapes.Root("Sunlight", t, new Vector3(0, 1.6f, 0.6f));
-        WorldBuilder.AddGlow(glow.transform, new Color(1f, 0.85f, 0.5f), 10f);
-        WorldBuilder.Hide(glow, litFlag);
+        var puzzle = System.Array.Find(level.puzzles, p => p.flag == litFlag);
+        SunMirrorLight.Build(turn.transform, room, litFlag, puzzle.answer[0]);
     }
 
 }

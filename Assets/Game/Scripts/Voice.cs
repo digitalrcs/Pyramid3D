@@ -18,6 +18,11 @@ public static class Voice
 
     static Dictionary<string, LineData> lines;
     static AudioSource source;
+    static string currentLine;
+    internal static void EndHaunt()
+    {
+        if (currentLine == "daughter_haunt") Clear();
+    }
     static readonly HashSet<string> spoken = new HashSet<string>();
     public static string Speaker, Subtitle;
     public static float SubtitleUntil;
@@ -33,7 +38,7 @@ public static class Voice
     {
         if (source && source.isPlaying) source.Stop();
         SubtitleUntil = 0f;
-        Speaker = Subtitle = null;
+        currentLine = Speaker = Subtitle = null;
     }
 
     static void Load()
@@ -69,6 +74,7 @@ public static class Voice
             if (!Sound.Muted) source.Play();
             length = clip.length + 0.6f;
         }
+        currentLine = id;
         Speaker = line.speaker;
         Subtitle = line.text;
         SubtitleUntil = Time.unscaledTime + length;

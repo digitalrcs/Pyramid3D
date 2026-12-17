@@ -129,10 +129,17 @@ public partial class GameController
         var item = State.weapon;
         PlayerController.LookEnabled = false;
         State.weapon = "fists";
+        if (host)
+        {
+            Interact(View.ward.target);
+            Require(State.Warded, "The host equips a personal ward");
+            View.torches[0].Ignite(this, true);
+        }
         Signal("spirit-ready");
         yield return SignalFromPeer("spirit-ready");
         if (host)
         {
+            haunt.AdvanceReprieve(RoyalHaunting.MaxDelay);
             yield return Await(() => haunt.Figure, "Host sees sister approach guest", 12);
             yield return SignalFromPeer("bound");
             Require(!haunt.Slowed && Coop.Partner.BareHands, "Host is free, guest has fists");
@@ -140,6 +147,8 @@ public partial class GameController
         }
         else
         {
+            yield return Await(() => View.torches[0].Lit, "A partner can light my torch");
+            Require(!State.Warded && View.ward.target.isActiveAndEnabled, "The host's ward leaves mine available");
             var room = WorldBuilder.Center(LevelLoader.FindRoom(Level, "x-store"));
             Player.TeleportTo(room + Vector3.back * 1.5f + Vector3.up * .08f);
             Player.Pitch = 4;
@@ -187,11 +196,20 @@ public partial class GameController
         Require(haunt && !haunt.Slowed, "Camp is free of spirits");
         float health = State.health;
         Stand(room + Vector3.back * 1.5f, 4);
+        Require(State.hauntWait >= 590, "A new explorer gets ten minutes before the first ghost");
+        MenuOpen = true;
+        float frozen = State.hauntWait;
+        yield return new WaitForSecondsRealtime(.35f);
+        Require(State.hauntWait == frozen && !haunt.Figure, "Pause does not advance the visit clock");
+        MenuOpen = false;
+        haunt.AdvanceReprieve(State.hauntWait - 2f);
+        yield return new WaitForSeconds(.65f);
+        Require(!haunt.Figure, "Entering the old home cannot bypass the timer");
         yield return Await(() => haunt.Slowed, "Daughter reaches explorer", 8);
         yield return new WaitForSeconds(.7f);
         Require(Voice.Speaker == "Pharaoh's daughter" && Voice.Subtitle == "I slow your progress with my haunts." &&
             (Sound.Muted || Voice.Speaking), "The haunting speaks through the dialogue channel");
-        float spokenUntil = Voice.SubtitleUntil;
+        Require(State.hauntWait >= 600 && State.hauntWait <= 840, "Full shared cooldown reserved");
         Require(!haunt.Figure.GetComponentInChildren<Collider>(), "The ghost cannot block or take physical hits");
         yield return new WaitForSeconds(.4f);
         State.weapon = "pistol";
@@ -201,13 +219,15 @@ public partial class GameController
         yield return new WaitForSeconds(1);
         Require(haunt.Slowed, "Haunting follows explorer");
         ReviewFrame("daughter-follow");
-        yield return Await(() => haunt.InStone, "Spirit retreats into the wall", 16);
+        yield return Await(() => !haunt.Figure, "Spirit retreats into the wall", 22);
         Require(!haunt.Slowed && State.health == health, "No injury or slowdown inside stone");
         Player.ToggleView();
         State.weapon = "fists";
         Stand(room + Vector3.back * 1.5f, 4);
-        yield return Await(() => haunt.Slowed, "Reappears", 10);
-        Require(Voice.SubtitleUntil == spokenUntil, "No repeated phrase after the wall retreat");
+        yield return new WaitForSeconds(3);
+        Require(!haunt.Figure && State.hauntWait > 590, "Retreat ends the visit for both sisters");
+        haunt.AdvanceReprieve(RoyalHaunting.MaxDelay);
+        yield return Await(() => haunt.Slowed, "Reappears after a full break", 10);
         yield return ApproachDaughter(haunt, true);
         State.weapon = "khopesh";
         Require(!haunt.Punch(haunt.Figure.position + Vector3.up, true), "Equipped blade cannot banish even in reach");
@@ -222,7 +242,10 @@ public partial class GameController
         foreach (var trap in Level.traps)
             if (trap.room == "gallery") gallery = WorldBuilder.Center(LevelLoader.FindRoom(Level, "x-chamber"));
         Stand(gallery, 3);
-        yield return Await(() => haunt.Slowed, "Second sister", 8);
+        yield return Await(() => !haunt.Figure, "First sister fades", 3);
+        Require(State.hauntWait >= 598, "A new room cannot start another haunting");
+        haunt.AdvanceReprieve(RoyalHaunting.MaxDelay);
+        yield return Await(() => haunt.Slowed, "Another visit", 8);
         yield return ApproachDaughter(haunt, false);
         ReviewFrame("daughter-moon");
         PlayerController.AttackUntil = Time.time + .5f;
@@ -255,9 +278,34 @@ public partial class GameController
         ReviewFrame("green-drift");
         yield return new WaitForSeconds(2);
         Require(!fog, "Green cloud dissipates");
-        haunt.AdvanceReprieve(RoyalHaunting.ReturnDelay);
+        haunt.AdvanceReprieve(RoyalHaunting.MaxDelay);
         yield return Await(() => haunt.Figure && haunt.Slowed, "The haunting can return later", 6);
-        Require(StartExpedition(1, true) && !View.haunting, "Peaceful mode has no haunting");
+        var ward = View.ward.target;
+        Require(ward && ward.isActiveAndEnabled, "Personal ward present");
+        Interact(ward);
+        Require(!haunt.Slowed && haunt.Figure && State.Warded && !ward.isActiveAndEnabled, "Ward immediately frees an explorer");
+        yield return new WaitForSeconds(.5f);
+        Require(!haunt.Slowed && haunt.Figure && Voice.Speaker != "Pharaoh's daughter", "A warded visit has no curse");
+        float left = State.hauntWait;
+        Require(SaveNow() && ContinueGame(), "Continue with ward");
+        Require(State.Warded && !View.ward.target && Mathf.Abs(left - State.hauntWait) < .03f, "Saved ward and clock");
+        JumpToLevel(2);
+        Require(!State.Warded && View.ward.target && State.hauntWait > 598, "New floor retains the break but needs a new ward");
+        var goods = System.Array.Find(Shop.Goods, entry => entry.id == "ward");
+        State.purse = goods.price - 1;
+        Shop.Buy(this, "ward");
+        Require(!State.Warded && State.purse == goods.price - 1, "Cannot buy with too few coins");
+        State.purse = goods.price * 2;
+        Shop.Buy(this, "ward");
+        Shop.Buy(this, "ward");
+        Require(State.Warded && State.purse == goods.price && !View.ward.target.isActiveAndEnabled, "Exactly one purchase possible");
+        foreach (var enemy in Mummy.All.ToArray()) if (enemy) enemy.gameObject.SetActive(false);
+        View.haunting.AdvanceReprieve(RoyalHaunting.MaxDelay);
+        Stand(WorldBuilder.Center(LevelLoader.FindRoom(Level, "x-store")), 0);
+        yield return Await(() => View.haunting.Figure, "Warded explorer can see the princess", 4);
+        yield return new WaitForSeconds(2);
+        Require(!View.haunting.Slowed && View.haunting.Figure && Voice.Speaker != "Pharaoh's daughter", "Ward also prevents new curses");
+        Require(StartExpedition(1, true) && !View.haunting && !State.Warded, "Peaceful mode has no haunting");
         Hud.Hidden = false;
         PlayerController.LookEnabled = true;
     }

@@ -228,7 +228,7 @@ def add_extras(data, number):
         direction = text["direction"].capitalize()
         data["hotspots"].append({"id": "sunmirror", "room": "gallery", "kind": "sunmirror", "slot": "sw", "label": "Sun mirror"})
         data["puzzles"].append({"hotspot": "sunmirror", "action": "Turn the sun mirror", "needs": [], "requires": [], "flag": "chamber-open",
-                                "response": "The mirror catches the light and throws a beam across the gallery. A sealed door slides open.",
+                                "response": "Sunlight strikes the gilded lotus overhead. The gallery fills with light and the sealed door slides open.",
                                 "hints": ["The sun chamber's door wants light from a certain direction.", "The words on the chamber door say which way.",
                                           "Turn the mirror to face " + direction.lower() + "."],
                                 "options": ["North", "East", "South", "West"], "answer": [direction]})

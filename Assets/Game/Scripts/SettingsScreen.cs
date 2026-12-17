@@ -473,6 +473,9 @@ public class SettingsScreen : MonoBehaviour
     void GameplayPage()
     {
         SettingsData s = Settings.Current;
+        s.hideIbis = Toggle("Ibis companion", s.hideIbis,
+            "After feeding her, hide her from view. She still warns you and hunts scarabs.",
+            offLabel: "Visible", onLabel: "Hidden");
         s.limitedAmmo = Toggle("Gun ammo", s.limitedAmmo,
             "Refill at expedition chests. Unlimited keeps your remaining ammo.",
             offLabel: "Unlimited", onLabel: "Limited");

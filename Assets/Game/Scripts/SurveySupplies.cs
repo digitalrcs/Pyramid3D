@@ -40,7 +40,7 @@ public sealed class SurveySupplies
 
     // Search from the walls inward. Score real clearances after the jars, statues,
     // hints and hidden passages have been placed, without changing their save IDs.
-    static (Vector3, Quaternion) Place(RoomData room, List<Vector3> occupied, bool dig)
+    internal static (Vector3, Quaternion) Place(RoomData room, List<Vector3> occupied, bool dig)
     {
         Vector3 centre = WorldBuilder.Center(room), best = centre;
         Quaternion facing = Quaternion.identity;

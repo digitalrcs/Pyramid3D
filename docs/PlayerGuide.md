@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.8** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.9** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -48,7 +48,7 @@ Room positions, passages and where puzzle tools are hidden change with every new
 
 ### Your first visit
 
-1. Download [Pyramid3D-Setup-2.17.8.exe](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.8/Pyramid3D-Setup-2.17.8.exe) from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.8). Run Setup, then open **Pyramid 3D** from Start.
+1. Download the Windows installer from [the latest official release](https://github.com/digitalrcs/Pyramid3D/releases/latest). Run Setup, then open **Pyramid 3D** from Start.
 2. Choose **Play solo**, enter an explorer name and choose a difficulty. Try **Peaceful** to learn the rooms without enemies. Traps still work.
 3. The opening film runs for about a minute. Press a key, click or press **Start** on a controller to skip it.
 4. Aim the centre dot at the **hurricane lantern**. Press **E** to pick it up and **L** to light it. Use **H** for a hint and **M** to get your bearings.
@@ -193,7 +193,9 @@ For the complete floor, choose **Full map & relics** in the developer tools. Sel
 
 ## 5. Exploring
 
-- **Darkness.** Press **L** to light the **hurricane lantern**. Oklahoma carries it by its handle. When both hands are busy, it hangs from the left side of his belt. Its light follows the flame.
+- **Darkness.** Press **L** to light the **hurricane lantern**. Oklahoma carries it by its handle. When both hands are busy, it hangs from the left side of his belt. When you find a cold wall torch, aim at the bowl with your lantern lit and press **E**. The flame stays lit when you return.
+- **The sacred ibis.** Feed her grain on Level 1. She follows you from floor to floor, pecks scarabs and calls out when she spots danger. To keep the path clear in front of you, choose **Settings > Gameplay > Ibis companion > Hidden**. She still protects you.
+- **The pharaoh’s cats.** Follow the sound of a distant meow and look for two bright eyes in the mist. Stand still to watch a cat stroll past. Get too close and it will slip away. These spirits are harmless, even in Peaceful mode.
 - **Your camp** has a relic altar and a trader. On Level 1, take the lantern and bronze khopesh before you leave. Return to the altar with each relic.
 - **Puzzle tools** are spread across rooms and passage alcoves. Aim at a mechanism and press **E**. If you see a choice, read the clue and select the actions in order. A wrong step lets you retry without losing the item. Watch the tool move into place when you succeed. Installed parts free up satchel space. Keep reusable tools like the mirror for later puzzles.
 - **Crossings** have a control on the near edge of the gap. Look for the bronze ring, the broken ledge or the tuning plate. Wait for the deck to finish moving before you cross.
@@ -215,7 +217,7 @@ Every level has six special rooms:
 | **Hall of three levers** | Pull the levers in the order its scratched verse gives. This opens a treasury that holds one of the level's puzzle tools. |
 | **Guard post** | A tomb guardian carries the bronze key to the vault next door. Defeat it and take the key. |
 | **Vault** | Opened with the guard post's bronze key. |
-| **Sealed chamber** | Opened from the gallery: by a stone weight on a pressure plate (odd-numbered levels), or by turning a sun mirror the way the chamber door's words say (even-numbered levels). |
+| **Sealed chamber** | Opened from the gallery: by a stone weight on a pressure plate (odd-numbered levels), or by turning a sun mirror the way the chamber door's words say (even-numbered levels). When the beam strikes the lotus on the ceiling, sunlight fills the gallery. |
 
 ### Traps
 
@@ -279,7 +281,7 @@ Every level's first room, the camp, has a **trader's stall** with a striped awni
 
 A level's clay jars hold about **200 coins** if you break every one. The hidden coins and coin chests add **280 coins** on each of Levels 1–5 and **220 coins** on Level 6.
 
-| For sale | What one hit does | Price |
+| For sale | Effect | Price |
 | --- | --- | --- |
 | Healing potion (the belt holds 6) | Heals 50 over 2 seconds | 25 |
 | Two scarab bombs | Kill every scarab within 6 m | 30 |
@@ -290,6 +292,7 @@ A level's clay jars hold about **200 coins** if you break every one. The hidden 
 | **Bronze mace** | 40, heavy 92; a mummy falls in 3 hits. Strong against skeletons, fire priests, scarabs and scorpions | 90 |
 | **Hunting rifle** | 320 damage. Slow to reload. | 450 |
 | **Dynamite**, three sticks | Blast of 500 across 8 m; clears a whole room. Throw it well away: it hurts you within 4 m | 480 |
+| Spirit ward (key **0**) | Prevents ghost slowdown until you leave this floor | 40 |
 
 Press the number key beside an item or click **Buy**. Your purchases and purse stay with your explorer. In co-op each explorer has their own purse.
 
@@ -305,7 +308,9 @@ Press the number key beside an item or click **Buy**. Your purchases and purse s
 
 Sentries patrol the passages between rooms. Expect up to **two** on Explorer, **four** on Adventurer and **six** on Legend. From Level 4, each difficulty adds one more where space allows. A lone scarab can also follow you around bends. Its bite does little damage, and it gives no points or loot.
 
-If you hear a whisper and your steps suddenly slow, look behind you. A **daughter of the pharaoh** can haunt you without taking any health. Turn toward her, close the gap and punch with **Fists**. She can slip into a wall and return later. In co-op, either explorer can break the spell. Only the haunted explorer hears her voice and slows down.
+If you hear a whisper and your steps suddenly slow, look behind you. A **daughter of the pharaoh** can haunt you without taking any health. Turn toward her, close the gap and land two jabs or one heavy punch with **Fists**. In co-op, either explorer can break the spell. You have at least ten minutes of play before the first visit and another ten or more after each visit. The clock carries over between floors.
+
+A **spirit ward** protects you from the spell as soon as you pick it up, even during a haunting. You may still see a daughter wandering nearby. Look for a red knot on a blue pedestal or spend **40 coins** at the stall. The ward takes no satchel space. Check **Gear** for protection. Each explorer needs a fresh ward on each floor. In Peaceful mode the daughters stay away.
 
 | Enemy | First appears | Notes |
 | --- | --- | --- |
@@ -372,7 +377,7 @@ Turn on **Hold frame rate** under **Graphics** to let the game reduce rendering 
 | **Display** | Resolution, window mode, vertical sync, frame rate limit, low latency and performance overlay |
 | **Audio** | Pick **Chamber orchestra** for a score that follows the action or **Classic** for the earlier music. Use **Wind, water and echoes** to adjust the surrounding sounds. Torches, lamps and fire jets stay silent. Fire flasks and fireballs use **Sound effects**. Adjust **Character voices** or enable **Subtitles for voices** to read dialogue even with voices muted. |
 | **Controls** | Change a keyboard binding or restore defaults |
-| **Gameplay** | Gun ammo, mouse, controller, field of view, camera shake, finishing camera, limited lives, feedback and combat effects |
+| **Gameplay** | Ibis companion visibility, gun ammo, mouse, controller, field of view, camera shake, finishing camera, limited lives, feedback and combat effects |
 | **Chat** | Co-op text chat, word filter, hiding your partner's messages; voice chat, push to talk or open mic, microphone, microphone volume, automatic level, noise suppression, open mic sensitivity, level meter, microphone test, partner's volume, mute (see section 10) |
 | **Family** | Parental controls (see section 11) |
 

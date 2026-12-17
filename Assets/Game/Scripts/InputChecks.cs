@@ -146,6 +146,10 @@ public partial class GameController
         Require(ShopOpen && State.potions == MaxPotions && State.purse == 50, "Buy potion");
         yield return Press(Key.Digit1);
         Require(State.potions == MaxPotions && State.purse == 50, "No charge with full belt");
+        yield return Press(Key.Digit0);
+        Require(ShopOpen && State.Warded && State.purse == 10, "Buy the tenth item with 0");
+        yield return Press(Key.Digit0);
+        Require(State.Warded && State.purse == 10, "No charge for an active ward");
         yield return Press(Key.E);
         Require(!ShopOpen && !Paused, "Leave stall");
         var levers = System.Array.Find(Level.puzzles, p => p.hotspot == "levers");

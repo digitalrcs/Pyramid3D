@@ -200,7 +200,11 @@ public partial class GameController : MonoBehaviour
         PartnerTrade.Reset(!Coop.Active);
         if (WordPromptOpen) CloseWord();
         if (ChoiceOpen) CloseChoice();
-        if (number != State.level) State.expandedRooms = true;
+        if (number != State.level)
+        {
+            State.expandedRooms = true;
+            State.wardFloor = 0;
+        }
         Level = LevelLoader.Load(number, State.expandedRooms);
         State.level = number;
         GetComponent<Hud>().ResetMapPreview();
@@ -255,7 +259,9 @@ public partial class GameController : MonoBehaviour
         if (State.lives <= 0) State.lives = StartLives;
         if (number > 1 && !resumed && number > highestLevelThisRun) GainLife("Level " + number + " reached");
         highestLevelThisRun = Mathf.Max(highestLevelThisRun, number);
-        RefreshWorld();
+        foreach (var torch in View.torches)
+            if (State.flags.Contains(torch.Flag)) torch.Restore();
+        RefreshWorld(resumed);
         Sound.StartAmbience(Player.transform);
         Settings.Apply();
         Say("LEVEL " + number + ": " + Level.name.ToUpperInvariant(), true, true);
@@ -621,8 +627,9 @@ public partial class GameController : MonoBehaviour
         {
             if (keys == null) return;
             // Number keys buy; E or the inventory key closes the stall.
-            for (int i = 0; i < Shop.Goods.Length && i < 9; i++)
-                if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) Shop.Buy(this, Shop.Goods[i].id);
+            for (int i = 0; i < Shop.Goods.Length && i < 10; i++)
+                if (keys[i == 9 ? Key.Digit0 : (Key)((int)Key.Digit1 + i)].wasPressedThisFrame)
+                    Shop.Buy(this, Shop.Goods[i].id);
             if ((Controls.Pressed("Use") || Controls.Pressed("Inventory")) && Time.frameCount > shopOpened) GetComponent<Hud>().ClosePage();
             return;
         }
@@ -718,7 +725,8 @@ public partial class GameController : MonoBehaviour
             State.score += 2;
         }
         else Say(room.name, logOnly: true);
-        if (!room.lit && !State.lampOn)
+        if (!room.lit && !State.lampOn && !WallTorch.LightsRoom(State, roomId) &&
+            !(roomId == "gallery" && View.sun && View.sun.Shining))
             Say(State.Has("lamp") ? "Press " + Controls.Name("Lamp") + " to light your lamp." : "It is pitch dark. The lamp waits at the threshold.");
     }
 
@@ -733,6 +741,10 @@ public partial class GameController : MonoBehaviour
         {
             case InteractKind.Item: return "Take " + target.label.ToLowerInvariant();
             case InteractKind.Ankh: return "Take healing ankh";
+            case InteractKind.Torch:
+                if (!State.Has("lamp")) return "Unlit wall torch • Lamp needed";
+                return State.lampOn ? "Light wall torch with your lamp" : "Unlit wall torch • Light your lamp with " + Controls.Name("Lamp");
+            case InteractKind.Ward: return "Take spirit ward for this floor";
             case InteractKind.SupplyChest: return "Open " + target.label;
             case InteractKind.TrickStone: return "Press the loose stone";
             case InteractKind.Sealed: return "Examine " + target.label.ToLowerInvariant();
@@ -766,6 +778,8 @@ public partial class GameController : MonoBehaviour
         {
             case InteractKind.Item: PickUp(target); break;
             case InteractKind.Ankh: UseAnkh(target); break;
+            case InteractKind.Torch: target.GetComponent<WallTorch>().LightFromLamp(this); break;
+            case InteractKind.Ward: View.ward.Take(this, target); break;
             case InteractKind.SupplyChest: View.supplies.Open(this, target); break;
             case InteractKind.TrickStone:
                 if (View.trick?.Press(this) == true) Coop.Send("FLAG", TrickStone.Flag);
@@ -1107,14 +1121,17 @@ public partial class GameController : MonoBehaviour
     // Guest inventories are session-only. Rejoining this expedition keeps personal supplies
     // without writing anything to the explorer's solo save.
     readonly Dictionary<(string explorer, int seed), GunAmmo> guestAmmo = new();
+    readonly Dictionary<(string explorer, int seed), int> guestWards = new();
 
     // The joining explorer starts the host's expedition: same level, layout, gods and difficulty.
-    public void StartCoopExpedition(int level, int seed, int difficulty, string[] gods, bool peaceful = false, bool expanded = true)
+    public void StartCoopExpedition(int level, int seed, int difficulty, string[] gods, bool peaceful = false, bool expanded = true, bool friend = false)
     {
         State = new GameState { difficulty = difficulty, layoutSeed = seed, peaceful = peaceful, joinedPartner = true };
         State.level = level;
         State.expandedRooms = expanded;
         var key = (Profiles.CurrentId, seed);
+        State.ibisFriend = friend;
+        if (guestWards.TryGetValue(key, out int ward) && ward == level) State.wardFloor = level;
         if (guestAmmo.TryGetValue(key, out var pouch)) State.ammo = pouch;
         else guestAmmo[key] = State.ammo;
         ResetForExpedition();
@@ -1127,8 +1144,15 @@ public partial class GameController : MonoBehaviour
         Say("You join the expedition. Find your partner and work together.", true);
     }
 
+    internal void RememberGuestWard()
+    {
+        if (State.joinedPartner) guestWards[(Profiles.CurrentId, State.layoutSeed)] = State.level;
+    }
+
     public void ApplyRemoteFlag(string flag)
     {
+        foreach (var torch in View.torches)
+            if (torch.Flag == flag) { torch.Ignite(this, false); return; }
         if (flag == TrickStone.Flag) { View.trick?.Press(this); return; }
         bool tablet = flag == "archive-read" && State.level == 6;
         bool word = flag == "word";
@@ -1212,8 +1236,13 @@ public partial class GameController : MonoBehaviour
     }
 
     // Shows banked relics on the altar, lights the gate hollows, and updates doors.
-    void RefreshWorld()
+    void RefreshWorld(bool restored = false)
     {
+        View.sun?.Check(State, restored);
+        if (State.level == 1) State.ibisFriend = State.flags.Contains("east-open");
+        if (State.ibisFriend && !View.ibis)
+            View.ibis = IbisCompanion.Build(Shapes.Root("Sacred ibis", View.root, Player.transform.position), false);
+        if (State.ibisFriend) View.ibis.Join(this, restored);
         if (State.flags.Contains(TrickStone.Flag)) View.trick?.Release(this);
         SaveSoon();         // A puzzle solved or a relic laid on the altar: worth saving (version 2.16).
         foreach (FlagReactor reactor in FindObjectsByType<FlagReactor>())

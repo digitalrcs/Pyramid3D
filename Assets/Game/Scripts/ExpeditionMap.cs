@@ -559,6 +559,12 @@ public partial class Hud
         float width = metres * scale;
         var inkRect = new Rect(clip.center - pan*scale - .5f*width*Vector2.one, width*Vector2.one);
         GUI.DrawTexture(inkRect, ink);
+        var ward = game.View.ward;
+        if (!PreviewingNext && ward?.target && ward.target.isActiveAndEnabled && (allRooms || state.visited.Contains(ward.room)))
+        {
+            var wardPoint = At(ward.target.transform.position);
+            ExpeditionMarks.Draw(ExpeditionMarks.Mark.Gem, wardPoint.x, wardPoint.y, 21*s, new Color(1f, .45f, .4f));
+        }
         if (!PreviewingNext && Settings.Current.limitedAmmo)
             foreach (var chest in game.View.supplies.Chests)
                 if (chest.target && chest.target.isActiveAndEnabled && (allRooms || state.visited.Contains(chest.room)))
