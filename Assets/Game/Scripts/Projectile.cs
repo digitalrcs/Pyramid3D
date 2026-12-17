@@ -19,16 +19,31 @@ public class Projectile : MonoBehaviour
     public static Projectile Launch(Kind kind, Vector3 position, Vector3 velocity, float damage, bool fromPlayer)
     {
         GameObject root = new GameObject(kind.ToString());
+        root.transform.SetParent(GameController.Instance?.View?.root, false);
         root.transform.position = position;
         root.transform.rotation = Quaternion.LookRotation(velocity);
         string modelName = kind == Kind.Arrow ? "weapon_arrow" : kind == Kind.Flask ? "weapon_flask" : kind == Kind.Dart ? "weapon_arrow" : kind == Kind.Dynamite ? "weapon_dynamite" : "";
         GameObject model = Models.Spawn(modelName, root.transform, Vector3.zero, kind == Kind.Dart ? 0.6f : 1f);
-        if (kind == Kind.Venom || kind == Kind.Fireball)
+        if (kind == Kind.Venom)
         {
-            // A glowing ball: green venom, or a burning orb of fire.
-            Color colour = kind == Kind.Venom ? new Color(0.45f, 1f, 0.3f) : new Color(1f, 0.45f, 0.1f);
-            model = Shapes.Part(PrimitiveType.Sphere, kind.ToString(), root.transform, Vector3.zero, Vector3.one * (kind == Kind.Venom ? 0.18f : 0.35f), Art.Glow(colour, 5f));
-            WorldBuilder.AddGlow(root.transform, colour, kind == Kind.Venom ? 3f : 6f);
+            Color colour = new Color(.45f, 1f, .3f);
+            model = Shapes.Part(PrimitiveType.Sphere, kind.ToString(), root.transform, Vector3.zero, Vector3.one * .18f, Art.Glow(colour, 5f));
+            WorldBuilder.AddGlow(root.transform, colour, 3f);
+        }
+        if (kind is Kind.Flask or Kind.Fireball or Kind.Dynamite)
+        {
+            // The projectile's local forward follows its velocity. Let the
+            // airflow draw the flame back, independently of the tumbling pot.
+            bool orb = kind == Kind.Fireball;
+            float width = orb ? .87f : kind == Kind.Flask ? .38f : .14f;
+            var flame = Firelight.Plume(root.transform, Vector3.forward * (orb ? .21f : 0),
+                width, width * 1.66f, 1.16f, 2.3f, 57, crackle: false);
+            flame.transform.localRotation = Quaternion.FromToRotation(Vector3.up, Vector3.back + Vector3.up * .17f);
+            if (orb)
+            {
+                model = flame;
+                WorldBuilder.AddGlow(root.transform, new Color(1, .43f, .08f), 6f);
+            }
         }
         if (kind == Kind.ScarabBomb) model = Shapes.ItemModel("scarab bomb", root.transform);
         if (model != null)
@@ -123,19 +138,20 @@ public class Projectile : MonoBehaviour
     }
 }
 
-// A ball of fire from a thrown flask: hurts everything close by, then fades.
+// The initial flash deals damage. The flames and cooling smoke are visual.
 public class FireBurst : MonoBehaviour
 {
     float age;
     Light glow;
-    Transform ball;
+    BurstCloud cloud;
 
     public static void Explode(Vector3 position, float damage, bool fromPlayer)
     {
         GameObject root = new GameObject("Fire burst");
+        root.transform.SetParent(GameController.Instance?.View?.root, false);
         root.transform.position = position + Vector3.up * 0.3f;
         FireBurst burst = root.AddComponent<FireBurst>();
-        burst.ball = Shapes.Part(PrimitiveType.Sphere, "Fireball", root.transform, Vector3.zero, Vector3.one * 0.5f, Art.Glow(new Color(1f, 0.45f, 0.1f), 6f)).transform;
+        burst.cloud = BurstCloud.Attach(root.transform, 3, 3.1f);
         burst.glow = Atmosphere.PointLight(root, new Color(1f, 0.55f, 0.2f), 12f, 40f, false);
         Sound.PlayAt("fire_burst", position, 1f, 0.05f);
 
@@ -156,9 +172,9 @@ public class FireBurst : MonoBehaviour
     void Update()
     {
         age += Time.deltaTime;
-        float t = age / 0.8f;
-        ball.localScale = Vector3.one * Mathf.Lerp(0.5f, 4.5f, Mathf.Sqrt(Mathf.Clamp01(t)));
-        glow.intensity = Mathf.Lerp(Atmosphere.Brightness(40f), 0f, t);
+        float t = age / 1.45f;
+        if (cloud) cloud.Step(age, t);
+        glow.intensity = Atmosphere.Brightness(54f) * Mathf.Clamp01(1 - t * 1.45f) * (.89f + .11f * Mathf.Sin(age * 34));
         if (t >= 1f) Destroy(gameObject);
     }
 }
@@ -172,22 +188,15 @@ public class Blast : MonoBehaviour
     public const float Radius = 8f;
     float age;
     Light glow;
-    readonly List<Transform> balls = new List<Transform>();
-    readonly List<Vector3> drift = new List<Vector3>();
+    BurstCloud cloud;
 
     public static void Explode(Vector3 position, float damage)
     {
         GameObject root = new GameObject("Dynamite blast");
+        root.transform.SetParent(GameController.Instance?.View?.root, false);
         root.transform.position = position + Vector3.up * 0.4f;
         Blast blast = root.AddComponent<Blast>();
-        // A cluster of fireballs that billow outward, so the flash has a ragged shape.
-        for (int i = 0; i < 7; i++)
-        {
-            Vector3 way = i == 0 ? Vector3.zero : Random.onUnitSphere * 0.7f + Vector3.up * 0.3f;
-            Color heat = i == 0 ? new Color(1f, 0.7f, 0.3f) : new Color(1f, Random.Range(0.35f, 0.55f), 0.1f);
-            blast.balls.Add(Shapes.Part(PrimitiveType.Sphere, "Fireball", root.transform, way * 0.3f, Vector3.one * 0.6f, Art.Glow(heat, i == 0 ? 9f : 6f)).transform);
-            blast.drift.Add(way);
-        }
+        blast.cloud = BurstCloud.Attach(root.transform, 4.8f, 4.4f);
         // Stone chips and grit thrown out across the room.
         Bounds spot = new Bounds(position + Vector3.up * 0.3f, Vector3.one * 0.6f);
         Debris.Scatter(Stuff.Stone, spot, position - Vector3.up, 26, 0.16f, new List<Material> { Art.Sandstone(new Vector2(1, 1)) }, 2.6f, 5f);
@@ -217,14 +226,7 @@ public class Blast : MonoBehaviour
     {
         age += Time.deltaTime;
         float t = age / 1.4f;
-        // The fireballs swell for a third of a second, then shrink away as they rise.
-        float swell = Mathf.Sqrt(Mathf.Clamp01(t * 3f)) * (1f - Mathf.Clamp01((t - 0.25f) / 0.35f));
-        for (int i = 0; i < balls.Count; i++)
-        {
-            balls[i].localScale = Vector3.one * Mathf.Max(0.01f, swell * (i == 0 ? 4.5f : 3f));
-            balls[i].localPosition = drift[i] * (0.3f + t * 3.5f) + Vector3.up * t * 1.2f;
-            balls[i].gameObject.SetActive(swell > 0.02f);
-        }
+        if (cloud) cloud.Step(age, t);
         glow.intensity = Mathf.Lerp(Atmosphere.Brightness(120f), 0f, Mathf.Clamp01(t * 1.6f));
         if (t >= 1f) Destroy(gameObject);
     }
@@ -239,26 +241,18 @@ public class ScarabSmoke : MonoBehaviour
     float age, nextCheck, sting;
     int killed;
     Light glow;
-    readonly List<Transform> puffs = new List<Transform>();
-    readonly List<Vector3> drift = new List<Vector3>();
+    BurstCloud cloud;
     readonly HashSet<Mummy> stung = new HashSet<Mummy>();
 
     public static void Explode(Vector3 position, float damage)
     {
         GameObject root = new GameObject("Scarab smoke");
+        root.transform.SetParent(GameController.Instance?.View?.root, false);
         root.transform.position = position + Vector3.up * 0.3f;
         ScarabSmoke smoke = root.AddComponent<ScarabSmoke>();
         smoke.sting = damage;
-        // Small puffs that roll out low along the floor (HDRP materials here are opaque, so
-        // the cloud is drawn as many small puffs rather than one big see-through ball).
-        for (int i = 0; i < 14; i++)
-        {
-            Vector3 way = Random.onUnitSphere; way.y = Mathf.Abs(way.y) * 0.15f;
-            Color tint = Color.Lerp(new Color(0.55f, 0.62f, 0.45f), new Color(0.75f, 0.7f, 0.5f), Random.value);
-            smoke.puffs.Add(Shapes.Part(PrimitiveType.Sphere, "Puff", root.transform, way * 0.3f, Vector3.one * 0.5f, Art.Glow(tint, 0.6f)).transform);
-            smoke.drift.Add(way);
-        }
-        smoke.glow = Atmosphere.PointLight(root, new Color(0.7f, 1f, 0.55f), 9f, 18f, false);
+        smoke.cloud = BurstCloud.Attach(root.transform, Radius, 2.3f, true);
+        smoke.glow = Atmosphere.PointLight(root, new Color(.22f, 1f, .31f), 7f, 8f, false);
         Sound.PlayAt("scarab_bomb", position, 1f, 0.05f);
         GameController.Instance?.Shake(0.12f);
         smoke.Check();
@@ -283,14 +277,8 @@ public class ScarabSmoke : MonoBehaviour
         age += Time.deltaTime;
         float t = age / Seconds;
         if (age >= nextCheck) { nextCheck = age + 0.25f; Check(); }
-        // The puffs billow out to the cloud's edge, then thin away.
-        float size = Mathf.Sqrt(Mathf.Clamp01(t * 4f)) * (1f - Mathf.Clamp01((t - 0.7f) / 0.3f));
-        for (int i = 0; i < puffs.Count; i++)
-        {
-            puffs[i].localScale = new Vector3(1f, 0.6f, 1f) * Mathf.Max(0.01f, size * (0.6f + (i % 3) * 0.25f));
-            puffs[i].localPosition = drift[i] * Mathf.Lerp(0.3f, Radius * 0.75f, Mathf.Clamp01(t * 2.5f)) + Vector3.up * t * 0.5f;
-        }
-        glow.intensity = Mathf.Lerp(Atmosphere.Brightness(18f), 0f, t);
+        if (cloud) cloud.Step(age, t);
+        glow.intensity = Mathf.Lerp(Atmosphere.Brightness(8f), 0f, t);
         if (t >= 1f)
         {
             if (killed >= 3) Feel.MultiKill(killed, "SWARM CLEANSED");

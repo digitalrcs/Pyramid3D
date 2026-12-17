@@ -4,7 +4,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Player,
-    [ValidateSet('Regression','Progression','Ammo','Encounters','Chambers','Halls','Ibis','Surprises','Tools','Ascent','Mist','Campaign','Coop','Storage','Input','Audio','Updates','Intro','Bench','All')][string]$Suite='Campaign',
+    [ValidateSet('Regression','Progression','Ammo','Encounters','Chambers','Halls','Ibis','Surprises','Tools','Ascent','Mist','Haunt','Tribute','Campaign','Coop','Storage','Input','Audio','Updates','Intro','Bench','All')][string]$Suite='Campaign',
     [string]$Output, [string]$SignedFixture,
     [ValidateRange(1,999999)][int]$Seed=8963
 )
@@ -25,7 +25,7 @@ $results=[Collections.Generic.List[object]]::new()
 function Start-PlayerCheck([string]$Name,[string]$Options,[string]$Slot=([Guid]::NewGuid().ToString('N')),[int]$Width=1280,[int]$Height=720) {
     $log = Join-Path $Output ($Name+'.log')
     $options = "-screen-fullscreen 0 -screen-width $Width -screen-height $Height -noaudio -nomic -noupdate -allowmultiple -testslot qa-$Slot -seed $Seed -logFile ""$log"" $Options"
-    if ($Name -in 'audio','intro','ascent') { $options=$options.Replace(' -noaudio ', ' ') }
+    if ($Name -in 'audio','intro','ascent','tribute') { $options=$options.Replace(' -noaudio ', ' ') }
     Write-Host "Starting $Name"
     [PSCustomObject]@{ Name=$Name; Log=$log; Slot=$Slot; Task=[IsolatedPlayer]::BeginRun($Player,$options,420000) }
 }
@@ -152,7 +152,7 @@ if ($Suite -in @('Ascent','Regression','All')) {
         }
     }
 }
-foreach ($scenario in 'ammo','encounters','chambers','halls','ibis','surprises','tools') {
+foreach ($scenario in 'ammo','encounters','chambers','halls','ibis','surprises','tools','haunt','tribute') {
     if ($Suite -in @('Regression',$scenario,'All')) {
         $check=Start-PlayerCheck $scenario "-force-d3d11 -preset low -localcoop -savetest -regression $scenario"
         Complete-PlayerCheck $check ("\[QA\] PASS " + $scenario)

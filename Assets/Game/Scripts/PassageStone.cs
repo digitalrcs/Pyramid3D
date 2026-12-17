@@ -88,6 +88,11 @@ sealed class PassageStone : MonoBehaviour
         public void Wall(Vector3 centre, Vector3 size, float ground, int visible = 15)
         {
             Solid("Wall", centre, size);
+            WallFaces(centre, size, ground, visible);
+        }
+
+        void WallFaces(Vector3 centre, Vector3 size, float ground, int visible, Bounds? socket = null)
+        {
             for (int side = 0; side < 4; side++)
             {
                 if ((visible & (1 << side)) == 0) continue;
@@ -104,6 +109,22 @@ sealed class PassageStone : MonoBehaviour
                     top = Mathf.Min(high, top);
                     if (top <= bottom) return;
                     edge.y = (bottom + top) * .5f;
+                    if (surface == Carving && socket is Bounds hole &&
+                        Mathf.Abs(Vector3.Dot(edge - hole.center, Vector3.Cross(Vector3.up, across))) < .001f)
+                    {
+                        // Only the uninterrupted inner panel is cut. Its outer
+                        // face, floor trim and single solid wall collider stay put.
+                        float w = Mathf.Abs(Vector3.Dot(hole.size, across));
+                        float strip = (width - w) * .5f;
+                        Face(surface, edge + Vector3.up * ((hole.max.y - bottom) * .5f),
+                            across, Vector3.up, width, top - hole.max.y, tile);
+                        Face(surface, edge - Vector3.up * ((top - hole.min.y) * .5f),
+                            across, Vector3.up, width, hole.min.y - bottom, tile);
+                        for (int end = -1; end <= 1; end += 2)
+                            Face(surface, hole.center + across * (end * (w + strip) * .5f),
+                                across, Vector3.up, strip, hole.size.y, tile);
+                        return;
+                    }
                     Face(surface, edge, across, Vector3.up, width, top - bottom, tile);
                 }
                 Panel(Foot, low, ground + .245f, 1);
@@ -123,10 +144,58 @@ sealed class PassageStone : MonoBehaviour
                 Face(Foot, centre + Vector3.up * (.5f * size.y), Vector3.right, Vector3.forward, size.x, size.z, 1);
         }
 
+        // A loose ashlar is chosen after room placement. Recut that one blank
+        // wall using its original grid so the carved relief crosses the seams.
+        internal static Transform FitStone(Transform wall, string pattern, Vector3 contact, Vector3 inward, Vector2 size)
+        {
+            const float joint = .008f, depth = .26f, bevel = .015f;
+            Vector3 right = Vector3.Cross(inward, Vector3.up);
+            Vector3 centre = wall.InverseTransformPoint(contact);
+            Vector2 gap = size + Vector2.one * (2 * joint);
+            Vector3 across = new Vector3(Mathf.Abs(right.x), 0, Mathf.Abs(right.z));
+            var cut = new Bounds(centre, across * gap.x + Vector3.up * gap.y);
+            var solid = wall.GetComponentInChildren<BoxCollider>();
+            var surround = new Builder(wall, pattern);
+            surround.WallFaces(solid.transform.localPosition, solid.size, 0, 15, cut);
+            surround.Face(Foot, centre - inward * depth, right, Vector3.up, gap.x, gap.y, 1);
+
+            Transform stone = Shapes.Root("Push stone", wall, centre).transform;
+            var block = new Builder(stone, pattern);
+            block.Face(Carving, Vector3.zero, right, Vector3.up, size.x - 2 * bevel, size.y - 2 * bevel, 4.5f);
+            for (int i = 0; i < 4; i++)
+            {
+                float sign = i < 2 ? 1 : -1;
+                bool horizontal = (i & 1) == 0;
+                Vector3 edge = sign * (horizontal ? Vector3.up : right);
+                Vector3 along = sign * (horizontal ? right : Vector3.down);
+                float span = horizontal ? size.x : size.y;
+                float side = horizontal ? size.y : size.x;
+                float run = .15f;
+                // Inside return of the socket, then the sliding block's edge.
+                surround.Face(Foot, centre + edge * (side * .5f + joint) - inward * (depth * .5f),
+                    along, inward, span + 2 * joint, depth, 1);
+                block.Face(Foot, edge * (side * .5f) - inward * (bevel + run * .5f),
+                    along, -inward, span, run, 1);
+                // Mitre the bevels at the four corners.
+                Vector3 inner = edge * (side * .5f - bevel);
+                Vector3 outer = edge * (side * .5f) - inward * bevel;
+                int first = block.vertices.Count;
+                block.Face(Carving, (inner + outer) * .5f, along, (outer - inner).normalized,
+                    span, (outer - inner).magnitude, 4.5f);
+                block.vertices[first] += along * bevel;
+                block.vertices[first + 3] -= along * bevel;
+            }
+            surround.Finish();
+            block.Finish();
+            return stone;
+        }
+
         public void Finish()
         {
             if (vertices.Count == 0) return;
-            var owner = parent.gameObject.AddComponent<PassageStone>();
+            if (!parent.TryGetComponent(out PassageStone owner))
+                owner = parent.gameObject.AddComponent<PassageStone>();
+            else if (owner.geometry) Object.Destroy(owner.geometry);
             var mesh = owner.geometry = new Mesh { name = "Passage masonry" };
             if (vertices.Count >= 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(vertices);
@@ -146,8 +215,10 @@ sealed class PassageStone : MonoBehaviour
             }
             mesh.RecalculateBounds();
             mesh.UploadMeshData(true);
-            parent.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-            parent.gameObject.AddComponent<MeshRenderer>().SetSharedMaterials(materials);
+            if (!parent.TryGetComponent(out MeshFilter filter)) filter = parent.gameObject.AddComponent<MeshFilter>();
+            if (!parent.TryGetComponent(out MeshRenderer renderer)) renderer = parent.gameObject.AddComponent<MeshRenderer>();
+            filter.sharedMesh = mesh;
+            renderer.SetSharedMaterials(materials);
         }
     }
 }

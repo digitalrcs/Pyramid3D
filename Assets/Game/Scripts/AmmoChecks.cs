@@ -198,14 +198,31 @@ public partial class GameController
     IEnumerator CheckEncounters()
     {
         Require(Profiles.Create("Sentry") && StartExpedition(1), "Start Adventurer");
-        for (int i = 1; i <= 8; ++i)
+        for (int i = 1; i <= 10; ++i)
         {
-            int level = i <= 6 ? i : 1;
-            State.difficulty = i <= 6 ? 1 : i == 7 ? 0 : 2;
+            int level = i <= 6 ? i : i <= 8 ? 1 : 6;
+            State.difficulty = i <= 6 ? 1 : i % 2 == 1 ? 0 : 2;
             if (i > 1) LoadLevel(level);
             yield return new WaitForSeconds(.4f);
             var sentries = View.root.GetComponentsInChildren<ExtraEncounters>();
-            Require(sentries.Length == State.difficulty + 2, "Passage enemies on " + level + " count " + sentries.Length);
+            int expected = (State.difficulty == 0 ? 2 : State.difficulty == 1 ? 4 : 6) + (level >= 4 ? 1 : 0);
+            Require(sentries.Length == expected, "Passage enemies on " + level + " count " + sentries.Length);
+            Require(Difficulty.MaxAttackers == State.difficulty + 1, "Concurrent attacker cap unchanged");
+            var starts = new Vector3[sentries.Length];
+            for (int n = 0; n < sentries.Length; n++) starts[n] = sentries[n].transform.position;
+            yield return new WaitForSeconds(.88f);
+            int moving = 0;
+            for (int n = 0; n < sentries.Length; n++)
+            {
+                var patrol = sentries[n];
+                var route = patrol.Passage;
+                Require(!route.straight && route.a.room != "camp" && route.b.room != "camp" &&
+                    route.a.room != "gate" && route.b.room != "gate", "No hazard, camp or gate patrol");
+                Require(patrol.Contains(patrol.transform.position) && !patrol.GetComponent<Mummy>().IsHunting,
+                    "Patrol stays in its corridor while the explorer is at camp");
+                if (Vector3.Distance(starts[n], patrol.transform.position) > .25f) moving++;
+            }
+            Require(moving > 0, "Sentries patrol before spotting the player");
             foreach (var actor in sentries)
             {
                 var enemy = actor.GetComponent<Mummy>();
@@ -239,7 +256,7 @@ public partial class GameController
                 guard.TakeHit(1000, Player.transform.position, false);
                 SafeSpot = sentries[1].transform.position;
                 Require(SaveNow() && ContinueGame(), "Resume next to guard");
-                Require(!Mummy.FindNet(id) && View.root.GetComponentsInChildren<ExtraEncounters>().Length == 2, "Defeated sentry stays gone");
+                Require(!Mummy.FindNet(id) && View.root.GetComponentsInChildren<ExtraEncounters>().Length == expected - 1, "Defeated sentry stays gone");
                 foreach (var actor in View.root.GetComponentsInChildren<ExtraEncounters>())
                     Require((actor.transform.position - Player.transform.position).sqrMagnitude >= 9, "Safe continue");
             }
@@ -251,6 +268,28 @@ public partial class GameController
             }
             Debug.Log("[Encounters] Floor " + level + " difficulty " + State.difficulty + " sentries " + sentries.Length + " and a wanderer");
         }
+        if (RunOptions.Has("-capturechecks"))
+        {
+            LoadLevel(1);
+            PlayerController.LookEnabled = false;
+            var patrol = View.root.GetComponentInChildren<ExtraEncounters>();
+            Route route = patrol.Passage;
+            var body = patrol.GetComponent<CharacterController>();
+            body.enabled = false;
+            var cell = route.line[3];
+            patrol.transform.SetPositionAndRotation(Layout.CellCentre(cell, route.floor[cell]), Quaternion.LookRotation(-route.a.outward));
+            body.enabled = true;
+            patrol.ReturnToBeat();
+            Player.TeleportTo(route.a.face - route.a.outward * 1.25f + Vector3.up * .08f);
+            Player.transform.rotation = Quaternion.LookRotation(route.a.outward);
+            Player.Pitch = 6;
+            yield return new WaitForSeconds(.75f);
+            ReviewFrame("patrol-near");
+            yield return new WaitForSeconds(2.5f);
+            ReviewFrame("patrol-turn");
+            yield return new WaitForSeconds(.55f);
+        }
+        Require(StartExpedition(1, true) && !View.root.GetComponentInChildren<ExtraEncounters>(), "Peaceful has no sentries");
     }
 }
 #endif

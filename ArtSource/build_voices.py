@@ -121,8 +121,15 @@ def install():
     lines = [{"id": key, "speaker": role, "text": text} for key, (role, text) in LINES.items()]
     if json.loads((OUT / "lines.json").read_text(encoding="utf-8")) != {"lines": lines}:
         raise ValueError("Render all takes after changing the dialogue")
-    for name in [key + ".ogg" for key in LINES] + ["lines.json"]:
+    # Manually recorded dialogue has no Piper role or generated take.
+    # Retain its caption and audio when refreshing the synthetic cast.
+    captions = TARGET / "lines.json"
+    extra = [row for row in json.loads(captions.read_text(encoding="utf-8"))["lines"]
+             if row["id"] not in LINES] if captions.exists() else []
+    for key in LINES:
+        name = key + ".ogg"
         shutil.copyfile(OUT / name, TARGET / name)
+    captions.write_text(json.dumps({"lines": lines + extra}, indent=2) + "\n", encoding="utf-8")
 
 
 def main():

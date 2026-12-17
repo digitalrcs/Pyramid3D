@@ -22,6 +22,8 @@ public sealed class Music : MonoBehaviour
 
 
     readonly AudioSource[] parts = new AudioSource[5];
+    AudioSource gallery;
+    float galleryBlend;
     readonly float[] trims = new float[5];
     int level = -1, lead, piece;
     bool classic, ready;
@@ -75,6 +77,8 @@ public sealed class Music : MonoBehaviour
 
     void Prepare(int nextLevel)
     {
+        if (gallery) gallery.Stop();
+        galleryBlend = 0;
         foreach (var src in parts)
         {
             src.Stop();
@@ -164,6 +168,36 @@ public sealed class Music : MonoBehaviour
         }
     }
 
+    // The hidden gallery belongs to the local listener. Keep the ordinary
+    // score running underneath so leaving resumes the same musical phrase.
+    float GalleryMix(GameController game, float dt, float gain, bool ascending)
+    {
+        var room = QuestTribute.Current;
+        if (room && !gallery)
+        {
+            gallery = gameObject.AddComponent<AudioSource>();
+            gallery.playOnAwake = false;
+            gallery.priority = 8;
+            gallery.volume = gallery.spatialBlend = 0;
+            gallery.loop = true;
+            gallery.clip = Resources.Load<AudioClip>("Music/quest_gallery");
+            if (gallery.clip) gallery.clip.LoadAudioData();
+        }
+        bool inside = room && game.Player && !ascending && !game.State.won && !game.TitleOpen &&
+            room.Contains(game.Player.transform.position) && gallery.clip &&
+            gallery.clip.loadState == AudioDataLoadState.Loaded;
+        if (inside && !gallery.isPlaying) gallery.Play();
+        galleryBlend = Mathf.MoveTowards(galleryBlend, inside ? 1 : 0, dt * 1.65f);
+        if (gallery)
+        {
+            // A short crossfade preserves the notes at the doorway. The
+            // soundtrack loops in the chamber and restarts on a fresh visit.
+            if (galleryBlend <= 0 && gallery.isPlaying) gallery.Stop();
+            gallery.volume = gain * .62f * galleryBlend;
+        }
+        return gain * (1 - galleryBlend);
+    }
+
     void Update()
     {
         var game = GameController.Instance;
@@ -195,6 +229,7 @@ public sealed class Music : MonoBehaviour
         quiet = Mathf.MoveTowards(quiet, duck, dt * (duck < quiet ? 3.6f : .72f));
         float mix = Volume * entry * quiet;
         if (level == 0) { parts[0].volume = .73f * trims[0] * mix; return; }
+        mix = GalleryMix(game, dt, mix, ascending);
 
         // Classic's first song starts with the entry ramp, no outgoing track.
         if (classic && piece == 0) blend = 1;
@@ -208,6 +243,7 @@ public sealed class Music : MonoBehaviour
     }
 
 #if PYRAMID_QA
+    internal AudioSource Gallery => gallery;
     internal AudioSource Part(int index) => parts[index];
     internal float Duck => quiet;
     internal int PieceIndex => piece;

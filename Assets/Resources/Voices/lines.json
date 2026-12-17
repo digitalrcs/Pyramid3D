@@ -69,6 +69,11 @@
       "id": "gods_throne",
       "speaker": "Voice of the gate",
       "text": "Set the five gods in their rightful places, and call upon them at the throne."
+    },
+    {
+      "id": "daughter_haunt",
+      "speaker": "Pharaoh's daughter",
+      "text": "I slow your progress with my haunts."
     }
   ]
 }

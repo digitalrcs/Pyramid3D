@@ -4,13 +4,20 @@
 
 Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the scribe's clues, bring three relics back to the altar and open the gate on each floor. At the summit, five names decide whether the chamber lets you leave.
 
-[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.5/Pyramid3D-Setup-2.17.5.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.5/pyramid-intro-2.17.5.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.5)
+[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.6/Pyramid3D-Setup-2.17.6.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.6/pyramid-intro-2.17.6.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.6)
 
-## Windows 2.17.5
+## Windows 2.17.6
 
-Follow the low mist through winding passages on all six floors. In the Sluice works on level 2, look up to see cold air falling through a bronze grille. Switch **Fog and light shafts** under **Settings > Graphics** to watch the mist settle or return.
+When you hear a whisper and your steps slow, look behind you. A daughter of the pharaoh may be following you. Select **Fists**, step closer and land a heavy punch to break her spell. Watch the passages, too. More sentries patrol on harder difficulties and from Level 4 onward.
 
-1. Run **Pyramid3D-Setup-2.17.5.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
+- Watch for a loose block among the carvings. Press it into the wall to uncover a surprise.
+- One hidden gallery holds a framed tribute to **King’s Quest I**, Roberta Williams and Sierra On-Line. Its music loops while you’re inside.
+- Only the **Crystal of Thoth** unlocks a preview of the next level. You can switch back to your current map at any time. The preview ends when you climb through the swirling blue mist.
+- Fire flasks trail flames in flight. Scarab bombs spread a low green fog that lingers for three seconds.
+
+### Getting started
+
+1. Run **Pyramid3D-Setup-2.17.6.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
 2. Open **Pyramid 3D** from Start. The standard shortcut uses DirectX 11. **Pyramid 3D (DirectX 12)** supports ray tracing on compatible cards and can take longer to start. **Pyramid 3D (safe mode)** uses the Low preset.
 3. Select **Play solo** or **Play co-op**. For exploration without enemies, choose **Peaceful**. There are still traps.
 
@@ -20,7 +27,7 @@ Each level has sixteen rooms. Their connections, stairs and supply locations can
 
 - [Player guide](docs/PlayerGuide.md) · [Printable PDF](docs/Pyramid3D-PlayerGuide.pdf). Also installed with the game.
 - [Secrets and Cheats](docs/SecretsAndCheats.md) · [Printable PDF](docs/Pyramid3D-SecretsAndCheats.pdf). Contains spoilers and developer commands.
-- [Release changes](docs/Release-2.17.5.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
+- [Release changes](docs/Release-2.17.6.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
 
 ### Inside the pyramid
 
@@ -46,7 +53,7 @@ These are in-game views on the High preset. The last three have the HUD hidden. 
 | Switch first and third person | V | Press right stick |
 | Pause or read **How to play** | Esc | Start |
 
-Use **Settings > Controls** for your key bindings and **Settings > Gameplay** for camera and controller options. **Settings > Audio** offers the new adaptive **Chamber orchestra**, the **Classic** score, sound samples, independent volume controls and subtitles. **Settings > Graphics > Hold frame rate** lets the game vary rendering resolution under load.
+Use **Settings > Controls** for your key bindings and **Settings > Gameplay** for camera and controller options. **Settings > Audio** offers the adaptive **Chamber orchestra**, the **Classic** score, sound samples, independent volume controls and subtitles. **Settings > Graphics > Hold frame rate** lets the game vary rendering resolution under load.
 
 Choose **Settings > Gameplay > Gun ammo > Limited** to scavenge supplies and trade ammunition with a partner. Each explorer starts with 20 rounds per gun. Unlimited is the default.
 
@@ -56,7 +63,7 @@ Choose **Settings > Gameplay > Gun ammo > Limited** to scavenge supplies and tra
 
 ### Playing together
 
-Both players need 2.17.5. Open **Play co-op** and choose who hosts. The other explorer can find the game on the same network or type the host's address. The host saves the shared expedition. If a guest leaves with a required quest item, check camp for it. Joining leaves the guest's solo expedition separate.
+Both players need 2.17.6. Open **Play co-op** and choose who hosts. The other explorer can find the game on the same network or type the host's address. The host saves the shared expedition. If a guest leaves with a required quest item, check camp for it. Joining leaves the guest's solo expedition separate.
 
 Text and optional voice travel between players. Use the chat controls to mute, hide messages or turn chat off. **Settings > Family** offers PIN locks for co-op, chat, combat, gore and developer tools. Setup leaves firewall configuration to Windows. Internet hosting via UPnP is opt-in. See [the co-op guide](docs/PlayerGuide.md#10-play-together-co-op) for connection options.
 
@@ -92,6 +99,8 @@ The scene contains a game controller. The player builds rooms and passages from 
 | Menus and field map | `StoneMenu.cs`, `ExpeditionMenus.cs`, `ExpeditionMap.cs`, `DevTools.cs` |
 | Cinematics | `IntroFilm.cs`, `FilmSet.cs`, `VistaSet.cs` |
 | Lighting and rooms | `Atmosphere.cs`, `Firelight.cs`, `PassageStone.cs`, `GrandHall.cs` |
+| Patrols and hauntings | `ExtraEncounters.cs`, `Mummy.cs`, `RoyalHaunting.cs`, `RoyalSpiritArt.cs` |
+| Hidden rooms and surprises | `Secrets.cs`, `QuestTribute.cs`, `TrickStone.cs` |
 | Music and positional audio | `Music.cs`, `TombAudio.cs`, `Voice.cs`, `Sound.cs` |
 | Character animation | `CharacterAnimation.cs`, `Fingers.cs`, `ExplorerHands.cs`, `FirstPersonArms.cs` |
 | Capture and performance | `RunOptions.cs`, `PerfBench.cs`, `Smoothness.cs` |

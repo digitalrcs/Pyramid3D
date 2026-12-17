@@ -374,8 +374,7 @@ public partial class Hud
         {
             if (canSwitch)
             {
-                string source = state.crystalLevel == state.level ? "Crystal of Thoth" : "Golden Idol of Horus";
-                Label(R(49,100,566,40), source + "   •   Preview ends when you leave level " + Number(state.level) + ".",
+                Label(R(49,100,566,40), "Crystal of Thoth   •   Preview ends when you leave level " + Number(state.level) + ".",
                     20*s, amber);
                 string key = PadInput.Active ? PadInput.Label("Lamp") : Controls.KeyLabel(PreviewShortcut);
                 Label(R(620,100,201,40), key + "   Switch maps", 20*s, ivory, true, MiddleRight);

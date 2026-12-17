@@ -26,7 +26,7 @@ public partial class GameController
                 var hud = GetComponent<Hud>();
                 var routes = Layout.Routes;
                 int visited = State.visited.Count;
-                if (number < 6) State.peekLevel = number + 1;
+                if (number < 6) Require(TakeItem("golden idol") && !CanPreviewNextMap, "Idols leave map locked");
                 MapOpen = DevConsole.FullMap = true;
                 hud.ToggleMapPreview();
                 Require(!hud.PreviewingNext, "Developer chart stays on current level");
@@ -34,10 +34,10 @@ public partial class GameController
                 DevConsole.FullMap = false;
                 MapOpen = true;
                 hud.ToggleMapPreview();
-                Require(hud.PreviewingNext == (number < 6), "Idol previews the next floor only");
+                Require(!hud.PreviewingNext, "No chart without the underwater crystal");
                 Require(Layout.Routes == routes && State.visited.Count == visited, "Current floor remains intact");
                 CloseMap();
-                Require(!hud.PreviewingNext && CanPreviewNextMap == (number < 6), "Current map restored");
+                Require(!hud.PreviewingNext && !CanPreviewNextMap, "Current map restored");
             }
             var problems = Layout.CheckWalkable();
             Require(problems.Count == 0, string.Join(", ", problems));
@@ -93,10 +93,13 @@ public partial class GameController
             Require(LevelLoader.FindRoom(Level, "gate").width == (number == 6 ? 48 : 28), "Hall width");
             var problems = Layout.CheckWalkable();
             foreach (var issue in problems) hallProblems.Add("Level " + number + " " + issue);
-            if (number == 1 || number == 4 || number == 6)
+            // Check the chart independently of the combat setup below.
             {
-                Require(TakeItem("crystal of thoth") && State.crystalLevel == number, "Crystal gate answer");
-                Require(SaveNow() && ContinueGame() && CanPreviewNextMap == (number < 6), "Preview survives reload only on current floor");
+                bool grotto = (number & 1) != 0;
+                Require(Interactable.Active.Exists(x => x && x.itemName == "crystal of thoth") == grotto, "Grotto pickup placement");
+                if (grotto) Require(TakeItem("crystal of thoth") && State.crystalLevel == number, "Crystal gate answer");
+                else if (number < 6) Require(TakeItem("golden idol"), "Idol only");
+                Require(SaveNow() && ContinueGame() && CanPreviewNextMap == grotto, "Preview survives reload only on crystal floor");
                 DevConsole.God = true;
                 MapOpen = true;
                 yield return new WaitForSecondsRealtime(.45f);
@@ -108,8 +111,8 @@ public partial class GameController
                 int visited = State.visited.Count;
                 hud.ToggleMapPreview();
                 yield return new WaitForSecondsRealtime(.5f);
-                Require(hud.PreviewingNext == (number < 6), "Preview availability");
-                if (number < 6) ReviewFrame("preview-" + (number+1));
+                Require(hud.PreviewingNext == grotto, "Preview availability");
+                if (grotto) ReviewFrame("preview-" + (number+1));
                 yield return new WaitForSecondsRealtime(.5f);
                 hud.ToggleMapPreview();
                 Require(!hud.PreviewingNext && Layout.Routes[0] == route && Layout.LowestFloor == low && State.visited.Count == visited, "No map state leak");

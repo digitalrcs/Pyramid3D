@@ -221,6 +221,7 @@ public class Coop : MonoBehaviour
     static bool LocalToLevel(string message) => message switch
     {
         "SYNC" or "EN" or "ACT" or "SPAWN" or "HIT" or "HURT" or "FLAG" or "CLAIM" or "GRANT" or "RECEIVED"
+            or "SPIRIT" or "BANISH"
             or "RETURN" or "TAKE" or "NICHE" or "DEFEATED" or "BANK" or "WALL" or "JAR" or "DROP" or "GATE" or "WIN" => true,
         _ => false
     };
@@ -294,8 +295,10 @@ public class Coop : MonoBehaviour
                 Vector3 p = enemy.transform.position;
                 if (all.Length > 0) all.Append(';');
                 all.Append(string.Format(Num, "{0},{1:0.##},{2:0.##},{3:0.##},{4:0},{5:0.#},{6},{7}", enemy.netId, p.x, p.y, p.z, enemy.transform.eulerAngles.y, enemy.health, enemy.NetState, enemy.NetWalking ? 1 : 0));
+                if (enemy.Cleansed) all.Append(",1");
             }
             if (all.Length > 0) Send("EN", all.ToString());
+            game.View?.haunting?.SendPose();
         }
     }
 
@@ -391,7 +394,7 @@ public class Coop : MonoBehaviour
                     {
                         string[] e = entry.Split(',');
                         Mummy enemy = Mummy.FindNet(I(e[0]));
-                        if (enemy != null) enemy.ApplyNetState(new Vector3(F(e[1]), F(e[2]), F(e[3])), F(e[4]), F(e[5]), I(e[6]), e[7] == "1");
+                        if (enemy != null) enemy.ApplyNetState(new Vector3(F(e[1]), F(e[2]), F(e[3])), F(e[4]), F(e[5]), I(e[6]), e[7] == "1", e.Length > 8 && e[8] == "1");
                     }
                     break;
                 case "SPAWN":       // Anubis's swarm or a wandering scarab.
@@ -410,6 +413,15 @@ public class Coop : MonoBehaviour
                     break;
                 case "ASSIST": game.State.cheated = true; game.SaveSoon(); break;
                 case "FLAG": game.ApplyRemoteFlag(f[1]); break;
+                case "SPIRIT":
+                    if (IsClient && f.Length == 10)
+                        game.View?.haunting?.ReceivePose(I(f[1]), new Vector3(F(f[2]), F(f[3]), F(f[4])),
+                            F(f[5]), F(f[6]), F(f[7]), f[8] == "1");
+                    break;
+                case "BANISH":
+                    if (IsHost && f.Length == 4 && Partner && Partner.BareHands && !Partner.Fallen)
+                        game.View?.haunting?.PartnerPunch(Partner.transform, I(f[1]), f[2] == "1");
+                    break;
                 case "CLAIM": game.GrantPickup(I(f[1])); break;
                 case "GRANT": game.ReceivePickup(I(f[1]), f[2]); break;
                 case "RECEIVED": case "RETURN": game.ResolveClaim(I(f[1]), f[0] == "RECEIVED"); break;

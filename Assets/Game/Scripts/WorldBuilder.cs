@@ -14,6 +14,7 @@ public class LevelView
 {
     public SurveySupplies supplies;
     internal TrickStone trick;
+    internal RoyalHaunting haunting;
     public Transform root;
     public Vector3 playerStart;
     public Transform altarSlots;                        // Banked relics are shown here.
@@ -56,6 +57,7 @@ public static class WorldBuilder
         Mummy.NextNet = 0;
         Layout.Plan(level, layoutSeed);
         secrets = Secrets.Plan(level, layoutSeed);
+        var tribute = QuestTribute.Choose(secrets, level.number, seed);
         Underworld.Clear();
         LevelView view = new LevelView();
         view.root = new GameObject("Level " + level.number).transform;
@@ -77,7 +79,7 @@ public static class WorldBuilder
             RoomData room = LevelLoader.FindRoom(level, secret.room);
             if (secret.kind == "dungeon") Underworld.BuildDungeon(level, room, secret, view.root, WallThickness);
             else if (secret.kind == "water") Underworld.BuildGrotto(level, room, secret, view.root, WallThickness);
-            else Secrets.BuildChamber(room, secret, view.root, WallThickness);
+            else Secrets.BuildChamber(room, secret, view.root, WallThickness, secret == tribute);
             if (!secret.inCorridor) Taken(room.id).Add(secret.origin - secret.outward * 1.5f);
         }
         foreach (HotspotData hotspot in level.hotspots)
@@ -178,6 +180,8 @@ public static class WorldBuilder
         NetIds.Building = false;
         ScarabRoaming.Install(level, view.root);
         CisternMist.Build(level, view.root);
+        if (!GameController.Instance.State.peaceful)
+            view.haunting = RoyalHaunting.Install(level, view.root);
         RoomData start = level.rooms[0];
         view.playerStart = Center(start) + new Vector3(0, 0.2f, -start.depth / 2f + 2.5f);
         return view;

@@ -1,6 +1,8 @@
 # Voices
 
-The game ships fourteen original lines of dialogue as audio and matching text. The voices are synthesised off-line with Piper. Pitch, equalisation, room response and final mixing are applied during authoring. The software and model weights stay on the development machine.
+Fourteen lines of dialogue are synthesised off-line with Piper. Pitch, equalisation, room response and final mixing are applied during authoring. The software and model weights stay on the development machine.
+
+The pharaoh’s daughters use the separately supplied recording `egyptian_phrase_female.mp3`. The game uses the processed stereo take `daughter_haunt.ogg` and the contributor’s English subtitle. The spoken approximation is not a verified reconstruction of ancient Egyptian.
 
 | Piper model card | Source recordings | Recording licence listed by the model author | Roles |
 | --- | --- | --- | --- |

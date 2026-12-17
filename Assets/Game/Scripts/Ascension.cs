@@ -15,14 +15,13 @@ internal sealed class Ascension
     int origin;
     string destination, floor;
     AscensionBeam beam;
-    Texture2D veil, wings, sky;
-    Task<(Color32[] veil, Color32[] wings, Color32[] sky)> paint;
-    internal Material Horizon { get; private set; }
+    Texture2D veil, wings;
+    Task<(Color32[] veil, Color32[] wings)> paint;
     static float Ease(float a, float b, float x) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, x));
 
     // Build pixel arrays without touching Unity objects or the gameplay RNG.
     // Upload on the main thread. Never block on a worker at portal contact.
-    internal void WarmUp() => paint = Task.Run(() => (SunVeil(), WingedSun(), NightSky()));
+    internal void WarmUp() => paint = Task.Run(() => (SunVeil(), WingedSun()));
 
     internal void Prepare(GameController game)
     {
@@ -35,14 +34,6 @@ internal sealed class Ascension
         var pixels = done.Result;
         veil = Picture(512, 256, pixels.veil);
         wings = Picture(1024, 256, pixels.wings);
-        sky = Picture(384, 512, pixels.sky);
-        var unlit = Resources.Load<Material>("Materials/BaseUnlit");
-        if (unlit)
-        {
-            Horizon = new Material(unlit) { name = "The field of stars" };
-            Horizon.SetTexture("_UnlitColorMap", sky);
-            Horizon.SetColor("_UnlitColor", Color.white * 1.8f);
-        }
     }
 
     internal bool Begin(GameController game)
@@ -104,8 +95,6 @@ internal sealed class Ascension
         beam?.Dispose();
         if (veil) Object.Destroy(veil);
         if (wings) Object.Destroy(wings);
-        if (sky) Object.Destroy(sky);
-        if (Horizon) Object.Destroy(Horizon);
     }
 
     // Keep the destination legible across the change of scenery. This layer
@@ -137,31 +126,6 @@ internal sealed class Ascension
         tex.SetPixels32(pixels);
         tex.Apply(false, true);
         return tex;
-    }
-
-    static Color32[] NightSky()
-    {
-        const int w = 384, h = 512;
-        var pixels = new Color32[w * h];
-        var stars = new System.Random(591);
-        for (int j = 0; j < h; j++)
-        for (int i = 0; i < w; i++)
-        {
-            float x = (i - w*.5f) / (w*.5f), y = (j - h*.47f) / (w*.5f);
-            float d = Mathf.Sqrt(x*x + y*y);
-            float a = Mathf.Atan2(y, x) + d * 3.65f;
-            float u = 8 + Mathf.Cos(a) * d, v = 8 + Mathf.Sin(a) * d;
-            float mist = .51f * Mathf.PerlinNoise(u*2, v*2) + .27f * Mathf.PerlinNoise(u*6, v*6)
-                + .14f * Mathf.PerlinNoise(u*16, v*16) + .08f * Mathf.PerlinNoise(u*48, v*48);
-            float dust = Mathf.Clamp01(2.6f * (mist - .32f));
-            float rim = Mathf.Exp(-Mathf.Abs(d - .62f - .3f * (mist - .5f)) * 9);
-            float aurora = dust*dust * (.28f + .59f * rim) + .13f * rim;
-            float gold = .24f * Mathf.Pow(dust, 5) + (stars.NextDouble() < .003 ? .77f : 0);
-            float core = .22f / (1 + 33*d*d);
-            pixels[i + j*w] = new Color(.015f + .16f*aurora + gold + core, .056f + .72f*aurora + gold*.79f + core*.77f,
-                .132f + .86f*aurora + gold*.51f + core*.4f);
-        }
-        return pixels;
     }
 
     // Shafts fan out from the sun above the name.

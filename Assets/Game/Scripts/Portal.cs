@@ -8,6 +8,7 @@
 // that rock free, and WorldBuilder leaves an opening in the wall.
 
 using UnityEngine;
+using UnityEngine.Rendering;
 
 public class Portal : MonoBehaviour
 {
@@ -20,8 +21,9 @@ public class Portal : MonoBehaviour
     public Vector3 Centre;                      // Middle of the portal opening, at its floor.
     public Vector3 Foot;                        // The floor just inside the gate opening.
     public Vector3 StairBottom, StairTop;       // The first and last step (for the playtest's walk).
+    static readonly int Flow = Shader.PropertyToID("_Flow");
     GameObject surface;
-    Material sky;
+    Material mist;
     Light glow;
     bool open, entered, waitingForTrade;
     float clock;
@@ -85,24 +87,17 @@ public class Portal : MonoBehaviour
         gateway.transform.localRotation = Quaternion.Euler(0, 180f, 0);
         Portal portal = gateway.AddComponent<Portal>();
         GameObject model = Models.Spawn("portal_gate", gateway.transform, Vector3.zero);
-        if (model != null)
-        {
-            portal.surface = Props.Child(model, "Surface");
-            // A softer glow than the stock teal, so the opening shimmers rather than blazes.
-            if (portal.surface != null) foreach (Renderer part in portal.surface.GetComponentsInChildren<Renderer>()) part.sharedMaterial = Art.Glow(new Color(0.18f, 0.5f, 0.7f), 0.3f);
-        }
-        else
+        if (model == null)
         {
             // A simple gateway if the model is missing.
             Shapes.Part(PrimitiveType.Cube, "Pylon", gateway.transform, new Vector3(-2.1f, 2.6f, 0), new Vector3(1.2f, 5.2f, 1f), Art.Basalt(), true);
             Shapes.Part(PrimitiveType.Cube, "Pylon", gateway.transform, new Vector3(2.1f, 2.6f, 0), new Vector3(1.2f, 5.2f, 1f), Art.Basalt(), true);
             Shapes.Part(PrimitiveType.Cube, "Lintel", gateway.transform, new Vector3(0, 4.6f, 0), new Vector3(5.4f, 1f, 1.1f), Art.Gold(), true);
-            portal.surface = Shapes.Part(PrimitiveType.Cube, "Surface", gateway.transform, new Vector3(0, 2f, 0), new Vector3(3f, 4f, 0.02f), Art.Glow(new Color(0.35f, 0.9f, 1f), 3f));
         }
-        if (portal.surface != null) portal.surface.SetActive(false);
-        portal.glow = Atmosphere.PointLight(new GameObject("Portal light"), new Color(0.4f, 0.85f, 1f), 16f, 0f, false);
+        portal.BuildMist(model);
+        portal.glow = Atmosphere.PointLight(new GameObject("Portal light"), new Color(.19f, .54f, 1f), 13f, 0f, false);
         portal.glow.transform.SetParent(gateway.transform, false);
-        portal.glow.transform.localPosition = new Vector3(0, 2.2f, 1.5f);
+        portal.glow.transform.localPosition = new Vector3(0, 1.96f, .85f);
         Atmosphere.LightLayers(portal.glow, Atmosphere.WorldLayer | Atmosphere.PartnerLayer);
         portal.Centre = gateway.transform.position;
         portal.Foot = root.TransformPoint(new Vector3(0, 0, -1.5f));
@@ -111,7 +106,46 @@ public class Portal : MonoBehaviour
         Current = portal;
     }
 
-    void OnDestroy() { if (Current == this) Current = null; }
+    void BuildMist(GameObject model)
+    {
+        // Hide the model's opaque insert. Keep its carved ring and jambs.
+        var insert = model ? Props.Child(model, "Surface") : null;
+        if (insert) insert.SetActive(false);
+        var shader = Resources.Load<Shader>("Materials/PortalMist");
+        if (shader && shader.isSupported && Firelight.TryGetVolume(out var cube, out var eddies))
+        {
+            // The 3 x 4 metre opening holds a cloud that curls forward over
+            // the sill. There is no collider, even when the camera is inside.
+            surface = Shapes.Root("Swirling blue mist", transform, new Vector3(0, 2, -.1f));
+            surface.transform.localScale = new Vector3(3.75f, 4.65f, 2.9f);
+            mist = new Material(shader) { name = "Mist of the passage", hideFlags = HideFlags.DontSave };
+            mist.SetTexture("_Eddies", eddies);
+            mist.SetVector("_Size", surface.transform.localScale);
+            surface.AddComponent<MeshFilter>().sharedMesh = cube;
+            var renderer = surface.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = mist;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+        }
+        else
+        {
+            // Retain a visible destination if the driver cannot draw volumes.
+            surface = insert ? insert : Shapes.Part(PrimitiveType.Cube, "Surface", transform,
+                new Vector3(0, 2, 0), new Vector3(3, 4, .02f), Art.Basalt());
+            foreach (Renderer part in surface.GetComponentsInChildren<Renderer>(true))
+                part.sharedMaterial = Art.Glow(new Color(.12f, .44f, 1f), 2f);
+        }
+        surface.SetActive(false);
+    }
+
+    void OnDestroy()
+    {
+        if (mist) Destroy(mist);
+        if (Current == this) Current = null;
+    }
 
     // The gate has opened: the portal wakes.
     public void Open()
@@ -119,13 +153,7 @@ public class Portal : MonoBehaviour
         open = true;
         var game = GameController.Instance;
         game.Passage.Prepare(game);
-        if (!sky && game.Passage.Horizon)
-        {
-            sky = game.Passage.Horizon;
-            Shapes.Part(PrimitiveType.Quad, "Star curtain", transform, new Vector3(0, 2, .055f),
-                new Vector3(3, 4, 1), sky, false, new Vector3(0, 180, 0));
-        }
-        if (surface != null) surface.SetActive(true);
+        surface.SetActive(true);
         Sound.PlayAt("shrine_activate", Centre + Vector3.up * 2f, 1f, 0f);
         foreach (Interactable thing in FindObjectsByType<Interactable>())
             if (thing.kind == InteractKind.Hotspot && thing.hotspotId == "gate")
@@ -135,16 +163,17 @@ public class Portal : MonoBehaviour
     void Update()
     {
         if (!open) return;
-        clock += Time.deltaTime;
-        if (glow != null) glow.intensity = Atmosphere.Brightness(3.8f + Mathf.Sin(clock * 2f) * .65f);
-        if (surface != null) surface.transform.localScale = new Vector3(1f + Mathf.Sin(clock * 2.3f) * 0.01f, 1f + Mathf.Sin(clock * 1.7f) * 0.01f, 1f);
         GameController game = GameController.Instance;
-        if (sky && game)
+        clock += game && game.Passage.Departing ? Time.unscaledDeltaTime : Time.deltaTime;
+        float strength = Mathf.SmoothStep(0, 1, clock / .85f);
+        float pulse = .93f + .07f * Mathf.Sin(clock * 1.65f);
+        if (glow) glow.intensity = Atmosphere.Brightness(3.8f * strength * pulse);
+        if (mist && game)
         {
-            float rush = game.Passage.WideShot ? Mathf.SmoothStep(0, .38f, game.Passage.Age / 1.48f) : 0;
-            float size = .94f - .05f * Mathf.Sin(clock * .64f) - rush;
-            sky.SetTextureScale("_UnlitColorMap", Vector2.one * size);
-            sky.SetTextureOffset("_UnlitColorMap", Vector2.one * (.5f - .5f * size));
+            float rush = game.Passage.WideShot ? Mathf.SmoothStep(0, 1, game.Passage.Age / 1.48f) : 0;
+            // Navigation cue, visible even with ambient fog disabled.
+            int samples = Settings.Current.preset == 0 ? 10 : Settings.Current.preset == 1 ? 14 : 22;
+            mist.SetVector(Flow, new Vector4(clock, strength * pulse, rush, samples));
         }
         if (entered || game == null || game.Player == null || game.Paused) return;
         Vector3 offset = game.Player.transform.position - Centre;

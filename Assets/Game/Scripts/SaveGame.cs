@@ -23,7 +23,7 @@ public static class SaveGame
         public bool expandedRooms;
         public bool hasShield;
         public int layoutSeed;
-        public int coins, idols, peekLevel, armorFound, armorCharges;
+        public int coins, idols, armorFound, armorCharges;
         public int difficulty = 1;
         public bool peaceful;            // Version 2.14.
         public List<string> treasures;
@@ -165,7 +165,7 @@ public static class SaveGame
             hasAmmo = true, ammo = state.ammo, expandedRooms = state.expandedRooms,
             score = state.score, mummiesDefeated = state.mummiesDefeated, hasShield = state.hasShield,
             layoutSeed = state.layoutSeed,
-            coins = state.coins, idols = state.idols, peekLevel = state.peekLevel,
+            coins = state.coins, idols = state.idols,
             armorFound = state.armorFound, armorCharges = state.armorCharges, difficulty = state.difficulty, peaceful = state.peaceful,
             treasures = new List<string>(state.treasures),
             purse = state.purse, dynamite = state.dynamite, hasPurse = true, scarabBombs = state.scarabBombs, lives = state.lives, nextLifeScore = state.nextLifeScore,
@@ -266,7 +266,7 @@ public static class SaveGame
                 score = data.score, mummiesDefeated = data.mummiesDefeated, hasShield = data.hasShield,
                 layoutSeed = data.layoutSeed,
                 expandedRooms = data.expandedRooms || place == null,
-                coins = data.coins, idols = data.idols, peekLevel = data.peekLevel,
+                coins = data.coins, idols = data.idols,
                 armorFound = data.armorFound, armorCharges = data.armorCharges, difficulty = data.difficulty, peaceful = data.peaceful,
                 treasures = data.treasures ?? new List<string>(),
                 purse = data.purse, dynamite = data.dynamite, scarabBombs = data.scarabBombs, lives = data.lives > 0 ? data.lives : 3, nextLifeScore = data.nextLifeScore,

@@ -20,13 +20,25 @@ public partial class GameController
             settings.finisherCamera = level != 4;
             var portal = Portal.Current;
             Require(portal && State.level == level, "Portal present on floor " + level);
+            var cloud = portal.transform.Find("Swirling blue mist");
+            Require(cloud && !cloud.gameObject.activeSelf && !cloud.GetComponent<Collider>(),
+                "Closed portal has no mist or blocking volume");
+            var fog = settings.volumetricFog;
+            if (level == 5) settings.volumetricFog = false;
             ForceOpenGate();
             Player.TeleportTo(portal.Centre + portal.transform.forward * 3.45f + Vector3.up * .08f);
             Player.transform.rotation = Quaternion.LookRotation(-portal.transform.forward);
             yield return new WaitForSecondsRealtime(1.25f);
             Require(!Ascending, "Gate alone does not start ascent");
+            var mist = cloud.GetComponent<MeshRenderer>().sharedMaterial;
+            var flow = mist.GetVector("_Flow");
+            Require(cloud.gameObject.activeInHierarchy && mist.shader.isSupported &&
+                mist.GetTexture("_Eddies") is Texture3D && flow.y > .5f && flow.w > 0,
+                "Open portal keeps its blue mist even with ambient fog disabled");
             ReviewFrame("gate-" + level);
             yield return new WaitForSecondsRealtime(.22f);
+            Require(mist.GetVector("_Flow").x > flow.x, "Portal current moves before contact");
+            settings.volumetricFog = fog;
             var probe = level == 1 && !Sound.Muted ? Player.view.gameObject.AddComponent<MixProbe>() : null;
             if (probe) probe.Begin();
             Player.TeleportTo(portal.Centre + portal.transform.forward * 1.18f + Vector3.up * .05f);
@@ -46,6 +58,7 @@ public partial class GameController
             ReviewFrame("arrival-" + level);
             if (probe) Require(AscentPlaying("Threshold bells"), "Arrival bells");
             yield return Await(() => !Ascending, "Return control", 3f);
+            Require(!cloud && !mist, "Portal mist released after transfer");
             Require(!Paused && Time.timeScale == 1 && Player.ThirdPerson == third && State.Has("lamp"), "Control, perspective and lamp restored");
             ApplyRemotePortal(level);
             Require(!Ascending && State.level == level + 1 && SaveNow(), "Ignore a late peer event and save the new floor");

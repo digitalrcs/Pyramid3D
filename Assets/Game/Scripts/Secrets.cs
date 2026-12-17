@@ -35,6 +35,7 @@ public class SecretPlan
 
 public static class Secrets
 {
+    internal static bool HasGrotto(int level) => level is 1 or 3 or 5;
     public const int CoinRoomsPerLevel = 2;
     public const int CoinsPerRoom = 5;
     public const int IdolLevels = 5;                       // Levels 1 to 5 each have an idol.
@@ -71,7 +72,7 @@ public static class Secrets
         // A coin chamber may already be hidden behind a passage wall (see Layout.cs).
         List<SecretPlan> plan = new List<SecretPlan>(Layout.CorridorSecrets);
         List<string> kinds = new List<string>();
-        kinds.Add(level.number % 2 == 0 ? "dungeon" : "water");
+        kinds.Add(HasGrotto(level.number) ? "water" : "dungeon");
         for (int i = plan.Count; i < CoinRoomsPerLevel; i++) kinds.Add("coins");
         if (level.number <= IdolLevels) kinds.Add("idol");
         // Add to the end so every pre-existing wall keeps its side and random offset.
@@ -145,7 +146,7 @@ public static class Secrets
     }
 
     // Builds the false wall in the room wall's gap, and the chamber behind it.
-    public static void BuildChamber(RoomData room, SecretPlan secret, Transform parent, float wallThickness)
+    public static void BuildChamber(RoomData room, SecretPlan secret, Transform parent, float wallThickness, bool tribute = false)
     {
         Vector3 outward = secret.outward;
         Transform root = Shapes.Root("Hidden chamber", parent, secret.origin).transform;
@@ -185,9 +186,10 @@ public static class Secrets
 
         // Light the offerings from an actual suspended lamp. Low fill on the
         // back wall keeps a silhouette against the cool painted relief.
-        GameObject glow = Shapes.Root("Treasury flame", root, c + new Vector3(0, 2.53f, .23f));
+        float lampHeight = tribute ? 2.8f : 2.53f;
+        GameObject glow = Shapes.Root("Treasury flame", root, c + new Vector3(0, lampHeight, .23f));
         Atmosphere.PointLight(glow, new Color(1f, .75f, .44f), 5.6f, 2.19f, false);
-        Firelight.HangingBowl(glow.transform, height - 2.53f, .76f);
+        Firelight.HangingBowl(glow.transform, height - lampHeight, .76f);
         glow.AddComponent<Flicker>();
         Color wash = secret.kind switch
         {
@@ -195,17 +197,22 @@ public static class Secrets
             "scribe" => new Color(.44f, .52f, 1f), "outfitter" => new Color(1f, .8f, .46f),
             _ => new Color(.3f, .7f, 1f)
         };
+        if (tribute) wash = new Color(1, .8f, .53f);
         Atmosphere.Bounce(root, c + new Vector3(0, 1.62f, 1.8f), wash, 3.5f, secret.Collection ? 1.8f : .68f);
-        var relief = Shapes.Part(PrimitiveType.Quad, "Treasury relief", root,
-            c + new Vector3(0, 1.84f, Depth / 2f - .02f), new Vector3(3.31f, 1.04f, 1f),
-            secret.idol || secret.kind == "jeweller" ? Art.SunLintel() : Art.TempleBand(false, 3.31f, 1.04f));
-        relief.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
         Vector3 world(Vector3 local) => root.TransformPoint(local);
         Bounds bounds = new Bounds(world(c + Vector3.up * 1.5f), Vector3.zero);
         bounds.Encapsulate(world(c + new Vector3(-width / 2f, 0, -Depth / 2f)));
         bounds.Encapsulate(world(c + new Vector3(width / 2f, height, Depth / 2f)));
         Chambers.Add(bounds);
+        if (tribute) QuestTribute.Mount(root, bounds, c.z + Depth / 2f);
+        else
+        {
+            var relief = Shapes.Part(PrimitiveType.Quad, "Treasury relief", root,
+                c + new Vector3(0, 1.84f, Depth / 2f - .02f), new Vector3(3.31f, 1.04f, 1f),
+                secret.idol || secret.kind == "jeweller" ? Art.SunLintel() : Art.TempleBand(false, 3.31f, 1.04f));
+            relief.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
         if (secret.Collection)
         {
             // These are existing collectibles and counted supplies, never quest items.

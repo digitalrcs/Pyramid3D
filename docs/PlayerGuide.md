@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.5** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.6** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -15,7 +15,7 @@ You are **Oklahoma Smith**, an archaeologist in the Great Sand Sea in 1936. Six 
 3. **Defeat Anubis** in the great hall of the gate (in a **Peaceful** expedition he bows and lets you pass).
 4. **Speak the answer to the level's riddle** at the gate.
 
-When the gate opens, a stair behind it climbs to a glowing portal. Step into the light. A ring of gold rises around you as the harp climbs. The winged sun shows your destination. When the bells sound and the light fades, you can move again.
+When the gate opens, climb the stairs and step into the **swirling blue mist**. A ring of gold rises around you as the harp plays. The winged sun shows your destination. When the bells sound and the light fades, you can move again.
 
 For a steadier view, open **Settings** and choose **Gameplay**. Turn off **Finishing camera** to stay in your current view, or turn off **Camera shake** to reduce motion as well.
 
@@ -48,7 +48,7 @@ Room positions, passages and where puzzle tools are hidden change with every new
 
 ### Your first visit
 
-1. Run **Pyramid3D-Setup-2.17.5.exe** from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.5). Open **Pyramid 3D** from Start.
+1. Download [Pyramid3D-Setup-2.17.6.exe](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.6/Pyramid3D-Setup-2.17.6.exe) from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.6). Run Setup, then open **Pyramid 3D** from Start.
 2. Choose **Play solo**, enter an explorer name and choose a difficulty. Try **Peaceful** to learn the rooms without enemies. Traps still work.
 3. The opening film runs for about a minute. Press a key, click or press **Start** on a controller to skip it.
 4. Aim the centre dot at the **hurricane lantern**. Press **E** to pick it up and **L** to light it. Use **H** for a hint and **M** to get your bearings.
@@ -103,7 +103,7 @@ The table shows the default keys. Choose **Settings > Controls** to change the l
 | Run | Left Shift | Press left stick |
 | Look | Mouse | Right stick |
 | Use / take what the centre dot points at | E | A |
-| Push a suspicious wall | E (facing the wall) | A |
+| Push a suspicious wall or press a loose stone | Aim at it and press E | A |
 | Quick attack | Left click | Right trigger (tap) |
 | Heavy attack | Hold left click, release | Right trigger (hold) |
 | Block (parry if just before a blow lands) | Hold right click | Hold left trigger |
@@ -148,7 +148,9 @@ Running, attacking, blocking and dodging use **stamina**. It recovers quickly wh
 
 The map opens on **Current level**. With **Limited** gun ammo, mint-green pack symbols mark unopened supply chests in rooms you’ve visited.
 
-After finding the Crystal of Thoth or a Golden Idol of Horus, select **Next level** to see the next floor’s rooms and passages. Its treasures and secret chambers stay hidden. Switch back and forth with **N** or the controller’s **Y / Triangle**. If you assigned **N** to the map, use **P** instead. You can revisit the preview until you ascend. The new floor starts with its normal exploration map.
+Only the **Crystal of Thoth** from a flooded grotto on Level **1, 3 or 5** unlocks **Next level**. The preview shows rooms and passages. Treasures and secret chambers stay hidden.
+
+Switch between **Current level** and **Next level** with **N** or **Y / Triangle** on a controller. If you assigned **N** to the map, use **P** instead. The preview expires when you ascend. You start the new floor with its normal exploration map.
 
 The map shows visited rooms and your trail. Select a known room to centre the map. Use the mouse wheel or **+ / -** to zoom. Drag or use **W A S D** to pan. On a controller, use **LB / RB** to zoom and the right stick to pan. **Fit map** brings the whole explored area back into view. Solo play pauses while you read. In co-op the world keeps moving.
 
@@ -202,6 +204,7 @@ For the complete floor, choose **Full map & relics** in the developer tools. Sel
 - **Jars with a gold seal** on the lid hold a **healing ankh**. Healing no longer lies in the open: break the sealed jar (a blow or a shot) to free the ankh, then take it with **E**. At full health you can still take it: its healing goes on your belt as a potion, if the belt has room.
 - **Breakable things.** Statues, decorative chests, urns, braziers and coffins also break. Big ones take a few blows. Use **E** to open a supply chest.
 - **Passages** branch into alcoves and become stairways where rooms are higher or lower. Explore every branch.
+- **A change of music.** One hidden room in each expedition has a framed tribute. Its music loops while you’re inside. Step outside and your usual score fades back in. In co-op, each explorer hears the music for their own location.
 
 ### Rooms that guard their doors
 
@@ -247,14 +250,14 @@ Open a supply chest once to collect everything that fits. **Supplies collected**
 
 | Weapon | Style | Strong against | Weak against |
 | --- | --- | --- | --- |
-| Fists | Quick, weak | Scarabs | Guardians, scorpions, Anubis |
+| Fists | Tap to jab or hold and release for a heavy punch | Scarabs, the pharaoh’s daughters | Guardians, scorpions, Anubis |
 | Pistol | Ranged | Bats, cobras | Wraiths (bullets pass through), guardians, scorpions, Anubis |
 | Khopesh (curved sword) | Balanced | Mummies, fire priests, cobras | — |
 | Spear | Long reach | Cobras, bats, scarabs | — |
 | War axe | Slow, heavy, staggers | Skeletons, guardians, scorpions | — |
 | Bow | Hold to draw, release to shoot; needs arrows | Bats, fire priests | — |
-| Fire flask | Thrown; flames hurt everything nearby | Mummies, wraiths, scarabs | — |
-| **Scarab bomb** | Thrown; a cloud of natron smoke that kills **every scarab** within 6 m (and any that crawl into it for 3 seconds). Other enemies are only stung | Scarab swarms | Everything else |
+| Fire flask | Trails flame in flight. Only the burst on impact deals damage. Stand clear of it. | Mummies, wraiths, scarabs | — |
+| **Scarab bomb** | Green natron smoke spreads across the floor for 3 seconds. It kills scarabs within 6 m, including late arrivals, and stings other enemies once. | Scarab swarms | Everything else |
 
 Each weapon has its own sound. The pistol cracks, the shotgun booms, the rifle's shot rolls away down the halls, and every blade, haft and fist lands differently. In first person, watch the lantern move to your belt when you switch to a two-handed weapon.
 
@@ -301,7 +304,9 @@ Press the number key beside an item or click **Buy**. Your purchases and purse s
 
 ### Enemies
 
-Watch the passages between rooms. Each floor has two extra sentries on Explorer, three on Adventurer and four on Legend. A lone scarab can also follow you around bends. Its bite does little damage, and it gives no points or loot.
+Sentries patrol the passages between rooms. Expect up to **two** on Explorer, **four** on Adventurer and **six** on Legend. From Level 4, each difficulty adds one more where space allows. A lone scarab can also follow you around bends. Its bite does little damage, and it gives no points or loot.
+
+If you hear a whisper and your steps suddenly slow, look behind you. A **daughter of the pharaoh** can haunt you without taking any health. Turn toward her, close the gap and punch with **Fists**. She can slip into a wall and return later. In co-op, either explorer can break the spell. Only the haunted explorer hears her voice and slows down.
 
 | Enemy | First appears | Notes |
 | --- | --- | --- |
@@ -366,7 +371,7 @@ Turn on **Hold frame rate** under **Graphics** to let the game reduce rendering 
 | --- | --- |
 | **Graphics** | Preset, scale, upscaler, Hold frame rate, lighting and surface effects |
 | **Display** | Resolution, window mode, vertical sync, frame rate limit, low latency and performance overlay |
-| **Audio** | Pick **Chamber orchestra** for a score that follows the action or **Classic** for the earlier music. Adjust effects, wind, water, hearths, voices and subtitles separately. Use the samples to compare. |
+| **Audio** | Pick **Chamber orchestra** for a score that follows the action or **Classic** for the earlier music. **Music** also controls the tribute room’s soundtrack. Adjust **Character voices** or enable **Subtitles for voices** to read dialogue even with voices muted. |
 | **Controls** | Change a keyboard binding or restore defaults |
 | **Gameplay** | Gun ammo, mouse, controller, field of view, camera shake, finishing camera, limited lives, feedback and combat effects |
 | **Chat** | Co-op text chat, word filter, hiding your partner's messages; voice chat, push to talk or open mic, microphone, microphone volume, automatic level, noise suppression, open mic sensitivity, level meter, microphone test, partner's volume, mute (see section 10) |

@@ -36,7 +36,6 @@ public class GameState
     public int armorFound, armorCharges;   // Magic armour sets found, and blows it can still absorb.
     public int crystalLevel;      // Level whose gate answer the Crystal of Thoth has revealed.
     public float breath = 15f;    // Seconds of air when under water.
-    public int peekLevel;         // Destination of the idol preview, visible only on the preceding floor.
     public int mummiesDefeated;
     public List<string> treasures = new List<string>();   // Deben and amulets from broken jars (see Collectibles.cs).
     public bool peaceful;         // Version 2.14: no enemies (chosen, or locked by parental controls).

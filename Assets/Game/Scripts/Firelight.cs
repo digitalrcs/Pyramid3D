@@ -66,10 +66,10 @@ internal static class Firelight
     // The returned root is always at the wick or fire bed, so a change in
     // height cannot pull the fire away from its support.
     public static GameObject Plume(Transform parent, Vector3 foot, float width, float height,
-        float turbulence = 1, float speed = 1, float radiance = 36)
+        float turbulence = 1, float speed = 1, float radiance = 36, bool crackle = true)
     {
         var root = Shapes.Root("Flame", parent, foot);
-        if (width >= .30f && width <= 1.3f && !Sound.Muted) root.AddComponent<Hearth>();
+        if (crackle && width >= .30f && width <= 1.3f && !Sound.Muted) root.AddComponent<Hearth>();
         if (!Ready())
         {
             Shapes.Part(PrimitiveType.Sphere, "Wick light", root.transform, Vector3.up * height * .25f,

@@ -79,11 +79,19 @@ public class FirstPersonArms : MonoBehaviour
     // rightHolds / leftHolds: what each hand closes on (see Fingers.MakePose), or null.
     // leftAim: which way the left fingers point and the palm faces (null: as the arm lands).
     public void Pose(Transform weapon, string weaponId, Vector3? rightTarget, Vector3? leftTarget, Quaternion? leftRotation, string rightHolds, string leftHolds,
-        (Vector3 finger, Vector3 palm)? leftAim = null)
+        (Vector3 finger, Vector3 palm)? leftAim = null, float extension = 0f, bool heavyPunch = false)
     {
         Vector3 down = -view.transform.up, side = view.transform.right;
         // Shoulders forward (from their rest place each frame, so it never adds up).
-        if (clavicleR != null) { clavicleR.localPosition = clavicleRestR; clavicleR.position += view.transform.forward * ShoulderReach; }
+        if (clavicleR != null)
+        {
+            clavicleR.localPosition = clavicleRestR;
+            // Roll the shoulder into the blow. The rig is already close to
+            // full reach at guard, so a farther wrist target alone falls short.
+            float drive = (heavyPunch ? .16f : .12f) * extension;
+            clavicleR.position += view.transform.forward * (ShoulderReach + drive)
+                                - side * (.04f * extension);
+        }
         if (clavicleL != null) { clavicleL.localPosition = clavicleRestL; clavicleL.position += view.transform.forward * ShoulderReach; }
         if (weapon != null)
         {
@@ -106,7 +114,13 @@ public class FirstPersonArms : MonoBehaviour
         {
             Reach(upperR, lowerR, handR, rightTarget.Value, down + side * 0.6f);
             if (rightHolds == "fists")
-                fingersR.Aim(view.transform.forward - side * .42f - down * .62f, -side * .40f + down);
+            {
+                // Turn the knuckles forward and line up the wrist with the
+                // forearm as the elbow straightens. Preserve the resting fist.
+                Vector3 ready = view.transform.forward - side * .42f - down * .62f;
+                Vector3 forearm = (handR.position - lowerR.position).normalized;
+                fingersR.Aim(Vector3.Lerp(ready, forearm, extension), down - side * (.40f - .32f * extension));
+            }
         }
 
         if (leftTarget.HasValue && upperL != null && lowerL != null && handL != null)

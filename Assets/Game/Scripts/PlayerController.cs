@@ -107,6 +107,7 @@ public class PlayerController : MonoBehaviour
         ReticleLift = 0f;
     }
     bool holding, heavySwing, strikePending;
+    string swingItem;
     float strikeAt;
     float blockStart, staminaPause;
     float dodgeTimer, invulnerable;
@@ -332,6 +333,10 @@ public class PlayerController : MonoBehaviour
     }
 
 #if PYRAMID_QA
+    internal float PunchContact => strikeAt;
+    internal bool PunchHeld => holding;
+    internal bool PunchHeavy => heavySwing;
+    internal float PunchExtension => bodyHands.PunchPose().extension;
     internal bool LampAtBelt => bodyHands?.OnBelt == true && handLampParts[0].enabled &&
         handLampParts[0].gameObject.layer == 0 && !lampModel.activeSelf &&
         lampLightObject.transform.parent == handLamp.transform;
@@ -365,6 +370,7 @@ public class PlayerController : MonoBehaviour
         (Vector3 finger, Vector3 palm)? leftAim = null;
         Transform eye = view.transform;
         Vector3 pivotMoved = weaponPivot.position - eye.TransformPoint(MeleeRest);
+        float extension = 0;
         if (state.weapon == "bow" && weapon != null)
         {
             // The left hand holds the bow; the right draws the string back toward the cheek.
@@ -377,7 +383,17 @@ public class PlayerController : MonoBehaviour
             leftHolds = "bow";
             leftAim = (eye.TransformDirection(BowFinger).normalized, eye.TransformDirection(BowPalm).normalized);   // Fingers round the grip, palm against it.
         }
-        else if (weapon == null) right = eye.TransformPoint(new Vector3(.213f, -.264f, .39f)) + pivotMoved;   // Fists.
+        else if (state.weapon == "fists" && !Blocking && bodyHands != null)
+        {
+            // The empty pivot only rotates on a swing. Move the wrist itself,
+            // in camera space so looking up or turning never changes the arc.
+            var pose = bodyHands.PunchPose();
+            extension = pose.extension;
+            right = eye.TransformPoint(new Vector3(.213f, -.264f, .39f)
+                + new Vector3(.045f, .018f, -.085f) * pose.load
+                + new Vector3(-.177f, .19f, .25f) * extension);
+        }
+        else if (weapon == null) right = eye.TransformPoint(new Vector3(.213f, -.264f, .39f)) + pivotMoved;
         if (!left.HasValue)
         {
             if (Blocking && shieldModel != null && shieldModel.activeSelf) { left = shieldModel.transform.position; leftHolds = "shield"; }
@@ -388,10 +404,16 @@ public class PlayerController : MonoBehaviour
                 leftHolds = "lantern";
                 leftAim = (eye.forward, -eye.up);
             }
-            else if (state.weapon == "fists") { left = eye.TransformPoint(new Vector3(-.216f, -.251f, .42f)) + new Vector3(pivotMoved.x * -1f, pivotMoved.y, pivotMoved.z) * 0.3f; leftHolds = "fists"; }
+            else if (state.weapon == "fists")
+            {
+                left = eye.TransformPoint(new Vector3(-.216f, -.251f, .42f)
+                    + new Vector3(.015f, .038f, -.035f) * extension);
+                if (Blocking) left += eye.TransformVector(new Vector3(.054f, -.003f, .06f));
+                leftHolds = "fists";
+            }
             else left = eye.TransformPoint(new Vector3(-0.25f, -0.8f, 0.15f));       // Hand down at the side, out of view.
         }
-        arms.Pose(weapon, state.weapon, right, left, leftTurn, rightHolds, leftHolds, leftAim);
+        arms.Pose(weapon, state.weapon, right, left, leftTurn, rightHolds, leftHolds, leftAim, extension, heavySwing);
     }
 
     // The explorer is drawn by the camera only in third person. Version 2.17: in first person
@@ -737,6 +759,7 @@ public class PlayerController : MonoBehaviour
         Vector2 input = MoveInput();
         bool running = RunHeld() && state.stamina > 1f && !Blocking;
         float speed = Blocking ? WalkSpeed * 0.5f : running ? RunSpeed : WalkSpeed;
+        if (GameController.Instance.View?.haunting?.Slowed == true) speed *= RoyalHaunting.WalkFraction;
         if (BowDraw > 0f) speed *= 0.6f;
         if (running && input.sqrMagnitude > 0.01f) UseStamina(state, 7f * Time.deltaTime);
 
@@ -929,6 +952,9 @@ public class PlayerController : MonoBehaviour
         Blocking = wantBlock;
     }
 
+    internal static float MeleeDuration(bool heavy) => heavy ? .55f : .32f;
+    internal static float MeleeContact(bool heavy) => heavy ? .28f : .1f;
+
     // Light attack on a tap, heavy attack on a long press. The bow draws while held.
     bool pressingStone;
 
@@ -937,6 +963,13 @@ public class PlayerController : MonoBehaviour
         attackCooldown -= Time.deltaTime;
         WeaponInfo weapon = Weapons.Get(state.weapon);
 
+        // Changing equipment during the windup cancels the gesture. Switching
+        // to bare hands at the instant of contact must not count as a punch.
+        if (strikePending && swingItem != weapon.id)
+        {
+            strikePending = false;
+            swingTimer = 0;
+        }
         if (strikePending && Time.time >= strikeAt) { strikePending = false; Strike(state, weapon, heavySwing); }
 
         // A direct click presses the stone. Swallow the entire gesture, including release.
@@ -1038,11 +1071,17 @@ public class PlayerController : MonoBehaviour
 
         // Swing now, strike a moment later (longer for a heavy blow).
         heavySwing = heavy;
-        Act(heavy ? "attack_heavy" : weapon.id == "spear" ? "thrust" : "attack_light", false, heavy ? 1f : 1.1f);
-        swingLength = heavy ? 0.55f : 0.32f;
+        if (weapon.id == "fists" && bodyHands?.CanPunch == true)
+        {
+            bodyHands.BeginPunch(heavy);
+            Coop.Send("ACT", heavy ? "punch_heavy" : "punch");
+        }
+        else Act(heavy ? "attack_heavy" : weapon.id == "spear" ? "thrust" : "attack_light", false, heavy ? 1f : 1.1f);
+        swingLength = MeleeDuration(heavy);
         swingTimer = swingLength;
         strikePending = true;
-        strikeAt = Time.time + (heavy ? 0.28f : 0.1f);
+        swingItem = weapon.id;
+        strikeAt = Time.time + MeleeContact(heavy);
         attackCooldown = weapon.cooldown * (heavy ? 1.5f : 1f);
         Sound.Play(SwingSound(weapon.id), heavy ? 0.9f : 0.6f, 0.12f);
     }
@@ -1063,7 +1102,8 @@ public class PlayerController : MonoBehaviour
             ? transform.position + Vector3.up * 1.3f + transform.forward * (weapon.reach + 0.2f)
             : view.transform.position + view.transform.forward * weapon.reach + Vector3.down * 0.3f;
         float damage = weapon.damage * (heavy ? weapon.heavyFactor : 1f);
-        bool hitSomething = false;
+        bool hitSpirit = weapon.id == "fists" && GameController.Instance.View?.haunting?.Punch(strikePoint, heavy) == true;
+        bool hitSomething = hitSpirit;
         // A normal blow strikes the single nearest enemy; a heavy blow at most two.
         System.Collections.Generic.List<Breakable> struckThings = new System.Collections.Generic.List<Breakable>();
         System.Collections.Generic.List<Mummy> targets = new System.Collections.Generic.List<Mummy>();
@@ -1077,7 +1117,7 @@ public class PlayerController : MonoBehaviour
             if (enemy != null && !enemy.IsDead && !targets.Contains(enemy)) targets.Add(enemy);
         }
         targets.Sort((x, y) => (x.transform.position - strikePoint).sqrMagnitude.CompareTo((y.transform.position - strikePoint).sqrMagnitude));
-        int limit = heavy ? 2 : 1;
+        int limit = (heavy ? 2 : 1) - (hitSpirit ? 1 : 0);
         for (int i = 0; i < targets.Count && i < limit; i++)
         {
             targets[i].TakeHit(damage, transform.position, heavy || weapon.id == "axe", weapon.id);
@@ -1090,7 +1130,7 @@ public class PlayerController : MonoBehaviour
             GameController.Instance.HitStop(heavy ? 0.09f : 0.05f);
             Shake(heavy ? 0.25f : 0.12f);
         }
-        GameController.Instance.OnPlayerAttack(hitSomething, weapon.id != "fists");
+        GameController.Instance.OnPlayerAttack(hitSomething && !hitSpirit, weapon.id != "fists");
     }
 
     bool triggerDown;

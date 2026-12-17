@@ -90,6 +90,15 @@ public class Mummy : MonoBehaviour
 
     public bool IsDead => state == State.Dead || Burrowing;
     internal bool Roaming { get; private set; }
+    ExtraEncounters patrol;
+
+    internal void AssignPatrol(ExtraEncounters sentry)
+    {
+        patrol = sentry;
+        // Generated stair risers reach 34 cm. Keep the normal movement and
+        // collision controller, including while pursuing an explorer.
+        if (!Flying) body.stepOffset = .36f;
+    }
     internal bool Burrowing { get; private set; }
     ScarabRoaming grounds;
     internal Vector3[] approach;
@@ -186,6 +195,7 @@ public class Mummy : MonoBehaviour
     Vector3 netPosition; float netYaw; bool netWalking, hasNet;
     public int NetState => (int)state;
     public bool NetWalking => lastWalking;
+    internal bool Cleansed { get; private set; }
     bool lastWalking;
 
     public static Mummy FindNet(int id)
@@ -195,14 +205,19 @@ public class Mummy : MonoBehaviour
     }
 
     // The host's view of this enemy, applied on the joining PC.
-    public void ApplyNetState(Vector3 position, float yaw, float hp, int netState, bool walking)
+    public void ApplyNetState(Vector3 position, float yaw, float hp, int netState, bool walking, bool cleansed = false)
     {
         netPosition = position; netYaw = yaw; netWalking = walking; hasNet = true;
         health = hp;
         ShowWear();
         State wanted = (State)netState;
         if (Sealed && wanted != State.Dormant) Emerge();       // The host's Anubis has risen.
-        if (wanted == State.Dead && state != State.Dead) { Die(); return; }
+        if (wanted == State.Dead && state != State.Dead)
+        {
+            Cleansed = cleansed && kind == EnemyKind.Scarab;
+            Die();
+            return;
+        }
         if (state == State.Dead) return;
         if (wanted != State.Dormant && state == State.Dormant) Wake();
         if (wanted == State.WindUp && state != State.WindUp) Act("attack");
@@ -411,9 +426,23 @@ public class Mummy : MonoBehaviour
         float distance = toPlayer.magnitude;
         if (Roaming && Roam(game, distance)) return;
 
+        if (patrol && (!patrol.Contains(hunted.position) || distance > 26f ||
+            (state == State.Chasing && !SeesHunted())))
+        {
+            if (state != State.Dormant)
+            {
+                state = State.Dormant;
+                patrol.ReturnToBeat();
+                knockback = Vector3.zero;
+                sidestepTimer = stuckTime = sightTimer = 0;
+            }
+            PatrolPassage();
+            return;
+        }
         if (state == State.Dormant)
         {
             if (distance < stats.wake && CanSee(hunted)) Wake();
+            else if (patrol) { PatrolPassage(); return; }
             Animate(false, 0f);
             return;
         }
@@ -510,6 +539,15 @@ public class Mummy : MonoBehaviour
         }
     }
 
+    void PatrolPassage()
+    {
+        Vector3 stride = patrol.PatrolStep();
+        lastWalking = stride.sqrMagnitude > .01f;
+        if (lastWalking) FaceToward(stride, 8f);
+        Walk(stride);
+        Animate(lastWalking, 0f);
+    }
+
     // The wanderer walks a short trail before switching to ordinary combat.
     bool Roam(GameController game, float distance)
     {
@@ -581,6 +619,7 @@ public class Mummy : MonoBehaviour
     void Walk(Vector3 move)
     {
         if (!body.enabled) return;
+        if (patrol && !patrol.Contains(transform.position + move * Time.deltaTime)) move = Vector3.zero;
         if (!Flying) { body.SimpleMove(move); return; }
         move.y = (floorY - transform.position.y) * 4f;
         body.Move(move * Time.deltaTime);
@@ -713,7 +752,7 @@ public class Mummy : MonoBehaviour
         Vector3 impact = transform.position + transform.forward * stats.range * 0.65f;
         Vector3 offset = hunted.position - impact;
         offset.y = 0;
-        if (Roaming && (Mathf.Abs(hunted.position.y - transform.position.y) > .65f || !CanSee(hunted))) return;
+        if ((Roaming || patrol) && (Mathf.Abs(hunted.position.y - transform.position.y) > .65f || !CanSee(hunted))) return;
         if (kind == EnemyKind.Scarab) knockback = transform.forward * 4f;   // The scarab pounces.
         if (distance < stats.range && Vector3.Angle(transform.forward, toPlayer) < 45f && offset.magnitude < stats.range * 0.55f + 0.35f)
         {
@@ -819,13 +858,13 @@ public class Mummy : MonoBehaviour
         if (toy != null) { toy.Animate(walking, raise); return; }
         if (acting != null)
         {
-            if (state == State.Dormant || !walking) acting.Loop("idle");
+            if (!walking || (state == State.Dormant && !patrol)) acting.Loop("idle");
             else
             {
                 // Speed the walk cycle up to match how fast this enemy actually moves
                 // (the clips are authored for a slow pace), within sensible limits.
                 float clipPace = kind == EnemyKind.Boss ? 0.74f : kind == EnemyKind.Guardian ? 0.62f : kind == EnemyKind.Mummy ? 0.38f : 1.2f;
-                float pace = stats.speed * (1f + (strength - 1f) * 0.4f);
+                float pace = patrol && state == State.Dormant ? patrol.Pace : stats.speed * (1f + (strength - 1f) * 0.4f);
                 acting.Loop("walk", 0.25f, Mathf.Clamp(pace / clipPace, 0.8f, 2.2f));
             }
             return;
@@ -895,10 +934,14 @@ public class Mummy : MonoBehaviour
     public void TakeHit(float damage, Vector3 attackerPosition, bool heavy, string weapon = null, bool fromNetwork = false)
     {
         if (IsDead || hiddenTimer > 0f || Sealed || riseTimer > 0f) return;
+        // The green cloud is the effect. Avoid a burst of debris, damage
+        // numbers and a separate slow-motion finisher for each beetle.
+        bool incense = weapon == "scarabbomb" && kind == EnemyKind.Scarab;
         if (Coop.IsClient && Coop.Active && netId != 0 && !fromNetwork)
         {
             // The host decides the damage; show the blow here straight away.
             Coop.Send("HIT", netId, damage, heavy ? 1 : 0, weapon ?? "-", attackerPosition.x, attackerPosition.y, attackerPosition.z);
+            if (incense) return;
             float shown = damage * (weapon != null ? Weapons.Effect(weapon, kind) : 1f);
             Popups.Add(transform.position + Vector3.up * (Flying ? 2.1f : stats.height + 0.2f), Mathf.RoundToInt(shown).ToString(), Color.white);
             Sound.PlayAt("enemy_hit", transform.position + Vector3.up, 0.6f, 0.15f);
@@ -911,6 +954,14 @@ public class Mummy : MonoBehaviour
         float effect = weapon != null ? Weapons.Effect(weapon, kind) : 1f;
         damage *= effect;
         health -= damage;
+        if (incense && health <= 0)
+        {
+            Cleansed = true;
+            if (!Roaming) GameController.Instance.ComboHit();
+            if (!fromNetwork) Feel.Hit(true);
+            Die();
+            return;
+        }
         Vector3 top = transform.position + Vector3.up * (Flying ? 2.1f : stats.height + 0.2f);
         Popups.Add(top, Mathf.RoundToInt(damage).ToString(), effect >= 1.4f ? new Color(1f, 0.85f, 0.2f) : effect <= 0.6f ? new Color(0.6f, 0.6f, 0.65f) : Color.white);
         if (effect >= 1.4f) Popups.Add(top + Vector3.up * 0.35f, "Effective!", new Color(1f, 0.85f, 0.2f));
@@ -958,7 +1009,7 @@ public class Mummy : MonoBehaviour
             game.SaveSoon();
             return;
         }
-        Carnage.Death(this);
+        if (!Cleansed) Carnage.Death(this);
         if (IsBoss) global::Voice.Speak("anubis_fall");
         Act("death", true);
         Vector3 mouth = transform.position + Vector3.up * stats.height * 0.6f;

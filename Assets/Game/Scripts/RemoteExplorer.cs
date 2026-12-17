@@ -21,6 +21,7 @@ public class RemoteExplorer : MonoBehaviour
     GameObject lamp, held;
     Transform flame;
     string equipped;
+    internal bool BareHands => equipped == "fists";
     int pose;
     GUIStyle label, edge;
 #if PYRAMID_QA
@@ -131,7 +132,17 @@ public class RemoteExplorer : MonoBehaviour
 
     public void Hide() { gameObject.SetActive(false); hasTarget = false; }
 
-    public void Act(string clip) { if (clip != "death" && !fallen && acting != null && acting.Has(clip)) acting.Play(clip, 0.1f, 1f, false); }
+    public void Act(string clip)
+    {
+        if (clip == "death" || fallen || !acting) return;
+        if (clip is "punch" or "punch_heavy")
+        {
+            bool heavy = clip == "punch_heavy";
+            if (hands?.CanPunch == true) { hands.BeginPunch(heavy); return; }
+            clip = heavy ? "attack_heavy" : "attack_light";
+        }
+        if (acting.Has(clip)) acting.Play(clip, .1f, 1f, false);
+    }
 
     void Update()
     {

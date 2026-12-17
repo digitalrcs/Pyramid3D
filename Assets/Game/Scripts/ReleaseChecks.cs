@@ -62,6 +62,8 @@ public partial class GameController
             case "audio": yield return CheckAudio(); break;
             case "ascent": yield return CheckAscent(); break;
             case "mist": yield return CheckMist(); break;
+            case "haunt": yield return CheckHaunting(); break;
+            case "tribute": yield return CheckTribute(); break;
             case "input": yield return CheckInput(); break;
             case "saves": yield return CheckSaves(); break;
             case "reset": yield return CheckSaveReset(); break;
@@ -650,6 +652,7 @@ public partial class GameController
         yield return Await(() => DeathTimer <= 0 && !Coop.Partner.Fallen, "Both explorers revived");
         Require(View == view && State.lives == 3 && State.banked.Count == 1, "Last life preserves shared progress");
         yield return CheckPartnerHands(host);
+        yield return CheckPartnerHaunting(host);
         yield return TradeCheck(host, 1, 4, 5, 3, 3, 6);
         yield return TradeCheck(host, 2, 5, 4, 2, 3, 6);
         yield return TradeCheck(host, 3, 4, 6, 2, 4, 6);

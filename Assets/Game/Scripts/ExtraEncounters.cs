@@ -1,11 +1,15 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// A lone sentry in a passage adds a fight between chambers without packing
-// another attacker into a puzzle, shrine or boss encounter.
+// A sentry patrols a run of open passage. Each patrol uses the floor planner's
+// centre line, including corners and steps, without adding a pathfinder.
 internal sealed class ExtraEncounters : MonoBehaviour
 {
     Route passage;
+    int first, last, target, step = -1;
+    float stalled, previousDistance, turn;
+    internal float Pace { get; private set; }
+    internal Route Passage => passage;
 
     // Called last, while building IDs. Only the expedition layout and difficulty
     // select enemies. Local supplies, player position and live physics can differ
@@ -30,32 +34,65 @@ internal sealed class ExtraEncounters : MonoBehaviour
 
         var random = new System.Random(layoutSeed ^ 0x31dc12);
         int next = random.Next(foes.Count);
-        int count = Mathf.Min(Difficulty.MaxAttackers + 1, main.Count + side.Count);
-        for (int i = 0; i < count; i++)
+        int available = main.Count + side.Count;
+        int original = Mathf.Min(Difficulty.MaxAttackers + 1, available);
+        int wanted = Mathf.Min(available * 2, Difficulty.MaxAttackers * 2 + (level.number >= 4 ? 1 : 0));
+        var routes = new List<Route>(wanted);
+        // Draw the same first routes in the same order as earlier expeditions.
+        // Exhaust the available halls before assigning a second, separate beat.
+        for (int i = 0; i < Mathf.Min(available, wanted); i++)
         {
             // Include the main journey and a side trip even on Explorer.
             var pool = main.Count == 0 || (i == 1 && side.Count > 0) ? side : main;
             int pick = random.Next(pool.Count);
             Route route = pool[pick];
             pool.RemoveAt(pick);
+            routes.Add(route);
+        }
+        for (int i = 0; routes.Count < wanted; i++) routes.Add(routes[i]);
+
+        bool peaceful = GameController.Instance.State.peaceful;
+        // Mummy.Spawn varies its circling direction. Extra patrols must not
+        // advance the random stream used by scarabs or subsequent systems.
+        var saved = Random.state;
+        for (int i = 0; i < routes.Count; i++)
+        {
+            Route route = routes[i];
             EnemyKind kind = foes[next++ % foes.Count];
             // Bats hold a fixed altitude and cannot follow a flight of stairs.
             if (kind == EnemyKind.Bat && route.a.face.y != route.b.face.y) kind = foes[next++ % foes.Count];
 
             string area = "passage/" + route.a.room + "/" + route.b.room;
             WorldKeys.Area = area;
-            if (GameController.Instance.State.peaceful)
+            if (peaceful)
             {
                 // A fighting lock can turn an existing save Peaceful. Its
                 // defeated sentries still need to resolve, without spawning.
                 WorldKeys.Enemy(++Mummy.NextNet, kind);
                 continue;
             }
-            int index = route.line.Count / 2;
+            if (i == original) saved = Random.state;
+            int mid = route.line.Count / 2;
+            int first = i >= available ? mid + 1 : 2;
+            int last = i + available < routes.Count ? mid - 2 : route.line.Count - 3;
+            int index = (first + last + 1) / 2;
             var sentry = Mummy.Spawn(Station(route, index), root, area, level.mummyStrength, kind);
             sentry.transform.rotation = Quaternion.LookRotation(Heading(route, index));
-            sentry.gameObject.AddComponent<ExtraEncounters>().passage = route;
+            var patrol = sentry.gameObject.AddComponent<ExtraEncounters>();
+            patrol.passage = route;
+            patrol.first = first;
+            patrol.last = last;
+            patrol.target = index;
+            patrol.Pace = kind switch
+            {
+                EnemyKind.Bat => 1.95f,
+                EnemyKind.Cobra => 1.4f,
+                EnemyKind.Skeleton => 1.16f,
+                _ => .84f
+            };
+            sentry.AssignPatrol(patrol);
         }
+        if (!peaceful && routes.Count > original) Random.state = saved;
     }
 
     static Vector3 Heading(Route route, int index)
@@ -73,20 +110,82 @@ internal sealed class ExtraEncounters : MonoBehaviour
         return point;
     }
 
+    // Only pursue explorers in this passage. Room and trap boundaries also
+    // apply to pursuit, so a patrol can't follow an explorer back to camp.
+    internal bool Contains(Vector3 point)
+    {
+        return passage.floor.TryGetValue(Layout.Cell(point), out float y) && Mathf.Abs(y - point.y) < 1.8f;
+    }
+
+    internal void ReturnToBeat()
+    {
+        float best = float.PositiveInfinity;
+        for (int i = 0; i < passage.line.Count; i++)
+        {
+            float d = (Layout.CellCentre(passage.line[i], transform.position.y) - transform.position).sqrMagnitude;
+            if (d < best) { best = d; target = i; }
+        }
+        turn = stalled = previousDistance = 0;
+    }
+
+    internal Vector3 PatrolStep()
+    {
+        if (turn > 0) { turn -= Time.deltaTime; return Vector3.zero; }
+        Vector3 to = Layout.CellCentre(passage.line[target], transform.position.y) - transform.position;
+        float distance = to.magnitude;
+        if (previousDistance > 0 && distance > previousDistance - Pace * Time.deltaTime * .12f)
+            stalled += Time.deltaTime;
+        else stalled = 0;
+        previousDistance = distance;
+
+        // A crate or a second actor may block a corner. Turn around instead
+        // of pushing through the obstruction or cutting across the rock.
+        if (distance < .21f || stalled > .8f)
+        {
+            if (target <= first || target >= last || stalled > .8f)
+            {
+                int next = target <= first ? 1 : target >= last ? -1 : -step;
+                if (next != step) turn = .32f;
+                step = next;
+            }
+            target += step;
+            previousDistance = stalled = 0;
+            return Vector3.zero;
+        }
+        return to * Mathf.Min(Pace / distance, 1 / Mathf.Max(Time.deltaTime, .001f));
+    }
+
     // Older saves can resume right where a sentry now stands. Only move a
     // surviving actor after restoration, preserving its ID and its passage.
     internal static void ClearReturnSpot(Transform root, Vector3 position)
     {
-        foreach (var sentry in root.GetComponentsInChildren<ExtraEncounters>())
+        var sentries = root.GetComponentsInChildren<ExtraEncounters>();
+        foreach (var sentry in sentries)
         {
             if ((sentry.transform.position - position).sqrMagnitude >= 9f) continue;
             Route route = sentry.passage;
-            int far = 2, end = route.line.Count - 3;
-            if ((Station(route, end) - position).sqrMagnitude > (Station(route, far) - position).sqrMagnitude) far = end;
+            // A second sentry can share this route. Never move one onto the
+            // other, even for an older save in the middle of a short passage.
+            int far = -1;
+            float best = 0;
+            for (int i = 2; i < route.line.Count - 2; i++)
+            {
+                var spot = Station(route, i);
+                float distance = (spot - position).sqrMagnitude;
+                if (distance < 9 || distance <= best) continue;
+                bool free = true;
+                foreach (var other in sentries)
+                    if (other != sentry && (spot - other.transform.position).sqrMagnitude < 1.44f) free = false;
+                if (!free) continue;
+                far = i;
+                best = distance;
+            }
+            if (far < 0) continue;
             var controller = sentry.GetComponent<CharacterController>();
             controller.enabled = false;
             sentry.transform.SetPositionAndRotation(Station(route, far), Quaternion.LookRotation(Heading(route, far)));
             controller.enabled = true;
+            sentry.ReturnToBeat();
         }
     }
 }

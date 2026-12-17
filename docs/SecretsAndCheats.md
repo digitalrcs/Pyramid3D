@@ -1,6 +1,6 @@
 # Pyramid 3D | Secrets and Cheats
 
-**Player Guide addendum · Windows 2.17.5** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Player Guide addendum · Windows 2.17.6** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -12,7 +12,15 @@ Every level hides **two coin chambers**, and Levels 1 to 5 also hide a **golden 
 
 Each floor also has two themed chambers. Search the pedestals for supplies and treasures. You can check your **Secret rooms** count in the inventory.
 
-In combat expeditions, look for a small round stone in a carved wall. Aim directly at it and click or use the interaction button. **The Quackaraoh**, a crowned rubber duck, and **The Royal Frank**, a hot dog in a bun, each have their own sound. Defeat the visitor for 50 points. Each button works once.
+### A tribute to King's Quest I
+
+One of the twelve hidden coin chambers holds a framed castle scene honouring Roberta Williams and Sierra On-Line. Look on the back wall above the chest. The game picks a chamber for each expedition and keeps it there when you reload.
+
+Step inside to hear the tribute music loop. Your regular score fades back in when you leave. Return after the music fades and the loop starts from the beginning. In co-op, each explorer hears it only when visiting the room. Adjust the volume in **Settings > Audio > Music**.
+
+### The loose stone
+
+In a combat expedition, search the east and west walls of dark rooms. One rectangular block on each floor sticks out slightly. Aim at it and click or press **E**. The stone slides inward and stays there, releasing either **The Quackaraoh**, a crowned rubber duck, or **The Royal Frank**, a hot dog in a bun. Defeat the visitor for 50 points.
 
 ### Where to look
 
@@ -30,7 +38,7 @@ Face the wall and press **E** (push), or **strike or shoot it** with any weapon.
 | Chamber | Contents | Effect |
 | --- | --- | --- |
 | **Coin chamber** | Five gold coins struck with hieroglyphs | Each coin: +25 points, +12 health |
-| **Idol shrine** (Levels 1–5) | The golden idol of Horus | +150 points, +40 health, and a vision of the next level's map (see below) |
+| **Idol shrine** (Levels 1–5) | The golden idol of Horus | +150 points and up to 40 health |
 
 | Themed chamber | Levels | On the pedestals |
 | --- | --- | --- |
@@ -41,7 +49,7 @@ Face the wall and press **E** (push), or **strike or shoot it** with any weapon.
 
 ### The next level’s map
 
-Find a golden idol or the Crystal of Thoth, then open the exploration map (**M**) and choose **Next level**. The preview shows rooms and passages. Hidden chambers and pickups stay secret. You can switch back to **Current level** and revisit the preview until you ascend. If you enabled the developer map, enter `map off` and reopen the exploration map first.
+Only the **Crystal of Thoth** in a flooded grotto unlocks a preview. Level 1 reveals Level 2, Level 3 reveals Level 4 and Level 5 reveals Level 6. Open the map (**M**) and choose **Next level** to see rooms and passages. Hidden chambers and pickups stay secret. Switch back to **Current level** at any time. The preview ends when you ascend. If you enabled the developer map, enter `map off` and reopen the exploration map first.
 
 ### Keeper of Hidden Gold
 
@@ -91,7 +99,7 @@ Each odd-numbered level has a **pool** leading to a flooded grotto. Dive in, swi
 
 - You have **15 seconds of breath**. Watch the breath bar. At zero you lose 8 health a second.
 - **Space** swims up, **C** or **Ctrl** swims down; you swim where you look.
-- The crystal **reveals the answer to the level's gate riddle** and writes it in your journal.
+- The crystal writes the **gate riddle’s answer** in your journal and unlocks **Next level** on your map for the rest of this floor.
 
 Dungeons and grottos are optional.
 
@@ -287,10 +295,11 @@ Viewing the command list does not mark an expedition. Changing gameplay with an 
 ## 7. Quick tips
 
 - The **Crystal of Thoth** (grottos) answers the gate riddle without solving it yourself.
-- Study the **Next level** map before leaving the floor where you found the golden idol or the Crystal of Thoth.
+- Study the **Next level** map before leaving the floor where you found the crystal.
+- A **daughter of the pharaoh** whispers as she slows you to about a quarter of your walking speed. Turn, step closer and land two quick punches or one heavy punch with **Fists**. That sister can return after a minute of play on the same floor. In co-op either explorer can help, but only the haunted explorer slows down and hears her voice.
 - **Light every shrine of Ra** you pass. You wake at the last one lit when you fall, and every fall costs more than the last.
 - **Gold-sealed jars** always hold a healing ankh. Leave them whole until you need the ankh.
-- Throw a **scarab bomb** into the middle of a swarm: the smoke lingers for 3 seconds and kills scarabs that crawl in late.
+- The green smoke from a **scarab bomb** lingers for 3 seconds and kills scarabs that crawl in late.
 - Bullets pass through **sand wraiths**. Use fire flasks.
 - Save fire flasks for **Mummies** and **wraiths** (double damage).
 - **Block just before a blow lands** to parry and stun the attacker.

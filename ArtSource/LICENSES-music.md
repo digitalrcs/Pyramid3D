@@ -1,5 +1,7 @@
 # Music and creature voices
 
+The hidden gallery in Pyramid 3D uses a 62.5-second edit of the supplied *King’s Quest 1 SCI Soundtrack (MT-32)* recording, credited in the source metadata to DilandauMusic. The framed castle picture was supplied separately. These tribute assets are outside the CC0 collections below. Their redistribution rights have not been verified.
+
 Pyramid 3D’s chamber score and two stereo film ambience tracks are original arrangements. The instrument recordings come from Versilian Studios and contributors to [VCSL](https://versilian-studios.com/vcsl/) and [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) under CC0. The film ambience also uses the [footstep sources](LICENSES-sounds.md) and creature calls listed below. See [the score sources and recording manifest](score/README.md) for instruments, creators and reproduction steps.
 
 The Classic music and the following creature calls are from OpenGameArt.org, released under CC0.

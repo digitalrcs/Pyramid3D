@@ -18,3 +18,9 @@ ArtSource/menu_build/
 
 # Local code-signing settings (Installer\signing.example.json is the template)
 /Installer/signing.json
+
+# Keep the supplied soundtrack master local. The gallery uses a short Ogg edit.
+/Assets/King's Quest 1 SCI Soundtrack (MT-32).mp3
+/Assets/King's Quest 1 SCI Soundtrack (MT-32).mp3.meta
+/Assets/egyptian_phrase_female.mp3
+/Assets/egyptian_phrase_female.mp3.meta

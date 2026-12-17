@@ -8,6 +8,9 @@ internal sealed class ExplorerHands
     internal const float GripHeight = .345f, FlameHeight = .135f;
     readonly GameObject model;
     readonly Transform frame, right, left, upper, lower, hip, thighL, thighR;
+    readonly Transform upperR, lowerR;
+    float punchStart = float.NegativeInfinity;
+    bool heavyPunch;
     GameObject beltLoop;
     public readonly Fingers Left, Right;
 
@@ -23,6 +26,8 @@ internal sealed class ExplorerHands
         Left = new Fingers(model, true);
         upper = acting.Bone("upperarm_l");
         lower = acting.Bone("lowerarm_l");
+        upperR = acting.Bone("upperarm_r");
+        lowerR = acting.Bone("lowerarm_r");
         thighL = acting.Bone("thigh_l");
         thighR = acting.Bone("thigh_r");
     }
@@ -37,6 +42,45 @@ internal sealed class ExplorerHands
 
     internal static bool NeedsBelt(string id, bool blocking) =>
         blocking || Weapons.TwoHanded(id) || (!string.IsNullOrEmpty(id) && ExplorerModel.SupportGrips.ContainsKey(id));
+
+    internal bool CanPunch => upperR && lowerR && right && Right != null;
+
+    internal void BeginPunch(bool heavy)
+    {
+        punchStart = Time.time;
+        heavyPunch = heavy;
+    }
+
+    // Both rigs use the hit clock. Retract slightly, accelerate through the
+    // centre, linger for a couple of frames at contact, then ease back to rest.
+    internal (float load, float extension) PunchPose()
+    {
+        float age = Time.time - punchStart;
+        float end = PlayerController.MeleeDuration(heavyPunch);
+        if (age < 0 || age >= end) return default;
+        float hit = PlayerController.MeleeContact(heavyPunch);
+        float windup = heavyPunch ? .135f : .024f;
+        float drive = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(windup, hit, age));
+        float load = Mathf.SmoothStep(0, heavyPunch ? 1f : .27f, age / windup) * (1 - drive);
+        float recover = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(hit + .042f, end, age));
+        return (load, drive * recover);
+    }
+
+    void PosePunch()
+    {
+        var (load, extension) = PunchPose();
+        if (load + extension <= 0) return;
+        // Blend from this frame's walk or idle pose. The arm remains jointed,
+        // including in reflections and when a partner sees the punch side-on.
+        Vector3 f = frame.forward, side = frame.right;
+        Vector3 guard = upperR.position + f * .23f + side * .095f - Vector3.up * .12f;
+        Vector3 outstretched = upperR.position + f * .60f - side * .14f + Vector3.up * .045f;
+        Vector3 target = right.position * (1 - load - extension) + guard * load + outstretched * extension;
+        Quaternion rest = right.rotation;
+        FirstPersonArms.Reach(upperR, lowerR, right, target, Vector3.down + side * .55f);
+        Right.Aim(right.position - lowerR.position, Vector3.down - side * .16f);
+        right.rotation = Quaternion.Slerp(rest, right.rotation, load + extension);
+    }
 
     // Local X runs along the handle. A folded keeper wraps around it while
     // the longer strap runs back to the belt just behind the satchel.
@@ -117,6 +161,8 @@ internal sealed class ExplorerHands
 
     public void Pose(string id, GameObject held, GameObject lamp, bool carrying, bool block, bool drawing, bool fallen)
     {
+        if (id != "fists" || fallen || block) punchStart = float.NegativeInfinity;
+        else if (CanPunch) PosePunch();
         if (fallen)
         {
             Left?.Close("relax");

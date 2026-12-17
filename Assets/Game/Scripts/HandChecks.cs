@@ -115,6 +115,62 @@ public partial class GameController
         yield return new WaitForSecondsRealtime(.3f);
         yield return new WaitForEndOfFrame();
         Require(SameHand(right, HandJoints(false, true)), "No drift across idle animation");
+        yield return CheckPunch(false);
+        Player.ToggleView();
+        yield return CheckPunch(true);
+        Player.ToggleView();
+        yield return new WaitForEndOfFrame();
+    }
+
+    IEnumerator CheckPunch(bool heavy)
+    {
+        var cameraHand = Player.Arms.GetComponent<CharacterAnimation>().Bone("hand_r");
+        var shoulder = Player.Acting.Bone("upperarm_r");
+        var wrist = Player.Acting.Bone("hand_r");
+        Transform eye = Player.view.transform;
+        var ready = eye.InverseTransformPoint(cameraHand.position);
+        var endOfFrame = new WaitForEndOfFrame();
+        // Exercise the same press/release path as a click or a controller trigger.
+        float start = Time.time;
+        float previousHit = Player.PunchContact;
+        // Even a slow first frame must see the button down once.
+        PlayerController.AttackUntil = start + 1f;
+        do { yield return endOfFrame; } while (heavy && Time.time < start + .48f);
+        bool held = Player.PunchHeld;
+        PlayerController.AttackUntil = 0;
+        float released = Time.time;
+        float maxExtension = 0, maxForward = -1, peakAt = 0;
+        Vector3 peakHand = ready;
+        bool extended = false;
+        while (Time.time < released + .82f)
+        {
+            yield return endOfFrame;
+            var hand = eye.InverseTransformPoint(cameraHand.position);
+            float forward = Vector3.Dot(wrist.position - shoulder.position, Player.transform.forward);
+            maxForward = Mathf.Max(maxForward, forward);
+            if (Player.PunchExtension > maxExtension)
+            {
+                maxExtension = Player.PunchExtension;
+                peakHand = hand;
+                peakAt = Time.time - released;
+            }
+            float contact = Player.PunchContact;
+            if (extended || contact <= previousHit || Time.time < contact - .04f || Time.time > contact + .09f) continue;
+            if (forward < .40f) continue;
+            if (!Player.ThirdPerson && (hand.x > ready.x - .10f || hand.y < ready.y + .10f || hand.z < ready.z + .10f)) continue;
+            extended = true;
+            CheckFist(HandJoints(false, Player.ThirdPerson));
+            ReviewFrame(heavy ? "punch-heavy" : "punch-quick");
+        }
+        Debug.Log($"[Punch] wantedHeavy={heavy} held={held} hold={released-start:F3} hit={Player.PunchContact-released:F3} " +
+            $"actualHeavy={Player.PunchHeavy} peak={maxExtension:F3} at {peakAt:F3} arm={maxForward:F3} " +
+            $"ready={ready:F3} peakHand={peakHand:F3} delta={peakHand-ready:F3}");
+        Require(held && Player.PunchHeavy == heavy, "Punch hold and release select the expected gesture");
+        Require(extended, heavy ? "Third person heavy punch at contact" : "First person jab at contact");
+        Require(Vector3.Dot(wrist.position - shoulder.position, Player.transform.forward) < .36f,
+            "Body arm recovers after the punch");
+        if (!Player.ThirdPerson)
+            Require(Vector3.Distance(ready, eye.InverseTransformPoint(cameraHand.position)) < .01f, "Jab returns to guard");
     }
 }
 #endif

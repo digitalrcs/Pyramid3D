@@ -203,7 +203,6 @@ public partial class GameController : MonoBehaviour
         if (number != State.level) State.expandedRooms = true;
         Level = LevelLoader.Load(number, State.expandedRooms);
         State.level = number;
-        if (State.peekLevel != number + 1) State.peekLevel = 0;
         GetComponent<Hud>().ResetMapPreview();
         // Only the first threshold has a lamp pickup. An explorer can leave it behind.
         if (number > 1 && !State.Has("lamp")) State.inventory.Add("lamp");
@@ -670,8 +669,8 @@ public partial class GameController : MonoBehaviour
         if (Controls.Pressed("Hint") || padHint) GiveHint();
     }
 
-    public bool CanPreviewNextMap => State != null && State.level < 6 &&
-        (State.crystalLevel == State.level || State.peekLevel == State.level + 1);
+    public bool CanPreviewNextMap => State != null && Secrets.HasGrotto(State.level)
+        && State.crystalLevel == State.level;
 
     string PreviewHint() => "Open the map (" + Controls.Name("Map") + ") and select Next level to preview level " +
         (State.level + 1) + " before you leave.";
@@ -963,7 +962,7 @@ public partial class GameController : MonoBehaviour
         {
             LevelData level = number == State.level ? Level : LevelLoader.Load(number);
             if (level == null) continue;
-            if (clue == CrystalNote(level))
+            if (Secrets.HasGrotto(number) && clue == CrystalNote(level))
             {
                 State.crystalLevel = Mathf.Max(State.crystalLevel, number);
                 RecordNote(clue, false);
@@ -1093,7 +1092,7 @@ public partial class GameController : MonoBehaviour
         {
             Voice.Speak("gate_open");
             Portal.Current.Open();
-            Say("Beyond the gate a stair climbs to a glowing portal. Walk through it to rise to the next level.", true);
+            Say("Climb the stairs beyond the gate and walk into the swirling blue mist to reach the next level.", true);
             Banner("The way is open", "Climb the stair to the portal");
         }
         else
@@ -1906,10 +1905,8 @@ public partial class GameController : MonoBehaviour
             State.idols++;
             State.score += 150;
             State.health = Mathf.Min(State.maxHealth, State.health + 40f);
-            State.peekLevel = State.level < 6 ? State.level + 1 : 0;
             Sound.Play("gate_open", 0.6f, 0f);
-            if (CanPreviewNextMap) Say(PreviewHint(), true);
-            Banner("GOLDEN IDOL OF HORUS", CanPreviewNextMap ? "Map unlocked for the next level" : "A gift of Horus");
+            Banner("GOLDEN IDOL OF HORUS", "+150 points  •  Restores up to 40 health");
             return;
         }
         switch (item)
