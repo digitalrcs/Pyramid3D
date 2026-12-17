@@ -1,6 +1,6 @@
 # Pyramid 3D
 
-![The main menu beside a view of the pyramid at sunset](docs/screenshots/menu.png)
+![Pyramid 3D 2.17.6 main menu with Play solo selected beside the explorer and the pyramid at sunset](docs/screenshots/main-menu.webp)
 
 Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the scribe's clues, bring three relics back to the altar and open the gate on each floor. At the summit, five names decide whether the chamber lets you leave.
 
@@ -15,6 +15,27 @@ When you hear a whisper and your steps slow, look behind you. A daughter of the 
 - Only the **Crystal of Thoth** unlocks a preview of the next level. You can switch back to your current map at any time. The preview ends when you climb through the swirling blue mist.
 - Fire flasks trail flames in flight. Scarab bombs spread a low green fog that lingers for three seconds.
 
+### Inside the pyramid
+
+| The Buried Gate | A daughter of the pharaoh |
+| --- | --- |
+| ![A lantern lights the scarab mosaic and the misty passage beyond the first altar](docs/screenshots/buried-gate.webp) | ![A translucent spirit with glowing eyes approaches through the floor mist](docs/screenshots/royal-haunting.webp) |
+| **Fire flask** | **Scarab bomb** |
+| ![Orange flames and dark smoke rise from the stone floor after a flask bursts](docs/screenshots/fire-flask.webp) | ![Low green smoke rolls over the scarabs and lights the wall carvings](docs/screenshots/scarab-smoke.webp) |
+| **The crystal’s preview of Level 4** | **The Hall of Anubis** |
+| ![The Next level tab reveals the rooms and passages of the Halls of Echoes](docs/screenshots/crystal-map.webp) | ![Two jackal statues flank the torchlit stairs leading to a gate of swirling blue mist](docs/screenshots/hall-of-anubis.webp) |
+
+<details>
+<summary>Two scenes from the opening film</summary>
+
+| Egypt, 1936 | The treasure chamber |
+| --- | --- |
+| ![The low sun casts long shadows from palms and columns beside the stepped pyramid](docs/screenshots/opening-desert.webp) | ![A jackal statue overlooks two open chests and a mound of gold beneath a painted mural](docs/screenshots/opening-treasure.webp) |
+
+[Watch the 63-second opening film in 1080p at 60 fps](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.6/pyramid-intro-2.17.6.mp4)
+
+</details>
+
 ### Getting started
 
 1. Run **Pyramid3D-Setup-2.17.6.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
@@ -28,16 +49,6 @@ Each level has sixteen rooms. Their connections, stairs and supply locations can
 - [Player guide](docs/PlayerGuide.md) · [Printable PDF](docs/Pyramid3D-PlayerGuide.pdf). Also installed with the game.
 - [Secrets and Cheats](docs/SecretsAndCheats.md) · [Printable PDF](docs/Pyramid3D-SecretsAndCheats.pdf). Contains spoilers and developer commands.
 - [Release changes](docs/Release-2.17.6.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
-
-### Inside the pyramid
-
-| The first room and its altar | The trader's stall |
-| --- | --- |
-| ![A lamp waits on a pedestal beside the painted entrance](docs/screenshots/first.png) | ![The trader's shelves of jars and supplies lit by the explorer's lamp](docs/screenshots/stall.png) |
-| **The sealed gate** | **The Halls of Echoes** |
-| ![Two braziers flank an engraved door with a winged scarab](docs/screenshots/royal.png) | ![A guardian patrols the columned hall under a ceiling of gold stars](docs/screenshots/guardian.png) |
-
-These are in-game views on the High preset. The last three have the HUD hidden. The menu uses [the Threshold painting](Assets/Resources/Menu/Threshold.png). The film recreates that view in 3D.
 
 ### Entering the first chamber
 
