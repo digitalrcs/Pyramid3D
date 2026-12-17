@@ -12,15 +12,22 @@ public partial class GameController
         Take("lamp");
         State.lampOn = true;
         var score = GetComponent<Music>();
+        bool pictureAvailable = Resources.Load<Texture2D>("RoomArt/QuestTribute") != null;
+        bool musicAvailable = Resources.Load<AudioClip>("Music/quest_gallery") != null;
+        Require(pictureAvailable == musicAvailable, "The optional gallery needs both assets or neither");
         int chosen = QuestTribute.Floor(State.layoutSeed), seen = 0;
         for (int i = 1; i <= 6; i++)
         {
             if (i != 1) LoadLevel(i);
             yield return new WaitForSeconds(.35f);
             int count = View.root.GetComponentsInChildren<QuestTribute>().Length;
-            Require(count == (i == chosen ? 1 : 0), "Exactly one gallery on the selected floor");
+            Require(count == (pictureAvailable && i == chosen ? 1 : 0), "Gallery matches the available content");
+            if (!pictureAvailable)
+                Require(!score.Gallery && WorldBuilder.SecretPlans.Exists(p => p.kind == "coins"),
+                    "A regular treasury remains and no gallery audio is created");
             seen += count;
         }
+        if (!pictureAvailable) yield break;
         Require(seen == 1, "One tribute across six floors");
         LoadLevel(chosen);
         yield return new WaitForSeconds(1.4f);

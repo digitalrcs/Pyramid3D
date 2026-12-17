@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.7** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.8** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -48,7 +48,7 @@ Room positions, passages and where puzzle tools are hidden change with every new
 
 ### Your first visit
 
-1. Download [Pyramid3D-Setup-2.17.7.exe](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.7/Pyramid3D-Setup-2.17.7.exe) from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.7). Run Setup, then open **Pyramid 3D** from Start.
+1. Download [Pyramid3D-Setup-2.17.8.exe](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.8/Pyramid3D-Setup-2.17.8.exe) from [the official release](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.8). Run Setup, then open **Pyramid 3D** from Start.
 2. Choose **Play solo**, enter an explorer name and choose a difficulty. Try **Peaceful** to learn the rooms without enemies. Traps still work.
 3. The opening film runs for about a minute. Press a key, click or press **Start** on a controller to skip it.
 4. Aim the centre dot at the **hurricane lantern**. Press **E** to pick it up and **L** to light it. Use **H** for a hint and **M** to get your bearings.
@@ -219,12 +219,12 @@ Every level has six special rooms:
 
 ### Traps
 
-Every trap gives a warning sound first, so a careful explorer can time a run past it or dodge.
+Watch for a flicker at the fire vents. Listen for the other traps, then time your run or dodge.
 
 | Trap | Warning | How to pass |
 | --- | --- | --- |
 | Spike plate | A rattle | Spikes rise on a rhythm. Cross between bursts. |
-| Fire jet | A hiss | A cobra-headed vent roars, then falls quiet. Cross in the quiet. |
+| Fire jet | A half-second flicker | The cobra-headed vent erupts silently. Cross just after the column of fire goes out. |
 | Dart corridor | A click | A pressure plate fires darts from the wall. Dodge, block or run. |
 | Rolling boulder | A rumble | Entering the long corridor sets it rolling. Run or step aside. |
 | Collapsing floor | A crack | Cracked tiles crumble a moment after you step on them. Keep moving. |
@@ -370,7 +370,7 @@ Turn on **Hold frame rate** under **Graphics** to let the game reduce rendering 
 | --- | --- |
 | **Graphics** | Preset, scale, upscaler, Hold frame rate, lighting and surface effects |
 | **Display** | Resolution, window mode, vertical sync, frame rate limit, low latency and performance overlay |
-| **Audio** | Pick **Chamber orchestra** for a score that follows the action or **Classic** for the earlier music. Adjust **Character voices** or enable **Subtitles for voices** to read dialogue even with voices muted. |
+| **Audio** | Pick **Chamber orchestra** for a score that follows the action or **Classic** for the earlier music. Use **Wind, water and echoes** to adjust the surrounding sounds. Torches, lamps and fire jets stay silent. Fire flasks and fireballs use **Sound effects**. Adjust **Character voices** or enable **Subtitles for voices** to read dialogue even with voices muted. |
 | **Controls** | Change a keyboard binding or restore defaults |
 | **Gameplay** | Gun ammo, mouse, controller, field of view, camera shake, finishing camera, limited lives, feedback and combat effects |
 | **Chat** | Co-op text chat, word filter, hiding your partner's messages; voice chat, push to talk or open mic, microphone, microphone volume, automatic level, noise suppression, open mic sensitivity, level meter, microphone test, partner's volume, mute (see section 10) |
