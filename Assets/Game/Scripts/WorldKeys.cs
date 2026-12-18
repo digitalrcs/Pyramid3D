@@ -63,6 +63,8 @@ internal static class WorldKeys
         reverse.Add(key, id);
     }
 
+    internal static string ObjectKey(int id) => objects[id];
+
     public static List<string> Encode(List<int> ids, bool enemy = false)
     {
         var keys = new List<string>(ids.Count);

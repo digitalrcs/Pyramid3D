@@ -42,6 +42,7 @@ public class PlayerController : MonoBehaviour
 
     public static bool LookEnabled = true; // Turned off by the screenshot tour.
     public bool ThirdPerson { get; private set; }
+    internal GameObject Necklace { get; private set; }
 
     // Oklahoma Smith, the explorer seen in third person (a Blender model with
     // separately posed limbs, made by ArtSource/build_characters.py).
@@ -249,6 +250,7 @@ public class PlayerController : MonoBehaviour
         if (acting != null)
         {
             character = rigged.transform;
+            Necklace = SpiritWard.Attach(acting);
             bodyHands = new ExplorerHands(rigged, acting);
             foreach (WeaponInfo weapon in Weapons.All)
             {
@@ -461,7 +463,7 @@ public class PlayerController : MonoBehaviour
         {
             var hit = hits[i];
             if (found && hit.distance >= result.distance || hit.collider.transform.IsChildOf(transform)) continue;
-            if (hit.collider.isTrigger && hit.collider.GetComponent<Interactable>()?.kind is not (InteractKind.SupplyChest or InteractKind.TrickStone or InteractKind.Ward or InteractKind.Torch)) continue;
+            if (hit.collider.isTrigger && hit.collider.GetComponent<Interactable>()?.kind is not (InteractKind.SupplyChest or InteractKind.TrickStone or InteractKind.Cache or InteractKind.Torch)) continue;
             result = hit;
             found = true;
         }
@@ -560,6 +562,7 @@ public class PlayerController : MonoBehaviour
     void Update()
     {
         GameController game = GameController.Instance;
+        if (Necklace && Necklace.activeSelf != game.State.Warded) Necklace.SetActive(game.State.Warded);
         UpdateHands(game.State);
         UpdateShake();
         if (game.Paused) return;
@@ -588,7 +591,7 @@ public class PlayerController : MonoBehaviour
 
     // ----- Input -----
 
-    static Keyboard Keys => Keyboard.current;
+    static Keyboard Keys => GameController.Instance?.CommandLineOpen == true ? null : Keyboard.current;
     static Mouse Pointer => RunOptions.ShowTest && !RunOptions.Regression ? null : Mouse.current;
     static Gamepad Pad => Gamepad.current;
 
@@ -771,12 +774,13 @@ public class PlayerController : MonoBehaviour
         Vector2 input = MoveInput();
         bool running = RunHeld() && state.stamina > 1f && !Blocking;
         float speed = Blocking ? WalkSpeed * 0.5f : running ? RunSpeed : WalkSpeed;
-        if (GameController.Instance.View?.haunting?.Slowed == true) speed *= RoyalHaunting.WalkFraction;
         if (BowDraw > 0f) speed *= 0.6f;
         if (running && input.sqrMagnitude > 0.01f) UseStamina(state, 7f * Time.deltaTime);
 
         Vector3 move = (transform.right * input.x + transform.forward * input.y) * speed;
         if (dodgeTimer > 0f) move = dodgeDirection * DodgeSpeed;
+        if (GameController.Instance.View?.haunting?.Slowed == true)
+            move = Vector3.ClampMagnitude(move * RoyalHaunting.WalkFraction, WalkSpeed * .36f);
         verticalSpeed = body.isGrounded ? -2f : verticalSpeed + Gravity * Time.deltaTime;
         move.y = verticalSpeed;
         Vector3 beforeMove = transform.position;
@@ -850,7 +854,8 @@ public class PlayerController : MonoBehaviour
         if (CastFromView(ViewReach, out RaycastHit hit) && (hit.point - transform.position).magnitude < ReachDistance + 1f)
         {
             Target = hit.collider.GetComponentInParent<Interactable>();
-            if (Target != null) return;
+            if (Target != null && Target.isActiveAndEnabled) return;
+            Target = null;
         }
 
         float bestAngle = AimAssistAngle;
@@ -1228,16 +1233,6 @@ public class PlayerController : MonoBehaviour
         if (DevConsole.God) return HitResult.Dodged;
         damage *= Difficulty.EnemyDamage;
         if (invulnerable > 0f) return HitResult.Dodged;
-        if (attacker != null && !attacker.Roaming && state.armorCharges > 0)
-        {
-            state.armorCharges--;
-            Sound.Play("parry", 0.9f, 0.05f);
-            Shake(0.12f);
-            game.ArmourFlash = 0.35f;
-            game.Say(state.armorCharges > 0 ? "Your magic armour turns the blow aside. (" + state.armorCharges + " left)" : "Your magic armour turns the blow aside, and its glow fades.", true);
-            return HitResult.Blocked;
-        }
-
         Vector3 toAttacker = from - transform.position;
         toAttacker.y = 0;
         bool facing = Vector3.Angle(transform.forward, toAttacker) < 75f;
@@ -1257,15 +1252,28 @@ public class PlayerController : MonoBehaviour
             {
                 Sound.Play("block", 0.9f, 0.1f);
                 Shake(0.1f);
-                game.DamagePlayer(damage * kept);
+                if (!AbsorbBlow(game, state, damage * kept)) game.DamagePlayer(damage * kept);
                 return HitResult.Blocked;
             }
             game.Say("Your guard breaks!");
         }
+        if (AbsorbBlow(game, state, damage)) return HitResult.Blocked;
         Shake(damage < 1f ? .05f : .3f);
         game.DamagePlayer(damage);
         if (state.health > 0f) Act("hit");
         return HitResult.Hit;
+    }
+
+    bool AbsorbBlow(GameController game, GameState state, float damage)
+    {
+        int before = state.durability;
+        if (!state.AbsorbImpact(damage)) return false;
+        Sound.Play("parry", damage <= 3 ? .22f : .58f, .06f);
+        game.ArmourFlash = .29f;
+        if (state.durability == 0) game.Say("Armour broken. Visit the trader for repairs.", true);
+        else if (before > 20 && state.durability <= 20) game.Say("Armour is wearing thin. The trader can repair it.", true);
+        game.SaveSoon();
+        return true;
     }
 
     // ----- Held models and camera -----

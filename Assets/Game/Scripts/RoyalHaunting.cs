@@ -21,7 +21,7 @@ internal sealed class RoyalHaunting : MonoBehaviour
     Quaternion remoteRotation;
     bool clientSlowed, announced, whispered;
     bool bound;
-    internal bool Slowed => bound && !GameController.Instance.State.Warded;
+    internal bool Slowed => bound && sister >= 0 && !GameController.Instance.State.Warded;
     internal Transform Figure => sister < 0 ? null : figures[sister].transform.parent;
 
     internal static RoyalHaunting Install(LevelData level, Transform root)
@@ -50,6 +50,7 @@ internal sealed class RoyalHaunting : MonoBehaviour
 
     void Rest()
     {
+        if (sister >= 0 && whispered) Voice.EndHaunt();
         Select(-1);
         quarry = null;
         phase = Phase.Rest;
@@ -126,14 +127,16 @@ internal sealed class RoyalHaunting : MonoBehaviour
         if (Slowed && !announced)
         {
             announced = true;
-            game.Say("A princess haunts your steps. Turn around, close the gap and punch with Fists.", true);
+            game.Say("Her curse slows you. Turn and strike with fists, or wear the trader’s Tyet necklace.", true);
         }
     }
 
     bool Binding(Transform victim)
     {
-        if (phase != Phase.Pursue || opacity < .4f || !victim ||
-            (Figure.position - victim.position).sqrMagnitude > 4.1f * 4.1f) return false;
+        // Her first step starts nearly five metres behind the explorer. A
+        // sprint used to outrun the approach before she could bind at all.
+        if (phase != Phase.Pursue || opacity < .25f || !victim ||
+            (Figure.position - victim.position).sqrMagnitude > 6.5f * 6.5f) return false;
         return Clear(victim.position);
     }
 
@@ -189,7 +192,7 @@ internal sealed class RoyalHaunting : MonoBehaviour
                     if (score > best) { path = d; best = score; }
                 }
             }
-            body.position = Vector3.MoveTowards(body.position, focus + path * range, dt * (gap > 4 ? 6.8f : 3.45f));
+            body.position = Vector3.MoveTowards(body.position, focus + path * range, dt * (gap > 4 ? 9f : 3.45f));
         }
         Vector3 facing = focus - body.position;
         facing.y = 0;
@@ -247,6 +250,7 @@ internal sealed class RoyalHaunting : MonoBehaviour
         var game = GameController.Instance;
         bound = false;
         phase = Phase.Freed;
+        if (whispered) Voice.EndHaunt();
         Sound.PlayAt("wraith_vanish", Figure.position + Vector3.up, .55f, .1f);
         game.Say("The princess fades into the stone.", true);
         return true;

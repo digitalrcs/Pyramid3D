@@ -26,6 +26,7 @@ public class GameState
     public int arrows, flasks, potions;
     public GunAmmo ammo = new GunAmmo();
     public bool hasShield;
+    public List<string> searched = new(); // Personal weapons and sarcophagi, by floor and stable placement key.
     public float stamina = 100f, maxStamina = 100f;
 
     [System.NonSerialized] public Dictionary<int, string> niches = new Dictionary<int, string>(); // Final chamber: niche number -> god.
@@ -33,10 +34,27 @@ public class GameState
     public int layoutSeed;
     public bool expandedRooms = true;
     public int coins, idols;      // Hidden treasure found.
-    public int armorFound, armorCharges;   // Magic armour sets found, and blows it can still absorb.
-    // The ward is personal equipment. It never competes for a quest item slot.
-    public int wardFloor;
-    public bool Warded => level > 0 && wardFloor == level;
+    public int armorFound;     // Number of armour pickups found in the tomb.
+    public bool hasArmour, necklace;
+    public int durability;
+    public bool Warded => necklace;
+    public string ArmourStatus => !hasArmour ? "No armour" : durability > 0 ? "Armour   " + durability + "%" : "Armour broken";
+    public void FitArmour()
+    {
+        hasArmour = true;
+        durability = 100;
+    }
+
+    // A successful dodge or parry never gets this far. Tiny bites do less
+    // damage to the scales than an arrow or a heavy blow from a guardian.
+    internal bool AbsorbImpact(float force)
+    {
+        if (!hasArmour || durability <= 0 || !(force > 0)) return false;
+        int wear = force <= 3 ? 1 : force >= 25 ? 10 : 5;
+        durability = Math.Max(0, durability - wear);
+        return true;
+    }
+
     public float hauntWait = RoyalHaunting.FirstDelay;
     public float catWait = TempleCat.FirstVisit;
     // Feeding opens the arch permanently. Only her own kills spend the six hunts.
@@ -55,6 +73,7 @@ public class GameState
     public int purse, dynamite;
     // Version 2.17: scarab bombs (a weapon that kills every scarab near the burst).
     public int scarabBombs;
+    public List<string> fumigated = new(); // Area keys include the floor and survive a lost final life.
     // Version 2.17: lives (used only when Lives is on in the gameplay settings), and the score that earns the next one.
     public int lives = 3, nextLifeScore;
     // Version 2.17: the relic codex (see Codex.cs), best star rating per level ("level:stars"),

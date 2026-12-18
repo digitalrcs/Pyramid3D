@@ -34,6 +34,11 @@ public class ShopItem
 public static class Shop
 {
     public const int GoldCoin = 10, ChestCoins = 60;
+    // More than an ordinary floor's gold, chests, jars and enemy drops together.
+    public const int NecklacePrice = 750;
+
+    public static int Price(GameState state, ShopItem item) =>
+        item.id == "repair" ? Mathf.CeilToInt((100 - state.durability) * item.price / 100f) : item.price;
 
     public static string LastSale = "";
     public static readonly ShopItem[] Goods =
@@ -41,13 +46,27 @@ public static class Shop
         new ShopItem { id = "potion", display = "Healing potion", price = 25, about = "A clay vial of honey, wine and herbs. Drink it to restore health over time. The belt holds six." },
         new ShopItem { id = "arrows", display = "Ten arrows", price = 20, about = "Reed arrows with bronze heads, for the bow." },
         new ShopItem { id = "flasks", display = "Three fire flasks", price = 45, about = "Oil flasks that burst into flame." },
-        new ShopItem { id = "scarabbombs", display = "Two scarab bombs", price = 30, about = "Sealed pots of natron and incense. The smoke kills every scarab near the burst." },
+        new ShopItem { id = "scarabbombs", display = "Two scarab bombs", price = 30, about = "Sealed pots of natron and incense. Green mist keeps scarabs out of the room or passage for good." },
         new ShopItem { id = "shield", display = "Hide shield", price = 60, about = "Ox-hide on a wooden frame. Blocking stops almost every blow." },
-        new ShopItem { id = "armour", display = "Magic armour", price = 120, about = "Royal scale armour turns aside three blows." },
+        new ShopItem { id = "armour", display = "Royal armour", price = 120, about = "Bronze scales protect your health. Heavy blows wear them down faster. Repair them here." },
         new ShopItem { id = "mace", display = "Bronze mace", price = 90, about = "A flanged bronze head on an old wooden haft. Cracks bone and shell." },
         new ShopItem { id = "rifle", display = "Hunting rifle", price = 450, about = "A rare item from the trader’s private collection." },
         new ShopItem { id = "dynamite", display = "Dynamite, three sticks", price = 480, about = "A bundle of three sticks. Each takes one space in your supply count." },
-        new ShopItem { id = "ward", display = "Spirit ward", price = 40, about = "A knot of red jasper. The pharaoh’s daughters can still visit, but their spell cannot slow you." },
+        new ShopItem { id = "ward", display = "Tyet necklace", price = NecklacePrice, about = "Wear this red jasper knot around your neck. The pharaoh’s daughters can visit, but they cannot slow you." },
+        new ShopItem { id = "repair", display = "Repair armour", price = 60, about = "The trader replaces worn scales and mends broken straps. Pay only for the damage." },
+    };
+
+    // Keep the familiar supply shortcuts intact. A second shelf also
+    // offers replacements for gear that an explorer may have left behind.
+    static ShopItem Supply(string id) => System.Array.Find(Goods, item => item.id == id);
+    public static readonly ShopItem[] Armoury =
+    {
+        new ShopItem { id = "khopesh", display = "Khopesh", price = 45, about = "A quick curved blade. Especially effective against mummies and priests." },
+        new ShopItem { id = "spear", display = "Spear", price = 55, about = "Keep a cobra at the end of a long bronze point." },
+        new ShopItem { id = "axe", display = "War axe", price = 110, about = "A slow, powerful swing. Allow time to recover." },
+        new ShopItem { id = "bow", display = "Bow and ten arrows", price = 90, about = "Hold to draw, release to shoot. More arrows are on the supplies shelf." },
+        new ShopItem { id = "shotgun", display = "Shotgun", price = 220, about = "Two short barrels, a wide spread. Find shells in supply chests and sarcophagi." },
+        Supply("mace"), Supply("rifle"), Supply("flasks"), Supply("scarabbombs"), Supply("dynamite")
     };
 
     // Coins in the purse for a collected treasure (0 for amulets and the rest).
@@ -67,13 +86,15 @@ public static class Shop
         float mummy = 90f * Difficulty.EnemyHealth * (game.Level != null ? game.Level.mummyStrength : 1f);
         switch (id)
         {
-            case "ward": return "Protects you on this floor. Takes no satchel space.";
+            case "ward": return "Worn automatically for the rest of this expedition.";
             case "potion": return "Heals " + GameController.PotionHealing + " over " + GameController.PotionSeconds + " s";
-            case "scarabbombs": return "Kills every scarab within " + ScarabSmoke.Radius + " m";
+            case "scarabbombs": return "Clears the entire area where the bomb lands.";
             case "arrows": return "Hit 45 each (bow, fully drawn)";
             case "flasks": return "Burst 70 across 3 m, double to mummies";
             case "shield": return "Blocks almost every blow";
-            case "armour": return "Absorbs 3 blows";
+            case "armour": return "100% condition. Stops 20 ordinary hits.";
+            case "repair": return !game.State.hasArmour ? "Buy or find royal armour first." :
+                game.State.durability == 100 ? "Already in perfect condition." : "Restore " + game.State.durability + "% to 100%.";
         }
         WeaponInfo weapon = Weapons.Get(id);
         int blows = Mathf.CeilToInt(mummy / (weapon.damage * Weapons.Effect(id, EnemyKind.Mummy)));
@@ -93,20 +114,24 @@ public static class Shop
     // Why an item cannot be bought just now ("" when it can).
     public static string Unavailable(GameState state, ShopItem item)
     {
-        if (item.id == "ward" && state.Warded) return "protected";
+        if (item.id == "armour" && state.hasArmour) return "owned";
+        if (item.id == "repair" && !state.hasArmour) return "no armour";
+        if (item.id == "repair" && state.durability >= 100) return "fully repaired";
+        if (item.id == "ward" && state.Warded) return "worn";
         if (item.id == "ward" && state.peaceful) return "no ghosts";
         if (item.id == "arrows" && !state.weapons.Contains("bow")) return "needs a bow";
         if (item.id == "shield" && state.hasShield) return "owned";
         if (item.id == "potion" && PartnerTrade.BeltSpace(state) == 0) return "belt full (" + GameController.MaxPotions + ")";
-        if ((item.id == "mace" || item.id == "rifle") && state.weapons.Contains(item.id)) return "owned";
-        if (state.purse < item.price) return "need " + (item.price - state.purse) + " more";
+        if (item.id != "dynamite" && state.weapons.Contains(item.id)) return "owned";
+        int price = Price(state, item);
+        if (state.purse < price) return "need " + (price - state.purse) + " more";
         return "";
     }
 
     public static void Buy(GameController game, string id)
     {
         GameState state = game.State;
-        ShopItem item = System.Array.Find(Goods, g => g.id == id);
+        ShopItem item = Supply(id) ?? System.Array.Find(Armoury, g => g.id == id);
         if (item == null) return;
         string why = Unavailable(state, item);
         if (why != "")
@@ -116,21 +141,23 @@ public static class Shop
             Sound.Play("stamina_empty", 0.5f);
             return;
         }
-        state.purse -= item.price;
+        int paid = Price(state, item);
+        state.purse -= paid;
         switch (id)
         {
-            case "ward": game.View.ward.Equip(game); break;
+            case "ward": game.WearNecklace(); break;
             case "potion": state.potions++; break;
             case "arrows": state.arrows += 10; break;
             case "flasks": state.flasks += 3; if (!state.weapons.Contains("flask")) state.weapons.Add("flask"); break;
             case "shield": state.hasShield = true; break;
-            case "armour": state.armorCharges += 3; break;
+            case "armour": case "repair": state.FitArmour(); break;
             case "dynamite": state.dynamite += 3; game.GiveWeapon("dynamite"); break;
             case "scarabbombs": state.scarabBombs += 2; if (!state.weapons.Contains("scarabbomb")) state.weapons.Add("scarabbomb"); break;
-            default: game.GiveWeapon(id); break;     // The mace and the rifle.
+            case "bow": state.arrows += 10; game.GiveWeapon(id); break;
+            default: game.GiveWeapon(id); break;
         }
         Sound.Play(id == "rifle" || id == "mace" ? "sword_draw" : "weapon_pickup", 0.8f, 0.05f);
-        LastSale = "Bought " + item.display.ToLowerInvariant() + " for " + item.price + " coins.";
+        LastSale = (id == "repair" ? "Armour restored to 100%" : id == "ward" ? "Tyet necklace equipped" : "Bought " + item.display.ToLowerInvariant()) + " for " + paid + (paid == 1 ? " coin." : " coins.");
         game.Say(LastSale, true);
         game.SaveSoon();
     }

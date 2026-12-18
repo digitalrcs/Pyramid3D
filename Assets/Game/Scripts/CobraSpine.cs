@@ -52,6 +52,8 @@ internal sealed class CobraSpine
         for (int i = 0; i < Count; ++i) trail[i] = root.TransformPoint(bind[i]);
     }
 
+    internal Vector3 Anchor => bind[0];
+
     internal void Move()
     {
         if (!ready) return;

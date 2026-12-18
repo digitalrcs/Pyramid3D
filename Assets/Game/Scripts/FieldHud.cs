@@ -8,7 +8,7 @@ public partial class Hud
 {
     static readonly Color amber = MenuView.Gold, ivory = MenuView.Paper, mint = MenuView.Jade;
     static readonly Color deep = new Color32(9, 17, 19, 226), track = new Color32(96, 95, 83, 180);
-    string location, chapter, gearName, purseLabel, wheelLabel, help, packHint, beltText;
+    string location, chapter, gearName, purseLabel, wheelLabel, help, packHint, beltText, armourText;
     (int n, int extra) coins;
     (string id, int ammo) gear;
     (int potions, int lives, int armor, bool shield, string key) belt;
@@ -62,15 +62,27 @@ public partial class Hud
         Label(new Rect(x + 188 * s, 18 * s, 80 * s, 32 * s), Number(Mathf.CeilToInt(state.health)), 22 * s, ivory, true, MiddleRight);
         Meter(new Rect(x, 54 * s, 268 * s, 9 * s), state.health / state.maxHealth, new Color32(239, 104, 79, 255));
         Meter(new Rect(x, 70 * s, 268 * s, 5 * s), state.stamina / state.maxStamina, state.stamina < 20f ? amber : mint);
-        var status = (state.potions, game.LivesMode ? state.lives : -1, state.armorCharges, state.hasShield, Controls.Name("Potion"));
+        var status = (state.potions, game.LivesMode ? state.lives : -1, state.hasArmour ? state.durability : -1, state.hasShield, Controls.Name("Potion"));
         if (beltText == null || belt != status)
         {
             belt = status;
+            armourText = state.ArmourStatus;
             beltText = "Potions  " + belt.potions + (belt.potions > 0 ? "   [" + belt.key + "]" : "")
                 + (belt.lives >= 0 ? "      Lives  " + belt.lives : "")
-                + (belt.shield ? "      Shield" : "") + (belt.armor > 0 ? "      Armour  " + belt.armor : "");
+                + (belt.shield ? "      Shield" : "");
         }
         Label(new Rect(x - 22 * s, 85 * s, 290 * s, 29 * s), beltText, 19 * s, ivory, false, MiddleRight);
+
+        if (state.hasArmour)
+        {
+            var colour = state.durability <= 20 ? MenuView.Warning : mint;
+            Label(new Rect(x - 30 * s, 114 * s, 298 * s, 25 * s), armourText, 17 * s, colour, true, MiddleRight);
+            Meter(new Rect(x + 106 * s, 142 * s, 162 * s, 4 * s), state.durability * .01f, colour);
+        }
+        if (game.View?.haunting?.Slowed == true)
+            Label(new Rect(x - 186 * s, 153 * s, 454 * s, 30 * s), "HAUNTED   /   Slowed · Use fists", 20 * s, new Color32(164,226,255,255), true, MiddleRight);
+        else if (state.Warded)
+            Label(new Rect(x - 20 * s, 152 * s, 288 * s, 26 * s), "Tyet necklace worn", 16 * s, amber, false, MiddleRight);
 
         Shade(415 * s, 142 * s, false, true);
         Draw(Mark.Coin, left + 14 * s, bottom - 48 * s, 27 * s, amber);
@@ -95,21 +107,22 @@ public partial class Hud
     // and automatic saves can't immediately displace the list of supplies.
     void DrawChestReceipt(SurveySupplies supplies)
     {
-        if (supplies?.Collected == null || game.Player == null || game.Player.WheelOpen) return;
+        if (supplies?.ReceiptText == null || game.Player == null || game.Player.WheelOpen) return;
         float remaining = supplies.ReceiptUntil - Time.time;
         if (remaining <= 0) return;
         float s = scale;
-        float width = Mathf.Max(420 * s, Styled(text, MiddleCenter, 24).CalcSize(Content(supplies.Collected)).x + 96 * s);
+        float width = Mathf.Max(420 * s, Styled(text, MiddleCenter, 24).CalcSize(Content(supplies.ReceiptText)).x + 96 * s);
         width = Mathf.Min(width, Screen.width - 64 * s);
         var panel = new Rect((Screen.width - width) * .5f, 121 * s, width, 80 * s);
         Color fade = new Color(1, 1, 1, Mathf.Clamp01(remaining / .45f));
         Fill(panel, deep * fade);
         Fill(new Rect(panel.x, panel.y, width, 2 * s), amber * fade);
-        Draw(Mark.Pack, panel.center.x - 119 * s, panel.y + 23 * s, 23 * s, amber * fade);
+        float titleWidth = Styled(title, MiddleCenter, 19).CalcSize(Content(supplies.ReceiptTitle)).x;
+        Draw(Mark.Pack, panel.center.x - .5f * titleWidth - 22 * s, panel.y + 23 * s, 23 * s, amber * fade);
         Label(new Rect(panel.x + 17 * s, panel.y + 8 * s, width, 30 * s),
-            "SUPPLIES COLLECTED", 19 * s, amber * fade, true, MiddleCenter);
+            supplies.ReceiptTitle, 19 * s, amber * fade, true, MiddleCenter);
         Label(new Rect(panel.x + 14 * s, panel.y + 36 * s, width - 28 * s, 35 * s),
-            supplies.Collected, 24 * s, ivory * fade, true, MiddleCenter);
+            supplies.ReceiptText, 24 * s, ivory * fade, true, MiddleCenter);
     }
 
     static void Meter(Rect band, float fraction, Color tint)

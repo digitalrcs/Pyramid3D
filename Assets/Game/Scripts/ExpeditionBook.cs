@@ -85,7 +85,7 @@ public partial class Hud
             case 0:
                 pageTitle = state.inventory.Count + " of " + GameState.SatchelSize + " spaces used";
                 pageDetail = "Bring relics to the altar in " + game.Level.rooms[0].name + " to free up space.";
-                if (state.Warded) Entry("Spirit ward   /   Active", "Ghosts cannot slow you on this floor. The ward takes no satchel space.", true);
+                if (state.Warded) Entry("Tyet necklace   /   Worn", "You are protected from the daughters’ curse on every floor.", true);
                 Section("In your satchel");
                 if (state.inventory.Count == 0) Entry("Your satchel is empty", "Approach an object and press " + Controls.Name("Use") + " to pick it up.");
                 foreach (string item in state.inventory)
@@ -104,7 +104,7 @@ public partial class Hud
                 break;
             case 1:
                 pageTitle = Weapons.Get(state.weapon).display + " equipped";
-                pageDetail = "Hold " + Controls.Name("Weapon wheel (hold)") + " to open the weapon wheel. Gear takes no satchel space.";
+                pageDetail = "Hold " + Controls.Name("Weapon wheel (hold)") + " for the weapon wheel. Amber packs on the map mark fallen explorers.";
                 Section("Supplies");
                 Entry("Healing potions     " + state.potions + " / " + GameController.MaxPotions,
                     "Press " + Controls.Name("Potion") + " to restore " + GameController.PotionHealing + " health over " + GameController.PotionSeconds + " seconds.");
@@ -112,10 +112,10 @@ public partial class Hud
                 Entry("Gun ammo", Settings.Current.limitedAmmo
                     ? "Pistol   " + state.ammo.pistol + "      Shotgun   " + state.ammo.shotgun + "      Rifle   " + state.ammo.rifle
                     : "Unlimited");
-                Entry("Protection", (state.hasShield ? "Hide shield" : "No shield") + "      Armour charges   " + state.armorCharges);
+                Entry("Protection", (state.hasShield ? "Hide shield" : "No shield") + "      " + state.ArmourStatus);
                 if (!state.peaceful)
-                    Entry("Spirit ward", state.Warded ? "Active until you leave this floor." :
-                        "Look for a red knot on a blue pedestal or buy one at the stall.", state.Warded);
+                    Entry("Tyet necklace", state.Warded ? "Worn around your neck. The daughters cannot slow you." :
+                        "Buy at the trader’s stall for " + Shop.NecklacePrice + " coins. Protects you on every floor.", state.Warded);
                 if (state.ibisFriend)
                     Entry("Sacred ibis", state.IbisRemaining > 0
                         ? $"Scarab kills left   {state.IbisRemaining} / {GameState.IbisLimit}     She also warns you of danger."
@@ -126,6 +126,14 @@ public partial class Hud
                     var info = Weapons.Get(state.weapons[i]);
                     bool held = info.id == state.weapon;
                     Entry((PadInput.Active ? "" : PlayerController.SlotLabel(i) + "     ") + info.display + (held ? "     /     In hand" : ""), "", held);
+                }
+                bool missing = false;
+                foreach (var weapon in Weapons.All)
+                {
+                    if (state.weapons.Contains(weapon.id)) continue;
+                    if (!missing) Section("Weapons to find");
+                    missing = true;
+                    Entry(weapon.display, ExpeditionCache.Hint(game, weapon.id));
                 }
                 break;
             case 2:
@@ -320,15 +328,20 @@ public partial class Hud
     {
         var frame = ReadingTable(out float s);
         Rect R(float x, float y, float w, float h) => new Rect(frame.x + x * s, frame.y + y * s, w * s, h * s);
-        Label(R(47, 20, 860, 64), "Trader’s stall", 38 * s, amber, true);
-        Label(R(47, 85, 940, 40), "Buy supplies and equipment with coins from your purse.", 23 * s, MenuView.Muted);
+        Label(R(47, 20, 563, 64), game.ShoppingForWeapons ? "Trader’s armoury" : "Trader’s stall", 38 * s, amber, true);
+        string shelf = game.ShoppingForWeapons ? "Supplies" : "Weapons";
+        if (MenuView.Button(R(635, 24, 300, 60), shelf + (PadInput.Active ? "" : "    [Tab]"))) game.ChangeShelf();
+        var stock = game.Stock;
+        selection = Mathf.Clamp(selection, 0, stock.Length - 1);
+        Label(R(47, 85, 940, 40), game.ShoppingForWeapons ? "Missed a weapon? You can buy it here or search fallen explorers." : "Buy supplies and equipment with coins from your purse.", 23 * s, MenuView.Muted);
         if (Event.current.type == EventType.Repaint)
             ExpeditionMarks.Draw(ExpeditionMarks.Mark.Coin, frame.x + 1019 * s, frame.y + 63 * s, 43 * s, amber);
-        Label(R(1056, 33, 192, 56), state.purse + " coins", 29 * s, amber, true, MiddleRight);
-        float step = 690f / Shop.Goods.Length;
-        for (int i = 0; i < Shop.Goods.Length; i++)
+        string Price(int n) => n + (n == 1 ? " coin" : " coins");
+        Label(R(1056, 33, 192, 56), Price(state.purse), 29 * s, amber, true, MiddleRight);
+        float step = 690f / stock.Length;
+        for (int i = 0; i < stock.Length; i++)
         {
-            var item = Shop.Goods[i];
+            var item = stock[i];
             var row = R(40, 143 + step * i, 769, step - 5);
             bool click = UiStyle.Hit(row, out bool hot);
             if (hot) selection = i;
@@ -338,13 +351,13 @@ public partial class Hud
             Fill(row, hot ? new Color32(41, 63, 61, 250) : new Color32(21, 35, 38, 220));
             if (selection == i) Fill(new Rect(row.x, row.y, 4 * s, row.height), amber);
             float y = 143 + step * i;
-            Label(R(53, y, 42, step - 5), Number((i + 1) % 10), 21 * s, MenuView.Muted, false, MiddleCenter);
+            Label(R(53, y, 42, step - 5), item.id == "repair" ? "R" : Number((i + 1) % 10), 21 * s, MenuView.Muted, false, MiddleCenter);
             Label(R(109, y, 293, step - 5), item.display, 23 * s, ivory, true);
-            Label(R(401, y, 153, step - 5), item.price + " coins", 22 * s, amber, false, MiddleRight);
-            Label(R(585, y, 202, step - 5), reason == "" ? "Buy" : WorldBuilder.Capitalise(reason), 20 * s,
+            Label(R(401, y, 153, step - 5), Price(Shop.Price(state, item)), 22 * s, amber, false, MiddleRight);
+            Label(R(585, y, 202, step - 5), reason == "" ? item.id == "repair" ? "Repair" : "Buy" : WorldBuilder.Capitalise(reason), 20 * s,
                 reason == "" ? mint : MenuView.Muted, true, MiddleRight);
         }
-        var chosen = Shop.Goods[selection];
+        var chosen = stock[selection];
         Label(R(861, 151, 385, 43), "ITEM DETAILS", 18 * s, mint, true);
         Label(R(861, 199, 385, 55), chosen.display, 27 * s, amber, true);
         MenuView.Text(R(861, 269, 365, 139), chosen.about, 22 * s, ivory, false, UpperLeft, true);
@@ -352,12 +365,13 @@ public partial class Hud
         MenuView.Line(frame.x + 861 * s, frame.y + 537 * s, 365 * s, MenuView.Rule);
         Label(R(861, 560, 368, 45), "Your supplies", 24 * s, ivory, true);
         Label(R(861, 616, 364, 39), "Potions    " + state.potions + " / " + GameController.MaxPotions + "        Arrows    " + state.arrows, 22 * s, MenuView.Muted);
-        Label(R(861, 661, 364, 39), "Armour charges    " + state.armorCharges, 22 * s, MenuView.Muted);
+        Label(R(861, 661, 364, 39), state.ArmourStatus, 22 * s, MenuView.Muted);
         string notice = Shop.LastSale;
         MenuView.Text(R(861, 724, 374, 105), notice.Length > 0 ? notice : "Look for coins in jars and hidden chambers.", 21 * s, notice.Length > 0 ? mint : MenuView.Muted, false, UpperLeft, true);
         MenuView.Line(frame.x + 40 * s, frame.y + 846 * s, 1210 * s, MenuView.Rule);
         string hint = PadInput.Active ? "Choose an item and press " + PadInput.Label("Use") + " to buy."
-            : "Click an item or press its number to buy. Use the arrow keys to inspect items.";
+            : game.ShoppingForWeapons ? "Click an item or press its key to buy. Tab returns to supplies."
+            : "Click an item or press its key to buy. Press R to repair armour.";
         Label(R(46, 861, 916, 59), hint, 20 * s, MenuView.Muted);
         if (MenuView.Button(R(998, 859, 248, 59), "Leave stall")) ClosePage();
     }

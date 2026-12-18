@@ -262,6 +262,10 @@ public class Mummy : MonoBehaviour
     // Builds an enemy and places it in the level.
     public static Mummy Spawn(Vector3 position, Transform parent, string roomId, float strength = 1f, EnemyKind kind = EnemyKind.Mummy, bool roaming = false, int replicatedId = 0)
     {
+        // Fixed nests reserve their existing save/network IDs during construction.
+        // Restore removes them before a rendered frame. Runtime swarms never spawn.
+        if (kind == EnemyKind.Scarab && !NetIds.Building && GameController.Instance?.View?.natron?.Repels(position) == true)
+            return null;
         Stats stats = StatsFor(kind);
         if (kind == EnemyKind.Boss)
         {
@@ -432,6 +436,14 @@ public class Mummy : MonoBehaviour
         toPlayer.y = 0;
         float distance = toPlayer.magnitude;
         if (Roaming && Roam(game, distance)) return;
+        if (kind == EnemyKind.Scarab && game.View.natron.Repels(hunted.position))
+        {
+            // A wind-up started at the threshold cannot bite into the safe side.
+            state = State.Dormant;
+            knockback = Vector3.zero;
+            Animate(false, 0);
+            return;
+        }
 
         if (patrol && (!patrol.Contains(hunted.position) || distance > 26f ||
             (state == State.Chasing && !SeesHunted())))
@@ -561,7 +573,7 @@ public class Mummy : MonoBehaviour
         if (game.Paused) return true;
         roamingAge += Time.deltaTime;
         if (roamingAge > 22f || distance > 22f || game.LevelFinished || !grounds ||
-            grounds.Sanctuary(hunted.position) || grounds.Sanctuary(transform.position))
+            grounds.OffLimits(hunted.position) || grounds.OffLimits(transform.position))
         {
             Burrow();
             return true;
@@ -627,6 +639,19 @@ public class Mummy : MonoBehaviour
     {
         if (!body.enabled) return;
         if (patrol && !patrol.Contains(transform.position + move * Time.deltaTime)) move = Vector3.zero;
+        if (kind == EnemyKind.Scarab)
+        {
+            var repellent = GameController.Instance.View.natron;
+            // Keep the leading edge of the shell outside the fog, including
+            // lunges and knockback. Slide back if collisions deflect the step.
+            var before = transform.position;
+            var step = move * Time.deltaTime;
+            if (repellent.Repels(before + step) || repellent.Repels(before + step + move.normalized * body.radius))
+                move = Vector3.zero;
+            body.SimpleMove(move);
+            if (repellent.Repels(transform.position)) body.Move(before - transform.position);
+            return;
+        }
         if (!Flying) { body.SimpleMove(move); return; }
         move.y = (floorY - transform.position.y) * 4f;
         body.Move(move * Time.deltaTime);
@@ -790,7 +815,7 @@ public class Mummy : MonoBehaviour
         {
             Vector3 offset = Quaternion.Euler(0, i * 90f, 0) * Vector3.forward * 2f;
             Mummy scarab = Spawn(transform.position + offset, transform.parent, roomId, strength, EnemyKind.Scarab);
-            scarab.Wake();
+            if (scarab) scarab.Wake();
         }
     }
 

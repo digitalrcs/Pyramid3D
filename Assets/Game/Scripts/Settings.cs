@@ -317,7 +317,7 @@ public static class Controls
 
     public static string Rebind(string action, Key key)
     {
-        if (key == Key.None || key == Key.Escape || key == Key.Backquote || key == Key.Tab || key == Key.F10 || key == Key.F12)
+        if (key == Key.None || key == Key.Escape || key == Key.Backquote || key == Key.Tab || key == Key.F2 || key == Key.F10 || key == Key.F12)
             return "That key is reserved. Choose a different key.";
         Key previous = KeyFor(action);
         if (key == previous) return "";
@@ -332,13 +332,13 @@ public static class Controls
     public static bool Held(string action)
     {
         Keyboard keys = Keyboard.current;
-        return keys != null && keys[KeyFor(action)].isPressed;
+        return GameController.Instance?.CommandLineOpen != true && keys != null && keys[KeyFor(action)].isPressed;
     }
 
     public static bool Pressed(string action)
     {
         Keyboard keys = Keyboard.current;
-        return keys != null && keys[KeyFor(action)].wasPressedThisFrame;
+        return GameController.Instance?.CommandLineOpen != true && keys != null && keys[KeyFor(action)].wasPressedThisFrame;
     }
 
     // What to press for an action, for prompts: the key, or the pad button while a

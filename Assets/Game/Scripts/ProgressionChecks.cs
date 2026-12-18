@@ -254,7 +254,7 @@ public partial class GameController
     {
         foreach (Collider shape in obj.GetComponentsInChildren<Collider>())
         {
-            if (!shape.enabled || shape.isTrigger && obj.kind is not (InteractKind.SupplyChest or InteractKind.Torch or InteractKind.Ward)) continue;
+            if (!shape.enabled || shape.isTrigger && obj.kind is not (InteractKind.SupplyChest or InteractKind.Torch or InteractKind.Cache)) continue;
             Vector3 target = shape.bounds.center;
             for (int i = 0; i < 48; ++i)
             {

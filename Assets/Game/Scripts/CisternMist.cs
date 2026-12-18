@@ -49,6 +49,7 @@ internal sealed class CisternMist : MonoBehaviour
             bool source = (level.number == 1 && room.id == "east") || (level.number == 2 && room.id == "west");
             byte amount = (byte)(source ? 255 : room.id switch
             {
+                "gallery" when level.number == 5 => 76, // Keep the guardian visible as she slips away.
                 "hub" or "gallery" => 182,
                 "west" or "east" => 203,
                 "study" or "x-store" or "x-chamber" => 173,
@@ -110,6 +111,73 @@ internal sealed class CisternMist : MonoBehaviour
                 if (room != null && room.floor == pair.Key && !room.lit) mist.Waterfall(room, cube);
             }
         }
+    }
+
+    // A single low, depth-clipped volume per treated place. The red
+    // channel holds the perimeter, green holds its weighted floor height
+    // so drifting vapour follows steps instead of hovering over a landing.
+    bool natron;
+    float arrived;
+    internal static void NatronBank(Transform parent, Dictionary<Vector2Int, float> tiles)
+    {
+        if (tiles.Count == 0) return;
+        var shader = Resources.Load<Shader>("Materials/CisternMist");
+        if (!shader || !shader.isSupported || !Firelight.TryGetVolume(out var cube, out var noise)) return;
+
+        var min = new Vector2Int(int.MaxValue, int.MaxValue);
+        var max = new Vector2Int(int.MinValue, int.MinValue);
+        float low = float.MaxValue, high = float.MinValue;
+        foreach (var cell in tiles)
+        {
+            min = Vector2Int.Min(min, cell.Key);
+            max = Vector2Int.Max(max, cell.Key);
+            low = Mathf.Min(low, cell.Value);
+            high = Mathf.Max(high, cell.Value);
+        }
+        min -= Vector2Int.one;
+        var size = max - min + 2 * Vector2Int.one;
+        var plan = new Color[size.x * size.y];
+        var sides = new[] { Vector2Int.left, Vector2Int.right, Vector2Int.up, Vector2Int.down };
+        foreach (var cell in tiles)
+        {
+            float weight = 0;
+            foreach (var side in sides)
+            {
+                if (!tiles.ContainsKey(cell.Key + side)) { weight = 1; break; }
+                if (!tiles.ContainsKey(cell.Key + 2 * side)) weight = .10f;
+            }
+            var p = cell.Key - min;
+            plan[p.y * size.x + p.x] = new Color(weight, weight * (cell.Value - low), 0, 0);
+        }
+        var centre = new Vector3(min.x + .5f * size.x, (low + high) * .5f + .39f, min.y + .5f * size.y);
+        var boxSize = new Vector3(size.x, high - low + .88f, size.y);
+        var root = Shapes.Root("Natron perimeter", parent, Vector3.zero);
+        var mist = root.AddComponent<CisternMist>();
+        mist.natron = true;
+        mist.arrived = Time.time;
+        mist.area = new Bounds(centre, boxSize);
+        mist.coverage = new Texture2D(size.x, size.y, TextureFormat.RGHalf, false, true)
+        {
+            name = "Incense along the walls", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
+        };
+        mist.coverage.SetPixels(plan);
+        mist.coverage.Apply(false, true);
+        mist.air = new Material(shader) { name = "Green incense", hideFlags = HideFlags.DontSave };
+        mist.air.SetTexture("_Eddies", noise);
+        mist.air.SetTexture("_Coverage", mist.coverage);
+        mist.air.SetVector("_Map", new Vector4(min.x, min.y, 1f / size.x, 1f / size.y));
+        mist.air.SetVector("_Natron", new Vector4(1, low, 0, 0));
+        mist.surface = mist.Volume("Repellent", cube, mist.air, centre, boxSize);
+    }
+
+    void ShowNatron(GameController game, PlayerController explorer)
+    {
+        // This is a gameplay marker even with ambient mist disabled.
+        bool show = explorer && !game.TitleOpen && area.SqrDistance(explorer.transform.position) < 34 * 34;
+        if (surface.enabled != show) surface.enabled = show;
+        if (!show) return;
+        air.SetVector(Current, new Vector4(Mathf.SmoothStep(0, 1, Time.time - arrived), 0,
+            Time.time, Settings.Current.preset <= 1 ? 14 : 24));
     }
 
     void MapFloor(Dictionary<Vector2Int, byte> cells)
@@ -227,6 +295,7 @@ internal sealed class CisternMist : MonoBehaviour
     {
         var game = GameController.Instance;
         var player = game ? game.Player : null;
+        if (natron) { ShowNatron(game, player); return; }
         // Opening the graphics menu must not consume the fade while paused.
         bool supply = Settings.Current.volumetricFog;
         bool inFlight = cascade && AdvanceVent(supply);

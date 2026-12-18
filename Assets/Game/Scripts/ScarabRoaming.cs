@@ -20,6 +20,10 @@ internal sealed class ScarabRoaming : MonoBehaviour
     internal bool Sanctuary(Vector3 point) => GameController.InsideRoom(camp, point) ||
         GameController.InsideRoom(hall, point) || Underworld.InWater(point);
 
+    // Ghosts and temple cats also ask about sanctuaries. Incense only
+    // affects scarabs and must never suppress either kind of visitor.
+    internal bool OffLimits(Vector3 point) => Sanctuary(point) || GameController.Instance.View.natron.Repels(point);
+
     bool Exploring(GameController game) => game && game.Player && game.View?.root == transform &&
         !Coop.IsClient && !game.Paused && !game.LevelFinished && !game.State.peaceful && !Mummy.Frozen;
 
@@ -28,7 +32,7 @@ internal sealed class ScarabRoaming : MonoBehaviour
         GameController game = GameController.Instance;
         if (!Exploring(game) || beetle) return;
         Vector3 focus = game.Player.transform.position;
-        if (Sanctuary(focus))
+        if (OffLimits(focus))
         {
             if (!PartnerExploring) return;
             focus = Coop.Partner.transform.position;
@@ -43,14 +47,14 @@ internal sealed class ScarabRoaming : MonoBehaviour
     }
 
     bool PartnerExploring => Coop.Active && Coop.Partner && Coop.Partner.gameObject.activeSelf &&
-        !Coop.Partner.Fallen && !Sanctuary(Coop.Partner.transform.position);
+        !Coop.Partner.Fallen && !OffLimits(Coop.Partner.transform.position);
 
     internal Mummy TryEncounter()
     {
         GameController game = GameController.Instance;
         if (!Exploring(game) || beetle) return null;
         Vector3 here = game.Player.transform.position;
-        bool useTrail = !Sanctuary(here);
+        bool useTrail = !OffLimits(here);
         if (!useTrail)
         {
             if (!PartnerExploring) return null;
@@ -64,7 +68,7 @@ internal sealed class ScarabRoaming : MonoBehaviour
         for (int i = trail.Count - 1; useTrail && i >= 0 && i >= trail.Count - 14; i--)
         {
             Vector3 step = trail[i];
-            if ((previous - step).sqrMagnitude > 6.25f || Sanctuary(step)) break;
+            if ((previous - step).sqrMagnitude > 6.25f || OffLimits(step)) break;
             previous = step;
             if ((here - step).sqrMagnitude < 36f || !TryFloor(game, step, out Vector3 floor)) continue;
             var route = new Vector3[trail.Count - i - 1];
@@ -108,7 +112,7 @@ internal sealed class ScarabRoaming : MonoBehaviour
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || hit.normal.y < .85f ||
             hit.rigidbody || hit.collider is CharacterController || hit.collider.GetComponentInParent<Interactable>()) return false;
         floor = hit.point + Vector3.up * .05f;
-        if (Sanctuary(floor) || (floor - game.Player.transform.position).sqrMagnitude < 25f ||
+        if (OffLimits(floor) || (floor - game.Player.transform.position).sqrMagnitude < 25f ||
             Physics.CheckSphere(floor + Vector3.up * .24f, .26f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return false;
         Vector3 screen = game.Player.view.WorldToViewportPoint(floor + Vector3.up * .22f);
@@ -126,7 +130,7 @@ internal sealed class ScarabRoaming : MonoBehaviour
     {
         next = Random.Range(26f, 52f) * (game.State.difficulty == 0 ? 1.5f : 1f);
         beetle = Mummy.Spawn(floor, transform, game.State.room, 1f, EnemyKind.Scarab, roaming: true);
-        beetle.approach = route;
+        if (beetle) beetle.approach = route;
         return beetle;
     }
 }

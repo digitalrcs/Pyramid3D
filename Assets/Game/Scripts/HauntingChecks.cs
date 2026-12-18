@@ -131,7 +131,8 @@ public partial class GameController
         State.weapon = "fists";
         if (host)
         {
-            Interact(View.ward.target);
+            State.purse = Shop.NecklacePrice;
+            Shop.Buy(this, "ward");
             Require(State.Warded, "The host equips a personal ward");
             View.torches[0].Ignite(this, true);
         }
@@ -148,7 +149,7 @@ public partial class GameController
         else
         {
             yield return Await(() => View.torches[0].Lit, "A partner can light my torch");
-            Require(!State.Warded && View.ward.target.isActiveAndEnabled, "The host's ward leaves mine available");
+            Require(!State.Warded && !State.necklace, "The host’s necklace does not protect the guest");
             var room = WorldBuilder.Center(LevelLoader.FindRoom(Level, "x-store"));
             Player.TeleportTo(room + Vector3.back * 1.5f + Vector3.up * .08f);
             Player.Pitch = 4;
@@ -177,9 +178,11 @@ public partial class GameController
         State.weapon = "fists";
         PlayerController.LookEnabled = false;
         Require(SaveNow(), "Prepare pre-crystal save");
-        string old = File.ReadAllText(SnapshotPath).Insert(1, "\"peekLevel\":1,");
+        string old = File.ReadAllText(SnapshotPath).Replace("\"armorCharges\":0", "\"armorCharges\":2")
+            .Insert(1, "\"peekLevel\":1,\"wardFloor\":1,");
         File.WriteAllText(SnapshotPath, old);
         Require(ContinueGame() && !CanPreviewNextMap, "Legacy idol preview ignored");
+        Require(!State.Warded && State.hasArmour && State.durability == 67, "Old charges carry forward, floor ward expires");
         yield return new WaitForSeconds(1);
         foreach (var m in Mummy.All.ToArray()) if (m) m.gameObject.SetActive(false);
         View.root.GetComponent<ScarabRoaming>().enabled = false;
@@ -193,6 +196,18 @@ public partial class GameController
         }
         var room = WorldBuilder.Center(LevelLoader.FindRoom(Level, "x-store"));
         var haunt = View.haunting;
+        IEnumerator MeasureWalk(bool cursed)
+        {
+            // Drive the actual input and character controller, including gravity.
+            var start = Player.transform.position;
+            float clock = Time.time;
+            PlayerController.WalkUntil = clock + 1;
+            while (Time.time - clock < .31f) yield return null;
+            PlayerController.WalkUntil = 0;
+            float pace = Vector3.Dot(Player.transform.position - start, Player.transform.forward) / (Time.time - clock);
+            Debug.Log($"[Field] Walking {(cursed ? "haunted" : "free")} {pace:F2} m/s");
+            Require(haunt.Slowed == cursed && Mathf.Abs(pace - (cursed ? 1.08f : 4.5f)) < .24f, "Measured walk during a visit");
+        }
         Require(haunt && !haunt.Slowed, "Camp is free of spirits");
         float health = State.health;
         Stand(room + Vector3.back * 1.5f, 4);
@@ -210,6 +225,7 @@ public partial class GameController
         Require(Voice.Speaker == "Pharaoh's daughter" && Voice.Subtitle == "I slow your progress with my haunts." &&
             (Sound.Muted || Voice.Speaking), "The haunting speaks through the dialogue channel");
         Require(State.hauntWait >= 600 && State.hauntWait <= 840, "Full shared cooldown reserved");
+        yield return MeasureWalk(true);
         Require(!haunt.Figure.GetComponentInChildren<Collider>(), "The ghost cannot block or take physical hits");
         yield return new WaitForSeconds(.4f);
         State.weapon = "pistol";
@@ -280,25 +296,34 @@ public partial class GameController
         Require(!fog, "Green cloud dissipates");
         haunt.AdvanceReprieve(RoyalHaunting.MaxDelay);
         yield return Await(() => haunt.Figure && haunt.Slowed, "The haunting can return later", 6);
-        var ward = View.ward.target;
-        Require(ward && ward.isActiveAndEnabled, "Personal ward present");
-        Interact(ward);
-        Require(!haunt.Slowed && haunt.Figure && State.Warded && !ward.isActiveAndEnabled, "Ward immediately frees an explorer");
-        yield return new WaitForSeconds(.5f);
-        Require(!haunt.Slowed && haunt.Figure && Voice.Speaker != "Pharaoh's daughter", "A warded visit has no curse");
-        float left = State.hauntWait;
-        Require(SaveNow() && ContinueGame(), "Continue with ward");
-        Require(State.Warded && !View.ward.target && Mathf.Abs(left - State.hauntWait) < .03f, "Saved ward and clock");
-        JumpToLevel(2);
-        Require(!State.Warded && View.ward.target && State.hauntWait > 598, "New floor retains the break but needs a new ward");
         var goods = System.Array.Find(Shop.Goods, entry => entry.id == "ward");
         State.purse = goods.price - 1;
         Shop.Buy(this, "ward");
-        Require(!State.Warded && State.purse == goods.price - 1, "Cannot buy with too few coins");
+        Require(!State.Warded && haunt.Slowed && State.purse == goods.price - 1, "Cannot buy with too few coins");
         State.purse = goods.price * 2;
         Shop.Buy(this, "ward");
+        Require(!haunt.Slowed && haunt.Figure && State.Warded, "Necklace immediately frees an explorer");
+        yield return new WaitForSeconds(.5f);
+        Require(!haunt.Slowed && haunt.Figure && Voice.Speaker != "Pharaoh's daughter", "A warded visit has no curse");
+        Stand(room + Vector3.back * 1.5f, 4);
+        yield return null;
+        yield return MeasureWalk(false);
+        Require(Player.Necklace && Player.Necklace.activeInHierarchy, "Worn Tyet attached to the explorer");
+        var jewel = Player.Necklace.GetComponentInChildren<Renderer>();
+        float height = jewel.bounds.center.y - Player.transform.position.y;
+        Require(height > 1.05f && height < 1.9f, "Chain hangs over the upper chest");
+        var neck = Player.Acting.Bone("neck_01");
+        var knot = Player.Necklace.transform.TransformPoint(0, -.194f, .217f);
+        var fit = Player.transform.InverseTransformVector(knot - neck.position);
+        Require(Mathf.Abs(fit.x) < .072f && fit.y < -.12f && fit.y > -.27f && fit.z > .11f && fit.z < .26f,
+            "Tyet centred below the chin and in front of the chest " + fit.ToString("F3"));
+        float left = State.hauntWait;
+        Require(SaveNow() && ContinueGame(), "Continue with ward");
+        Require(State.Warded && Mathf.Abs(left - State.hauntWait) < .03f, "Saved ward and clock");
+        JumpToLevel(2);
+        Require(State.Warded && State.hauntWait > 598, "New floor retains the break and necklace");
         Shop.Buy(this, "ward");
-        Require(State.Warded && State.purse == goods.price && !View.ward.target.isActiveAndEnabled, "Exactly one purchase possible");
+        Require(State.Warded && State.purse == goods.price, "Exactly one purchase possible");
         foreach (var enemy in Mummy.All.ToArray()) if (enemy) enemy.gameObject.SetActive(false);
         View.haunting.AdvanceReprieve(RoyalHaunting.MaxDelay);
         Stand(WorldBuilder.Center(LevelLoader.FindRoom(Level, "x-store")), 0);

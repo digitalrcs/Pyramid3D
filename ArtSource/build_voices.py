@@ -48,7 +48,7 @@ SHA256 = {
 # centre voice with a short early return and a diffuse stereo tail.
 CHARACTERS = {
     "Sacred ibis": ("ljspeech", 1.25, .96, .22, 1.43),
-    "Stone serpent": ("norman", -2.5, 1.09, .32, 2.22),
+    "Cobra guardian": ("norman", -2.5, 1.09, .32, 2.22),
     "Anubis": ("joe", -2.6, 1.12, .37, 2.93),
     "Voice of the gate": ("norman", -.85, 1.045, .33, 2.67),
     "Ra": ("ljspeech", -.68, 1.02, .34, 2.84),
@@ -59,9 +59,9 @@ LINES = {
     "ibis_greet": ("Sacred ibis", "I am the sacred ibis of Thoth. Feed me, and I will let you pass."),
     "ibis_need": ("Sacred ibis", "Bring me grain from the fields of Osiris, and I will open the arch."),
     "ibis_thanks": ("Sacred ibis", "You brought me grain. My arch is open to you."),
-    "serpent_greet": ("Stone serpent", "A living soul. I watch over this hall. Nothing escapes my gaze."),
-    "serpent_need": ("Stone serpent", "Show me something worthy of my eyes, and perhaps I will look away."),
-    "serpent_thanks": ("Stone serpent", "My own reflection? I have seen enough. The path is yours."),
+    "serpent_greet": ("Cobra guardian", "A living soul. I watch over this hall. Nothing escapes my gaze."),
+    "serpent_need": ("Cobra guardian", "Show me something worthy of my eyes, and perhaps I will look away."),
+    "serpent_thanks": ("Cobra guardian", "My own reflection? I have seen enough. The path is yours."),
     "anubis_wake": ("Anubis", "Who dares climb the stair of the dead? I will weigh your heart."),
     "anubis_fall": ("Anubis", "The scales favour you. The stair is yours."),
     "gate_ask": ("Voice of the gate", "Speak the ancient word, and the way will open."),
@@ -105,7 +105,7 @@ def render(model, key, character, text):
     ratio = Fraction(HZ / (rate*pitch)).limit_denominator(750)
     x = signal.resample_poly(voice.astype("f") / 32768, ratio.numerator, ratio.denominator)
     x = filter_wave(filter_wave(x, 64, "highpass"), 9210)
-    if character in ("Anubis", "Stone serpent"):
+    if character in ("Anubis", "Cobra guardian"):
         x += .13 * filter_wave(x, 289)
     x += .086 * filter_wave(filter_wave(x, 1400, "highpass"), 3580)
     x = ramp(x, .006, .03)

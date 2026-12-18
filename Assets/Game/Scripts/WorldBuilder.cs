@@ -15,7 +15,9 @@ public class LevelView
     public SurveySupplies supplies;
     internal TrickStone trick;
     internal RoyalHaunting haunting;
-    internal SpiritWard ward;
+    internal Natron natron;
+    internal ExpeditionCache[] caches;
+    internal SerpentGuardian serpent;
     internal IbisCompanion ibis;
     internal TempleCat cat;
     internal RoomCats roomCats;
@@ -183,9 +185,10 @@ public static class WorldBuilder
         view.torches = view.root.GetComponentsInChildren<WallTorch>();
         view.trick = TrickStone.Build(level, view.root, seed, Taken);
         view.supplies = new SurveySupplies(level, view.root, Taken);
-        view.ward = new SpiritWard(level, view, layoutSeed, Taken);
         ExtraEncounters.Build(level, view.root, layoutSeed);
         NetIds.Building = false;
+        ExpeditionCache.Build(level, view, layoutSeed, Taken);
+        view.natron = new Natron(level, view.root);
         ScarabRoaming.Install(level, view.root);
         view.cat = TempleCat.Install(view.root, layoutSeed);
         view.roomCats = RoomCats.Install(view.root, layoutSeed);
@@ -314,14 +317,23 @@ public static class WorldBuilder
 
         if (room.chamfered) BevelCorners(room, r);
         bool aisles = !grand && room.id is "hub" or "gallery" or "camp";
+        // Reserve the whole approach and the side of the doorway the
+        // guardian retreats along. The other half keeps its screened aisle.
+        Vector3 guardedSide = Vector3.zero;
+        if (aisles)
+            foreach (var spot in level.hotspots)
+                if (spot.room == room.id && spot.kind == "serpent" && SerpentGuardian.DoorFor(level, spot) is Door door)
+                    guardedSide = door.outward;
         if (aisles)
             foreach (Vector3 corner in new[] { new Vector3(1, 0, 1), new Vector3(-1, 0, 1), new Vector3(1, 0, -1), new Vector3(-1, 0, -1) })
-                Shapes.Pillar(r, new Vector3(corner.x * w * 0.3f, 0, corner.z * d * 0.3f), h);
+                if (Vector3.Dot(corner, guardedSide) <= 0)
+                    Shapes.Pillar(r, new Vector3(corner.x * w * 0.3f, 0, corner.z * d * 0.3f), h);
         // Large halls are split into aisles by carved screen walls, with gaps to walk through.
         if (aisles)
             foreach (float sideX in new[] { -1f, 1f })
                 foreach (float sideZ in new[] { -1f, 1f })
                 {
+                    if (sideX * guardedSide.x + sideZ * guardedSide.z > 0) continue;
                     float length = d * 0.3f - 1.4f;
                     Vector3 middle = new Vector3(sideX * w * 0.3f, 1.4f, sideZ * (1.4f + length / 2f));
                     Box("Screen wall", r, middle, new Vector3(0.6f, 2.8f, length), Art.Carving("Registry", new Vector2(length / 3.7f, .76f)));
@@ -780,6 +792,9 @@ public static class WorldBuilder
         RoomData room = LevelLoader.FindRoom(level, hotspot.room);
         if (room == null) return;
         Vector3 offset = SlotOffset(room, hotspot.slot);
+        var guarded = hotspot.kind == "serpent" ? SerpentGuardian.DoorFor(level, hotspot) : null;
+        if (guarded != null)
+            offset = guarded.face - guarded.outward * (Layout.WallThickness + SerpentGuardian.Setback) - Center(room);
         // Put the mirror on the open side of the southwest colonnade.
         // From the corner the column and its screen intersect the reflected ray.
         if (hotspot.kind == "sunmirror") offset.x = 1.48f - room.width * .3f;
@@ -802,6 +817,7 @@ public static class WorldBuilder
         Taken(room.id).Add(Center(room) + offset);
         if (hotspot.kind == "niche") offset = new Vector3(0, 0, 1);  // Face south, into the room.
         if (offset.sqrMagnitude > 0.01f) root.transform.rotation = Quaternion.LookRotation(-new Vector3(offset.x, 0, offset.z));
+        if (guarded != null) root.transform.rotation = Quaternion.LookRotation(-guarded.outward);
         if (hotspot.kind is "ring" or "ledge" or "plate") root.transform.localScale = Vector3.one * .89f;
         Transform t = root.transform;
 
@@ -822,6 +838,7 @@ public static class WorldBuilder
 
         if (Props.Build(hotspot, room, t, collider, firstFlag, flag, level))
         {
+            if (guarded != null) view.serpent = t.GetComponent<SerpentGuardian>();
             if (hotspot.kind == "sunmirror") view.sun = t.GetComponentInChildren<SunMirrorLight>();
             return;
         }

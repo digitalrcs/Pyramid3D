@@ -96,7 +96,8 @@ public class Projectile : MonoBehaviour
 
         if (kind == Kind.ScarabBomb)
         {
-            ScarabSmoke.Explode(hit.point, damage);
+            // Sample the playable side of a wall, even on an exact cell boundary.
+            ScarabSmoke.Explode(hit.point + hit.normal * .045f, damage);
             Destroy(gameObject);
             return;
         }
@@ -256,6 +257,8 @@ public class ScarabSmoke : MonoBehaviour
         Sound.PlayAt("scarab_bomb", position, 1f, 0.05f);
         GameController.Instance?.Shake(0.12f);
         smoke.Check();
+        var game = GameController.Instance;
+        if (game) game.View?.natron?.Burst(game, position);
     }
 
     // Kills the scarabs in the cloud and stings the rest (once each).
@@ -265,6 +268,7 @@ public class ScarabSmoke : MonoBehaviour
         {
             Mummy enemy = other.GetComponentInParent<Mummy>();
             if (enemy == null || enemy.IsDead) continue;
+            if (!GameController.Instance.View.natron.SamePlace(transform.position, enemy.transform.position)) continue;
             if (enemy.kind == EnemyKind.Scarab) { enemy.TakeHit(enemy.health + 1000f, transform.position, true, "scarabbomb"); killed++; }
             else if (stung.Add(enemy)) enemy.TakeHit(sting, transform.position, false, "scarabbomb");
         }

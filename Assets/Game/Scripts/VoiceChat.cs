@@ -348,7 +348,7 @@ public class VoiceChat : MonoBehaviour
     bool PushToTalkHeld()
     {
         GameController game = GameController.Instance;
-        bool typing = Chat.Typing || (game != null && (game.ConsoleOpen || game.WordPromptOpen)) || SettingsScreen.Open;
+        bool typing = Chat.Typing || (game != null && (game.ConsoleOpen || game.CommandLineOpen || game.WordPromptOpen)) || SettingsScreen.Open;
         bool key = !typing && Controls.Held("Push to talk");
         Gamepad pad = Gamepad.current;
         bool padHeld = pad != null && pad.dpad.down.isPressed && game != null && !game.Paused;

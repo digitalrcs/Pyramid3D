@@ -95,7 +95,7 @@ public partial class DevConsole : MonoBehaviour
         {
             Unlocked = true;
             Sound.Play("relic", 0.8f, 0f);
-            game.Say("Developer tools unlocked. Press ~ for the full map and relic locations.", true);
+            game.Say("Developer tools unlocked. F2 opens a command line during play. Use ~ for the full menu.", true);
         }
     }
 
@@ -111,17 +111,43 @@ public partial class DevConsole : MonoBehaviour
             Hud.Hidden = PlayerController.ForceWheel = PadInput.Forced = false;
             Close();
         }
-        if (!Unlocked || game.ConsoleOpen || game.TitleOpen || Chat.Typing || game.WordPromptOpen ||
-            SettingsScreen.Open || CoopScreen.Open || ProfileScreen.Open || IntroFilm.Playing) return;
-        if (Keyboard.current != null && Keyboard.current.backquoteKey.wasPressedThisFrame)
+        if (game.CommandLineOpen && (!Unlocked || game.Paused || game.LevelFinished || !game.Player))
         {
-            OpenTools();
+            Close();
+            return;
         }
+        var keyboard = Keyboard.current;
+        if (!Unlocked || keyboard == null || game.TitleOpen || Chat.Typing || game.WordPromptOpen ||
+            SettingsScreen.Open || CoopScreen.Open || ProfileScreen.Open || IntroFilm.Playing) return;
+        if (keyboard.f2Key.wasPressedThisFrame)
+        {
+            if (game.CommandLineOpen) Close();
+            else OpenLine();
+            return;
+        }
+        if (game.CommandLineOpen && keyboard.escapeKey.wasPressedThisFrame) { Close(); return; }
+        if (!game.ConsoleOpen && keyboard.backquoteKey.wasPressedThisFrame) OpenTools();
+    }
+
+    void OpenLine()
+    {
+        if (!Unlocked || !game.Player || game.LevelFinished || (Parental.Blocks(Parental.Lock.Cheats) && !Testing)) return;
+        bool fromMenu = game.ConsoleOpen;
+        game.ConsoleOpen = false;
+        if (game.Paused) { game.ConsoleOpen = fromMenu; return; }
+        game.CommandLineOpen = true;
+        openedAt = Time.frameCount;
+        historyIndex = history.Count;
+        completionAt = -1;
+        focusInput = true;
+        resultUntil = 0;
+        UiStyle.ChangedScreen();
     }
 
     void Close()
     {
-        game.ConsoleOpen = false;
+        game.ConsoleOpen = game.CommandLineOpen = false;
+        completionAt = -1;
         input = draft = "";
         focusInput = false;
         game.MenuClosedFrame = Time.frameCount;
@@ -132,6 +158,7 @@ public partial class DevConsole : MonoBehaviour
     {
         if (string.IsNullOrWhiteSpace(line)) return;
         lines.Add(line);
+        if (game && game.CommandLineOpen && !line.StartsWith("> ")) lastReply = line;
         toBottom = true;
         if (lines.Count > 200) lines.RemoveAt(0);
         Debug.Log("[Console] " + line);
@@ -533,8 +560,8 @@ public partial class DevConsole : MonoBehaviour
             game.State.scarabBombs += 6;                 // Version 2.17.
             game.State.potions += PartnerTrade.BeltSpace(game.State);
             game.State.hasShield = true;
-            if (item == "all") game.State.armorCharges += 3;
-            Print("Given every weapon, 30 arrows, 10 fire flasks, 6 scarab bombs, a full potion belt and a shield" + (item == "all" ? ", and 3 blows of armour." : "."));
+            if (item == "all") game.State.FitArmour();
+            Print("Given every weapon, 30 arrows, 10 fire flasks, 6 scarab bombs, a full potion belt and a shield" + (item == "all" ? ", and royal armour at 100%." : "."));
             return;
         }
         if (item == "armor" || item == "armour") item = "magic armor";

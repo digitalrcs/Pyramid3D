@@ -224,15 +224,7 @@ public partial class GameController
             yield return new WaitForSeconds(.28f);
             ClearFoes();
             Require(View.ibis && View.ibis.Joined, "Ibis on floor " + level);
-            Require(!State.Warded && View.ward.target && AimFromFloor(View.ward.target), "Reachable ward on " + level);
-            var ward = View.ward.target;
-            if (level == 2)
-            {
-                WatchFrom(ward.transform.position + ward.transform.forward * 2.26f, ward.transform.position + Vector3.up * .93f);
-                yield return new WaitForSeconds(.6f);
-                ReviewFrame("ward");
-                yield return new WaitForSeconds(.45f);
-            }
+            Require(!View.root.Find("Spirit ward") && State.Warded == (level > 1), "No free ward on " + level);
             var originalPack = State.inventory;
             if (level == 1)
             {
@@ -243,8 +235,14 @@ public partial class GameController
                 Require(State.inventory.Count == GameState.SatchelSize, "Pack all eight spaces");
             }
             int spaces = State.inventory.Count;
-            Interact(ward);
-            Require(State.Warded && !ward.isActiveAndEnabled && State.inventory.Count == spaces, "Personal ward outside the pack on " + level);
+            if (level == 1)
+            {
+                State.purse = Shop.NecklacePrice;
+                Shop.Buy(this, "ward");
+                yield return null;
+            }
+            Require(State.Warded && Player.Necklace && Player.Necklace.activeSelf && State.inventory.Count == spaces,
+                "Personal necklace outside the pack on " + level);
             State.inventory = originalPack;
             Require(View.torches.Length >= 3, "Several torches on " + level);
             foreach (var fixture in View.torches)

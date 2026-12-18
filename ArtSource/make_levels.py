@@ -82,7 +82,7 @@ LEVELS_3D = {
     },
     5: {
         "hotspots": [("scales", "west", "scales", "w", "Scales of the heart"), ("veil", "east", "veil", "e", "Veiled doorway"),
-                     ("serpent", "gallery", "serpent", "e", "Stone serpent")],
+                     ("serpent", "gallery", "serpent", "e", "Cobra guardian")],
         "puzzles": {"place feather": ("scales", "Place the feather"), "reflect name": ("veil", "Hold up the bronze mirror"),
                     "say amen": ("veil", "Speak a name", ["NEMA", "AMEN", "MANE", "MEAN"], ["AMEN"]),
                     "show mirror": ("serpent", "Turn the bronze mirror",
@@ -91,7 +91,7 @@ LEVELS_3D = {
                         "Turn the bronze mirror towards the serpent’s eyes.")},
         "blocks": {"west": ("door", "The jade sanctuary is sealed. The scales must balance first."),
                    "east": ("door", "A stone veil hangs over the crypt. Above it is written NEMA."),
-                   "north": ("guard", "A stone serpent blocks the way east. Let the watcher behold itself.")},
+                   "north": ("guard", "A cobra guards the passage. Let the watcher behold itself.")},
         "mummies": ["west", "west-shrine", "east", "east-shrine", "gallery", "study", "north-shrine", "gate", "hub"],
         "ankhs": ["hub", "west", "east", "study", "gate", "north-shrine"], "strength": 1.6,
     },
@@ -160,7 +160,12 @@ def build(level):
     rooms = []
     for i, room_id in enumerate(IDS):
         w, d, h = SIZE[room_id]
-        rooms.append({"id": room_id, "name": names[i], "description": descriptions[i], "art": "room%d" % ((number - 1) * 10 + i + 1),
+        description = descriptions[i]
+        if number == 5 and room_id == "gallery":
+            description = "A cobra spreads her hood in the doorway. Her eyes follow you. The wall reads 'Let the watcher behold itself.'"
+        if number == 5 and room_id == "north-shrine":
+            description = "The serpent has slipped away. A crown-shaped offering plinth stands beyond her guard post."
+        rooms.append({"id": room_id, "name": names[i], "description": description, "art": "room%d" % ((number - 1) * 10 + i + 1),
                       "gridX": GRID[room_id][0], "gridZ": GRID[room_id][1], "width": w, "depth": d, "height": h,
                       "lit": False, "items": items.get(room_id, [])})
 
@@ -188,6 +193,8 @@ def build(level):
     puzzle_list = []
     for room, command, needs, requires, flag, response, hints in puzzles:
         spec = extra["puzzles"][command]
+        if spec[0] == "serpent":
+            response = "The cobra sees her reflection, lowers her hood and slips into a crack in the wall."
         entry = {"hotspot": spec[0], "action": spec[1], "needs": needs, "requires": requires, "flag": flag,
                  "response": response, "hints": hints, "command": command}
         if len(spec) > 2:

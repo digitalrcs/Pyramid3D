@@ -22,8 +22,19 @@ public partial class GameController : MonoBehaviour
     public int MessageRevision { get; private set; }
     public bool MenuOpen, JournalOpen, WordPromptOpen, LevelFinished;
     public bool TitleOpen = true;   // The title screen shown when the game starts.
-    public bool ConsoleOpen;
+    public bool ConsoleOpen;         // The full developer menu pauses solo play.
+    public bool CommandLineOpen;     // A narrow live line captures the keyboard only.
     public bool InventoryOpen;      // The inventory screen (I).        // The developer console (DevConsole.cs) is open.
+    internal bool ShoppingForWeapons;
+    internal ShopItem[] Stock => ShoppingForWeapons ? Shop.Armoury : Shop.Goods;
+    internal void ChangeShelf()
+    {
+        ShoppingForWeapons = !ShoppingForWeapons;
+        Shop.LastSale = "";
+        UiStyle.ChangedScreen();
+        Sound.Page();
+    }
+
     public bool ShopOpen;           // The trader's stall (version 2.8, see Shop.cs).
     int shopOpened;                 // The frame it opened on (so the same key press does not close it).
     public int MenuClosedFrame = -1;  // The frame B closed a screen (so the explorer does not also dodge).
@@ -203,7 +214,6 @@ public partial class GameController : MonoBehaviour
         if (number != State.level)
         {
             State.expandedRooms = true;
-            State.wardFloor = 0;
         }
         Level = LevelLoader.Load(number, State.expandedRooms);
         State.level = number;
@@ -261,6 +271,7 @@ public partial class GameController : MonoBehaviour
         highestLevelThisRun = Mathf.Max(highestLevelThisRun, number);
         foreach (var torch in View.torches)
             if (State.flags.Contains(torch.Flag)) torch.Restore();
+        View.natron.Restore(this);
         RefreshWorld(resumed);
         Sound.StartAmbience(Player.transform);
         Settings.Apply();
@@ -534,7 +545,7 @@ public partial class GameController : MonoBehaviour
     void PhotoKeys()
     {
         Keyboard keys = Keyboard.current;
-        if (keys == null || ConsoleOpen || IntroFilm.Playing) return;
+        if (keys == null || ConsoleOpen || CommandLineOpen || IntroFilm.Playing) return;
         if (keys.f10Key.wasPressedThisFrame) Hud.Hidden = !Hud.Hidden;
         if (keys.f12Key.wasPressedThisFrame) StartCoroutine(SavePhoto());
     }
@@ -577,7 +588,7 @@ public partial class GameController : MonoBehaviour
         Keyboard keys = Keyboard.current;
         Gamepad pad = Gamepad.current;
         bool escape = (keys != null && keys.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame);
-        if (ConsoleOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || IntroFilm.Playing) return;
+        if (ConsoleOpen || CommandLineOpen || SettingsScreen.Open || ProfileScreen.Open || CoopScreen.Open || IntroFilm.Playing) return;
         if (TitleOpen || MenuOpen || State.won)
         {
             if ((escape || PadInput.Back()) && GetComponent<Hud>().GoBack())
@@ -626,10 +637,12 @@ public partial class GameController : MonoBehaviour
         if (ShopOpen)
         {
             if (keys == null) return;
+            if (keys.tabKey.wasPressedThisFrame) { ChangeShelf(); return; }
             // Number keys buy; E or the inventory key closes the stall.
-            for (int i = 0; i < Shop.Goods.Length && i < 10; i++)
+            for (int i = 0; i < Stock.Length && i < 10; i++)
                 if (keys[i == 9 ? Key.Digit0 : (Key)((int)Key.Digit1 + i)].wasPressedThisFrame)
-                    Shop.Buy(this, Shop.Goods[i].id);
+                    Shop.Buy(this, Stock[i].id);
+            if (!ShoppingForWeapons && keys.rKey.wasPressedThisFrame) Shop.Buy(this, "repair");
             if ((Controls.Pressed("Use") || Controls.Pressed("Inventory")) && Time.frameCount > shopOpened) GetComponent<Hud>().ClosePage();
             return;
         }
@@ -739,12 +752,12 @@ public partial class GameController : MonoBehaviour
     {
         switch (target.kind)
         {
-            case InteractKind.Item: return "Take " + target.label.ToLowerInvariant();
+            case InteractKind.Item: return target.itemName == "magic armor" ? "Take royal armour" : "Take " + target.label.ToLowerInvariant();
             case InteractKind.Ankh: return "Take healing ankh";
             case InteractKind.Torch:
                 if (!State.Has("lamp")) return "Unlit wall torch • Lamp needed";
                 return State.lampOn ? "Light wall torch with your lamp" : "Unlit wall torch • Light your lamp with " + Controls.Name("Lamp");
-            case InteractKind.Ward: return "Take spirit ward for this floor";
+            case InteractKind.Cache: return target.GetComponent<ExpeditionCache>().Prompt(State);
             case InteractKind.SupplyChest: return "Open " + target.label;
             case InteractKind.TrickStone: return "Press the loose stone";
             case InteractKind.Sealed: return "Examine " + target.label.ToLowerInvariant();
@@ -779,7 +792,7 @@ public partial class GameController : MonoBehaviour
             case InteractKind.Item: PickUp(target); break;
             case InteractKind.Ankh: UseAnkh(target); break;
             case InteractKind.Torch: target.GetComponent<WallTorch>().LightFromLamp(this); break;
-            case InteractKind.Ward: View.ward.Take(this, target); break;
+            case InteractKind.Cache: target.GetComponent<ExpeditionCache>().Search(this); break;
             case InteractKind.SupplyChest: View.supplies.Open(this, target); break;
             case InteractKind.TrickStone:
                 if (View.trick?.Press(this) == true) Coop.Send("FLAG", TrickStone.Flag);
@@ -787,7 +800,7 @@ public partial class GameController : MonoBehaviour
             case InteractKind.Sealed: Say(target.message); break;
             case InteractKind.Shrine: target.GetComponent<Shrine>().Light(); break;
             case InteractKind.Hotspot: UseHotspot(target.hotspotId); break;
-            case InteractKind.Shop: Shop.LastSale = ""; UiStyle.ChangedScreen(); ShopOpen = true; shopOpened = Time.frameCount; Sound.Play("weapon_pickup", 0.5f, 0.1f); break;
+            case InteractKind.Shop: ShoppingForWeapons = false; Shop.LastSale = ""; UiStyle.ChangedScreen(); ShopOpen = true; shopOpened = Time.frameCount; Sound.Play("weapon_pickup", 0.5f, 0.1f); break;
             case InteractKind.Partner: PartnerTrade.Show(); break;
             case InteractKind.History: HistoryStones.ReadStone(this, target); break;
         }
@@ -818,6 +831,11 @@ public partial class GameController : MonoBehaviour
     public bool TakeItem(string item)
     {
         if (item == "lamp" && State.Has("lamp")) { Say("You already have a lamp."); return false; }
+        if (item == "magic armor" && State.hasArmour && State.durability == 100)
+        {
+            Say("Your armour is at 100%. Leave this suit here until you need it.");
+            return false;
+        }
         if (item == "healing potion" && PartnerTrade.BeltSpace(State) == 0)
         {
             Say("Your belt holds only " + MaxPotions + " potions. Drink one (" + Controls.Name("Potion") + ") to make room.");
@@ -1120,8 +1138,7 @@ public partial class GameController : MonoBehaviour
 
     // Guest inventories are session-only. Rejoining this expedition keeps personal supplies
     // without writing anything to the explorer's solo save.
-    readonly Dictionary<(string explorer, int seed), GunAmmo> guestAmmo = new();
-    readonly Dictionary<(string explorer, int seed), int> guestWards = new();
+    readonly Dictionary<(string explorer, int seed), GameState> guestEquipment = new();
 
     // The joining explorer starts the host's expedition: same level, layout, gods and difficulty.
     public void StartCoopExpedition(int level, int seed, int difficulty, string[] gods, bool peaceful = false, bool expanded = true, bool friend = false, int ibisKills = 0)
@@ -1132,9 +1149,24 @@ public partial class GameController : MonoBehaviour
         var key = (Profiles.CurrentId, seed);
         State.ibisFriend = friend;
         State.ibisKills = ibisKills;
-        if (guestWards.TryGetValue(key, out int ward) && ward == level) State.wardFloor = level;
-        if (guestAmmo.TryGetValue(key, out var pouch)) State.ammo = pouch;
-        else guestAmmo[key] = State.ammo;
+        if (guestEquipment.TryGetValue(key, out var kit))
+        {
+            State.ammo = kit.ammo;
+            State.purse = kit.purse;
+            State.necklace = kit.necklace;
+            State.hasArmour = kit.hasArmour;
+            State.durability = kit.durability;
+            State.armorFound = kit.armorFound;
+            State.searched = kit.searched;
+            State.weapons = kit.weapons;
+            State.weapon = kit.weapon;
+            State.arrows = kit.arrows;
+            State.scarabBombs = kit.scarabBombs;
+            State.dynamite = kit.dynamite;
+            State.flasks = kit.flasks;
+            State.hasShield = kit.hasShield;
+        }
+        guestEquipment[key] = State;
         ResetForExpedition();
         highestLevelThisRun = level;
         if (gods.Length == 5) State.gods = gods;
@@ -1145,13 +1177,15 @@ public partial class GameController : MonoBehaviour
         Say("You join the expedition. Find your partner and work together.", true);
     }
 
-    internal void RememberGuestWard()
+    internal void WearNecklace()
     {
-        if (State.joinedPartner) guestWards[(Profiles.CurrentId, State.layoutSeed)] = State.level;
+        State.necklace = true;
+        Voice.EndHaunt();
     }
 
     public void ApplyRemoteFlag(string flag)
     {
+        if (View.natron.Receive(this, flag)) return;
         foreach (var torch in View.torches)
             if (torch.Flag == flag) { torch.Ignite(this, false); return; }
         if (flag == TrickStone.Flag) { View.trick?.Press(this); return; }
@@ -1240,6 +1274,7 @@ public partial class GameController : MonoBehaviour
     void RefreshWorld(bool restored = false)
     {
         View.sun?.Check(State, restored);
+        View.serpent?.Check(State, restored);
         if (State.level == 1) State.ibisFriend = State.flags.Contains("east-open");
         if (State.IbisRemaining > 0 && !View.ibis)
             View.ibis = IbisCompanion.Build(Shapes.Root("Sacred ibis", View.root, Player.transform.position), false);
@@ -1913,12 +1948,10 @@ public partial class GameController : MonoBehaviour
         }
         if (item == "magic armor")
         {
-            // The first set absorbs three blows, the second two, the third one.
             State.armorFound++;
-            int blows = Mathf.Max(1, 4 - State.armorFound);
-            State.armorCharges += blows;
-            Sound.Play("gate_open", 0.5f, 0.1f);
-            Say("Magic armour of the old kings! It will turn aside the next " + State.armorCharges + " blow" + (State.armorCharges == 1 ? "" : "s") + " from any enemy.", true);
+            State.FitArmour();
+            Sound.Play("parry", .65f, .04f);
+            Say("Royal armour fitted at 100%. The trader can repair worn or broken scales.", true);
             return;
         }
         if (item == "crystal of thoth")
@@ -1950,7 +1983,7 @@ public partial class GameController : MonoBehaviour
             case "scarab bombs":
                 State.scarabBombs += 2;
                 if (!State.weapons.Contains("scarabbomb")) State.weapons.Add("scarabbomb");
-                Say("Scarab bombs: " + State.scarabBombs + ". Select it and click to throw: the natron smoke kills every scarab near the burst.", true); break;
+                Say("Scarab bombs: " + State.scarabBombs + ". Select it and click to throw: green mist keeps scarabs out of the room or passage where it lands.", true); break;
             case "shield": State.hasShield = true; Say("A hide shield. Blocking (right mouse) now stops almost every blow.", true); break;
         }
     }

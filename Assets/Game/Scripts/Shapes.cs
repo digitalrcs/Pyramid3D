@@ -246,12 +246,16 @@ public static class Shapes
         GameObject root = Root("Sarcophagus", parent, position);
         root.transform.localEulerAngles = new Vector3(0, yaw, 0);
         Transform t = root.transform;
-        if (Models.Spawn("sarcophagus", t, Vector3.zero) != null)
+        var model = Models.Spawn("sarcophagus", t, Vector3.zero);
+        if (model)
         {
             BoxCollider collider = root.AddComponent<BoxCollider>();
             collider.center = new Vector3(0, 0.5f, 0);
             collider.size = new Vector3(1.05f, 1f, 2.3f);
-            Breakable.Make(root, false);
+            // Keep the old save index. An explosion should never destroy
+            // another explorer's unopened cache or award ammo at a distance.
+            NetIds.Tag(root);
+            ExpeditionCache.TombAt(t, model.transform.Find("Lid"));
             return;
         }
         Part(PrimitiveType.Cube, "Box", t, new Vector3(0, 0.45f, 0), new Vector3(0.9f, 0.9f, 2.2f), Art.Basalt(), true);

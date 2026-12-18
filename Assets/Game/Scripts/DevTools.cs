@@ -131,6 +131,7 @@ public partial class DevConsole
     public void OpenTools()
     {
         if (!Unlocked || (Parental.Blocks(Parental.Lock.Cheats) && !Testing)) return;
+        game.CommandLineOpen = false;
         game.ConsoleOpen = true;
         game.MenuOpen = false;
         openedAt = Time.frameCount;
@@ -186,8 +187,20 @@ public partial class DevConsole
             Print("> " + command);
         }
         historyIndex = history.Count;
+        bool quick = game.CommandLineOpen;
+        lastReply = "";
         Run(command);
+        if (quick && game.CommandLineOpen)
+        {
+            Close();
+            if (lastReply.Length > 0) resultUntil = Time.unscaledTime + 3.25f;
+        }
     }
+
+#if PYRAMID_QA
+    internal void StageCheck(string command) => SetInput(command);
+    internal void SubmitCheck() => Submit();
+#endif
 
     void HandleKeys()
     {
@@ -216,9 +229,16 @@ public partial class DevConsole
 
     void OnGUI()
     {
-        if (game == null || !game.ConsoleOpen || !Unlocked) return;
+        if (game == null || !Unlocked) return;
+        if (!game.ConsoleOpen && !game.CommandLineOpen)
+        {
+            if (!Hud.Hidden && !game.Paused && !game.LevelFinished && Time.unscaledTime < resultUntil)
+                DrawLine(false);
+            return;
+        }
         GUI.depth = -100;
         HandleKeys();
+        if (game.CommandLineOpen) { DrawLine(true); return; }
         if (!game.ConsoleOpen) return;
         float s = Scale;
         float w = Mathf.Min(Screen.width - 72 * s, 1660 * s);
@@ -278,10 +298,23 @@ public partial class DevConsole
         DrawLog(At(split + 36, 258, inner - split - 36, 518), s);
         Line(panel.x + 48 * s, panel.y + 800 * s, inner * s, Rule);
         Rect field = At(0, 826, inner - 198, 65);
+        CommandField(field, 25 * s);
+        if (string.IsNullOrEmpty(input))
+            Text(At(22, 826, inner - 250, 65), "Type a command or search the list", 22 * s, Muted);
+        if (Button(At(inner - 177, 826, 177, 65), "Run", true, 24)) Submit();
+        if (Button(At(0, 901, 266, 46), "F2   Live command line", false, 20)) OpenLine();
+        Text(At(286, 901, inner - 286, 46), "Tab   Complete      ↑ ↓   History      Enter   Run      Gameplay assists mark your score.", 19 * s, Muted);
+    }
+
+    string lastReply = "";
+    float resultUntil;
+
+    void CommandField(Rect field, float font)
+    {
         bool setCursor = focusInput;
-        string result = Input(field, "dev-command", input, 512, 25 * s);
+        string result = Input(field, "dev-command", input, 512, font);
         if (result != input) { input = result; completionAt = -1; }
-        if (setCursor && !PadInput.Active && Event.current.type == EventType.Repaint)
+        if (setCursor && (game.CommandLineOpen || !PadInput.Active) && Event.current.type == EventType.Repaint)
         {
             GUI.FocusControl("dev-command");
             var editor = (TextEditor)GUIUtility.GetStateObject(typeof(TextEditor), GUIUtility.keyboardControl);
@@ -289,10 +322,34 @@ public partial class DevConsole
             editor.MoveTextEnd();
             focusInput = false;
         }
-        if (string.IsNullOrEmpty(input))
-            Text(At(22, 826, inner - 250, 65), "Type a command or search the list", 22 * s, Muted);
-        if (Button(At(inner - 177, 826, 177, 65), "Run", true, 24)) Submit();
-        Text(At(0, 901, inner, 46), "Tab   Complete       Up / Down   History       Enter   Run       PgUp / PgDn   Scroll       Gameplay assists mark the save and score.", 19 * s, Muted);
+    }
+
+    // Leave the sights, health, ammo and the two lower corners visible.
+    // Commands share history, completion, assisted scoring and execution
+    // with the full menu. Results remain in its scrollback after fading.
+    void DrawLine(bool editing)
+    {
+        GUI.depth = -100;
+        float s = Scale, w = Mathf.Min(1030 * s, Screen.width - 600 * s);
+        var bar = new Rect((Screen.width - w) * .5f, Screen.height - 79 * s, w, 62 * s);
+        Fill(bar, new Color32(8, 19, 22, 227));
+        Line(bar.x, bar.y, w, Rule);
+        var tag = new Rect(bar.x + 13 * s, bar.y, 70 * s, bar.height);
+        Text(tag, editing ? "F2  ›" : "DEV", 20 * s, Gold, true, TextAnchor.MiddleCenter);
+        var field = new Rect(bar.x + 84 * s, bar.y + 6 * s, w - 96 * s, bar.height - 12 * s);
+        if (editing)
+        {
+            CommandField(field, 23 * s);
+            if (input.Length == 0)
+                Text(new Rect(field.x + 18*s, field.y, field.width - 22*s, field.height),
+                    "Live command    ·    Enter to run    ·    Esc to cancel    ·    ~ for tools", 18 * s, Muted);
+        }
+        else if (Event.current.type == EventType.Repaint)
+        {
+            string reply = lastReply.Replace('\n', ' ').Replace('\r', ' ');
+            int max = Mathf.Max(16, Mathf.FloorToInt(field.width / (12 * s)));
+            Text(field, reply.Length > max ? reply.Substring(0, max - 1) + "…" : reply, 20 * s, Paper);
+        }
     }
 
     static string State(bool on) => on ? "ON" : "off";

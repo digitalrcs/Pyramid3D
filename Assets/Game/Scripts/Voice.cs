@@ -19,6 +19,7 @@ public static class Voice
     static Dictionary<string, LineData> lines;
     static AudioSource source;
     static string currentLine;
+    internal static bool CobraSpeaking => currentLine is "serpent_greet" or "serpent_need" or "serpent_thanks";
     internal static void EndHaunt()
     {
         if (currentLine == "daughter_haunt") Clear();

@@ -1,7 +1,7 @@
 // Props.cs
 // Builds the puzzle props for Levels 2 to 6: the sluice wheel, balance
 // scales, mirrors, star engine, dials, bell, reed recess, tuning plate,
-// veil, stone serpent, ankh mechanism, divine archive, throne and the
+// veil, cobra guardian, ankh mechanism, divine archive, throne and the
 // five god niches. Each prop stands in its room facing the room centre
 // (local +Z). Visual changes when puzzles are solved use FlagReactor.
 //
@@ -26,7 +26,7 @@ public static class Props
             case "reed": Reed(t, lastFlag); Size(collider, 0, 1.2f, -0.6f, 1.8f, 2.4f, 0.6f); return true;
             case "plate": Plate(t, lastFlag); Size(collider, 0, 0.5f, 0, 1.4f, 1f, 1.4f); return true;
             case "veil": Veil(t, firstFlag); Size(collider, 0, 1.4f, -0.6f, 2.2f, 2.8f, 0.6f); return true;
-            case "serpent": Serpent(t, room, lastFlag); Size(collider, 0, 1.1f, 0, 2f, 2.2f, 2f); return true;
+            case "serpent": SerpentGuardian.Build(t, room, lastFlag); Size(collider, 0, .84f, 0, 1.65f, 1.68f, 1.35f); return true;
             case "ankhmech": AnkhMechanism(t, lastFlag); Size(collider, 0, 1.4f, 0, 1.8f, 2.8f, 0.8f); return true;
             case "archive": Archive(t, room); Size(collider, 0, 1.2f, -0.4f, 3f, 2.4f, 1f); return true;
             case "throne": Throne(t); Size(collider, 0, 1.2f, 0, 2.4f, 2.4f, 2f); return true;
@@ -273,19 +273,6 @@ public static class Props
         Label(t, "NEMA", new Vector3(0, 2.6f, -0.62f), 0.3f, GoldText);
         GameObject reflected = Label(t, "AMEN", new Vector3(0, 1.6f, -0.58f), 0.3f, new Color(0.7f, 0.9f, 1f));
         WorldBuilder.Hide(reflected, seenFlag);
-    }
-
-    static void Serpent(Transform t, RoomData room, string passFlag)
-    {
-        GameObject serpent = Models.Spawn("serpent", t, Vector3.zero, 1.1f);
-        t.gameObject.AddComponent<VoiceTrigger>().line = "serpent_greet";
-        if (serpent == null) serpent = Part(PrimitiveType.Capsule, "Serpent", t, new Vector3(0, 1f, 0), new Vector3(1f, 1f, 1f), Art.Stone());
-        // When it sees itself, it turns its gaze inward and slides aside.
-        FlagReactor move = t.gameObject.AddComponent<FlagReactor>();
-        move.flag = passFlag;
-        move.effect = FlagEffect.MoveTo;
-        move.target = t.position + t.right * 2.6f;
-        move.speed = 0.8f;
     }
 
     // ----- Level 6: Chamber of the Gods -----

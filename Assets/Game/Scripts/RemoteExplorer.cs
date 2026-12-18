@@ -15,10 +15,10 @@ public class RemoteExplorer : MonoBehaviour
     bool hasTarget, fallen;
     public bool Fallen => fallen;
     // Optional cosmetic bits ride on the position update. They grant no items.
-    internal const int Carry = 1, Lit = 2, Guard = 4, Draw = 8;
+    internal const int Carry = 1, Lit = 2, Guard = 4, Draw = 8, Necklace = 16;
     readonly System.Collections.Generic.Dictionary<string, GameObject> gear = new();
     ExplorerHands hands;
-    GameObject lamp, held;
+    GameObject lamp, held, necklace;
     Transform flame;
     string equipped;
     internal bool BareHands => equipped == "fists";
@@ -65,6 +65,7 @@ public class RemoteExplorer : MonoBehaviour
     void MakeHands(GameObject model)
     {
         hands = new ExplorerHands(model, acting);
+        necklace = SpiritWard.Attach(acting);
         // At trading distance each lamp used to light the other explorer at
         // full room intensity. Separate the close-up exposure from the floor.
         PartnerSurface(model);
@@ -110,6 +111,7 @@ public class RemoteExplorer : MonoBehaviour
             }
             if (held) held.SetActive(!down);
             pose = flags;
+            if (necklace) necklace.SetActive((pose & Necklace) != 0);
             lamp.SetActive(!down && (pose & Carry) != 0);
             if (flame) flame.gameObject.SetActive((pose & Lit) != 0);
         }

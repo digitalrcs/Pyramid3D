@@ -281,7 +281,8 @@ public class Coop : MonoBehaviour
             nextSend = Time.unscaledTime + 1f / 15f;
             Transform me = game.Player.transform;
             int pose = (game.State.Has("lamp") ? RemoteExplorer.Carry : 0) | (game.State.lampOn ? RemoteExplorer.Lit : 0)
-                | (game.Player.Blocking ? RemoteExplorer.Guard : 0) | (game.Player.BowDraw > 0 ? RemoteExplorer.Draw : 0);
+                | (game.Player.Blocking ? RemoteExplorer.Guard : 0) | (game.Player.BowDraw > 0 ? RemoteExplorer.Draw : 0)
+                | (game.State.Warded ? RemoteExplorer.Necklace : 0);
             Send("POS", me.position.x, me.position.y, me.position.z, me.eulerAngles.y, game.State.weapon,
                 game.State.level, game.DeathTimer > 0f ? 1 : 0, pose);
         }
@@ -387,7 +388,7 @@ public class Coop : MonoBehaviour
                     float yaw = F(f[4]);
                     if (!(at.sqrMagnitude < 1e8f) || !(Mathf.Abs(yaw) < 1e5f)) break;
                     if (!Partner) Partner = RemoteExplorer.Create(PartnerName);
-                    Partner.SetTarget(at, yaw, f[5], f[7] == "1", f.Length >= 9 ? I(f[8]) & 15 : 0);
+                    Partner.SetTarget(at, yaw, f[5], f[7] == "1", f.Length >= 9 ? I(f[8]) & 31 : 0);
                     break;
                 case "ACT": if (Partner != null) Partner.Act(f[1]); break;
                 case "EN":
@@ -403,8 +404,11 @@ public class Coop : MonoBehaviour
                     if (IsClient && f.Length == 9 && I(f[2]) == (int)EnemyKind.Scarab && Mummy.FindNet(I(f[1])) == null)
                     {
                         Mummy spawned = Mummy.Spawn(new Vector3(F(f[3]), F(f[4]), F(f[5])), game.View.root, "coop", F(f[6]), EnemyKind.Scarab, f[7] == "1", replicatedId: I(f[1]));
-                        spawned.netId = I(f[1]);
-                        if (!spawned.Roaming) spawned.Wake();
+                        if (spawned)
+                        {
+                            spawned.netId = I(f[1]);
+                            if (!spawned.Roaming) spawned.Wake();
+                        }
                     }
                     break;
                 case "HIT":         // The joining explorer struck an enemy; the host applies it.

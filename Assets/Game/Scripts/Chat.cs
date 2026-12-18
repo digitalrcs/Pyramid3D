@@ -44,7 +44,7 @@ public class Chat : MonoBehaviour
     {
         GameController game = GameController.Instance;
         if (Typing && (!Coop.Active || game == null)) Close();
-        if (game == null || Typing || !Coop.Active || game.Paused || game.TitleOpen) return;
+        if (game == null || Typing || !Coop.Active || game.Paused || game.CommandLineOpen || game.MenuClosedFrame == Time.frameCount || game.TitleOpen) return;
         if (Controls.Pressed("Text chat"))
         {
             if (!VoiceChat.TextAllowed)

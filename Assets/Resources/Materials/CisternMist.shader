@@ -15,6 +15,7 @@ Shader "Pyramid/CisternMist"
         _Explorer("Feet, lantern, movement", Vector) = (0,0,0,0)
         _Current("Wake, clock, samples", Vector) = (0,0,0,20)
         _Flow("Bank, impact, flow history offset and scale", Vector) = (1,1,0,0)
+        _Natron("Perimeter mask and lowest floor", Vector) = (0,0,0,0)
         _Mist("Density, skylight, lamp, springs", Vector) = (1.16, 3.38, 4.1, 3.65)
     }
     SubShader
@@ -45,7 +46,7 @@ Shader "Pyramid/CisternMist"
             CBUFFER_START(UnityPerMaterial)
                 float4 _Map, _Size, _Centre, _VentsA, _VentsB, _Basin;
                 float4 _Outlet, _Explorer, _Current;
-                float4 _Mist, _Flow;
+                float4 _Mist, _Flow, _Natron;
             CBUFFER_END
 
             struct Varyings { float4 positionCS : SV_POSITION; float3 local : TEXCOORD0; };
@@ -123,6 +124,33 @@ Shader "Pyramid/CisternMist"
                 float t = _Current.z;
                 float3 colour = 0;
                 float transmission = 1;
+                // Permanent bands of incense. Sample in world metres, so the
+                // same eddies drift around a bend and up the next stair.
+                if (_Natron.x > .5)
+                {
+                    [loop] for (int j = 0; j < steps; j++, p += delta)
+                    {
+                        float2 uv = (p.xz - _Map.xy) * _Map.zw;
+                        float2 mask = SAMPLE_TEXTURE2D_LOD(_Coverage, sampler_Coverage, uv, 0).rg;
+                        if (mask.r < .03) continue;
+                        float h = p.y - _Natron.y - mask.g / max(.03, mask.r);
+                        if (h < -.06 || h > .82) continue;
+                        float3 q = float3(p.x, h * 2.6, p.z);
+                        float4 eddy = Eddies(q * 1.65 + float3(.12, -.34, .08) * t);
+                        float4 lace = Eddies(q.zxy * float3(3.8, 3.8, 2.4) + .94 * eddy.zwy - float3(.31, .11, .49) * t);
+                        float billow = eddy.w * .85 + lace.x * .52 + eddy.y * .43;
+                        float height = .13 + .29 * mask.r + .40 * billow;
+                        float weight = mask.r * smoothstep(-.42, .29, billow + .18) * _Current.x;
+                        weight *= (1 - smoothstep(height - .16, height + .17, h)) * smoothstep(-.06, .055, h);
+                        float alpha = 1 - exp2(-weight * ds * 2.35);
+                        float3 glow = lerp(float3(.045, .58, .18), float3(.97, 4.5, 1.38),
+                            saturate(.28 + billow + .72 * h));
+                        colour += transmission * alpha * glow;
+                        transmission *= 1 - alpha;
+                        if (transmission < .025) break;
+                    }
+                    return float4(colour * GetCurrentExposureMultiplier(), 1 - transmission);
+                }
                 if (_Outlet.w > .5)
                 {
                     [loop] for (int k = 0; k < steps; k++, p += delta)

@@ -413,7 +413,7 @@ public partial class Hud
         {
             if (!allRooms && shown <= 12)
                 MenuView.Text(R(866, 164 + 40*shown, 338, 107),
-                    "Select a room to zoom in. New rooms appear as you explore.", 20*s, MenuView.Muted, false, UpperLeft, true);
+                    PreviewingNext ? "Select a room to zoom in." : "Amber packs mark fallen explorers with gear. Select a room to zoom in.", 20*s, MenuView.Muted, false, UpperLeft, true);
             PaintChart(region, state, hot, s);
             if (PreviewingNext)
                 Label(R(50,799,774,38), "Rooms and passages only. Select a chamber to zoom in.", 21*s, amber);
@@ -559,12 +559,14 @@ public partial class Hud
         float width = metres * scale;
         var inkRect = new Rect(clip.center - pan*scale - .5f*width*Vector2.one, width*Vector2.one);
         GUI.DrawTexture(inkRect, ink);
-        var ward = game.View.ward;
-        if (!PreviewingNext && ward?.target && ward.target.isActiveAndEnabled && (allRooms || state.visited.Contains(ward.room)))
-        {
-            var wardPoint = At(ward.target.transform.position);
-            ExpeditionMarks.Draw(ExpeditionMarks.Mark.Gem, wardPoint.x, wardPoint.y, 21*s, new Color(1f, .45f, .4f));
-        }
+        if (!PreviewingNext)
+            foreach (var cache in game.View.caches)
+            {
+                if (!cache || cache.Tomb || !cache.Target || !cache.Target.isActiveAndEnabled ||
+                    !(allRooms || state.visited.Contains(cache.Room))) continue;
+                var at = At(cache.transform.position);
+                ExpeditionMarks.Draw(ExpeditionMarks.Mark.Pack, at.x, at.y, 21*s, amber);
+            }
         if (!PreviewingNext && Settings.Current.limitedAmmo)
             foreach (var chest in game.View.supplies.Chests)
                 if (chest.target && chest.target.isActiveAndEnabled && (allRooms || state.visited.Contains(chest.room)))

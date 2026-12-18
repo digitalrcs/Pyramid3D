@@ -6,13 +6,23 @@ Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the 
 
 [Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.9/Pyramid3D-Setup-2.17.9.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.9/pyramid-intro-2.17.9.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.9)
 
-## Windows 2.17.9
+## Windows 2.17.10 preview
+
+The download above is the signed 2.17.9 release. [The new expedition gear](docs/Release-2.17.10.md) is in the 2.17.10 source and local test build.
+
+Watch the walls for explorers who never made it out. Press **E** to recover their equipment or open a gilded sarcophagus. The **Gear** page lists weapons you still need. **Tab** switches between shelves at the stall.
+
+Scarab bombs leave green mist along the edges of a cleared room or passage. Armour wears down as it protects you. Press **R** at the stall to repair it. The trader also sells the Tyet necklace, which prevents ghosts from slowing you for the rest of the expedition.
+
+With developer tools unlocked, **F2** opens a single command line along the bottom of the screen. Press **Enter** to run the command and return to play, or **Esc** to cancel.
+
+### Windows 2.17.9
 
 Pause at the first doorway beyond camp. Ghost cats gather in the mist, then scatter as you step inside. You can find groups in six rooms on each floor.
 
 Feed the sacred ibis on Level 1 and she’ll warn you about danger and hunt scarabs. After her sixth kill she returns to her shrine. Open **Gear** to check the remaining hunts. In co-op, you share the same six hunts.
 
-The pharaoh’s daughters now wait at least ten minutes between hauntings. A **spirit ward** protects you from their slowing spell for the rest of the floor. Find one or buy it for 40 coins. You can also light wall torches with your lantern and use the sun mirrors to brighten entire galleries. [Read the release notes](docs/Release-2.17.9.md).
+The pharaoh’s daughters wait at least ten minutes between hauntings. In 2.17.9 you can find or buy a **spirit ward** that lasts one floor. The 2.17.10 preview replaces it with the trader’s 750-coin necklace. You can also light wall torches with your lantern and use the sun mirrors to brighten entire galleries. [Read the release notes](docs/Release-2.17.9.md).
 
 ### Inside the great hall
 
@@ -96,7 +106,7 @@ Choose **Settings > Gameplay > Gun ammo > Limited** to scavenge supplies and tra
 
 ### Playing together
 
-Both players need 2.17.9. Open **Play co-op** and choose who hosts. The other explorer can find the game on the same network or type the host's address. The host saves the shared expedition. If a guest leaves with a required quest item, check camp for it. Joining leaves the guest's solo expedition separate.
+Both players need the same version. If you are trying the 2.17.10 preview, use it on both PCs. Open **Play co-op** and choose who hosts. The other explorer can find the game on the same network or type the host's address. The host saves the shared expedition. If a guest leaves with a required quest item, check camp for it. Joining leaves the guest's solo expedition separate.
 
 Text and optional voice travel between players. Use the chat controls to mute, hide messages or turn chat off. **Settings > Family** offers PIN locks for co-op, chat, combat, gore and developer tools. Setup leaves firewall configuration to Windows. Internet hosting via UPnP is opt-in. See [the co-op guide](docs/PlayerGuide.md#10-play-together-co-op) for connection options.
 
@@ -117,11 +127,12 @@ if ($LASTEXITCODE) { throw 'Unity build failed' }
 
 - **Progression** uses the QA player to check all six floors. It reloads saves, targets pickups, retries wrong answers, verifies all offerings, tests both directions of every passage and checks the final invocation. Set `-Seed` to reproduce a particular layout.
 - **RoomCats** walks the QA player through all 36 group encounters. It checks doorway timing, safe escape paths, fading, pause and reload. **Cats** checks the solitary cat in rooms and corridors.
-- **Companions** tests the six-kill ibis limit, its save data, the spirit ward, lighting torches and the sun mirrors. **Coop** also verifies that the host and guest share the hunts after reconnecting.
+- **FieldGear** checks armour wear and repair prices, the live console, scarab protection, all six floors' equipment, sarcophagi, saves and the cobra's departure. **Haunt** measures movement with and without the necklace.
+- **Companions** tests the six-kill ibis limit, its save data, the Tyet necklace, lighting torches and the sun mirrors. **Coop** also verifies that the host and guest share the hunts after reconnecting.
 - **All** requires the QA build and runs migration, recovery, co-op, input, audio, update, campaign, intro and frame timing checks. Supply `-SignedFixture` with a trusted existing signed game EXE to include the publisher check.
 - **Campaign**, **Intro** and **Bench** also work with a release player. **Intro** plays the full score and measures frame times without writing images. **Bench** samples levels 1, 4 and 6. Each invocation writes a fresh result folder under `Builds/Checks`.
 - To screen the film once, run `Pyramid3D.exe -force-d3d11 -playintro -showtest`. To save two stills per shot, replace `-playintro` with `-captureintro <new-folder>`. [The recorder](Tools/record-intro.ps1) renders fixed-rate frames and combines the score and location sound.
-- For manual inspection, start with `-dev` or type `khufu` in the pause menu. The tilde key opens the searchable catalogue. Select a command, review the arguments, then press **Run**. Assists mark the expedition and its score. `Pyramid3D.exe -showtest -run "fps; rooms"` starts an isolated test.
+- For manual inspection, start with `-dev` or type `khufu` in the pause menu. Press **F2** to enter a command without pausing or tilde to open the searchable catalogue. Select a command, review the arguments, then press **Run**. Assists mark the expedition and its score. `Pyramid3D.exe -showtest -run "fps; rooms"` starts an isolated test.
 
 ## Source map
 

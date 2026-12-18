@@ -28,13 +28,16 @@ public static class SaveGame
         public bool peaceful;            // Version 2.14.
         public List<string> treasures;
         public int purse, dynamite;      // Version 2.8: coins to spend, and sticks of dynamite.
+        public List<string> fumigated, searched;
         public int scarabBombs;          // Version 2.17.
         public int lives = 3, nextLifeScore;   // Version 2.17 (lives mode).
         public List<string> codex, levelStars;  // Version 2.17: relic codex and star ratings.
         public bool hasHauntClock, ibisFriend;
         public int ibisKills;
         public float hauntWait, catWait;
-        public int wardFloor;
+        // Floor wards were free pickups. Only the paid necklace carries forward.
+        public bool necklace, hasArmour;
+        public int durability;
         public float levelSeconds;              // Version 2.17: this level's totals for its summary.
         public int levelKills, levelTreasure, levelMishaps;
         public bool hasPurse;            // False in saves made before 2.8.
@@ -161,8 +164,8 @@ public static class SaveGame
             schema = Schema, contentRevision = WorldKeys.Revision,
             level = state.level, lampOn = state.lampOn,
             hasHauntClock = true, hauntWait = state.hauntWait, catWait = state.catWait, ibisFriend = state.ibisFriend,
-            ibisKills = state.ibisKills,
-            wardFloor = state.Warded ? state.level : 0,
+            ibisKills = state.ibisKills, fumigated = state.fumigated, searched = state.searched,
+            necklace = state.necklace, hasArmour = state.hasArmour, durability = state.durability,
             // Without a place the level starts fresh, so only the lamp may travel (tools stay behind).
             inventory = place != null ? new List<string>(state.inventory) : state.inventory.FindAll(item => item == "lamp"),
             cheated = state.cheated, crystalLevel = state.crystalLevel, hasPlace = place != null, place = place,
@@ -173,7 +176,7 @@ public static class SaveGame
             score = state.score, mummiesDefeated = state.mummiesDefeated, hasShield = state.hasShield,
             layoutSeed = state.layoutSeed,
             coins = state.coins, idols = state.idols,
-            armorFound = state.armorFound, armorCharges = state.armorCharges, difficulty = state.difficulty, peaceful = state.peaceful,
+            armorFound = state.armorFound, difficulty = state.difficulty, peaceful = state.peaceful,
             treasures = new List<string>(state.treasures),
             purse = state.purse, dynamite = state.dynamite, hasPurse = true, scarabBombs = state.scarabBombs, lives = state.lives, nextLifeScore = state.nextLifeScore,
             codex = new List<string>(state.codex), levelStars = new List<string>(state.levelStars),
@@ -240,6 +243,8 @@ public static class SaveGame
             if (data.level < 1 || data.level > 6 || !ValidGods(data.gods) || !ValidText(data.inventory)
                 || !ValidText(data.journal) || data.difficulty < 0 || data.difficulty > 2
                 || data.score < 0 || data.layoutSeed < 0 || data.potions < 0
+                || (data.searched != null && !ValidText(data.searched))
+                || (data.fumigated != null && !ValidText(data.fumigated))
                 || (data.schema > 0 && (data.contentRevision <= 0 || !ValidText(data.codex)
                     || !ValidText(data.levelStars) || !ValidText(data.treasures) || !ValidText(data.weapons))))
                 throw new InvalidDataException("Invalid expedition fields.");
@@ -269,7 +274,14 @@ public static class SaveGame
                     ? data.hauntWait : RoyalHaunting.FirstDelay,
                 catWait = data.hasHauntClock && data.catWait >= 0 && data.catWait <= 315
                     ? data.catWait : TempleCat.FirstVisit,
-                wardFloor = data.wardFloor == data.level ? data.level : 0,
+                searched = data.searched ?? new List<string>(),
+                fumigated = data.fumigated ?? new List<string>(),
+                necklace = data.necklace,
+                // Before durability, armour absorbed three hits per set. Preserve
+                // partially used sets and let players repair exhausted finds.
+                hasArmour = data.hasArmour || data.armorFound > 0 || data.armorCharges > 0,
+                durability = data.hasArmour ? Mathf.Clamp(data.durability, 0, 100) :
+                    Mathf.CeilToInt(Mathf.Clamp(data.armorCharges, 0, 3) * (100f / 3f)),
                 // Prior expeditions had to feed the ibis to reach the second floor.
                 ibisFriend = data.ibisFriend || (!data.hasHauntClock && data.level > 1),
                 ibisKills = Mathf.Clamp(data.ibisKills, 0, GameState.IbisLimit),
@@ -282,7 +294,7 @@ public static class SaveGame
                 layoutSeed = data.layoutSeed,
                 expandedRooms = data.expandedRooms || place == null,
                 coins = data.coins, idols = data.idols,
-                armorFound = data.armorFound, armorCharges = data.armorCharges, difficulty = data.difficulty, peaceful = data.peaceful,
+                armorFound = data.armorFound, difficulty = data.difficulty, peaceful = data.peaceful,
                 treasures = data.treasures ?? new List<string>(),
                 purse = data.purse, dynamite = data.dynamite, scarabBombs = data.scarabBombs, lives = data.lives > 0 ? data.lives : 3, nextLifeScore = data.nextLifeScore,
                 codex = data.codex ?? new List<string>(), levelStars = data.levelStars ?? new List<string>(),

@@ -912,7 +912,7 @@ def place_on_grip(name, parts, grip_local, grip_world, z_dir, x_hint, scale=1.0)
     return obj
 
 
-def build_skeleton():
+def build_skeleton(remains=False):
     """An ancient Egyptian skeleton warrior: bones, rags of a linen kilt, a leather and bronze harness,
     a bronze khopesh in the right hand and a round shield on the left forearm."""
     import build_models_v2
@@ -954,27 +954,28 @@ def build_skeleton():
         t.append(blob("HipSocket%d" % sx, B, (sx * 0.09, -0.01, 0.92), (0.03, 0.03, 0.03), segments=10, rings=6))
         t.append(bone("Pubis%d" % sx, B, [(sx * 0.09, -0.02, 0.92), (sx * 0.04, -0.06, 0.88), (0, -0.065, 0.875)], [(0, 0.012), (1, 0.01)], 8, 10))
     t.append(blob("Sacrum", B, (0, 0.05, 0.95), (0.045, 0.02, 0.06), (-15, 0, 0), rough=0.0015))
-    # Rags of a linen kilt with torn hems, held by a rope belt.
-    kilt = lathe_surface((0, 0.0, 0), [(0.13, 0.99), (0.16, 0.9), (0.19, 0.78), (0.21, 0.68)], 1.0, 0.8)
-    torn = lambda a: 0.45 + 0.5 * abs(nz(a * 2.3, 1.0, 5.0)) + 0.15 * abs(math.sin(a * 7))
-    t.append(shell("Kilt", "linen_cloth", kilt, 0.0, lambda a: min(1.0, torn(a)), 0.2, TAU - 0.2, offset=0.0, thick=0.004, nu=8, na=48, rough=0.003))
-    t.append(shell("Rope", "rope", kilt, 0.0, 0.06, 0, TAU, offset=0.004, thick=0.01, nu=1, na=32))
-    for k in range(4):
-        a = random.uniform(0, TAU)
-        p, n = surface_normal(kilt, 0.5, a)
-        t.append(hanging_strip("Rag%d" % k, "linen_cloth", [p, p + Vector((0, 0, -0.1)), p + Vector((0.01, 0, -0.2))], n, 0.035, seed=k))
-    # Harness: two leather straps crossing the ribs, a bronze disc where they meet.
-    for k, sx in enumerate((-1, 1)):
-        pts, nrm = [], []
-        for i in range(12):
-            tt = i / 11
-            ang = FRONT + sx * (1.3 - 2.6 * tt)
-            z = 1.49 - 0.27 * tt
-            pts.append(Vector((-math.cos(ang) * 0.17, -math.sin(ang) * 0.14, z)))
-            nrm.append(Vector((-math.cos(ang), -math.sin(ang), 0)))
-        t.append(ribbon("Strap%d" % k, "leather", pts, nrm, [0.03] * 12, 0.005))
-    t.append(disc_on("Boss", "bronze", (0, -0.142, 1.355), (0, -1, 0), 0.04, 0.008, 20))
-    t.append(torus("BossRim", "bronze", (0, -0.152, 1.355), 0.04, 0.005, rotation=(90, 0, 0), segments=20))
+    if not remains:
+        # Rags of a linen kilt with torn hems, held by a rope belt.
+        kilt = lathe_surface((0, 0.0, 0), [(0.13, 0.99), (0.16, 0.9), (0.19, 0.78), (0.21, 0.68)], 1.0, 0.8)
+        torn = lambda a: 0.45 + 0.5 * abs(nz(a * 2.3, 1.0, 5.0)) + 0.15 * abs(math.sin(a * 7))
+        t.append(shell("Kilt", "linen_cloth", kilt, 0.0, lambda a: min(1.0, torn(a)), 0.2, TAU - 0.2, offset=0.0, thick=0.004, nu=8, na=48, rough=0.003))
+        t.append(shell("Rope", "rope", kilt, 0.0, 0.06, 0, TAU, offset=0.004, thick=0.01, nu=1, na=32))
+        for k in range(4):
+            a = random.uniform(0, TAU)
+            p, n = surface_normal(kilt, 0.5, a)
+            t.append(hanging_strip("Rag%d" % k, "linen_cloth", [p, p + Vector((0, 0, -0.1)), p + Vector((0.01, 0, -0.2))], n, 0.035, seed=k))
+        # Harness: two leather straps crossing the ribs, a bronze disc where they meet.
+        for k, sx in enumerate((-1, 1)):
+            pts, nrm = [], []
+            for i in range(12):
+                tt = i / 11
+                ang = FRONT + sx * (1.3 - 2.6 * tt)
+                z = 1.49 - 0.27 * tt
+                pts.append(Vector((-math.cos(ang) * 0.17, -math.sin(ang) * 0.14, z)))
+                nrm.append(Vector((-math.cos(ang), -math.sin(ang), 0)))
+            t.append(ribbon("Strap%d" % k, "leather", pts, nrm, [0.03] * 12, 0.005))
+        t.append(disc_on("Boss", "bronze", (0, -0.142, 1.355), (0, -1, 0), 0.04, 0.008, 20))
+        t.append(torus("BossRim", "bronze", (0, -0.152, 1.355), 0.04, 0.005, rotation=(90, 0, 0), segments=20))
     torso = join("Torso", t, waist)
 
     # Skull: deep dark sockets with faint glowing points, nasal cavity, teeth and a separate jaw.
@@ -1003,9 +1004,10 @@ def build_skeleton():
         da = angle_diff(a, FRONT)
         return 1 if (abs(z) < 0.02 and abs(abs(da) - 0.39) < 0.19) or (abs(z + 0.035) < 0.013 and abs(da) < 0.08) else 0
     h = [loft("Cranium", B, skull, 46, 64, mats=["black"], mat_fn=dark, rough=0.0008, rough_scale=30)]
-    for k, sx in enumerate((-1, 1)):
-        p, n = surface_normal(skull, u_of(0.0), FRONT + sx * 0.37)
-        h.append(blob("Glow%d" % k, "eye_glow", p + n * 0.002, (0.005, 0.003, 0.005), segments=8, rings=4))
+    if not remains:
+        for k, sx in enumerate((-1, 1)):
+            p, n = surface_normal(skull, u_of(0.0), FRONT + sx * 0.37)
+            h.append(blob("Glow%d" % k, "eye_glow", p + n * 0.002, (0.005, 0.003, 0.005), segments=8, rings=4))
     jaw_pts = [(-0.062, 0.0, 1.69), (-0.06, -0.02, 1.645), (-0.04, -0.07, 1.632), (0, -0.088, 1.628), (0.04, -0.07, 1.632), (0.06, -0.02, 1.645), (0.062, 0.0, 1.69)]
     h.append(bone("Jaw", B, jaw_pts, [(0, 0.008), (0.25, 0.009), (0.5, 0.012), (0.75, 0.009), (1, 0.008)], 10, 32, ref=(0, 0, 1)))
     h.append(blob("Chin", B, (0, hc.y - 0.083, 1.626), (0.02, 0.01, 0.012)))                 # The point of the chin.
@@ -1025,6 +1027,9 @@ def build_skeleton():
             h.append(rounded_box("Tooth%d_%d" % (row, k), "ivory", (x, y, zz + (tall - 0.013) * (0.5 if row else -0.5)),
                                  (wide, 0.006, tall), 0.002, (rnd.uniform(-4, 4), 0, math.degrees(ang - FRONT))))
     head = join("Head", h, neck)
+
+    if remains:
+        return torso, head
 
     limbs, grips = [], {}
     for side, x in (("L", -1), ("R", 1)):

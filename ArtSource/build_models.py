@@ -412,27 +412,13 @@ def build_rope():
 
 
 def build_sarcophagus():
-    # Body: a rounded box tapering toward the feet (+Y is the head end).
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0, calc_uvs=True)
-    for v in bm.verts:
-        foot = v.co.y < 0
-        v.co.x *= 0.36 if foot else 0.46
-        v.co.y *= 2.1
-        v.co.z = (v.co.z + 0.5) * 0.85
-    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.06, segments=3, affect="EDGES")
-    body = finish(mesh_object("Body", bm), "basalt", smooth=False)
-    parts = [body,
-             sphere("Mask", "gold", (0, 0.82, 0.86), (0.19, 0.17, 0.1)),
-             box("NemesL", "lapis", (-0.24, 0.72, 0.82), (0.08, 0.3, 0.06)),
-             box("NemesR", "lapis", (0.24, 0.72, 0.82), (0.08, 0.3, 0.06)),
-             box("Collar", "gold", (0, 0.45, 0.86), (0.7, 0.2, 0.04)),
-             box("Band1", "gold", (0, -0.25, 0.86), (0.62, 0.06, 0.03)),
-             box("Band2", "lapis", (0, -0.55, 0.86), (0.58, 0.06, 0.03)),
-             cylinder("CrookA", "gold", (-0.18, 0.4, 0.9), (0.15, 0.05, 0.9), 0.025),
-             cylinder("CrookB", "gold", (0.18, 0.4, 0.9), (-0.15, 0.05, 0.9), 0.025),
-             box("Plinth", "stone", (0, 0, 0.05), (1.05, 2.3, 0.1))]
-    export("sarcophagus", [join("Sarcophagus", parts)])
+    # Use the same articulated lid as the in-game cache.
+    import sys
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    from build_expedition import sarcophagus
+    sarcophagus()
 
 
 def build_pillar():

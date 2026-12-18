@@ -4,7 +4,7 @@
 
 using UnityEngine;
 
-public enum InteractKind { Item, Ankh, Hotspot, Sealed, Shrine, Shop, Partner, History, SupplyChest, TrickStone, Ward, Torch }
+public enum InteractKind { Item, Ankh, Hotspot, Sealed, Shrine, Shop, Partner, History, SupplyChest, TrickStone, Cache, Torch }
 
 public class Interactable : MonoBehaviour
 {

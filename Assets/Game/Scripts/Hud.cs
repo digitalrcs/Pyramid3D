@@ -231,7 +231,9 @@ public partial class Hud : MonoBehaviour
         GUIStyle style = Styled(text, TextAnchor.MiddleCenter, 24f);
         string line = "<color=#9FD8FF>" + Voice.Speaker + ":</color>  " + Voice.Subtitle;
         float height = style.CalcHeight(Content(line), width - 40 * scale) + 20 * scale;
-        Rect area = new Rect((Screen.width - width) / 2f, Screen.height * 0.66f - height / 2f, width, height);   // Above the message log.
+        // Leave the lower part of the doorway visible as the guardian uncoils.
+        float centre = Voice.CobraSpeaking ? .81f : .66f;
+        Rect area = new Rect((Screen.width - width) / 2f, Screen.height * centre - height / 2f, width, height);
         Fill(area, new Color(0, 0, 0, 0.65f));
         Outlined(new Rect(area.x + 20 * scale, area.y, area.width - 40 * scale, area.height), line, style);
         return area.yMin;

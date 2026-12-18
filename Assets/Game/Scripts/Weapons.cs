@@ -10,15 +10,14 @@
 //   Bow       - hold to draw, release to shoot; needs arrows.
 //   Fire flask - thrown; bursts into flame that hurts everything nearby.
 //
-// Version 2.8: three more, sold only at the trader's stall in the camp (Shop.cs):
+// Also found beside lost explorers and sold at the trader’s stall (Shop.cs):
 //   Bronze mace   - a heavy flanged club; smashes bone and shell.
 //   Hunting rifle - one huge, slow shot that fells almost anything.
 //   Dynamite      - thrown; the blast clears a whole room (sold three sticks at a time).
 //
 // Version 2.17: the scarab bomb, a small sealed clay pot of natron, resin and burning
-// incense. Thrown, it bursts into a cloud of bitter smoke that kills every scarab within
-// six metres and only stings other enemies. Found in jars, dropped by scarab swarms'
-// rooms and sold at the stall (two at a time).
+// incense. The smoke treats one room or passage permanently. It only
+// stings other enemies. Find it in jars, at a lost camp or at the stall.
 
 public class WeaponInfo
 {

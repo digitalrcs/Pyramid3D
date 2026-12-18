@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.9** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.10** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -37,7 +37,7 @@ Invoke the five gods in the right order and the pyramid lets you go: a short fil
 | 2 | The Drowned Archive | Sluices, counterweights and a water wheel |
 | 3 | The Observatory | Mirrors, a star engine and a sun dial |
 | 4 | The Halls of Echoes | Bells, reeds and sound |
-| 5 | The Hall of Judgment | Scales, a veil and a stone serpent |
+| 5 | The Hall of Judgment | Scales, a veil and a watchful cobra |
 | 6 | Chamber of the Gods | The scales of eternity and the five gods |
 
 Room positions, passages and where puzzle tools are hidden change with every new expedition, so no two games are laid out the same.
@@ -243,7 +243,11 @@ Space swims up, C or Ctrl swims down, and you swim where you look. You have **15
 
 ### Weapons
 
-You start with your **fists** and Oklahoma Smith's **service pistol**. Other weapons are found in the pyramid and kept for the whole expedition (they do not take satchel space). Number keys follow the order you collected them; the game tells you which key to press when you pick one up.
+You start with your **fists** and Oklahoma Smith's **service pistol**. Weapons stay with you across floors and take no satchel space. Open **Inventory > Gear** to check your equipment and see where to look for missing weapons.
+
+Three fallen explorers rest against the walls on each floor. An amber pack on the map marks gear in a room you've visited. Aim at the explorer and press **E**. If you already have the gun, take its ammunition. Search each explorer once. If your ammunition pouch is full, you can return for the rounds later.
+
+Look at a gilded sarcophagus and press **E** to slide its lid aside. Some contain ammunition, others only dust and linen. An open lid means you've searched it.
 
 In **Settings > Gameplay > Gun ammo**, choose **Limited** to collect ammunition from expedition chests and abandoned excavations. Each explorer starts with 20 pistol rounds, 20 shotgun shells and 20 rifle rounds. You can collect ammunition before you find the matching gun. Open **Inventory > Gear** to check your reserves. **Unlimited** is the default. Switching back to Limited restores your remaining counts. The crosshair moves as each shot kicks back.
 
@@ -258,7 +262,11 @@ Open a supply chest once to collect everything that fits. **Supplies collected**
 | War axe | Slow, heavy, staggers | Skeletons, guardians, scorpions | — |
 | Bow | Hold to draw, release to shoot; needs arrows | Bats, fire priests | — |
 | Fire flask | Trails flame in flight. Only the burst on impact deals damage. Stand clear of it. | Mummies, wraiths, scarabs | — |
-| **Scarab bomb** | Green natron smoke spreads across the floor for 3 seconds. It kills scarabs within 6 m, including late arrivals, and stings other enemies once. | Scarab swarms | Everything else |
+| **Scarab bomb** | Clears the room or passage where it lands. A green fringe along the walls keeps scarabs out for the rest of the expedition. | Scarab swarms | Other enemies take only a sting |
+| Shotgun | Short range, wide spread | Bats, scarabs | Wraiths, Anubis |
+| Bronze mace | Heavy swing with a slow recovery | Skeletons, priests, scorpions | - |
+| Hunting rifle | High damage, slow reload | Single targets | Wraiths |
+| Dynamite | An 8 m blast. Keep clear. | Groups | Dangerous up close |
 
 Each weapon has its own sound. The pistol cracks, the shotgun booms, the rifle's shot rolls away down the halls, and every blade, haft and fist lands differently. In first person, watch the lantern move to your belt when you switch to a two-handed weapon.
 
@@ -266,7 +274,7 @@ Each weapon has its own sound. The pistol cracks, the shotgun booms, the rifle's
 
 Scarab bombs come in pairs: one pair lies in the room of each level's first scarab swarm, jars sometimes hold them, and the trader sells them.
 
-Hits show **"Effective!"** or **"Barely scratched"** so you learn which weapon to use. A hidden weapon exists too; see the addendum.
+Hits show **"Effective!"** or **"Barely scratched"** so you learn which weapon to use.
 
 ### The trader's stall (coins and shopping)
 
@@ -284,17 +292,20 @@ A level's clay jars hold about **200 coins** if you break every one. The hidden 
 | For sale | Effect | Price |
 | --- | --- | --- |
 | Healing potion (the belt holds 6) | Heals 50 over 2 seconds | 25 |
-| Two scarab bombs | Kill every scarab within 6 m | 30 |
+| Two scarab bombs | Keep scarabs out of two separate areas | 30 |
 | Ten arrows (needs the bow) | 45 each, fully drawn | 20 |
 | Three fire flasks | Burst of 70 across 3 m | 45 |
 | Hide shield | Blocks almost every blow | 60 |
-| Magic armour | Absorbs 3 blows | 120 |
+| Royal armour | Starts at 100% and stops 20 ordinary hits | 120 |
+| Repair armour (**R**) | Restores missing condition, even after breakage | 1 to 60 |
 | **Bronze mace** | 40, heavy 92; a mummy falls in 3 hits. Strong against skeletons, fire priests, scarabs and scorpions | 90 |
 | **Hunting rifle** | 320 damage. Slow to reload. | 450 |
 | **Dynamite**, three sticks | Blast of 500 across 8 m; clears a whole room. Throw it well away: it hurts you within 4 m | 480 |
-| Spirit ward (key **0**) | Prevents ghost slowdown until you leave this floor | 40 |
+| Tyet necklace (**0**) | Worn automatically. Prevents ghost slowdown on every floor. | 750 |
 
-Press the number key beside an item or click **Buy**. Your purchases and purse stay with your explorer. In co-op each explorer has their own purse.
+Click an item or press the key beside it to buy. Select **Weapons** or press **Tab** to see the other shelf. It carries a khopesh (45 coins), spear (55), war axe (110), bow with ten arrows (90) and shotgun (220), as well as the mace, rifle, flasks, scarab bombs and dynamite. You can recover gear you missed on earlier floors.
+
+Watch your armour percentage below the health bar. Armour absorbs a hit that would cost health. Small bites take 1 percentage point, ordinary hits 5 and heavy blows 10. At zero, the next hit reaches you. Press **R** at the stall to repair it. Half a suit costs 30 coins to mend. You can still drown while wearing it.
 
 ### Attacking, blocking and dodging
 
@@ -308,9 +319,9 @@ Press the number key beside an item or click **Buy**. Your purchases and purse s
 
 Sentries patrol the passages between rooms. Expect up to **two** on Explorer, **four** on Adventurer and **six** on Legend. From Level 4, each difficulty adds one more where space allows. A lone scarab can also follow you around bends. Its bite does little damage, and it gives no points or loot.
 
-If you hear a whisper and your steps suddenly slow, look behind you. A **daughter of the pharaoh** can haunt you without taking any health. Turn toward her, close the gap and land two jabs or one heavy punch with **Fists**. In co-op, either explorer can break the spell. You have at least ten minutes of play before the first visit and another ten or more after each visit. The clock carries over between floors.
+If you hear a whisper and your steps suddenly slow, look behind you. A **daughter of the pharaoh** can slow you to about a quarter of your usual walking speed without taking any health. Full speed returns as soon as she leaves or you break the spell. Turn toward her, close the gap and land two jabs or one heavy punch with **Fists**. In co-op, either explorer can break the spell. You have at least ten minutes of play before the first visit and another ten or more after each visit. The clock carries over between floors.
 
-A **spirit ward** protects you from the spell as soon as you pick it up, even during a haunting. You may still see a daughter wandering nearby. Look for a red knot on a blue pedestal or spend **40 coins** at the stall. The ward takes no satchel space. Check **Gear** for protection. Each explorer needs a fresh ward on each floor. In Peaceful mode the daughters stay away.
+Only the trader sells the **Tyet necklace**. Save **750 coins**, then choose it on the supplies shelf or press **0**. You put it on immediately, even if the daughter is already near. Each explorer wears their own necklace until the expedition ends. Check **Gear** to see whether yours is on. The sisters can still visit, but you walk at full speed. In Peaceful mode they stay away.
 
 | Enemy | First appears | Notes |
 | --- | --- | --- |
@@ -453,7 +464,7 @@ The host keeps track of shared puzzle items, doors, hidden walls, enemies and re
 
 ### Your own gear
 
-Each explorer finds their own lantern, weapons, arrows, fire flasks, healing potions, shield, magic armour and healing ankhs. Each of you can choose your own gun ammo setting. Opening a supply chest leaves your partner’s supplies untouched.
+Each explorer finds their own lantern, weapons, arrows, fire flasks, healing potions, shield, royal armour and healing ankhs. Each of you can choose your own gun ammo setting. Searching a chest, fallen explorer or sarcophagus leaves your partner’s supplies untouched. A scarab bomb protects both of you.
 
 ### Giving and asking
 

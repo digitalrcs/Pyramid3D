@@ -113,6 +113,10 @@ public static class Art
             // Version 2.17: inlay stones and alabaster for the royal burial goods (ArtSource/build_relics.py).
             case "carnelian": return WeaponSurface(name, "rock", new Color(.8f, .26f, .11f), .08f, .79f);
             case "royal_basalt": return WeaponSurface(name, "rock", new Color(.2f, .22f, .25f), .13f, .62f);
+            case "porphyry": return WeaponSurface(name, "rock", new Color(.51f, .28f, .20f), .04f, .47f);
+            case "fedora_felt": return WeaponSurface(name, "linen", new Color(.52f, .322f, .176f), 0, .18f);
+            case "boot": return WeaponSurface(name, "leather", new Color(.40f, .29f, .21f), .01f, .36f);
+            case "hide": return WeaponSurface(name, "leather", new Color(.28f, .166f, .105f), 0, .31f);
             case "gilt": return WeaponSurface(name, "metal", new Color(.97f, .67f, .24f), .64f, .66f);
             case "electrum": return WeaponSurface(name, "metal", new Color(.98f, .83f, .51f), .58f, .73f);
             case "faience": return WeaponSurface(name, "rock", new Color(.055f, .51f, .53f), .16f, .58f);

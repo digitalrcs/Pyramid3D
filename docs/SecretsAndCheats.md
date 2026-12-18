@@ -1,6 +1,6 @@
 # Pyramid 3D | Secrets and Cheats
 
-**Player Guide addendum · Windows 2.17.9** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Player Guide addendum · Windows 2.17.10** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -57,7 +57,22 @@ With **Settings > Gameplay > Gun ammo** set to **Limited**, look for four supply
 
 ---
 
-## 2. The hidden armoury (Level 2)
+## 2. Weapons and fallen explorers
+
+You can collect all 12 weapon choices through ordinary play by Level 4. Start with fists and pistol. Take the bronze khopesh at camp, then press **E** near the fallen explorers. Look for a hat and coiled whip or a gun and a pouch of rounds. Amber packs on the map mark unsearched explorers in rooms you have visited.
+
+| Floor | What the three explorers carry |
+| --- | --- |
+| 1 | Pistol rounds, scarab bombs, spear |
+| 2 | Shotgun and shells, fire flasks, bow and arrows |
+| 3 | Shotgun and shells, dynamite, bronze mace |
+| 4 | Hunting rifle and rounds, bow and arrows, war axe |
+| 5 | Hunting rifle and rounds, bronze mace, bow and arrows |
+| 6 | Shotgun and shells, dynamite, hunting rifle and rounds |
+
+**Inventory > Gear** gives directions for weapons you still need. Press **Tab** at the stall to shop for missed weapons. Press **E** to open a sarcophagus. Roughly half contain ammunition.
+
+### The hidden armoury (Level 2)
 
 On **Level 2, The Drowned Archive**, the golden idol's hidden shrine also holds a **double-barrelled shotgun** on a weapon rack against the left wall.
 
@@ -75,15 +90,9 @@ Once taken it stays with you for the rest of the expedition and is kept in the s
 
 ## 3. Dungeons (Levels 2, 4 and 6)
 
-Each even-numbered level has an **open archway** (not hidden) with stairs down to a torch-lit **dungeon** guarded by skeletons. On the far wall stands a set of **magic armour**.
+The stairs below the open archway on Levels 2, 4 and 6 lead to a torch-lit dungeon. Bring a war axe for the skeletons. Royal armour waits at the far wall. Picking it up fits a suit at **100% condition**. You can also buy one for 120 coins.
 
-| Armour set | Blows absorbed |
-| --- | --- |
-| First found | 3 |
-| Second | 2 |
-| Third | 1 |
-
-Armour absorbs the next blows from **any** enemy, and the charges add together. Bring the war axe: it shatters skeletons.
+Small bites wear down the armour by one point, ordinary hits by five and heavy blows by ten. The blow that breaks it is still absorbed. Press **R** at the trader's stall to repair it. The price is 60 coins for a broken suit and less for a partial repair.
 
 ---
 
@@ -171,7 +180,7 @@ The tomb guardian at each guard post carries the **bronze key** for that level�
 | 4 | Echo crossing | Tuning fork | Strike the fork, then touch the plate. Wait for the bridge to settle. |
 | 5 | Heart scales | Feather | Place the feather |
 | 5 | Veiled doorway | Bronze mirror | Reflect the hidden name, then say **AMEN** |
-| 5 | Serpent passage | Bronze mirror | Face the mirror towards the serpent’s eyes |
+| 5 | Serpent passage | Bronze mirror | Face the mirror towards the cobra guarding the doorway. She lowers her hood and slips into the wall. |
 | 6 | Scales of eternity | Stone cube | Place the cube |
 | 6 | Ankh mechanism | Copper rod | Join the contacts, then close the clasp |
 | 6 | Solar passage | — | Turn the dial **East** |
@@ -199,6 +208,8 @@ Gameplay assists mark the expedition and its score **Assisted**. To keep a regul
 ### Opening the tools
 
 Open the pause menu with **Esc** and type **khufu**, or start the game with `Pyramid3D.exe -dev`. Family settings can lock the tools. Press the key left of **1** (tilde on a US keyboard) to open or close them.
+
+Press **F2** while playing to open a small command line at the bottom of the screen. The world keeps moving. Type a command and press **Enter** to run it and return to play, or **Esc** to cancel. Press **F2** from the full developer panel to switch to this view. The line shares command history, completion, family locks and Assisted scoring with the full panel.
 
 - Choose **Full map & relics** to reveal the floor. Select a bright row to zoom to its marker. Dim rows tell you what you carry, have used or have placed on the altar. Press **M** to close and reopen the map.
 - Choose **Inspect**, **Assists**, **Travel**, **Puzzles**, **View**, **Co-op** or **Game**. Use the search box to narrow the list.
@@ -228,7 +239,7 @@ Open the pause menu with **Esc** and type **khufu**, or start the game with `Pyr
 | `trade`, `offer KEY N`, `ask KEY N`, `reply yes`/`no` | Trade with your partner. Keys include `item:lamp`, `weapon:axe`, `coins`, `arrows`, `potion`, `flask`, `dynamite` and `shield`. |
 | `ammo:pistol`, `ammo:shotgun`, `ammo:rifle` | Ammo trade keys. Try `offer ammo:shotgun 4` or `ask ammo:rifle 2`. Transfers use the actual reserves even on Unlimited. |
 | `give all`, `give ITEM` | Give every weapon, arrows, fire flasks, dynamite, scarab bombs, potions, a shield and armour, or one item such as `give bow`. Gun ammo reserves stay unchanged. |
-| `coins [N]`, `buy ID` | Add N coins (100) to the purse; buy from the stall (`potion`, `arrows`, `flasks`, `scarabbombs`, `shield`, `armour`, `mace`, `rifle`, `dynamite`) |
+| `coins [N]`, `buy ID` | Add N coins (default 100) or buy from the stall. Supply IDs include `potion`, `arrows`, `flasks`, `scarabbombs`, `shield`, `armour`, `repair` and `ward`. Weapon IDs include `khopesh`, `spear`, `axe`, `bow`, `shotgun`, `mace`, `rifle` and `dynamite`. |
 | `shop [open]`, `economy` | Stand at the trader's stall (and open it); count the coins this level holds |
 | `wield ID`, `blast` | Hold any weapon; set off dynamite 6 m ahead |
 | `grip X Y Z AX AY AZ`, `support X Y Z`, `lampgrip M` | Adjust the held weapon, the support hand or the lantern’s hanging distance in third person. |
@@ -288,17 +299,15 @@ Viewing the command list does not mark an expedition. Changing gameplay with an 
 
 ## 7. Quick tips
 
-- The **Crystal of Thoth** (grottos) answers the gate riddle without solving it yourself.
-- Study the **Next level** map before leaving the floor where you found the crystal.
-- A **daughter of the pharaoh** whispers as she slows you to about a quarter of your walking speed. Turn, step closer and land two quick punches or one heavy punch with **Fists**. The sisters share a timer. The first visit takes at least ten minutes of play. A new visit takes another 10–14 minutes or longer if you are still in a safe area. In co-op either explorer can help, but only the haunted explorer slows down and hears her voice.
-- **Spirit ward.** Look for a red gem on your map after visiting the right room. Pick up the jasper knot or press **0** at the trader’s stall to buy one for **40 coins**. You can wear it with a full satchel. The spell lifts immediately. Find a fresh ward on the next floor.
-- **The ibis** returns to her shrine after she kills six scarabs. Your own kills cost her nothing. Both co-op players share the same six hunts across all floors. **Gear** shows how many remain. She still helps when hidden.
-- **Glowing eyes and a meow** give away the pharaoh’s cats. Look in the first hall beyond camp and five other rooms on each floor. Groups of three to five scatter when you enter. A lone cat may still appear later.
-- **Light every shrine of Ra** you pass. You wake at the last one lit when you fall, and every fall costs more than the last.
-- **Gold-sealed jars** always hold a healing ankh. Leave them whole until you need the ankh.
-- The green smoke from a **scarab bomb** lingers for 3 seconds and kills scarabs that crawl in late.
-- Bullets pass through **sand wraiths**. Use fire flasks.
-- Save fire flasks for **Mummies** and **wraiths** (double damage).
+- The underwater **Crystal of Thoth** reveals the gate answer. Check **Next level** on the map before leaving that floor.
+- The **pharaoh’s daughters** slow you to a quarter of walking speed. Turn around, step close and land two jabs or one heavy punch. Either partner can help. The first visit takes at least ten minutes. Later visits take another 10 to 14 minutes of play, longer in safe areas.
+- **Tyet necklace.** Press **0** at the stall and spend **750 coins**. The knot goes around your neck and lifts the spell. It lasts through saves and all remaining floors. Each explorer needs their own.
+- **The ibis** hunts six scarabs across all floors, even when hidden. Only her kills count. The two of you share the remaining hunts shown in **Gear**.
+- **Ghost cats** scatter in groups of three to five in six rooms per floor. Lone cats follow at a distance.
+- **Light each shrine of Ra** to set your next waking place. Every fall costs more.
+- **Gold-sealed jars** hide healing ankhs. Save them until you need one.
+- A **scarab bomb** clears a room or passage. A doorway counts as passage. The cloud disperses in three seconds. The green mist around the edges keeps scarabs out even after a reload.
+- Use **fire flasks** for double damage against mummies and sand wraiths.
 - **Block just before a blow lands** to parry and stun the attacker.
 
 **DigitalRCS** · [digitalrcs.com](https://digitalrcs.com)

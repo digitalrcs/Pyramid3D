@@ -11,6 +11,8 @@ public sealed class SurveySupplies
     internal readonly List<(string room, Interactable target, int bit)> Chests = new();
     readonly GameObject group;
     // Live feedback belongs to this floor. Restoring an open chest never issues a receipt.
+    internal string ReceiptTitle { get; private set; }
+    internal string ReceiptText { get; private set; }
     internal string Collected { get; private set; }
     internal float ReceiptUntil { get; private set; }
 
@@ -77,7 +79,7 @@ public sealed class SurveySupplies
     internal void Show(bool limited, GameState state)
     {
         if (!group || group.activeSelf == limited) return;
-        Collected = null;
+        ReceiptText = Collected = null;
         if (limited)
             foreach (var chest in Chests)
             {
@@ -94,6 +96,23 @@ public sealed class SurveySupplies
         SurveyChestArt.SetOpen(chest.transform, opened);
     }
 
+    internal void Receipt(GameController game, string label, List<string> loot)
+    {
+        Report(game, label, string.Join("    •    ", loot), true);
+    }
+
+    // Empty and full-pouch results replace the last find in the same panel.
+    // This avoids showing the previous explorer’s ammunition over an empty tomb.
+    internal void Report(GameController game, string label, string message, bool collected = false)
+    {
+        if (collected) Sound.Play("weapon_pickup", .8f, .06f);
+        ReceiptTitle = label.ToUpperInvariant();
+        ReceiptText = message;
+        Collected = collected ? message : null;
+        ReceiptUntil = Time.time + (collected ? 5f : 3.5f);
+        game.Say(WorldBuilder.Capitalise(label) + " — " + message, important: true, logOnly: true);
+    }
+
     internal void Open(GameController game, Interactable target)
     {
         if (!Settings.Current.limitedAmmo || !target.isActiveAndEnabled) return;
@@ -104,7 +123,7 @@ public sealed class SurveySupplies
             if (chest.target != target || (pouch.opened & chest.bit) != 0) continue;
             if (PartnerTrade.AmmoPending) { game.Say("Wait for the ammo trade to finish first."); return; }
             bool dig = chest.room == "x-store";
-            if (pouch.Full && !dig) { game.Say("Your ammo pouch is full. You can come back later."); return; }
+            if (pouch.Full && !dig) { Report(game, target.label, "Ammo pouch full. Come back later."); return; }
             var loot = pouch.Refill(dig);
             if (dig)
             {
@@ -114,10 +133,7 @@ public sealed class SurveySupplies
             }
             pouch.opened |= chest.bit;
             SetOpened(target, true);
-            Sound.Play("weapon_pickup", .8f, .06f);
-            Collected = string.Join("    •    ", loot);
-            ReceiptUntil = Time.time + 5f;
-            game.Say(WorldBuilder.Capitalise(target.label) + " — " + Collected, important: true, logOnly: true);
+            Receipt(game, target.label, loot);
             game.SaveSoon();
             return;
         }

@@ -121,7 +121,7 @@
     {
       "id": "gallery",
       "name": "Serpent passage",
-      "description": "A stone serpent blocks the east. Its eyes shine in your lamplight. The wall says: 'Let the watcher behold itself.'",
+      "description": "A cobra spreads her hood in the doorway. Her eyes follow you. The wall reads 'Let the watcher behold itself.'",
       "art": "room47",
       "gridX": 0,
       "gridZ": 2,
@@ -155,7 +155,7 @@
     {
       "id": "north-shrine",
       "name": "Crown shrine",
-      "description": "The serpent has turned inward. A crown-shaped offering plinth stands beyond its coils.",
+      "description": "The serpent has slipped away. A crown-shaped offering plinth stands beyond her guard post.",
       "art": "room49",
       "gridX": 2,
       "gridZ": 4,
@@ -364,7 +364,7 @@
       "to": "north-shrine",
       "requiresFlag": "north-open",
       "block": "guard",
-      "blockedText": "A stone serpent blocks the way east. Let the watcher behold itself.",
+      "blockedText": "A cobra guards the passage. Let the watcher behold itself.",
       "bridge": "plank",
       "toSide": "west"
     },
@@ -441,7 +441,7 @@
       "room": "gallery",
       "kind": "serpent",
       "slot": "e",
-      "label": "Stone serpent"
+      "label": "Cobra guardian"
     },
     {
       "id": "tablet",
@@ -548,7 +548,7 @@
       ],
       "requires": [],
       "flag": "north-open",
-      "response": "The serpent studies its own gaze. You slip past to the east.",
+      "response": "The cobra sees her reflection, lowers her hood and slips into a crack in the wall.",
       "hints": [
         "The watcher must behold itself.",
         "Look for the bronze mirror in open rooms and passage alcoves.",

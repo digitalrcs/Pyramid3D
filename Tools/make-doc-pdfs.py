@@ -22,7 +22,7 @@ STYLE = """
   @bottom-right {content:counter(page) "   /   " counter(pages);font:8pt 'Segoe UI';color:#806338}
 }
 * {box-sizing:border-box}
-body {margin:0; font:10.2pt/1.4 'Segoe UI',Arial,sans-serif; color:#242421;
+body {margin:0; font:10.2pt/1.37 'Segoe UI',Arial,sans-serif; color:#242421;
       -webkit-print-color-adjust:exact; print-color-adjust:exact}
 header {height:44mm; position:relative; overflow:hidden; border-bottom:2pt solid #bc863b}
 header img {width:100%; height:100%; object-fit:contain; object-position:right; background:#112423}
@@ -44,7 +44,7 @@ blockquote {margin:7pt 0; border-left:2.3pt solid #b98132; background:#faf3df; p
 blockquote p {margin:2pt 0}
 table {border-collapse:collapse; width:100%;font-size:9.3pt;line-height:1.33;margin:6pt 0 10pt}
 th {background:#184947;color:white;text-align:left;font-weight:600}
-th,td {padding:3.1pt 5.5pt;vertical-align:top;border:.45pt solid #c5ccc2}
+th,td {padding:2.8pt 5.5pt;vertical-align:top;border:.45pt solid #c5ccc2}
 tr {break-inside:avoid}
 tr:nth-child(even) td {background:#f1f5f0}
 td:first-child {color:#173f3e; min-width:27mm}

@@ -63,6 +63,7 @@ public partial class GameController
             case "ascent": yield return CheckAscent(); break;
             case "mist": yield return CheckMist(); break;
             case "haunt": yield return CheckHaunting(); break;
+            case "fieldgear": yield return CheckFieldGear(); break;
             case "tribute": yield return CheckTribute(); break;
             case "input": yield return CheckInput(); break;
             case "saves": yield return CheckSaves(); break;
@@ -607,6 +608,17 @@ public partial class GameController
         Require(!View.trick.button.gameObject.activeInHierarchy && State.flags.Contains(TrickStone.Flag), "Stone shared");
         if (!host) toy.TakeHit(500, Player.transform.position, false);
         yield return Await(() => !toy || toy.IsDead, "Shared toy defeat");
+        var spear = Array.Find(View.caches, c => c.Gear == "spear");
+        Require(spear && spear.Target.isActiveAndEnabled, "Each explorer can find the spear");
+        if (!host)
+        {
+            Interact(spear.Target);
+            State.weapon = "fists";
+            View.natron.Burst(this, WorldBuilder.Center(LevelLoader.FindRoom(Level, "study")));
+        }
+        else View.natron.Burst(this, WorldBuilder.Center(LevelLoader.FindRoom(Level, "west")));
+        yield return Await(() => View.natron.Count == 2, "Both explorers can clear a room");
+        Require(spear.Target.isActiveAndEnabled == host, "Partner’s find remains available");
         Settings.Current.lives = true;
         if (!host)
         {
@@ -634,6 +646,11 @@ public partial class GameController
         }
         yield return Await(() => Coop.Active && Pickup(Scarab) != null, "Rejoin with loose scarab");
         Require(State.ammo.pistol == 34 && !View.supplies.Chests[0].target.isActiveAndEnabled, "No second claim after reconnect");
+        spear = Array.Find(View.caches, c => c && c.Gear == "spear");
+        Require(spear && spear.Target.isActiveAndEnabled == host && State.weapons.Contains("spear") != host,
+            "Independent equipment survives rejoin");
+        Require(View.natron.Count == 2 && View.natron.Repels(WorldBuilder.Center(LevelLoader.FindRoom(Level, "study"))) &&
+            View.natron.Repels(WorldBuilder.Center(LevelLoader.FindRoom(Level, "west"))), "Rooms still safe on rejoin");
         Signal("readyAgain");
         yield return SignalFromPeer("readyAgain");
         Require(!View.trick.button.gameObject.activeInHierarchy && (!View.trick.guest || !View.trick.guest.gameObject.activeInHierarchy),
@@ -677,7 +694,7 @@ public partial class GameController
             Require(Ascending && State.level == 1 && !EnterPortal(), "One portal departure");
             yield return Await(() => !Ascending, "Host arrival");
             Require(State.level == 2 && !LevelFinished && State.banked.Count == 0, "Host portal reset");
-            Require(!State.Warded && State.ibisFriend && View.ibis.Joined, "Host brings the bird but needs a fresh ward");
+            Require(State.Warded && State.ibisFriend && View.ibis.Joined, "Host brings the bird and necklace");
             yield return SignalFromPeer("arrived");
             yield return CheckSharedHunts(true, port);
             Require(Coop.Active && SaveNow(), "Host saved level two");
