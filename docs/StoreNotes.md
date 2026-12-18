@@ -1,6 +1,6 @@
 # Pyramid 3D store notes
 
-Store submission draft for the standalone Windows 2.17.8 edition. Review the final store build, platform services and regional questionnaires before submitting.
+Store submission draft for the standalone Windows 2.17.9 edition. Review the final store build, platform services and regional questionnaires before submitting.
 
 ## Short description
 
@@ -10,7 +10,8 @@ The tomb of a forgotten pharaoh has six floors, and someone erased his name from
 
 - Follow Oklahoma Smith from a desert camp to the Chamber of the Gods. Room connections, stairways and supplies can change between expeditions.
 - Switch between first and third person. Read your journal, check the map and follow optional hints when the next inscription has you stuck.
-- Watch for patrols in the passages and listen for the pharaoh’s daughters. A ghost can slow your steps until you break her spell. Choose Peaceful to explore without enemies. Traps and puzzles remain.
+- Watch for patrols in the passages and listen for the pharaoh’s daughters. A spirit ward protects you from their slowing spell. Choose Peaceful to explore without enemies. Traps and puzzles remain.
+- Feed the sacred ibis to earn her help against scarabs. Pause at a doorway and you may spot the pharaoh’s cats before they scatter into the mist.
 - Connect two Windows PCs for co-op. One explorer hosts and keeps the expedition. Optional text and voice chat travel directly between players.
 - Choose an adaptive orchestral score or the classic soundtrack. Adjust ambience, speech, music and effects independently.
 
