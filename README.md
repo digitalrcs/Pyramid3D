@@ -4,13 +4,23 @@
 
 Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the scribe's clues, bring three relics back to the altar and open the gate on each floor. At the summit, five names decide whether the chamber lets you leave.
 
-[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.10/Pyramid3D-Setup-2.17.10.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.10/pyramid-intro-2.17.10.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.10)
+[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.11/Pyramid3D-Setup-2.17.11.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.11/pyramid-intro-2.17.11.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.11)
 
-## 2.17.11 source preview
+## Windows 2.17.11
 
-The preview adds movement and aiming controls, live lever puzzles, relic descriptions and material-specific impacts. Its painted pottery uses [twelve works from The Met](docs/Pottery.md). See the [playtest changes](docs/Release-2.17.11.md) for controls, difficulty defaults and save compatibility.
+When Anubis wakes, a carved slab drops behind you. Duck behind a fallen block or circle a column to break his line of sight. Defeat him to reopen the gallery. If everyone falls, you can try again from outside the chamber. In solo Limited Lives, losing your last life restarts the floor.
 
-## Windows 2.17.10
+| The guardian of the stair | The sealed chamber |
+| --- | --- |
+| ![Anubis looms over the explorer between the painted columns of the Buried Gate](docs/screenshots/anubis-encounter.webp) | ![A stone door bearing a golden winged sun blocks the gallery during the battle](docs/screenshots/anubis-seal.webp) |
+| **Inside the satchel** | **Painted earthenware** |
+| ![The satchel shows the sun disk as a relic and lists the rope with the puzzle items](docs/screenshots/satchel-relic.webp) | ![Three clay jars decorated with spirals, a river boat and leaves](docs/screenshots/painted-jars.webp) |
+
+Press **I** to inspect a relic and find out where to offer it. Look for five new jar shapes with [twelve designs from The Met’s collection of ancient Egyptian pottery](docs/Pottery.md). Fire at a wall, strike a jar or hit a bronze gate to hear how the sounds change with the material.
+
+**Both co-op players need 2.17.11.** A partner outside the chamber can press **E** to join the battle. See the [release notes](docs/Release-2.17.11.md) for changes to weapons, ammunition and existing saves.
+
+### Equipment and survival
 
 Watch the walls for explorers who never made it out. Press **E** to search their packs or open a gilded sarcophagus. Each floor offers three equipment caches beside fallen explorers. Check **Inventory → Gear** for leads or press **Tab** at the trader’s stall to buy a weapon you missed.
 
@@ -24,7 +34,7 @@ The pharaoh’s daughters wait at least ten minutes between visits. When one dra
 | **The Tyet necklace** | **A room cleared of scarabs** |
 | ![A gold and red Tyet pendant hangs around Oklahoma Smith’s neck](docs/screenshots/tyet-necklace.webp) | ![A trail of green mist skirts the walls of a dark chamber](docs/screenshots/scarab-perimeter.webp) |
 
-With developer tools unlocked, **F2** opens a command line at the bottom of the screen while play continues. Press **Enter** to run a command or **Esc** to cancel. [Read the full release notes](docs/Release-2.17.10.md).
+With developer tools unlocked, **F2** opens a command line at the bottom of the screen while play continues. Press **Enter** to run a command or **Esc** to cancel.
 
 ### Companions in the tomb
 
@@ -76,13 +86,13 @@ Bring the three relics to the altar and read the scribe’s tablet. When you ent
 | --- | --- |
 | ![The low sun casts long shadows from palms and columns beside the stepped pyramid](docs/screenshots/opening-desert.webp) | ![A jackal statue overlooks two open chests and a mound of gold beneath a painted mural](docs/screenshots/opening-treasure.webp) |
 
-[Watch the 63-second opening film in 1080p at 60 fps](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.10/pyramid-intro-2.17.10.mp4)
+[Watch the 63-second opening film in 1080p at 60 fps](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.11/pyramid-intro-2.17.11.mp4)
 
 </details>
 
 ### Getting started
 
-1. Run **Pyramid3D-Setup-2.17.10.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
+1. Run **Pyramid3D-Setup-2.17.11.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
 2. Open **Pyramid 3D** from Start. The standard shortcut uses DirectX 11. **Pyramid 3D (DirectX 12)** supports ray tracing on compatible cards and can take longer to start. **Pyramid 3D (safe mode)** uses the Low preset.
 3. Select **Play solo** or **Play co-op**. For exploration without enemies, choose **Peaceful**. There are still traps.
 
@@ -92,7 +102,7 @@ Each level has sixteen rooms. Their connections, stairs and supply locations can
 
 - [Player guide](docs/PlayerGuide.md) · [Printable PDF](docs/Pyramid3D-PlayerGuide.pdf). Also installed with the game.
 - [Secrets and Cheats](docs/SecretsAndCheats.md) · [Printable PDF](docs/Pyramid3D-SecretsAndCheats.pdf). Contains spoilers and developer commands.
-- [Release changes](docs/Release-2.17.10.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
+- [Release changes](docs/Release-2.17.11.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
 
 ### Entering the first chamber
 
@@ -101,6 +111,10 @@ Each level has sixteen rooms. Their connections, stairs and supply locations can
 | Walk and look | W A S D and mouse | Left stick and right stick |
 | Pick up the lamp or use the object in sight | E | A |
 | Light the lamp | L | Y |
+| Jump | Space | A when nothing is in reach |
+| Crouch | Hold Left Ctrl | Hold the right stick in |
+| Dash | Left Alt | B |
+| Aim a gun or guard with a melee weapon | Hold the right mouse button | Hold the left trigger |
 | Open the map | M | View / Share |
 | Switch between the current map and an unlocked next-floor preview | N | Y / Triangle |
 | Open the journal or inventory | J or I | D-pad left or right |

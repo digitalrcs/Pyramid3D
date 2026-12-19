@@ -1,6 +1,6 @@
 # Pyramid 3D store notes
 
-Store submission draft for the standalone Windows 2.17.10 edition. Review the final store build, platform services and regional questionnaires before submitting.
+Store submission draft for the standalone Windows 2.17.11 edition. Review the final store build, platform services and regional questionnaires before submitting.
 
 ## Short description
 
@@ -11,6 +11,7 @@ The tomb of a forgotten pharaoh has six floors, and someone erased his name from
 - Follow Oklahoma Smith from a desert camp to the Chamber of the Gods. Room connections, stairways and supplies can change between expeditions.
 - Switch between first and third person. Read your journal, check the map and follow optional hints when the next inscription has you stuck.
 - Recover weapons from fallen explorers and search gilded sarcophagi for ammunition. Spend your coins on armour repairs or a Tyet necklace to keep moving at full speed when the pharaoh’s daughters appear.
+- Pull the stone levers yourself and look for each relic’s next destination in your satchel. When the door seals behind you, use the columns for cover as you face Anubis.
 - Watch for patrols in the passages. Clear a room with a scarab bomb to keep the beetles away. Choose Peaceful to explore without enemies. Traps and puzzles remain.
 - Feed the sacred ibis to earn her help against scarabs. Pause at a doorway and you may spot the pharaoh’s cats before they scatter into the mist.
 - Connect two Windows PCs for co-op. One explorer hosts and keeps the expedition. Optional text and voice chat travel directly between players.
