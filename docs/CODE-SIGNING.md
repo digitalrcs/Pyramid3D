@@ -1,6 +1,6 @@
 # Building and signing Pyramid 3D for Windows
 
-Version 2.17.9 uses a dedicated Windows build of the Unity project. Run these commands in PowerShell 7 from the repository root. Use a checkout of the intended commit. The build exports the committed Unity project into a new folder under `Builds/Packaging`, then compiles it there. Unsaved editor changes and uncommitted gameplay changes stay out of the build.
+Version 2.17.10 uses a dedicated Windows build of the Unity project. Run these commands in PowerShell 7 from the repository root. Use a checkout of the intended commit. The build exports the committed Unity project into a new folder under `Builds/Packaging`, then compiles it there. Unsaved editor changes and uncommitted gameplay changes stay out of the build.
 
 The installer export skips the optional tribute picture and music while permission is pending. The treasury keeps its standard relief, chest and save keys. The current source tree also omits both files. If the assets are cleared for distribution, restore the picture and music together with their Unity metadata and update the export exclusions in `Installer/build-installer.ps1`.
 

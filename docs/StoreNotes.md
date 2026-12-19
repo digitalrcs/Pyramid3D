@@ -1,6 +1,6 @@
 # Pyramid 3D store notes
 
-Store submission draft for the standalone Windows 2.17.9 edition. Review the final store build, platform services and regional questionnaires before submitting.
+Store submission draft for the standalone Windows 2.17.10 edition. Review the final store build, platform services and regional questionnaires before submitting.
 
 ## Short description
 
@@ -10,7 +10,8 @@ The tomb of a forgotten pharaoh has six floors, and someone erased his name from
 
 - Follow Oklahoma Smith from a desert camp to the Chamber of the Gods. Room connections, stairways and supplies can change between expeditions.
 - Switch between first and third person. Read your journal, check the map and follow optional hints when the next inscription has you stuck.
-- Watch for patrols in the passages and listen for the pharaoh’s daughters. A spirit ward protects you from their slowing spell. Choose Peaceful to explore without enemies. Traps and puzzles remain.
+- Recover weapons from fallen explorers and search gilded sarcophagi for ammunition. Spend your coins on armour repairs or a Tyet necklace to keep moving at full speed when the pharaoh’s daughters appear.
+- Watch for patrols in the passages. Clear a room with a scarab bomb to keep the beetles away. Choose Peaceful to explore without enemies. Traps and puzzles remain.
 - Feed the sacred ibis to earn her help against scarabs. Pause at a doorway and you may spot the pharaoh’s cats before they scatter into the mist.
 - Connect two Windows PCs for co-op. One explorer hosts and keeps the expedition. Optional text and voice chat travel directly between players.
 - Choose an adaptive orchestral score or the classic soundtrack. Adjust ambience, speech, music and effects independently.
@@ -19,7 +20,7 @@ The tomb of a forgotten pharaoh has six floors, and someone erased his name from
 
 | Topic | Standalone Windows edition |
 | --- | --- |
-| Violence | Fantasy combat against supernatural guardians and animals, with close and ranged combat. Optional blood, wounds and dismemberment. Carnage settings are Off, Normal and High. |
+| Violence | Close and ranged combat against supernatural guardians and animals. The remains of past explorers appear as seated skeletons. Optional blood, wounds and dismemberment. Carnage settings are Off, Normal and High. |
 | Interaction | Two players can connect by direct address or discover a waiting host on their local network. No public matchmaking. Use a trusted network and play with people you know. |
 | Chat | Players can send their own text and voice. Voice starts off. The game offers mute, message hiding, a word filter and chat controls. No central moderation service. |
 | Family settings | A PIN can restrict combat, gore, co-op, text chat, voice chat and cheats. Save the recovery code during setup. |

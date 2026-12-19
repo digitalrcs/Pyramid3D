@@ -4,25 +4,31 @@
 
 Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the scribe's clues, bring three relics back to the altar and open the gate on each floor. At the summit, five names decide whether the chamber lets you leave.
 
-[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.9/Pyramid3D-Setup-2.17.9.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.9/pyramid-intro-2.17.9.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.9)
+[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.10/Pyramid3D-Setup-2.17.10.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.10/pyramid-intro-2.17.10.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.10)
 
-## Windows 2.17.10 preview
+## Windows 2.17.10
 
-The download above is the signed 2.17.9 release. [The new expedition gear](docs/Release-2.17.10.md) is in the 2.17.10 source and local test build.
+Watch the walls for explorers who never made it out. Press **E** to search their packs or open a gilded sarcophagus. You can find all twelve weapon choices by the end of the fourth floor. Check **Inventory → Gear** for leads or press **Tab** at the trader’s stall to buy a weapon you missed.
 
-Watch the walls for explorers who never made it out. Press **E** to recover their equipment or open a gilded sarcophagus. The **Gear** page lists weapons you still need. **Tab** switches between shelves at the stall.
+Scarab bombs keep a room or passage clear of scarabs, even after you reload a save. Green mist marks the edges. Your armour wears down with each hit. Press **R** at the stall to repair it.
 
-Scarab bombs leave green mist along the edges of a cleared room or passage. Armour wears down as it protects you. Press **R** at the stall to repair it. The trader also sells the Tyet necklace, which prevents ghosts from slowing you for the rest of the expedition.
+The pharaoh’s daughters wait at least ten minutes between visits. When one draws near, she slows you to a crawl. Turn to face her and fight with your fists, or buy the **Tyet necklace** for 750 coins. Wear it for the rest of the expedition to keep your normal pace. Each co-op player needs their own.
 
-With developer tools unlocked, **F2** opens a single command line along the bottom of the screen. Press **Enter** to run the command and return to play, or **Esc** to cancel.
+| A fallen explorer | Ammunition in a gilded sarcophagus |
+| --- | --- |
+| ![A skeleton in a fedora sits beside a coiled whip, lit by the explorer’s lantern](docs/screenshots/fallen-explorer.webp) | ![The lid slides back and a notice lists the pistol, shotgun and rifle rounds recovered](docs/screenshots/gilded-sarcophagus.webp) |
+| **The Tyet necklace** | **A room cleared of scarabs** |
+| ![A gold and red Tyet pendant hangs around Oklahoma Smith’s neck](docs/screenshots/tyet-necklace.webp) | ![A trail of green mist skirts the walls of a dark chamber](docs/screenshots/scarab-perimeter.webp) |
 
-### Windows 2.17.9
+With developer tools unlocked, **F2** opens a command line at the bottom of the screen while play continues. Press **Enter** to run a command or **Esc** to cancel. [Read the full release notes](docs/Release-2.17.10.md).
+
+### Companions in the tomb
 
 Pause at the first doorway beyond camp. Ghost cats gather in the mist, then scatter as you step inside. You can find groups in six rooms on each floor.
 
 Feed the sacred ibis on Level 1 and she’ll warn you about danger and hunt scarabs. After her sixth kill she returns to her shrine. Open **Gear** to check the remaining hunts. In co-op, you share the same six hunts.
 
-The pharaoh’s daughters wait at least ten minutes between hauntings. In 2.17.9 you can find or buy a **spirit ward** that lasts one floor. The 2.17.10 preview replaces it with the trader’s 750-coin necklace. You can also light wall torches with your lantern and use the sun mirrors to brighten entire galleries. [Read the release notes](docs/Release-2.17.9.md).
+Use your lantern to light wall torches. Turn a sun mirror until its beam hits the lotus on the ceiling to brighten the gallery.
 
 ### Inside the great hall
 
@@ -64,13 +70,13 @@ Bring the three relics to the altar and read the scribe’s tablet. When you ent
 | --- | --- |
 | ![The low sun casts long shadows from palms and columns beside the stepped pyramid](docs/screenshots/opening-desert.webp) | ![A jackal statue overlooks two open chests and a mound of gold beneath a painted mural](docs/screenshots/opening-treasure.webp) |
 
-[Watch the 63-second opening film in 1080p at 60 fps](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.9/pyramid-intro-2.17.9.mp4)
+[Watch the 63-second opening film in 1080p at 60 fps](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.10/pyramid-intro-2.17.10.mp4)
 
 </details>
 
 ### Getting started
 
-1. Run **Pyramid3D-Setup-2.17.9.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
+1. Run **Pyramid3D-Setup-2.17.10.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
 2. Open **Pyramid 3D** from Start. The standard shortcut uses DirectX 11. **Pyramid 3D (DirectX 12)** supports ray tracing on compatible cards and can take longer to start. **Pyramid 3D (safe mode)** uses the Low preset.
 3. Select **Play solo** or **Play co-op**. For exploration without enemies, choose **Peaceful**. There are still traps.
 
@@ -80,7 +86,7 @@ Each level has sixteen rooms. Their connections, stairs and supply locations can
 
 - [Player guide](docs/PlayerGuide.md) · [Printable PDF](docs/Pyramid3D-PlayerGuide.pdf). Also installed with the game.
 - [Secrets and Cheats](docs/SecretsAndCheats.md) · [Printable PDF](docs/Pyramid3D-SecretsAndCheats.pdf). Contains spoilers and developer commands.
-- [Release changes](docs/Release-2.17.9.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
+- [Release changes](docs/Release-2.17.10.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
 
 ### Entering the first chamber
 
@@ -106,7 +112,7 @@ Choose **Settings > Gameplay > Gun ammo > Limited** to scavenge supplies and tra
 
 ### Playing together
 
-Both players need the same version. If you are trying the 2.17.10 preview, use it on both PCs. Open **Play co-op** and choose who hosts. The other explorer can find the game on the same network or type the host's address. The host saves the shared expedition. If a guest leaves with a required quest item, check camp for it. Joining leaves the guest's solo expedition separate.
+Use the same game version on both PCs. Open **Play co-op** and choose who hosts. The other explorer can find the game on the same network or type the host's address. The host saves the shared expedition. If a guest leaves with a required quest item, check camp for it. Joining leaves the guest's solo expedition separate.
 
 Text and optional voice travel between players. Use the chat controls to mute, hide messages or turn chat off. **Settings > Family** offers PIN locks for co-op, chat, combat, gore and developer tools. Setup leaves firewall configuration to Windows. Internet hosting via UPnP is opt-in. See [the co-op guide](docs/PlayerGuide.md#10-play-together-co-op) for connection options.
 
