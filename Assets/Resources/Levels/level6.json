@@ -209,7 +209,7 @@
     {
       "id": "x-levers",
       "name": "Hall of the Gods' Levers",
-      "description": "Three bronze levers stand west, middle, and east beneath a scratched verse: West first, then East; Middle waits last.",
+      "description": "Three bronze levers stand together. A verse scratched into the stone gives their order. West, then east, then middle.",
       "art": "room60",
       "gridX": -2,
       "gridZ": 1,

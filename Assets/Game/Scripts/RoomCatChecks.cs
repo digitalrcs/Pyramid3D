@@ -60,6 +60,7 @@ public partial class GameController
                 {
                     var body = cats.Member(i);
                     before[i] = body.position;
+                    Require(Vector3.Dot(edge - before[i], door.outward) >= 5.45f, "Cats wait deep inside " + id);
                     Require(body.GetComponent<MeshRenderer>().enabled && InsideRoom(chamber, before[i]) &&
                         FloorRoute.Ground(before[i], out var ground) && (ground - before[i]).sqrMagnitude < .01f, "Visible on stone " + id);
                     for (int j = 0; j < i; ++j) Require((before[i] - before[j]).sqrMagnitude > 1f, "Clear spacing " + id);

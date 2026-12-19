@@ -5,14 +5,11 @@
 //
 //   Fists     - always available, weak and quick.
 //   Khopesh   - the curved sword: balanced.
-//   Spear     - long reach thrust; keeps Mummies at a distance.
 //   War axe   - slow and heavy; staggers even guardians.
 //   Bow       - hold to draw, release to shoot; needs arrows.
 //   Fire flask - thrown; bursts into flame that hurts everything nearby.
 //
 // Also found beside lost explorers and sold at the trader’s stall (Shop.cs):
-//   Bronze mace   - a heavy flanged club; smashes bone and shell.
-//   Hunting rifle - one huge, slow shot that fells almost anything.
 //   Dynamite      - thrown; the blast clears a whole room (sold three sticks at a time).
 //
 // Version 2.17: the scarab bomb, a small sealed clay pot of natron, resin and burning
@@ -40,25 +37,24 @@ public static class Weapons
         new WeaponInfo { id = "fists", display = "Fists", model = "", damage = 10, heavyFactor = 1.8f, reach = 1.1f, radius = 0.8f, cooldown = 0.45f, stamina = 8 },
         new WeaponInfo { id = "pistol", display = "Pistol", model = "weapon_pistol", damage = 24, heavyFactor = 1f, reach = 0f, radius = 0f, cooldown = 0.45f, stamina = 0, ranged = true },
         new WeaponInfo { id = "khopesh", display = "Khopesh", model = "khopesh", damage = 30, heavyFactor = 2f, reach = 1.4f, radius = 1f, cooldown = 0.55f, stamina = 12 },
-        new WeaponInfo { id = "spear", display = "Spear", model = "weapon_spear", damage = 26, heavyFactor = 2.2f, reach = 2.4f, radius = 0.7f, cooldown = 0.65f, stamina = 14 },
         new WeaponInfo { id = "axe", display = "War axe", model = "weapon_axe", damage = 44, heavyFactor = 2.2f, reach = 1.5f, radius = 1.1f, cooldown = 0.95f, stamina = 22 },
         new WeaponInfo { id = "bow", display = "Bow", model = "weapon_bow", damage = 45, heavyFactor = 1f, reach = 0f, radius = 0f, cooldown = 0.6f, stamina = 10, ranged = true },
         // Version 2.6: found in the hidden armoury on Level 2. Twice the pistol's damage,
         // a wider blast and a slower reload.
         new WeaponInfo { id = "shotgun", display = "Shotgun", model = "", damage = 48, heavyFactor = 1f, reach = 0f, radius = 0f, cooldown = 0.85f, stamina = 0, ranged = true },
         new WeaponInfo { id = "flask", display = "Fire flask", model = "weapon_flask", damage = 70, heavyFactor = 1f, reach = 0f, radius = 3f, cooldown = 0.9f, stamina = 8, ranged = true },
-        new WeaponInfo { id = "mace", display = "Bronze mace", model = "weapon_mace", damage = 40, heavyFactor = 2.3f, reach = 1.4f, radius = 1.05f, cooldown = 0.7f, stamina = 16 },
-        new WeaponInfo { id = "rifle", display = "Hunting rifle", model = "weapon_rifle", damage = 320, heavyFactor = 1f, reach = 0f, radius = 0f, cooldown = 1.8f, stamina = 0, ranged = true },
         new WeaponInfo { id = "dynamite", display = "Dynamite", model = "weapon_dynamite", damage = 500, heavyFactor = 1f, reach = 0f, radius = 8f, cooldown = 1.2f, stamina = 8, ranged = true },
         // Version 2.17: no Blender model yet; Shapes.ScarabBomb builds it from simple shapes.
         new WeaponInfo { id = "scarabbomb", display = "Scarab bomb", model = "", damage = 15, heavyFactor = 1f, reach = 0f, radius = 6f, cooldown = 1f, stamina = 6, ranged = true },
     };
 
     // Version 2.17: firearms are held and fired differently from blades (grip, pose, sound).
-    public static bool IsGun(string id) => id == "pistol" || id == "shotgun" || id == "rifle";
+    public static bool IsGun(string id) => id == "pistol" || id == "shotgun";
 
     // Weapons that need both hands, so the lamp hangs from the belt in third person.
-    public static bool TwoHanded(string id) => id == "bow" || id == "shotgun" || id == "rifle";
+    public static bool TwoHanded(string id) => id == "bow" || id == "shotgun";
+
+    public static bool Retired(string id) => id is "spear" or "rifle" or "mace" or "bronze mace" or "hunting rifle";
 
     public static WeaponInfo Get(string id)
     {
@@ -76,13 +72,10 @@ public static class Weapons
             case "pistol": return kind == EnemyKind.Bat ? 2f : kind == EnemyKind.Cobra ? 1.4f : kind == EnemyKind.Wraith ? 0.2f : kind == EnemyKind.Skeleton ? 0.6f
                          : kind == EnemyKind.Guardian || kind == EnemyKind.Scorpion ? 0.5f : kind == EnemyKind.Boss ? 0.4f : 0.9f;
             case "khopesh": return kind == EnemyKind.Mummy || kind == EnemyKind.Priest ? 1.5f : kind == EnemyKind.Cobra ? 1.3f : 1f;
-            case "spear": return kind == EnemyKind.Cobra || kind == EnemyKind.Bat ? 1.7f : kind == EnemyKind.Scarab ? 1.4f : 1f;
             case "axe": return kind == EnemyKind.Skeleton ? 1.8f : kind == EnemyKind.Guardian || kind == EnemyKind.Scorpion ? 1.6f : 1f;
             case "shotgun": return kind == EnemyKind.Bat || kind == EnemyKind.Scarab ? 1.8f : kind == EnemyKind.Wraith ? 0.4f : kind == EnemyKind.Boss ? 0.6f : 1f;
             case "bow": return kind == EnemyKind.Bat ? 2f : kind == EnemyKind.Priest ? 1.4f : 1f;
             case "flask": return kind == EnemyKind.Mummy || kind == EnemyKind.Wraith ? 2f : kind == EnemyKind.Scarab ? 2f : 1f;
-            case "mace": return kind == EnemyKind.Skeleton || kind == EnemyKind.Priest ? 1.7f : kind == EnemyKind.Scarab || kind == EnemyKind.Scorpion ? 1.5f : 1f;
-            case "rifle": return kind == EnemyKind.Wraith ? 0.6f : 1f;
             case "dynamite": return 1f;
             case "scarabbomb": return 1f;     // Scarabs are killed outright (see ScarabSmoke).
             default: return 1f;
@@ -95,12 +88,9 @@ public static class Weapons
         switch (item)
         {
             case "bronze khopesh": return "khopesh";
-            case "spear": return "spear";
             case "war axe": return "axe";
             case "bow": return "bow";
             case "shotgun": return "shotgun";
-            case "bronze mace": return "mace";
-            case "hunting rifle": return "rifle";
             default: return null;
         }
     }

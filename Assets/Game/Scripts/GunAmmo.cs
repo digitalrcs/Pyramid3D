@@ -6,19 +6,34 @@ using UnityEngine;
 [System.Serializable]
 public sealed class GunAmmo
 {
-    public int pistol = 20, shotgun = 20, rifle = 20;
+    public int pistol = 20, shotgun = 20;
+    // A fresh expedition gets its own default. Saving a toggle never changes
+    // another expedition or refills an empty pouch.
+    public bool hasMode, limited;
+    public static GunAmmo Start(int difficulty)
+    {
+        int count = difficulty >= 2 ? 10 : 20;
+        return new GunAmmo { pistol = count, shotgun = count, hasMode = true, limited = difficulty > 0 };
+    }
+
+    public void Remember(bool finite)
+    {
+        hasMode = true;
+        limited = finite;
+    }
+
     public int opened; // Four personal chests per floor. Bit positions are part of the save format.
     public const int PerFloor = 4;
-    const int Pistols = 120, Shells = 40, Rifles = 40;
+    const int Pistols = 120, Shells = 40;
 
     public int Count(string id) => id switch
     {
-        "pistol" => pistol, "shotgun" => shotgun, "rifle" => rifle, _ => -1
+        "pistol" => pistol, "shotgun" => shotgun, _ => -1
     };
 
     public static int Capacity(string id) => id switch
     {
-        "pistol" => Pistols, "shotgun" => Shells, "rifle" => Rifles, _ => 0
+        "pistol" => Pistols, "shotgun" => Shells, _ => 0
     };
 
     public bool Change(string id, int amount)
@@ -29,7 +44,6 @@ public sealed class GunAmmo
         {
             case "pistol": pistol += amount; break;
             case "shotgun": shotgun += amount; break;
-            case "rifle": rifle += amount; break;
         }
         return true;
     }
@@ -38,23 +52,20 @@ public sealed class GunAmmo
     {
         pistol = Mathf.Clamp(pistol, 0, Pistols);
         shotgun = Mathf.Clamp(shotgun, 0, Shells);
-        rifle = Mathf.Clamp(rifle, 0, Rifles);
         opened &= 0xFFFFFF;
     }
 
-    public bool Full => pistol == Pistols && shotgun == Shells && rifle == Rifles;
+    public bool Full => pistol == Pistols && shotgun == Shells;
 
     internal List<string> Refill(bool excavation)
     {
-        int p = pistol, s = shotgun, r = rifle;
+        int p = pistol, s = shotgun;
         pistol += excavation ? 22 : 14;
         shotgun += excavation ? 5 : 4;
-        rifle += excavation ? 3 : 2;
         Clamp();
         var gains = new List<string>(excavation ? 5 : 3);
         if (pistol > p) gains.Add("Pistol +" + (pistol - p));
         if (shotgun > s) gains.Add("Shotgun +" + (shotgun - s));
-        if (rifle > r) gains.Add("Rifle +" + (rifle - r));
         return gains;
     }
 }

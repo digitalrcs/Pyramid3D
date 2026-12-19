@@ -5,10 +5,24 @@ using UnityEngine;
 // No camera shake, inventory updates or network authority belongs here.
 internal sealed class ExplorerHands
 {
+    internal static readonly Vector3 PistolBrace = new(-.006f,-.018f,.009f);
     internal const float GripHeight = .345f, FlameHeight = .135f;
     readonly GameObject model;
     readonly Transform frame, right, left, upper, lower, hip, thighL, thighR;
     readonly Transform upperR, lowerR;
+    readonly ExplorerStance stance;
+    readonly GameObject shield;
+    string blade;
+    float bladeStart = float.NegativeInfinity, guard;
+    bool heavyBlade;
+    internal BladeMotion Motion => new BladeMotion(Time.time - bladeStart, heavyBlade, guard);
+
+    internal void BeginCut(string id, bool heavy)
+    {
+        bladeStart = Time.time;
+        blade = id;
+        heavyBlade = heavy;
+    }
     float punchStart = float.NegativeInfinity;
     bool heavyPunch;
     GameObject beltLoop;
@@ -22,6 +36,9 @@ internal sealed class ExplorerHands
         left = ExplorerModel.LeftHand(acting, model);
         hip = acting.Bone("pelvis") ?? acting.Bone("hips") ?? acting.Bone("Hips");
         if (!ExplorerModel.IsRealistic(model)) return;
+        stance = new ExplorerStance(frame,acting);
+        shield = Models.Spawn("weapon_shield", frame, Vector3.zero);
+        if (shield) shield.SetActive(false);
         Right = new Fingers(model, false);
         Left = new Fingers(model, true);
         upper = acting.Bone("upperarm_l");
@@ -177,7 +194,7 @@ internal sealed class ExplorerHands
         else
         {
             // Distances from each model's action to the centre of its butt pad.
-            Vector3 butt = id == "rifle" ? new Vector3(0, -.032f, -.47f) : new Vector3(0, -.03f, -.44f);
+            Vector3 butt = new Vector3(0, -.03f, -.44f);
             Vector3 pocket = upperR.position - side * .068f + frame.forward * .045f;
             origin = pocket - barrel * butt;
         }
@@ -190,7 +207,7 @@ internal sealed class ExplorerHands
         if (pistol)
         {
             // Brace the firing hand from the left, clear of the cylinder.
-            Reach(prop.TransformPoint(-.028f, -.014f, .002f), prop.forward, side, "support", .46f);
+            Reach(prop.TransformPoint(PistolBrace), prop.forward, side, "brace", .46f);
             return;
         }
 
@@ -207,10 +224,22 @@ internal sealed class ExplorerHands
         Reach(point, finger, prop.up, "support", .5f);
     }
 
-    public void Pose(string id, GameObject held, GameObject lamp, bool carrying, bool block, bool drawing, bool fallen, float elevation = 0f)
+    public void Pose(string id, GameObject held, GameObject lamp, bool carrying, bool block, bool drawing, bool fallen,
+        float crouch, float jump, bool showShield, float elevation = 0f)
     {
+        bool edged = id is "khopesh" or "axe";
         if (id != "fists" || fallen || block) punchStart = float.NegativeInfinity;
-        else if (CanPunch) PosePunch();
+        if (id != blade || fallen || block) bladeStart = float.NegativeInfinity;
+        guard = !edged || fallen ? 0 : Mathf.MoveTowards(guard, block ? 1 : 0, Time.deltaTime * 9);
+        if (shield) shield.SetActive(!fallen && showShield);
+        if (!fallen)
+        {
+            var punch = PunchPose();
+            var cut = Motion;
+            stance?.Apply(crouch, jump, cut.Brace + punch.load + punch.extension,
+                cut.Twist + 13 * punch.load - 16 * punch.extension);
+            if (id == "fists" && CanPunch) PosePunch();
+        }
         if (fallen)
         {
             Left?.Close("relax");
@@ -222,6 +251,7 @@ internal sealed class ExplorerHands
         // The full-body pistol animation also uses its supporting hand.
         bool belt = NeedsBelt(id, block) || id == "pistol" || !left;
         bool support = false;
+        if (gripping && edged && CanPunch) Motion.Arm(frame, upperR, lowerR, right, held.transform);
         if (gripping && !block && Weapons.IsGun(id) && upperR && lowerR && right && upper && lower && left && Left != null)
         {
             AimGun(id, held.transform, elevation);
@@ -238,7 +268,23 @@ internal sealed class ExplorerHands
             }
         }
         Right?.Close(id == "fists" ? "fists" : gripping && id != "bow" ? id : drawing ? "draw" : "relax");
-        Left?.Close(gripping && id == "bow" ? "bow" : support || gripping && id == "pistol" ? "support"
+        if (showShield && shield && upper && lower && left && Left != null)
+        {
+            if (block)
+            {
+                Vector3 centre = Reach(upper.position + frame.forward*.442f + frame.right*.057f - Vector3.up*.123f,
+                    frame.forward,frame.right,"shield",.5f);
+                shield.transform.SetPositionAndRotation(centre,frame.rotation * Quaternion.Euler(0,-14,4));
+            }
+            else
+            {
+                // Sighted guns still need the support hand. Keep the shield
+                // alongside the forearm, below the line of the barrel.
+                Vector3 tucked = Vector3.Lerp(lower.position,left.position,.37f) - frame.right*.126f - Vector3.up*.19f;
+                shield.transform.SetPositionAndRotation(tucked,frame.rotation * Quaternion.Euler(12,-68,15));
+            }
+        }
+        Left?.Close(showShield && block ? "shield" : gripping && id == "bow" ? "bow" : gripping && id == "pistol" ? "brace" : support ? "support"
             : carrying && !belt ? "lantern" : id == "fists" ? "fists" : "relax");
 
         if (!lamp || !carrying) return;

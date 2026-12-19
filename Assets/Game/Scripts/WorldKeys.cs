@@ -80,6 +80,9 @@ internal static class WorldKeys
         result.Clear();
         foreach (string key in keys)
         {
+            // A previously collected level-two weapon must not invalidate the whole floor.
+            // The replacement has a new key and can be collected on existing runs.
+            if (!enemy && key == "object/items/hub/Item spear/0") continue;
             if (string.IsNullOrEmpty(key) || !key.StartsWith(enemy ? "enemy/" : "object/", StringComparison.Ordinal)
                 || !reverse.TryGetValue(key, out int id)) return false;
             result.Add(id);

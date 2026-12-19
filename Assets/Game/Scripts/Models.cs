@@ -34,6 +34,7 @@ public static class Models
             }
             part.sharedMaterials = materials;
         }
+        if (name == "weapon_pistol") RevolverAction.Install(model);
         return model;
     }
 }

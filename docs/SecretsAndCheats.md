@@ -1,6 +1,6 @@
 # Pyramid 3D | Secrets and Cheats
 
-**Player Guide addendum · Windows 2.17.10** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Player Guide addendum · Windows 2.17.11** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -19,13 +19,13 @@ In a combat expedition, search the east and west walls of dark rooms. One rectan
 ### Where to look
 
 - Search **solid walls with no doorway** in dark rooms and along passages. Skip the starting room and the passage leading out of it.
-- **Light the hurricane lantern** with **L**. Oklahoma carries it by its handle or hangs it from the left side of his belt when both hands are busy. Within about seven metres of a false wall, cracks **glint gold**. Move closer and the flame leans towards the draught. With the lantern off, cracks become visible only a few steps away.
+- **Light the hurricane lantern** with **L**. Oklahoma carries it by its handle or hangs it from the left side of his belt when both hands are busy. Look for a faint stain at one corner of a stone slab. The lamplight picks out the cracks from about seven metres away. Without it, you need to be within a few steps.
 - Hidden chambers are optional. Finding every one on a level counts toward its **gold rating** and its codex completion.
 - Hidden chambers stay off the exploration map, and walking inside one leaves no trail. A blank space on the map beside a room is a good sign something is behind the wall.
 
 ### Opening a false wall
 
-Face the wall and press **E** (push), or **strike or shoot it** with any weapon. It slides into the floor and stays open.
+Face the wall and press **E** to push it, or strike it with the khopesh or axe. It slides into the floor and stays open.
 
 ### What is inside
 
@@ -53,22 +53,24 @@ Finding **all 60 coins** (2 chambers × 5 coins × 6 levels) and **all 5 idols**
 
 Each coin chamber and idol shrine also holds a **chest of coins** worth **60 coins** at the trader’s stall. Together with the loose gold coins, that makes **280 coins** on each of Levels 1–5 and **220 coins** on Level 6.
 
-With **Settings > Gameplay > Gun ammo** set to **Limited**, look for four supply chests on each floor. The central hall, gallery and study each hold up to 14 pistol rounds, 4 shotgun shells and 2 rifle rounds. The excavation chest in the store room holds up to 22 pistol rounds, 5 shells and 3 rifle rounds, plus 6 arrows and a potion if your belt has space. Your pouch holds 120 pistol rounds, 40 shells and 40 rifle rounds. Wait until you have room before opening a chest. Each explorer can open it once.
+In **Settings > Gameplay > Gun ammo**, choose **Limited** or **Unlimited** on any difficulty. Explorer begins with Unlimited selected. Adventurer begins with 20 rounds and 20 shells, Legend with 10 each. Switching the setting preserves your ammunition.
+
+In Limited mode, look for four chests on each floor. The central hall, gallery and study each hold up to 14 pistol rounds and 4 shells. The excavation chest in the store room holds up to 22 rounds, 5 shells, 6 arrows and a potion. Your pouch holds 120 rounds and 40 shells. Make room before opening a chest. Each explorer can collect from it once.
 
 ---
 
 ## 2. Weapons and fallen explorers
 
-You can collect all 12 weapon choices through ordinary play by Level 4. Start with fists and pistol. Take the bronze khopesh at camp, then press **E** near the fallen explorers. Look for a hat and coiled whip or a gun and a pouch of rounds. Amber packs on the map mark unsearched explorers in rooms you have visited.
+You can collect all nine weapon choices through ordinary play by Level 3. Start with fists and pistol. Take the bronze khopesh at camp, then press **E** near the fallen explorers. Look for a hat and coiled whip or a gun and a pouch of rounds. Amber packs on the map mark unsearched explorers in rooms you have visited.
 
 | Floor | What the three explorers carry |
 | --- | --- |
-| 1 | Pistol rounds, scarab bombs, spear |
+| 1 | Pistol rounds, scarab bombs, war axe |
 | 2 | Shotgun and shells, fire flasks, bow and arrows |
-| 3 | Shotgun and shells, dynamite, bronze mace |
-| 4 | Hunting rifle and rounds, bow and arrows, war axe |
-| 5 | Hunting rifle and rounds, bronze mace, bow and arrows |
-| 6 | Shotgun and shells, dynamite, hunting rifle and rounds |
+| 3 | Shotgun and shells, dynamite, bow and arrows |
+| 4 | Shotgun and shells, bow and arrows, war axe |
+| 5 | Pistol rounds, war axe, bow and arrows |
+| 6 | Shotgun and shells, dynamite, pistol rounds |
 
 **Inventory > Gear** gives directions for weapons you still need. Press **Tab** at the stall to shop for missed weapons. Press **E** to open a sarcophagus. Roughly half contain ammunition.
 
@@ -80,7 +82,7 @@ On **Level 2, The Drowned Archive**, the golden idol's hidden shrine also holds 
 | --- | --- |
 | Damage | 48 per shot (twice the pistol) |
 | Spread | A wide blast that spreads a little |
-| Ammunition | 20 shells at the start on Limited. Select **Settings > Gameplay > Gun ammo** to change modes. |
+| Ammunition | Adventurer starts with 20 shells and Legend with 10. Explorer starts on Unlimited. Change modes in **Settings > Gameplay > Gun ammo**. |
 | Strong against | Bats and scarab swarms (×1.8) |
 | Weak against | Wraiths (×0.4), Anubis (×0.6) |
 
@@ -123,9 +125,11 @@ Puzzle tools can move between expeditions. The mechanisms and answers below stay
 | 5 | A lie may hide me, yet cannot change me. I remain when witnesses disagree. | **TRUTH** |
 | 6 | I have neither beginning nor end; time is only my shadow. | **ETERNITY** |
 
-On Levels 1–5, lay all three relics on the altar and read the study tablet. In the gate hall, defeat Anubis or wait for him to bow in Peaceful mode. On Level 6, make the offerings and speak the final word at the throne to wake him.
+On Levels 1–5, lay all three relics on the altar and read the study tablet. In the gate hall, defeat Anubis or wait for him to bow in Peaceful mode. On Level 6, make the offerings and speak the final word at the throne to wake him. The entrance seals during combat. Take cover behind the pillars. A fallen explorer can rejoin a partner by pressing **E** at the door from outside.
 
 ### Lever halls
+
+Read the verse, then aim at each handle and press **E** to pull it in the room. A correct handle stays down. A wrong move resets the bank.
 
 | Level | Order to pull |
 | --- | --- |
@@ -237,9 +241,9 @@ Press **F2** while playing to open a small command line at the bottom of the scr
 | `items` | Count the items left on the level (basic gear and shared) and show what you carry |
 | `camp` | List what lies in the first room and where to find other items, marking any behind a seal |
 | `trade`, `offer KEY N`, `ask KEY N`, `reply yes`/`no` | Trade with your partner. Keys include `item:lamp`, `weapon:axe`, `coins`, `arrows`, `potion`, `flask`, `dynamite` and `shield`. |
-| `ammo:pistol`, `ammo:shotgun`, `ammo:rifle` | Ammo trade keys. Try `offer ammo:shotgun 4` or `ask ammo:rifle 2`. Transfers use the actual reserves even on Unlimited. |
+| `ammo:pistol`, `ammo:shotgun` | Trade ammunition with `offer ammo:shotgun 4` or `ask ammo:pistol 2`. Trades use the actual reserves even on Unlimited. |
 | `give all`, `give ITEM` | Give every weapon, arrows, fire flasks, dynamite, scarab bombs, potions, a shield and armour, or one item such as `give bow`. Gun ammo reserves stay unchanged. |
-| `coins [N]`, `buy ID` | Add N coins (default 100) or buy from the stall. Supply IDs include `potion`, `arrows`, `flasks`, `scarabbombs`, `shield`, `armour`, `repair` and `ward`. Weapon IDs include `khopesh`, `spear`, `axe`, `bow`, `shotgun`, `mace`, `rifle` and `dynamite`. |
+| `coins [N]`, `buy ID` | Add N coins (default 100) or buy from the stall. Supplies include `potion`, `arrows`, `flasks`, `scarabbombs`, `shield`, `armour`, `repair`, `rounds`, `shells` and `ward`. Weapons include `khopesh`, `axe`, `bow`, `shotgun` and `dynamite`. |
 | `shop [open]`, `economy` | Stand at the trader's stall (and open it); count the coins this level holds |
 | `wield ID`, `blast` | Hold any weapon; set off dynamite 6 m ahead |
 | `grip X Y Z AX AY AZ`, `support X Y Z`, `lampgrip M` | Adjust the held weapon, the support hand or the lantern’s hanging distance in third person. |

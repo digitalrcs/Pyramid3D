@@ -5,14 +5,14 @@
 //   W A S D move, Shift run, mouse look, E use, L lamp, J journal, H hint, Esc menu
 //   Left click: quick attack.  Hold left click and release: heavy attack.
 //   Bow: hold left click to draw, release to shoot.  Fire flask: click to throw.
-//   Right click (hold): block.  Blocking just before a blow lands is a parry,
-//   which stuns the attacker.  Space: dodge (a quick dash; blows miss you).
-//   1-9, 0, - and = (slots 10 to 12), mouse wheel, Q / Z: change weapon; hold G or the
+//   Right click (hold): aim guns or block.  Blocking just before a blow lands is a parry,
+//   which stuns the attacker.  Alt: dash. Space: jump or swim up. Ctrl: crouch or dive.
+//   1-9, mouse wheel, Q / Z: change weapon; hold G or the
 //   middle mouse button for the weapon wheel.  R: drink a healing potion (works mid-fight;
 //   version 2.17: it heals over two seconds, and the belt holds three).
 //   V: switch between first person and third person (see Oklahoma Smith).
 // Gamepad (Xbox, PlayStation or other; see PadInput.cs for the whole layout): left stick
-//   move, right stick look, A use, RT attack (hold for heavy), LT block, B dodge, Y lamp,
+//   move, right stick look, A use or jump, RT attack (hold for heavy), LT aim/block, B dash, Y lamp,
 //   LB/RB change weapon, D-pad up (hold) weapon wheel, X potion, Start menu.
 //   Aim assist and vibration are in the settings (Gameplay).
 //
@@ -24,7 +24,7 @@ using UnityEngine.InputSystem;
 
 public enum HitResult { Hit, Blocked, Parried, Dodged }
 
-public class PlayerController : MonoBehaviour
+public partial class PlayerController : MonoBehaviour
 {
     const float WalkSpeed = 4.5f;
     const float RunSpeed = 7f;
@@ -52,7 +52,7 @@ public class PlayerController : MonoBehaviour
     // The first-person lamp is only for a free left hand. At the belt the real
     // body lamp is visible in both views, with its light following the hip.
     const float FirstPersonLampScale = .80f;
-    static readonly Vector3 FirstPersonLamp = new Vector3(-.327f, -.349f, .62f);
+    static readonly Vector3 FirstPersonLamp = new Vector3(-.304f, -.356f, .562f);
     static readonly Vector3 FirstPersonFlame = FirstPersonLamp + Vector3.up * (ExplorerHands.FlameHeight * FirstPersonLampScale);
     public static Vector3 FirstPersonLampHold = Vector3.up * ExplorerHands.GripHeight;
     GameObject handLamp;                 // The body lamp, also seen in reflections.
@@ -63,6 +63,7 @@ public class PlayerController : MonoBehaviour
     public CharacterAnimation Acting => acting;   // The third-person explorer's animation (not the first-person arms).
     // Version 2.17: where the first-person weapon sits, from the eye (metres: right, up, forward).
     // Kept within arm's reach so the hands close on it. Tune with the console "fphold" and "fpgun".
+    internal static readonly Quaternion BladeRest = Quaternion.Euler(15f, -30f, -9f);
     public static Vector3 MeleeRest = new Vector3(0.28f, -0.24f, 0.4f);
     public static float CameraBack = 3f;      // Third-person camera distance (console "tpcam" for close-ups).
     public static Vector3 LongGunHold = new Vector3(0.2f, -0.27f, 0.38f);
@@ -125,7 +126,7 @@ public class PlayerController : MonoBehaviour
         GameObject root = new GameObject("Player");
         root.transform.position = position;
         CharacterController controller = root.AddComponent<CharacterController>();
-        controller.height = 1.8f;
+        controller.height = StandingHeight;
         controller.radius = 0.35f;
         controller.center = new Vector3(0, 0.9f, 0);
         controller.stepOffset = 0.4f;
@@ -194,13 +195,12 @@ public class PlayerController : MonoBehaviour
             if (held == null) held = Shapes.ItemModel("bronze khopesh", player.weaponPivot);
             held.transform.localEulerAngles = new Vector3(-15, -20, 0);
             // Keep the decorative crest and the curve of the blade inside the frame.
-            if (weapon.id == "khopesh" || weapon.id == "axe" || weapon.id == "mace")
+            if (weapon.id == "khopesh" || weapon.id == "axe")
             {
                 held.transform.localScale *= weapon.id == "khopesh" ? 0.79f : 0.82f;
                 held.transform.localPosition = new Vector3(-0.014f, -0.016f, 0.065f);
-                held.transform.localEulerAngles = new Vector3(15f, -30f, -9f);
+                held.transform.localRotation = BladeRest;
             }
-            if (weapon.id == "spear") { held.transform.localPosition = Vector3.zero; held.transform.localEulerAngles = new Vector3(75, -5, 0); }   // Version 2.17: grip in the hand.
             if (weapon.id == "bow") { held.transform.localPosition = new Vector3(-0.21f, -0.21f, 0f); held.transform.localEulerAngles = BowModelAngles; held.transform.localScale = Vector3.one * 0.7f; }
             // Version 2.8: thrown weapons sit higher, inside the view (the flask was held below it).
             if (weapon.id == "flask" || weapon.id == "dynamite" || weapon.id == "scarabbomb")
@@ -211,7 +211,6 @@ public class PlayerController : MonoBehaviour
             }
             // Version 2.17: guns sit level, barrel along the line of sight, so they point where
             // the shot goes. Long guns are drawn back so the stock rests against the shoulder.
-            if (weapon.id == "rifle") { held.transform.localPosition = new Vector3(-0.08f, 0.1f, -0.05f); held.transform.localEulerAngles = Vector3.zero; held.transform.localScale = Vector3.one; }
             if (weapon.id == "shotgun") { held.transform.localPosition = new Vector3(-0.08f, 0.08f, 0.02f); held.transform.localEulerAngles = Vector3.zero; held.transform.localScale = Vector3.one; }
             if (weapon.id == "pistol") { held.transform.localPosition = new Vector3(-0.04f, 0.1f, 0.08f); held.transform.localEulerAngles = Vector3.zero; held.transform.localScale = Vector3.one; }
             held.SetActive(false);
@@ -277,8 +276,7 @@ public class PlayerController : MonoBehaviour
                 GameObject held = weapon.id == "khopesh" ? Shapes.ItemModel("bronze khopesh", armRight) : Models.Spawn(weapon.model, armRight, Vector3.zero);
                 if (held == null) continue;
                 held.transform.localPosition = HandGrip;
-                held.transform.localEulerAngles = weapon.id == "spear" ? new Vector3(80, 0, 0) : weapon.id == "bow" ? new Vector3(0, 90, 0) : new Vector3(60, 0, 0);
-                if (weapon.id == "spear") held.transform.localScale = Vector3.one * 0.8f;
+                held.transform.localEulerAngles = weapon.id == "bow" ? new Vector3(0, 90, 0) : new Vector3(60, 0, 0);
                 held.SetActive(false);
                 handWeapons[weapon.id] = held;
             }
@@ -306,7 +304,7 @@ public class PlayerController : MonoBehaviour
     // to the weapon, shield, perspective or finishing camera.
     void UpdateLamp(GameState state, bool hasLamp, bool fallen)
     {
-        bool inHand = !ThirdPerson && !CinematicView && !ExplorerHands.NeedsBelt(state.weapon, Blocking);
+        bool inHand = !ThirdPerson && !CinematicView && !Braced && !ExplorerHands.NeedsBelt(state.weapon, Blocking);
         bool visible = hasLamp && !fallen;
         lampModel.SetActive(visible && inHand);
         lamp.enabled = hasLamp && state.lampOn;
@@ -326,6 +324,7 @@ public class PlayerController : MonoBehaviour
             }
         }
         Transform anchor = inHand ? view.transform : handLamp ? handLamp.transform : transform;
+        if (inHand) lampModel.transform.localPosition = FirstPersonLamp;
         if (lampLightObject.transform.parent != anchor)
         {
             lampLightObject.transform.SetParent(anchor, false);
@@ -355,6 +354,7 @@ public class PlayerController : MonoBehaviour
         // The body is posed in first person too: mirrors show it (version 2.17).
         handWeapons.TryGetValue(state.weapon, out var held);
         bodyHands?.Pose(state.weapon, held, handLamp, hasLamp, Blocking, BowDraw > 0, fallen,
+            crouch, jumpPose, state.hasShield && (Blocking || Braced),
             !CinematicView && Weapons.IsGun(state.weapon) ? AimDirection.y : 0f);
     }
 
@@ -397,10 +397,22 @@ public class PlayerController : MonoBehaviour
                 + new Vector3(-.177f, .19f, .25f) * extension);
         }
         else if (weapon == null) right = eye.TransformPoint(new Vector3(.213f, -.264f, .39f)) + pivotMoved;
+        if (state.weapon is "khopesh" or "axe" && bodyHands != null) extension = bodyHands.Motion.Extension;
         if (!left.HasValue)
         {
-            if (Blocking && shieldModel != null && shieldModel.activeSelf) { left = shieldModel.transform.position; leftHolds = "shield"; }
+            if (Blocking && shieldModel != null && shieldModel.activeSelf)
+            {
+                left = shieldModel.transform.position;
+                leftHolds = "shield";
+                leftAim = (eye.forward, eye.right);
+            }
             else if (weapon != null && ExplorerModel.SupportGrips.TryGetValue(state.weapon, out Vector3 support)) { left = weapon.TransformPoint(support); leftHolds = "support"; leftAim = ((weapon.right * 0.8f + weapon.forward * 0.6f).normalized, weapon.up); }   // Palm up under the barrel.
+            else if (weapon != null && state.weapon == "pistol" && Braced)
+            {
+                left = weapon.TransformPoint(ExplorerHands.PistolBrace);
+                leftHolds = "brace";
+                leftAim = (weapon.forward, weapon.right);
+            }
             else if (lampModel.activeSelf)
             {
                 left = lampModel.transform.TransformPoint(FirstPersonLampHold);
@@ -417,6 +429,14 @@ public class PlayerController : MonoBehaviour
             else left = eye.TransformPoint(new Vector3(-0.25f, -0.8f, 0.15f));       // Hand down at the side, out of view.
         }
         arms.Pose(weapon, state.weapon, right, left, leftTurn, rightHolds, leftHolds, leftAim, extension, heavySwing);
+        if (leftHolds == "shield") shieldModel.transform.position += arms.GripCorrection;
+        if (lampModel.activeSelf && leftHolds == "lantern")
+        {
+            // A short reach or a shifted shoulder must move the lightweight
+            // bail with the hand. Start afresh each frame to avoid drift.
+            lampModel.transform.position += arms.GripCorrection;
+            lampLightObject.transform.localPosition = FirstPersonFlame + eye.InverseTransformVector(arms.GripCorrection);
+        }
     }
 
     // The explorer is drawn by the camera only in third person. Version 2.17: in first person
@@ -484,7 +504,7 @@ public class PlayerController : MonoBehaviour
     // this once to aim and then once per pellet, so reuse the normal hit buffer.
     static readonly RaycastHit[] shotHits = new RaycastHit[32];
 
-    public static bool ShotCast(Vector3 from, Vector3 direction, float distance, out RaycastHit result)
+    public static bool ShotCast(Vector3 from, Vector3 direction, float distance, out RaycastHit result, bool ignoreEnemies = false)
     {
         result = default;
         var hits = shotHits;
@@ -501,6 +521,7 @@ public class PlayerController : MonoBehaviour
             var hit = hits[i];
             if (found && hit.distance >= result.distance) continue;
             if (IsPickup(hit.collider) || hit.collider.GetComponentInParent<PlayerController>() != null) continue;
+            if (ignoreEnemies && hit.collider.GetComponentInParent<Mummy>()) continue;
             result = hit;
             found = true;
         }
@@ -510,8 +531,17 @@ public class PlayerController : MonoBehaviour
     void AimFrom(out Vector3 origin, out Vector3 direction)
     {
         Vector3 look = AimDirection;
-        origin = ThirdPerson ? transform.position + Vector3.up * 1.5f + transform.forward * 0.7f : view.transform.position + look * 0.5f;
-        Vector3 target = ShotCast(view.transform.position, look, 80f, out RaycastHit hit) ? hit.point : view.transform.position + look * 80f;
+        origin = ThirdPerson ? transform.position + Vector3.up * (1.5f - EyeDrop) + transform.forward * 0.7f : view.transform.position + look * 0.5f;
+        bool found = ShotCast(view.transform.position, look, 80f, out var hit);
+        Vector3 target = found ? hit.point : view.transform.position + look * 80f;
+        // Never start a shot on the far side of a close wall. The camera
+        // is behind the player in third person, so also check the muzzle.
+        if (!ThirdPerson && found && hit.distance <= .55f) origin = view.transform.position;
+        if (ThirdPerson)
+        {
+            var shoulder = transform.position + Vector3.up * (1.5f - EyeDrop);
+            if (ShotCast(shoulder,transform.forward,.72f,out _)) origin = shoulder;
+        }
         direction = (target - origin).normalized;
     }
 
@@ -521,12 +551,25 @@ public class PlayerController : MonoBehaviour
     public void TeleportTo(Vector3 position)
     {
         SettleGun();
+        CancelDraw();
+        if (aimBlend > 0) view.fieldOfView = Settings.Current.fieldOfView;
+        aimBlend = 0;
+        Aiming = false;
         body.enabled = false;
+        LandingReset();
+        // The old half-second sample belongs to the previous position.
+        // Record the destination on the first grounded step, never in midair.
+        safeTimer = 0;
+        padJump = false;
+        stickDown = stickHeld = false;
+        dodgeTimer = -.36f;
+        invulnerable = 0;
         transform.position = position;
         transform.rotation = Quaternion.identity;
         pitch = 0;
         verticalSpeed = 0;
         body.enabled = true;
+        SetCrouch(false);
     }
 
     // Cuts to a side view of a big kill for about a second. Returns false when it does not
@@ -563,6 +606,7 @@ public class PlayerController : MonoBehaviour
     {
         GameController game = GameController.Instance;
         if (Necklace && Necklace.activeSelf != game.State.Warded) Necklace.SetActive(game.State.Warded);
+        UpdateSights(game);
         UpdateHands(game.State);
         UpdateShake();
         if (game.Paused) return;
@@ -570,13 +614,17 @@ public class PlayerController : MonoBehaviour
         GameState state = game.State;
 
         if (LookEnabled && !WheelOpen) Look();
-        if (ViewPressed()) ToggleView();
+        ReadPosture();
         UpdateStamina(state);
         Dodge(state);
         Move(state);
         FindTarget();
-        if (UsePressed() && Target != null) { game.Interact(Target); Act("use"); }
-        else if (UsePressed()) PushWall();
+        if (UsePressed() && !WheelOpen)
+        {
+            if (Target != null) { game.Interact(Target); Act("use"); }
+            else if (!PushWall() && Pad != null && Pad.buttonSouth.wasPressedThisFrame && !Swimming)
+                padJump = true;   // Honour A / Cross on a hidden door before attempting a jump.
+        }
         SwitchWeapons(state);
         if (!WheelOpen)
         {
@@ -636,9 +684,8 @@ public class PlayerController : MonoBehaviour
     public static float AttackUntil;   // Version 2.17: console "draw SECONDS" holds the attack (to check the bow at full draw).
     static bool AttackHeld() => Time.time < AttackUntil || (Pointer != null && Pointer.leftButton.isPressed) || (Pad != null && Pad.rightTrigger.isPressed);
     static bool BlockHeld() => (Pointer != null && Pointer.rightButton.isPressed) || (Pad != null && Pad.leftTrigger.isPressed);
-    static bool DodgePressed() => Controls.Pressed("Dodge / swim up") || (Pad != null && Pad.buttonEast.wasPressedThisFrame);
+    static bool DodgePressed() => Controls.Pressed("Dash") || (Pad != null && Pad.buttonEast.wasPressedThisFrame);
     static bool LampPressed() => Controls.Pressed("Lamp") || (Pad != null && Pad.buttonNorth.wasPressedThisFrame);
-    static bool ViewPressed() => Controls.Pressed("View") || (Pad != null && Pad.rightStickButton.wasPressedThisFrame);
     static bool PotionPressed() => Controls.Pressed("Potion") || (Pad != null && Pad.buttonWest.wasPressedThisFrame);
 
     // ----- Movement -----
@@ -661,6 +708,7 @@ public class PlayerController : MonoBehaviour
             }
             turn += stick * speed * Time.deltaTime;
         }
+        turn *= Mathf.Lerp(1,.68f,aimBlend);
         transform.Rotate(0f, turn.x, 0f);
         pitch = Mathf.Clamp(pitch - turn.y, -80f, 80f);
     }
@@ -722,8 +770,8 @@ public class PlayerController : MonoBehaviour
 
         Vector2 input = MoveInput();
         Vector3 move = (view.transform.forward * input.y + transform.right * input.x) * 3.2f;
-        bool up = Controls.Held("Dodge / swim up") || Pad != null && Pad.buttonSouth.isPressed;
-        bool down = Controls.Held("Swim down") || Keys != null && Keys.leftCtrlKey.isPressed || Pad != null && Pad.buttonEast.isPressed;
+        bool up = Controls.Held("Jump / swim up") || Pad != null && Pad.buttonSouth.isPressed;
+        bool down = Controls.Held("Swim down") || Controls.Held("Crouch") || Pad != null && Pad.buttonEast.isPressed;
         move.y += up ? 2.4f : down ? -2.4f : -0.25f;
         // Never rise far above the surface.
         if (transform.position.y + 1.4f > Underworld.WaterLevel + 0.15f && move.y > 0f) move.y = 0f;
@@ -760,8 +808,8 @@ public class PlayerController : MonoBehaviour
         Vector2 input = MoveInput();
         float speed = RunHeld() ? 20f : 7f;
         Vector3 move = (view.transform.forward * input.y + transform.right * input.x) * speed;
-        if (Controls.Held("Dodge / swim up")) move.y += speed * 0.7f;
-        if (Controls.Held("Swim down") || Keys != null && Keys.leftCtrlKey.isPressed) move.y -= speed * 0.7f;
+        if (Controls.Held("Jump / swim up")) move.y += speed * 0.7f;
+        if (Controls.Held("Swim down") || Controls.Held("Crouch")) move.y -= speed * 0.7f;
         transform.position += move * Time.deltaTime;
         verticalSpeed = 0f;
         return true;
@@ -769,22 +817,38 @@ public class PlayerController : MonoBehaviour
 
     void Move(GameState state)
     {
-        if (FlyAround()) return;
-        if (Swim(state)) return;
+        bool gamepadJump = padJump;
+        padJump = false;
+        if (FlyAround()) { LandingReset(); return; }
+        if (Swim(state)) { LandingReset(); SetCrouch(false); return; }
+        SetCrouch(!WheelOpen && (Controls.Held("Crouch") || stickHeld));
+        bool takeOff = TryJump(gamepadJump);
         Vector2 input = MoveInput();
-        bool running = RunHeld() && state.stamina > 1f && !Blocking;
+        bool running = RunHeld() && state.stamina > 1f && !Blocking && !Crouching && !Aiming;
         float speed = Blocking ? WalkSpeed * 0.5f : running ? RunSpeed : WalkSpeed;
-        if (BowDraw > 0f) speed *= 0.6f;
+        if (BowDraw > 0f || Aiming) speed *= .60f;
+        if (Crouching) speed *= .52f;
         if (running && input.sqrMagnitude > 0.01f) UseStamina(state, 7f * Time.deltaTime);
 
         Vector3 move = (transform.right * input.x + transform.forward * input.y) * speed;
         if (dodgeTimer > 0f) move = dodgeDirection * DodgeSpeed;
         if (GameController.Instance.View?.haunting?.Slowed == true)
             move = Vector3.ClampMagnitude(move * RoyalHaunting.WalkFraction, WalkSpeed * .36f);
-        verticalSpeed = body.isGrounded ? -2f : verticalSpeed + Gravity * Time.deltaTime;
-        move.y = verticalSpeed;
+        if (takeOff) { verticalSpeed = JumpVelocity; jumped = true; }
+        else if (body.isGrounded && !jumped) verticalSpeed = -2f;
+        float dt = Time.deltaTime;
+        move.y = verticalSpeed + Gravity * dt * .5f;
+        verticalSpeed += Gravity * dt;
         Vector3 beforeMove = transform.position;
-        body.Move(move * Time.deltaTime);
+        CollisionFlags hit = body.Move(move * dt);
+        if ((hit & CollisionFlags.Above) != 0 && verticalSpeed > 0) verticalSpeed = 0;
+        if ((hit & CollisionFlags.Below) != 0 && jumped && verticalSpeed <= 0)
+        {
+            jumped = false;
+            Sound.Step((stepVariant + 1) % 4, false, transform.position);
+            stepDistance = 0;
+        }
+        jumpPose = Mathf.MoveTowards(jumpPose, jumped ? 1 : 0, dt * 9f);
 
         // A footstep every stride while walking on the ground.
         if (body.isGrounded && input.sqrMagnitude > 0.01f && dodgeTimer <= 0f)
@@ -807,7 +871,7 @@ public class PlayerController : MonoBehaviour
     {
         dodgeTimer -= Time.deltaTime;
         invulnerable -= Time.deltaTime;
-        if (DevConsole.Fly || Swimming || !DodgePressed() || dodgeTimer > -0.35f) return;
+        if (DevConsole.Fly || Swimming || WheelOpen || !body.enabled || !body.isGrounded || Crouching || !DodgePressed() || dodgeTimer > -0.35f) return;
         if (state.stamina < DodgeCost * 0.5f) { Sound.Play("stamina_empty", 0.6f); return; }
         UseStamina(state, DodgeCost);
         Vector2 input = MoveInput();
@@ -876,23 +940,23 @@ public class PlayerController : MonoBehaviour
     }
 
     // Pushing on a false wall (no prompt is shown for these: they are secret).
-    internal void PushWall()
+    internal bool PushWall()
     {
         if (CastFromView(ViewReach, out RaycastHit hit) && (hit.point - transform.position).magnitude < ReachDistance)
         {
             HiddenWall wall = hit.collider.GetComponentInParent<HiddenWall>();
-            if (wall != null) { wall.Open(); Act("use"); }
+            if (wall != null) { wall.Open(); Act("use"); return true; }
         }
+        return false;
     }
 
     // ----- Fighting -----
 
-    // The keys for weapon slots 1 to 12: the number row 1 to 9, then 0, minus and equals.
-    static readonly Key[] SlotKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0, Key.Minus, Key.Equals };
-    static readonly string[] SlotNames = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=" };
+    // The nine available weapon slots use the number row.
+    static readonly Key[] SlotKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9 };
+    static readonly string[] SlotNames = { "1", "2", "3", "4", "5", "6", "7", "8", "9" };
 
-    // What is shown beside a weapon slot on the screen ("" past the twelfth: use the wheel).
-    public static string SlotLabel(int slot) => slot < SlotNames.Length ? SlotNames[slot] : "";
+    public static string SlotLabel(int slot) => slot >= 0 && slot < SlotNames.Length ? SlotNames[slot] : "";
 
     // The weapon wheel (version 2.9.1): while its key (G) or the middle mouse button is held,
     // every weapon is shown in a ring; moving the mouse (or the right stick) points at one,
@@ -951,20 +1015,30 @@ public class PlayerController : MonoBehaviour
         Wield(state, chosen >= 0 ? chosen : (current + step + state.weapons.Count) % state.weapons.Count);
     }
 
+    void CancelDraw()
+    {
+        if (BowDraw > 0) Sound.EndBowDraw();
+        BowDraw = 0;
+    }
+
     void Wield(GameState state, int slot)
     {
         if (slot < 0 || slot >= state.weapons.Count || state.weapons[slot] == state.weapon) return;
         state.weapon = state.weapons[slot];
         SettleGun();
-        BowDraw = 0f;
+        CancelDraw();
         holding = false;
         Sound.Play("weapon_pickup", 0.4f, 0.1f);
     }
 
     void Block(GameState state)
     {
-        bool wantBlock = BlockHeld() && state.weapon != "bow" && dodgeTimer <= 0f;
-        if (wantBlock && !Blocking) { blockStart = Time.time; Act("block", true); }
+        bool wantBlock = BlockHeld() && state.weapon != "bow" && !Weapons.IsGun(state.weapon) && dodgeTimer <= 0f;
+        if (wantBlock && !Blocking)
+        {
+            blockStart = Time.time;
+            if (bodyHands?.CanPunch != true || state.weapon is not ("khopesh" or "axe")) Act("block", true);
+        }
         if (!wantBlock && Blocking && acting != null) acting.Release("block");
         Blocking = wantBlock;
     }
@@ -1011,14 +1085,17 @@ public class PlayerController : MonoBehaviour
         {
             if (AttackHeld() && state.arrows > 0 && attackCooldown <= 0f)
             {
-                if (BowDraw == 0f) { Sound.Play("bow_draw", 0.6f, 0.05f); Act("bow_draw", true); }
+                if (BowDraw == 0f) Act("bow_draw", true);
+                float previous = BowDraw;
                 BowDraw = Mathf.Min(1f, BowDraw + Time.deltaTime / 0.8f);
+                if (previous < .125f && BowDraw >= .125f) Sound.Play("bow_draw", .46f, .04f);
             }
             else if (BowDraw > 0f)
             {
-                ShootArrow(state, BowDraw);
+                float power = BowDraw;
+                CancelDraw();
+                ShootArrow(state, power);
                 Act("bow_release");
-                BowDraw = 0f;
                 attackCooldown = weapon.cooldown;
             }
             else if (AttackHeld() && state.arrows == 0 && holdTime == 0f) { GameController.Instance.Say("No arrows left."); holdTime = 1f; }
@@ -1093,7 +1170,12 @@ public class PlayerController : MonoBehaviour
             bodyHands.BeginPunch(heavy);
             Coop.Send("ACT", heavy ? "punch_heavy" : "punch");
         }
-        else Act(heavy ? "attack_heavy" : weapon.id == "spear" ? "thrust" : "attack_light", false, heavy ? 1f : 1.1f);
+        else if (weapon.id is "khopesh" or "axe" && bodyHands?.CanPunch == true)
+        {
+            bodyHands.BeginCut(weapon.id, heavy);
+            Coop.Send("ACT", heavy ? "cut_heavy" : "cut");
+        }
+        else Act(heavy ? "attack_heavy" : "attack_light", false, heavy ? 1f : 1.1f);
         swingLength = MeleeDuration(heavy);
         swingTimer = swingLength;
         strikePending = true;
@@ -1105,49 +1187,95 @@ public class PlayerController : MonoBehaviour
 
     // Version 2.17: every weapon has its own sound, for the swing and for the blow that lands.
     static string SwingSound(string id) =>
-        id == "spear" ? "spear_thrust" : id == "axe" ? "axe_swing" : id == "mace" ? "mace_swing" : id == "fists" ? "fist_swing" : "sword_swing";
+        id == "axe" ? "axe_swing" : id == "fists" ? "fist_swing" : "sword_swing";
 
     static string HitSound(string id) =>
-        id == "fists" ? "punch_hit" : id == "spear" ? "spear_hit" : id == "axe" ? "axe_hit" : id == "mace" ? "mace_hit" : "sword_hit";
+        id == "fists" ? "punch_hit" : id == "axe" ? "axe_hit" : "sword_hit";
 
-    static string ShotSound(string id) => id == "shotgun" ? "shotgun_blast" : id == "rifle" ? "rifle_shot" : "pistol_shot";
+    static string ShotSound(string id) => id == "shotgun" ? "shotgun_blast" : "pistol_shot";
 
-    // Everything inside the weapon's strike area in front of the player is hit.
+    // The sweep can extend past a thin wall. Check solid cover from the
+    // explorer's chest even when the third-person camera sees around it.
+    static bool Reachable(Vector3 origin, Collider target, Transform owner, out Vector3 point)
+    {
+        point = target is MeshCollider mesh && !mesh.convex ? target.bounds.ClosestPoint(origin) : target.ClosestPoint(origin);
+        Vector3 delta = point - origin;
+        float distance = delta.magnitude;
+        return distance < .02f || !ShotCast(origin,delta/distance,distance-.01f,out var stop, true)
+            || stop.collider.transform.IsChildOf(owner);
+    }
+
+    readonly System.Collections.Generic.List<Breakable> struckThings = new();
+    readonly System.Collections.Generic.List<Mummy> targets = new();
     void Strike(GameState state, WeaponInfo weapon, bool heavy)
     {
         Vector3 strikePoint = ThirdPerson
-            ? transform.position + Vector3.up * 1.3f + transform.forward * (weapon.reach + 0.2f)
+            ? transform.position + Vector3.up * (1.3f - EyeDrop) + transform.forward * (weapon.reach + 0.2f)
             : view.transform.position + view.transform.forward * weapon.reach + Vector3.down * 0.3f;
         float damage = weapon.damage * (heavy ? weapon.heavyFactor : 1f);
         bool hitSpirit = weapon.id == "fists" && GameController.Instance.View?.haunting?.Punch(strikePoint, heavy) == true;
         bool hitSomething = hitSpirit;
+        bool struckEnemy = hitSpirit;
+        // Point at the surface under the reticle. A short unassisted ray
+        // distinguishes a real wall hit from a swing through empty space.
+        Vector3 palm = transform.position + Vector3.up * (1.42f - EyeDrop);
+        Vector3 eye = view.transform.position, look = view.transform.forward;
+        bool hardSurface = ShotCast(eye,look,weapon.reach+weapon.radius+(ThirdPerson ? CameraBack+1 : 0),out var contact)
+            && Vector3.Distance(contact.point,palm) <= weapon.reach+weapon.radius+.09f
+            && !contact.collider.GetComponentInParent<Mummy>();
+        var force = weapon.id=="fists" ? CombatContact.Force.Fist : CombatContact.Force.Blade;
+        bool heard = false;
         // A normal blow strikes the single nearest enemy; a heavy blow at most two.
-        System.Collections.Generic.List<Breakable> struckThings = new System.Collections.Generic.List<Breakable>();
-        System.Collections.Generic.List<Mummy> targets = new System.Collections.Generic.List<Mummy>();
+        struckThings.Clear();
+        targets.Clear();
         foreach (Collider other in Physics.OverlapSphere(strikePoint, weapon.radius, ~0, QueryTriggerInteraction.Ignore))
         {
             HiddenWall wall = other.GetComponentInParent<HiddenWall>();
-            if (wall != null && weapon.id != "fists") { wall.Open(); continue; }
+            if (wall && weapon.id != "fists")
+            {
+                if (Reachable(palm,other,wall.transform,out var surface))
+                {
+                    if (!heard) CombatContact.At(force,other,surface,heavy);
+                    heard = true;
+                    wall.Open();
+                }
+                continue;
+            }
             Breakable thing = other.GetComponentInParent<Breakable>();
-            if (thing != null && !struckThings.Contains(thing)) { struckThings.Add(thing); thing.Hit(transform.position); hitSomething = true; continue; }
+            if (thing != null && !struckThings.Contains(thing))
+            {
+                if (!Reachable(palm,other,thing.transform,out var touch)) continue;
+                struckThings.Add(thing);
+                if (!heard)
+                {
+                    CombatContact.At(force,other,touch,heavy);
+                    heard = true;
+                }
+                thing.Hit(transform.position,true);
+                hitSomething = true;
+                continue;
+            }
             Mummy enemy = other.GetComponentInParent<Mummy>();
-            if (enemy != null && !enemy.IsDead && !targets.Contains(enemy)) targets.Add(enemy);
+            if (enemy && !enemy.IsDead && !targets.Contains(enemy) && Reachable(palm,other,enemy.transform,out _))
+                targets.Add(enemy);
         }
         targets.Sort((x, y) => (x.transform.position - strikePoint).sqrMagnitude.CompareTo((y.transform.position - strikePoint).sqrMagnitude));
         int limit = (heavy ? 2 : 1) - (hitSpirit ? 1 : 0);
         for (int i = 0; i < targets.Count && i < limit; i++)
         {
             targets[i].TakeHit(damage, transform.position, heavy || weapon.id == "axe", weapon.id);
-            hitSomething = true;
+            hitSomething = struckEnemy = true;
         }
+        if (!struckEnemy && !heard && hardSurface)
+            CombatContact.At(force,contact.collider,contact.point,heavy);
         if (hitSomething)
         {
-            Sound.Play(HitSound(weapon.id), 0.9f, 0.1f);
-            if (heavy) Sound.Play("heavy_hit", 0.7f, 0.1f);          // A heavy blow lands with an extra thud.
+            if (struckEnemy) Sound.Play(HitSound(weapon.id), 0.9f, 0.1f);
+            if (heavy && struckEnemy) Sound.Play("heavy_hit", 0.7f, 0.1f);          // A heavy blow lands with an extra thud.
             GameController.Instance.HitStop(heavy ? 0.09f : 0.05f);
             Shake(heavy ? 0.25f : 0.12f);
         }
-        GameController.Instance.OnPlayerAttack(hitSomething && !hitSpirit, weapon.id != "fists");
+        GameController.Instance.OnPlayerAttack(struckEnemy && !hitSpirit, weapon.id != "fists");
     }
 
     bool triggerDown;
@@ -1165,30 +1293,38 @@ public class PlayerController : MonoBehaviour
     void FireGun(WeaponInfo weapon)
     {
         attackCooldown = weapon.cooldown;
-        bool shotgun = weapon.id == "shotgun", rifle = weapon.id == "rifle";
-        swingTimer = swingLength = shotgun || rifle ? 0.3f : 0.15f;
-        Sound.Play(ShotSound(weapon.id), shotgun || rifle ? 1f : 0.9f, 0.04f);
+        bool shotgun = weapon.id == "shotgun";
+        if (!shotgun)
+        {
+            if (weaponModels.TryGetValue("pistol",out var first)) RevolverAction.Fire(first);
+            if (handWeapons.TryGetValue("pistol",out var bodyModel)) RevolverAction.Fire(bodyModel);
+        }
+        swingTimer = swingLength = shotgun ? 0.3f : 0.15f;
+        Sound.Play(ShotSound(weapon.id), shotgun ? 1f : 0.9f, 0.04f);
         Act(acting != null && acting.Has("pistol_shoot") ? "pistol_shoot" : "bow_release");
-        Shake(rifle ? 0.3f : shotgun ? 0.18f : 0.06f);
+        Shake(shotgun ? 0.18f : 0.06f);
         AimFrom(out Vector3 from, out Vector3 direction);
         // The close-up hands need a softer reflection than the surrounding stone.
         var flash = new GameObject("Muzzle flash");
         flash.transform.position = from;
         var warm = new Color(1f, .75f, .4f);
-        float brightness = rifle ? 14f : shotgun ? 12f : 8f;
-        var light = Atmosphere.PointLight(flash, warm, rifle ? 12f : shotgun ? 10f : 8f, brightness, false);
+        float brightness = shotgun ? 12f : 8f;
+        var light = Atmosphere.PointLight(flash, warm, shotgun ? 10f : 8f, brightness, false);
         Atmosphere.LightLayers(light, Atmosphere.WorldLayer | Atmosphere.PartnerLayer);
         Atmosphere.NoHaze(light);
         var reflection = Atmosphere.Bounce(flash.transform, Vector3.zero, warm, 1.8f, brightness * .03f);
         Atmosphere.LightLayers(reflection, Atmosphere.HeldLayer);
-        Destroy(flash, rifle ? .09f : shotgun ? .08f : .06f);
+        Destroy(flash, shotgun ? .08f : .06f);
         if (shotgun) { FireShotgun(weapon, from, direction); return; }
-        if (!ShotCast(from, direction, rifle ? 150f : 80f, out RaycastHit hit)) return;
+        if (!ShotCast(from, direction, 80f, out RaycastHit hit)) return;
         Mummy enemy = hit.collider.GetComponentInParent<Mummy>();
         Breakable jar = hit.collider.GetComponentInParent<Breakable>();
         if (enemy != null && !enemy.IsDead) enemy.TakeHit(weapon.damage, transform.position, false, weapon.id);
-        else if (jar != null) jar.Hit(transform.position);
-        else Sound.PlayAt("arrow_hit", hit.point, 0.5f, 0.2f);
+        else
+        {
+            CombatContact.At(CombatContact.Force.Bullet,hit.collider,hit.point);
+            if (jar) jar.Hit(transform.position,true);
+        }
         // A small spark where the bullet strikes.
         GameObject spark = Shapes.Part(PrimitiveType.Sphere, "Spark", null, hit.point, Vector3.one * 0.08f, Art.Glow(new Color(1f, 0.8f, 0.5f), 8f));
         Destroy(spark, 0.08f);
@@ -1200,6 +1336,7 @@ public class PlayerController : MonoBehaviour
     void FireShotgun(WeaponInfo weapon, Vector3 from, Vector3 direction)
     {
         Vector3 right = Vector3.Cross(Vector3.up, direction).normalized, up = Vector3.Cross(direction, right).normalized;
+        bool contactPlayed = false;
         for (int i = 0; i < 5; i++)
         {
             Vector3 aim = i == 0 ? direction : (direction + (right * Mathf.Cos(i * 1.57f) + up * Mathf.Sin(i * 1.57f)) * 0.06f).normalized;
@@ -1208,8 +1345,13 @@ public class PlayerController : MonoBehaviour
             Mummy enemy = hit.collider.GetComponentInParent<Mummy>();
             Breakable thing = hit.collider.GetComponentInParent<Breakable>();
             if (enemy != null && !enemy.IsDead) enemy.TakeHit(damage, transform.position, i == 0, "shotgun");
-            else if (thing != null) thing.Hit(transform.position);
-            else if (i == 0) Sound.PlayAt("arrow_hit", hit.point, 0.6f, 0.2f);
+            else
+            {
+                // Keep five pellets from stacking five full-volume reports.
+                if (!contactPlayed) CombatContact.At(CombatContact.Force.Bullet,hit.collider,hit.point);
+                contactPlayed = true;
+                if (thing) thing.Hit(transform.position,true);
+            }
             GameObject spark = Shapes.Part(PrimitiveType.Sphere, "Spark", null, hit.point, Vector3.one * 0.07f, Art.Glow(new Color(1f, 0.8f, 0.5f), 8f));
             Destroy(spark, 0.08f);
         }
@@ -1292,7 +1434,12 @@ public class PlayerController : MonoBehaviour
             bool show = alive && pair.Key == state.weapon;  // Seen in the mirror too.
             if (pair.Value.activeSelf != show) pair.Value.SetActive(show);
         }
-        if (shieldModel != null) shieldModel.SetActive(state.hasShield && Blocking && !ThirdPerson && !cut);
+        if (shieldModel)
+        {
+            shieldModel.SetActive(alive && state.hasShield && (Blocking || Braced) && !ThirdPerson && !cut);
+            shieldModel.transform.localPosition = Braced ? new Vector3(-.285f,-.334f,.241f) : new Vector3(-.348f,-.313f,.454f);
+            shieldModel.transform.localRotation = Quaternion.Euler(Braced ? new Vector3(15,68,-23) : new Vector3(-8,-19,-9));
+        }
         AnimateCharacter();
 
         if (recoiling != null && recoiling != state.weapon) SettleGun();
@@ -1301,14 +1448,11 @@ public class PlayerController : MonoBehaviour
         float swing = swingTimer > 0f ? Mathf.Sin(t * Mathf.PI) : 0f;
         if (swingTimer <= 0f) SettleGun();
         Vector3 rest = MeleeRest;
-        if (state.weapon == "spear")
-            weaponPivot.localPosition = rest + new Vector3(-0.15f * swing, 0.1f * swing, 0.6f * swing);
-        else
-        {
-            weaponPivot.localPosition = Blocking ? new Vector3(0.1f, -0.25f, 0.6f) : rest;
-            float power = heavySwing ? 1.4f : 1f;
-            weaponPivot.localEulerAngles = Blocking ? new Vector3(-10, -60, -70) : new Vector3(swing * 70f * power, -swing * 40f, -swing * 30f * power);
-        }
+        weaponPivot.localPosition = Blocking ? new Vector3(0.1f, -0.25f, 0.6f) : rest;
+        float power = heavySwing ? 1.4f : 1f;
+        weaponPivot.localEulerAngles = Blocking ? new Vector3(-10, -60, -70) : new Vector3(swing * 70f * power, -swing * 40f, -swing * 30f * power);
+        if (state.weapon is "khopesh" or "axe" && bodyHands?.CanPunch == true)
+            bodyHands.Motion.FirstPerson(weaponPivot, rest);
         if (state.weapon == "bow") weaponPivot.localPosition = rest + new Vector3(-0.25f, 0.25f, -0.1f * BowDraw);
         if (Weapons.IsGun(state.weapon))
         {
@@ -1318,8 +1462,15 @@ public class PlayerController : MonoBehaviour
             Vector3 hold = longGun ? LongGunHold : PistolHold;
             float kick = recoiling == state.weapon ? swing * (longGun ? 1.6f : 1f) : 0f;
             ReticleLift = .022f * kick;
-            weaponPivot.localPosition = hold + Vector3.back * .07f * kick + Vector3.up * .015f * kick;
-            weaponPivot.localRotation = Quaternion.LookRotation(new Vector3(0f, 0f, 15f) - hold) * Quaternion.Euler(-16f * kick, 0, 0);
+            // Front and rear sights sit just below the point of aim. Each
+            // offset is measured from the weapon pivot, including the mesh offset.
+            Vector3 sight = longGun ? new Vector3(.08f,-.202f,.439f) : new Vector3(.04f,-.230f,.36f);
+            float raise = Mathf.SmoothStep(0, 1, aimBlend);
+            float recoil = kick * Mathf.Lerp(1,.56f,raise);
+            weaponPivot.localPosition = Vector3.Lerp(hold,sight,raise) + Vector3.back * (.07f*recoil) + Vector3.up * (.015f*recoil);
+            Quaternion hip = Quaternion.LookRotation(new Vector3(0, 0, 15) - hold);
+            weaponPivot.localRotation = Quaternion.Slerp(hip, longGun ? Quaternion.Euler(-2.78f,0,0) : Quaternion.identity, raise)
+                * Quaternion.Euler(-16f*recoil, 0, 0);
         }
     }
 
@@ -1331,17 +1482,34 @@ public class PlayerController : MonoBehaviour
         return character && !Physics.SphereCast(pivot, .53f, -transform.forward, out _, 3.1f, ~0, QueryTriggerInteraction.Ignore);
     }
 
+    float aimBlend;
+    bool Braced => aimBlend >= .14f;
+
+    void UpdateSights(GameController game)
+    {
+        bool gun = Weapons.IsGun(game.State.weapon);
+        Aiming = gun && !game.Paused && !CinematicView && !WheelOpen && !game.CommandLineOpen
+            && dodgeTimer <= 0 && BlockHeld();
+        if (!Aiming && aimBlend == 0) return;
+        aimBlend = !gun || game.Paused || CinematicView ? 0 :
+            Mathf.MoveTowards(aimBlend, Aiming ? 1 : 0, Time.deltaTime * 5.8f);
+        float normal = Settings.Current.fieldOfView;
+        float scoped = Mathf.Max(40, normal * (ThirdPerson ? .82f : .7f));
+        view.fieldOfView = Mathf.SmoothStep(normal, scoped, aimBlend);
+    }
+
     void UpdateShake()
     {
         shake = Mathf.MoveTowards(shake, 0f, Time.unscaledDeltaTime * 1.2f);
         Vector3 jitter = shake > 0f ? Random.insideUnitSphere * shake * 0.08f : Vector3.zero;
         float dodgeTilt = dodgeTimer > 0f ? 6f : 0f;
-        Vector3 local = new Vector3(0, 1.65f, 0);
+        Vector3 local = new Vector3(0, 1.65f - EyeDrop, 0);
         if (ThirdPerson)
         {
             // Over the right shoulder, pulled in if a wall is in the way.
-            Vector3 pivot = new Vector3(0, 1.6f, 0);
+            Vector3 pivot = new Vector3(0, 1.6f - EyeDrop, 0);
             Vector3 offset = Quaternion.Euler(pitch, 0, 0) * new Vector3(0.6f * CameraBack / 3f, 0.25f, -CameraBack);
+            offset = Vector3.Lerp(offset, Quaternion.Euler(pitch,0,0) * new Vector3(.47f,.086f,-1.33f),aimBlend);
             Vector3 worldPivot = transform.TransformPoint(pivot);
             Vector3 worldWanted = transform.TransformPoint(pivot + offset);
             float distance = offset.magnitude;

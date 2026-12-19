@@ -115,7 +115,7 @@ LEVELS_3D = {
 
 # Version 1.1: weapons and supplies, extra enemies and traps for each level.
 COMBAT = {
-    2: {"items": {"hub": ["spear"]},
+    2: {"items": {"hub": ["shotgun"]},
         "guardians": ["gallery", "east-shrine"], "scarabs": ["west"],
         "traps": [("spikes", "hub"), ("darts", "camp", "hub"), ("floor", "gallery", "study")]},
     3: {"items": {"study": ["bow", "arrows"]},

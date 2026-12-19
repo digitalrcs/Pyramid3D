@@ -5,8 +5,6 @@
 #
 # Review the result before copying it into Assets/Resources/Models.
 # Omit --stall to also export these legacy stock meshes into the staging folder:
-#   weapon_mace      bronze flanged mace; grip at the origin, pointing up Blender +Z (like the axe)
-#   weapon_rifle     heavy hunting rifle; origin under the action, barrel toward Blender -Y (like the shotgun)
 #   weapon_dynamite  three sticks of dynamite tied with cord, fuse on top; origin in the middle (like the flask)
 #   shop_stall       a trader's stall: posts, counter, scalloped awning, shelves, crates and sacks;
 #                    origin on the floor at the middle, the counter's front toward Blender -Y
@@ -29,68 +27,6 @@ build_models.COLOURS.update({"dyn_paper": (0.62, 0.12, 0.08), "w_redlinen": (0.6
 build_models.COLOURS.update({"canopy": (.055, .23, .31), "hem": (.91, .54, .14),
                              "faience": (.08, .56, .52), "gilt": (.97, .67, .24)})
 bw.TILE.update({"w_redlinen": 0.12, "dyn_paper": 0.1, "canopy": .18, "hem": .14})
-
-
-def build_mace():
-    # A haft of old wood with a leather grip; a pear-shaped bronze head with six flanges.
-    parts = [cylinder("Haft", "w_oldwood", (0, 0, -0.14), (0, 0, 0.5), 0.017, 0.016, segments=14),
-             lathe("Knob", "w_bronze", [(0, -0.19), (0.016, -0.186), (0.025, -0.172), (0.024, -0.155), (0.018, -0.14), (0, -0.14)], 16),
-             cylinder("Sleeve", "w_leather", (0, 0, -0.12), (0, 0, 0.12), 0.0185, segments=14),
-             lathe("Head", "w_bronze", [(0, 0.46), (0.024, 0.47), (0.04, 0.5), (0.046, 0.54), (0.042, 0.58), (0.03, 0.605), (0.014, 0.618), (0, 0.62)], 24),
-             lathe("Collar", "w_bronze", [(0.017, 0.44), (0.024, 0.445), (0.025, 0.46), (0.019, 0.47), (0, 0.47)], 16)]
-    parts += wrap("Grip", "w_leather", 0, 0, -0.11, 0.11, 0.0195, 9)
-    parts += [band("Ring%d" % i, "w_gold", (0, 0, z), 0.0175, 0.0028) for i, z in enumerate((0.13, 0.42))]
-    # Six flanges: thin bronze blades standing out from the head, each with a bevelled edge.
-    for k in range(6):
-        fin = flat("Flange%d" % k, "w_bronze", [(0.0, 0.47), (0.045, 0.49), (0.068, 0.53), (0.07, 0.57), (0.05, 0.605), (0.0, 0.615)], 0.008, 0.002)
-        fin.rotation_euler = (0, 0, math.radians(90 + k * 60))
-        parts.append(grain(fin, "z"))
-    parts.append(lathe("Spike", "w_bronze", [(0, 0.615), (0.012, 0.618), (0.006, 0.645), (0, 0.66)], 12))
-    ship("weapon_mace", assemble("Mace", parts))
-
-
-def build_rifle():
-    # A heavy single-shot hunting rifle: long octagonal barrel, steel falling-block action
-    # worked by a lever under the wrist, walnut stock with a raised cheek piece.
-    zb, r = 0.058, 0.0145
-    parts = [grain(cylinder("Barrel", "w_blued", (0, -0.03, zb), (0, -0.82, zb), r, r * 0.85, segments=8), "y"),
-             grain(cylinder("Muzzle", "w_blued", (0, -0.81, zb), (0, -0.822, zb), r * 0.9, segments=8), "y"),
-             cylinder("Bore", "black", (0, -0.8215, zb), (0, -0.8235, zb), r * 0.45, segments=14),
-             grain(box("Rib", "w_blued", (0, -0.42, zb + r * 0.95), (0.009, 0.78, 0.004), 0.0012), "y"),
-             box("FrontSight", "w_steel", (0, -0.79, zb + r + 0.006), (0.003, 0.014, 0.01), 0.001),
-             sphere("Bead", "w_brass", (0, -0.792, zb + r + 0.012), (0.0028, 0.0028, 0.0028), 10, 5),
-             box("RearSight", "w_blued", (0, -0.22, zb + r + 0.006), (0.024, 0.008, 0.012), 0.0015),
-             box("Leaf", "w_steel", (0, -0.22, zb + r + 0.015), (0.016, 0.003, 0.01), 0.001),
-             # Receiver: a block of case-hardened steel with screws on its side.
-             grain(box("Receiver", "w_steel", (0, 0.015, 0.045), (0.046, 0.11, 0.07), 0.006), "y"),
-             grain(box("Breech", "w_blued", (0, -0.045, zb), (0.04, 0.025, 0.04), 0.005), "y"),
-             grain(box("Block", "w_blued", (0, 0.03, 0.025), (0.036, 0.05, 0.03), 0.004), "y"),
-             box("Hammer", "w_blued", (0, 0.07, 0.088), (0.008, 0.02, 0.018), 0.002),
-             # Lever and trigger, and the guard the lever is shaped into.
-             tube("Lever", "w_blued", [(0, 0.0, 0.01), (0, 0.02, -0.03), (0, 0.075, -0.045), (0, 0.13, -0.035), (0, 0.15, -0.015)], 0.0035),
-             tube("Trigger", "w_blued", [(0, 0.04, 0.012), (0, 0.045, -0.006), (0, 0.053, -0.016)], 0.0032)]
-    for side in (-1, 1):
-        for y, z in ((-0.01, 0.06), (0.04, 0.03)):
-            parts.append(cylinder("Screw%d%d" % (side, y * 100), "w_brass", (side * 0.023, y, z), (side * 0.0245, y, z), 0.004, segments=10))
-    # Walnut fore-end, ending in a rounded schnabel tip, with a steel band.
-    parts.append(grain(loft("ForeEnd", "w_walnut", [(-0.07, 0.034, 0.034, 0.024), (-0.09, 0.036, 0.04, 0.03), (-0.36, 0.038, 0.038, 0.03),
-                                                     (-0.42, 0.036, 0.034, 0.03), (-0.44, 0.03, 0.028, 0.022), (-0.45, 0.032, 0.02, 0.012)]), "y"))
-    parts.append(grain(box("Band", "w_blued", (0, -0.38, 0.046), (0.04, 0.012, 0.045), 0.002), "y"))
-    # Stock: wrist, comb with a cheek piece on the left, deep butt, leather recoil pad.
-    parts.append(grain(loft("Stock", "w_walnut", [(0.07, 0.04, 0.042, 0.06), (0.1, 0.028, 0.036, 0.05), (0.15, 0.012, 0.034, 0.046),
-                                                   (0.2, 0.002, 0.042, 0.072), (0.28, -0.012, 0.05, 0.104), (0.38, -0.026, 0.054, 0.126),
-                                                   (0.45, -0.032, 0.054, 0.132)]), "y"))
-    parts.append(grain(loft("Cheek", "w_walnut", [(0.22, 0.03, 0.02, 0.03), (0.26, 0.032, 0.03, 0.04), (0.36, 0.028, 0.03, 0.04), (0.39, 0.025, 0.02, 0.03)]), "y"))
-    parts[-1].location = (-0.022, 0, 0)
-    parts.append(loft("ButtPad", "w_leather", [(0.45, -0.032, 0.055, 0.133), (0.47, -0.032, 0.056, 0.134)]))
-    parts.append(build_models.torus("SwivelA", "w_steel", (0, 0.36, -0.1), 0.008, 0.0018, rotation=(0, 90, 0), segments=14))
-    parts.append(build_models.torus("SwivelB", "w_steel", (0, -0.4, 0.016), 0.008, 0.0018, rotation=(0, 90, 0), segments=14))
-    # Three spare cartridges in leather loops on the right of the butt.
-    for k in range(3):
-        y = 0.27 + k * 0.03
-        parts.append(cylinder("Shell%d" % k, "w_brass", (0.03, y, -0.05), (0.03, y, -0.0), 0.0075, segments=12))
-        parts.append(box("Loop%d" % k, "w_leather", (0.029, y, -0.028), (0.01, 0.02, 0.018), 0.002))
-    ship("weapon_rifle", assemble("Rifle", parts, default_axis="y"))
 
 
 def build_dynamite():
@@ -244,7 +180,7 @@ if __name__ == "__main__":
     stage.mkdir(parents=True, exist_ok=False)
     build_models.OUT = str(stage)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for build in ((build_stall,) if args.stall else (build_mace, build_rifle, build_dynamite, build_stall)):
+    for build in ((build_stall,) if args.stall else (build_dynamite, build_stall)):
         print("Building", build.__name__)
         build()
     print("Shop models exported")

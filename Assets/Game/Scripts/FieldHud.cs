@@ -192,14 +192,15 @@ public partial class Hud
         if (game.Paused || player == null || player.WheelOpen || game.MapOpen) return;
         float cx = Screen.width * 0.5f, cy = Screen.height * (0.5f - player.ReticleLift);
         Interactable target = player.Target;
-        bool ready = target != null && target.isActiveAndEnabled;
+        bool ready = !player.Aiming && target != null && target.isActiveAndEnabled;
         int choice = Settings.Current.crosshairSize;
         float pixel = Mathf.Max(0.83f, scale);
         float dot = (choice == 0 ? 4 : choice == 1 ? 7 : 11) * pixel;
+        if (player.Aiming && !player.ThirdPerson) dot = Mathf.Min(dot,3f*pixel);
         Color colour = CrosshairColours[Settings.Current.crosshairColour];
         Draw(Mark.Dot, cx, cy, dot + 3 * pixel, Color.black);
         Draw(Mark.Dot, cx, cy, dot, colour);
-        if (!ready && Weapons.IsGun(game.State.weapon) && choice > 0)
+        if (!ready && Weapons.IsGun(game.State.weapon) && choice > 0 && (!player.Aiming || player.ThirdPerson))
         {
             float gap = dot * .6f + (3 + 130 * player.ReticleLift) * pixel;
             float length = (choice == 1 ? 6 : 9) * pixel;
@@ -233,13 +234,15 @@ public partial class Hud
             prompt = game.PromptFor(target);
         }
         float s = scale;
-        float k = Mathf.Max(35 * s, center.CalcSize(Content(key)).x + 20 * s);
-        float w = Mathf.Min(Screen.width * 0.8f - k, center.CalcSize(Content(prompt)).x + 39 * s);
-        float x = cx - (k + w) * 0.5f, y = cy + 36 * s;
-        Fill(new Rect(x, y, k + w, 41 * s), deep);
-        Fill(new Rect(x + 4 * s, y + 4 * s, k, 33 * s), amber);
-        Label(new Rect(x + 4 * s, y, k, 41 * s), key, 20 * s, MenuView.Ink, true, MiddleCenter);
-        Label(new Rect(x + k + 13 * s, y, w - 22 * s, 41 * s), prompt, 21 * s, ivory, true, MiddleCenter);
+        GUIStyle type = Styled(center,MiddleCenter,17);
+        float k = Mathf.Max(27*s,type.CalcSize(Content(key)).x + 13*s);
+        float w = Mathf.Min(Screen.width*.61f - k,type.CalcSize(Content(prompt)).x + 24*s);
+        float h = Mathf.Max(32*s,type.CalcHeight(Content(prompt),w - 18*s)+9*s);
+        float x = cx - (k+w)*.5f, y = cy + 31*s;
+        Fill(new Rect(x,y,k+w,h),deep);
+        Fill(new Rect(x+3*s,y+3*s,k,h-6*s),amber);
+        Label(new Rect(x+3*s,y,k,h),key,16*s,MenuView.Ink,true,MiddleCenter);
+        Label(new Rect(x+k+9*s,y,w-15*s,h),prompt,17*s,ivory,true,MiddleCenter);
     }
 
     string NextAction(GameState state)
@@ -291,6 +294,24 @@ public partial class Hud
         return guidance;
     }
 
+    System.Func<GameState,string> fallbackHint;
+
+    void DrawRoomHint()
+    {
+        if (game.Paused || game.LevelFinished || !game.Player || game.Player.WheelOpen || game.Player.Aiming) return;
+        string clue = game.RoomHint(!HasSubtitle && game.Combo == 0 && !game.Player.Blocking && !game.Player.Target,
+            out float alpha, fallbackHint ??= NextAction);
+        if (string.IsNullOrEmpty(clue)) return;
+        float s = scale;
+        float width = Mathf.Min(Screen.width*.43f, 476*s);
+        GUIStyle style = Tinted(text,TextAnchor.MiddleLeft,18,new Color(.98f,.92f,.77f,alpha));
+        float height = style.CalcHeight(Content(clue),width-29*s)+18*s;
+        var box = new Rect(33*s,132*s,width,height);
+        Fill(box,new Color(.023f,.033f,.032f,.83f*alpha));
+        Fill(new Rect(box.x,box.y,3*s,height),new Color(.96f,.72f,.28f,alpha));
+        style.Draw(new Rect(box.x+15*s,box.y,box.width-29*s,height),Content(clue), false,false,false,false);
+    }
+
     void DrawMessages()
     {
         if (game.Paused || game.MapOpen || game.LevelFinished || HasSubtitle ||
@@ -306,20 +327,15 @@ public partial class Hud
             GameController.Message entry = game.Messages[i];
             if (entry.logOnly) continue;
             float age = Time.time - entry.time;
-            float duration = Mathf.Clamp(entry.text.Length * 0.052f, 2.3f, 9.5f);
+            float duration = Mathf.Clamp(entry.text.Length * .046f, 1.95f, entry.important ? 7.5f : 5.6f);
             if (age >= duration + 0.45f) break;
             important = entry.important;
             line = entry.text;
             opacity = Mathf.Clamp01((duration + 0.45f - age) / 0.45f);
             break;
         }
-        if (line == null)
-        {
-            if (game.Player != null && game.Player.Target != null) return;
-            line = NextAction(game.State);
-        }
         if (string.IsNullOrEmpty(line)) return;
-        GUIStyle style = Tinted(text, MiddleCenter, 21, important ? amber : ivory);
+        GUIStyle style = Tinted(text, MiddleCenter, 19, important ? amber : ivory);
         float width = Mathf.Min(w, style.CalcSize(Content(line)).x + 49 * s);
         float height = style.CalcHeight(Content(line), width - 38 * s) + 21 * s;
         float bottom = Screen.height - (Screen.width < 900 * s ? 110 : 33) * s;

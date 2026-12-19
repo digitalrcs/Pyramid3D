@@ -7,7 +7,7 @@ internal sealed class RoyalHaunting : MonoBehaviour
     internal const float WalkFraction = .24f;
     internal const float FirstDelay = 600f, MaxDelay = 840f;
     const float PunchReach = 2.04f;
-    float watch;
+    float watch, retryAt;
     Vector3 trail;
     enum Phase { Rest, Pursue, Withdraw, Freed }
     Phase phase;
@@ -56,11 +56,42 @@ internal sealed class RoyalHaunting : MonoBehaviour
         phase = Phase.Rest;
     }
 
+    // Find room for the entire silhouette, including the headdress. Test
+    // from the explorer out so an empty space beyond a wall cannot qualify.
+    const float Shoulder = .42f;
+    static bool OpenArc(Vector3 foot, Vector3 path, float distance)
+    {
+        return !Physics.CapsuleCast(foot + Vector3.up * .52f, foot + Vector3.up * 1.68f,
+            Shoulder, path, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+    }
+
+    bool Arrival(out Vector3 foot)
+    {
+        var start = quarry.position;
+        for (int pass = 0; pass < 3; ++pass)
+        {
+            float range = pass == 0 ? 4.8f : pass == 1 ? 3.35f : 2.55f;
+            for (int step = 0; step <= 8; ++step)
+            {
+                float angle = ((step + 1) / 2) * (step % 2 == 0 ? 22 : -22);
+                var direction = Quaternion.Euler(0, angle, 0) * -quarry.forward;
+                if (!OpenArc(start, direction, range) ||
+                    !FloorRoute.Ground(start + direction * range, out foot) || grounds.Sanctuary(foot) ||
+                    Physics.CheckCapsule(foot + Vector3.up * .52f, foot + Vector3.up * 1.68f,
+                        Shoulder, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                trail = direction;
+                return true;
+            }
+        }
+        foot = default;
+        return false;
+    }
+
     void Seek(GameController game, float dt)
     {
         var state = game.State;
         state.hauntWait = Mathf.Max(0, state.hauntWait - dt);
-        if (state.hauntWait > 0) return;
+        if (state.hauntWait > 0 || Time.time < retryAt) return;
         Transform local = game.DeathTimer <= 0 && !grounds.Sanctuary(game.Player.transform.position)
             ? game.Player.transform : null;
         Transform visitor = Coop.Active && Coop.Partner && !Coop.Partner.Fallen &&
@@ -68,14 +99,19 @@ internal sealed class RoyalHaunting : MonoBehaviour
             ? Coop.Partner.transform : null;
         if (!local && !visitor) return;
         quarry = !local || (visitor && Random.value < .5f) ? visitor : local;
+        if (!Arrival(out var arrival))
+        {
+            quarry = null;
+            retryAt = Time.time + .85f;
+            return;
+        }
         Select(Random.Range(0, figures.Length));
         // Reserve the entire break before the first frame of the visit, so
         // a save made during a haunting cannot summon a fresh ghost on load.
         state.hauntWait = Random.Range(FirstDelay, MaxDelay);
         game.SaveSoon();
         watch = 0;
-        trail = -quarry.forward;
-        Figure.position = quarry.position + trail * 4.8f;
+        Figure.SetPositionAndRotation(arrival, Quaternion.LookRotation(-trail));
         untilWall = Random.Range(12f, 17f);
         phase = Phase.Pursue;
         Sound.PlayAt("wraith_wail", Figure.position + Vector3.up, .36f, .07f);
@@ -177,22 +213,28 @@ internal sealed class RoyalHaunting : MonoBehaviour
             Vector3 behind = Quaternion.Euler(0, swing, 0) * -quarry.forward;
             trail = Vector3.RotateTowards(trail, behind, .83f * dt, 0);
             float range = 2.67f + .22f * Mathf.Sin(1.27f * age);
-            Vector3 shoulder = focus + Vector3.up * 1.34f;
             // In a narrow hall, follow the centre line rather than stepping
             // through the wall whenever her orbit brushes the stone.
             Vector3 path = trail;
-            if (Physics.Raycast(shoulder, path, range + .18f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            if (!OpenArc(focus, path, range))
             {
-                float best = -1;
+                float best = -2;
                 for (int i = 0; i < 8; i++)
                 {
                     Vector3 d = Quaternion.Euler(0, i * 45f, 0) * -quarry.forward;
-                    if (Physics.Raycast(shoulder, d, range + .18f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                    if (!OpenArc(focus, d, range)) continue;
                     float score = Vector3.Dot(d, trail);
                     if (score > best) { path = d; best = score; }
                 }
             }
-            body.position = Vector3.MoveTowards(body.position, focus + path * range, dt * (gap > 4 ? 9f : 3.45f));
+            // Sweep the intervening segment too. Two valid destinations
+            // either side of a corner do not imply a valid diagonal path.
+            Vector3 next = Vector3.MoveTowards(body.position, focus + path * range, dt * (gap > 4 ? 9f : 3.45f));
+            Vector3 delta = next - body.position;
+            if (delta.sqrMagnitude > .000001f && OpenArc(body.position, delta.normalized, delta.magnitude))
+                body.position = next;
+            else if (gap > 3.5f && OpenArc(body.position, -offset.normalized, delta.magnitude))
+                body.position -= offset.normalized * delta.magnitude;
         }
         Vector3 facing = focus - body.position;
         facing.y = 0;

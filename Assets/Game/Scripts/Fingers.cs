@@ -90,8 +90,8 @@ public sealed class Fingers
         finger.Normalize();
         palm = Vector3.ProjectOnPlane(palm, finger).normalized;
         Vector3 thumb = Vector3.Cross(palm, finger) * (left ? LeftSign : 1);
-        float reach = holds == "round" ? .083f : .092f;
-        float depth = holds == "round" ? .021f : .038f;
+        float reach = holds == "round" ? .083f : holds == "lantern" ? .088f : .092f;
+        float depth = holds == "round" ? .021f : holds == "lantern" ? .025f : .038f;
         return centre - finger * reach - palm * depth - thumb * Side;
     }
 
@@ -144,6 +144,13 @@ public sealed class Fingers
                 Curl(3, .39f, 92, 182, 226);
                 Thumb(new(.58f,.40f,.706f), new(-.22f,.82f,.52f), new(-.96f,.25f,-.07f));
                 break;
+            case "lantern":
+                Curl(0,-.095f, 59,138,202);
+                Curl(1, .000f, 64,151,211);
+                Curl(2, .045f, 67,151,213);
+                Curl(3, .135f, 68,149,207);
+                Thumb(new(.61f,.40f,.68f), new(.02f,.82f,.58f), new(-.53f,.82f,-.21f));
+                break;
             case "round": // Oil lamp resting on the palm.
                 Curl(0, .23f,  8, 32, 48);
                 Curl(1, .06f,  7, 33, 54);
@@ -157,6 +164,15 @@ public sealed class Fingers
                 Curl(2,-.07f, 24, 48, 69);
                 Curl(3,-.21f, 31, 56, 71);
                 Thumb(new(.77f,.12f,.62f), new(.53f,.42f,.73f), new(.01f,.69f,.72f));
+                break;
+            case "brace":
+                // Wrap the support hand around the firing knuckles. Keep
+                // both thumbs off the hammer and alongside the cylinder.
+                Curl(0,-.04f, 34, 79, 111);
+                Curl(1,-.015f, 38, 87, 123);
+                Curl(2,.005f, 41, 93, 127);
+                Curl(3,.041f, 45, 99, 134);
+                Thumb(new(.59f,.76f,.23f), new(.16f,.97f,.16f), new(-.17f,.98f,.08f));
                 break;
             case "support":
                 Curl(0, .12f, 23, 64, 91);
@@ -172,7 +188,7 @@ public sealed class Fingers
                 Curl(3, .075f, 59, 134, 174);
                 Thumb(new(.51f,.50f,.7f), new(.07f,.92f,.39f), new(-.33f,.91f,-.22f));
                 break;
-            case "shotgun": case "rifle":
+            case "shotgun":
                 Curl(0, .04f, 13, 36, 54);
                 Curl(1, .01f, 36, 105, 150);
                 Curl(2,-.01f, 38, 109, 150);
@@ -180,11 +196,11 @@ public sealed class Fingers
                 Thumb(new(.78f,.23f,.59f), new(.46f,.38f,.80f), new(.10f,.68f,.73f));
                 break;
             case "pistol":
-                Curl(0,.025f, 12, 33, 50);
-                Curl(1,-.008f, 39, 109, 150);
-                Curl(2, .052f, 40, 100, 139);
-                Curl(3, .20f, 37, 88, 125);
-                Thumb(new(.57f,.39f,.74f), new(.06f,.81f,.59f), new(-.17f,.93f,.32f));
+                Curl(0,.31f, 14, 59, 111);
+                Curl(1,-.008f, 49, 117, 173);
+                Curl(2, .052f, 48, 114, 165);
+                Curl(3, .155f, 48, 110, 158);
+                Thumb(new(.59f,.44f,.66f), new(.11f,.8f,.59f), new(-.26f,.94f,.21f));
                 break;
             case "relax":
                 Curl(0, .16f, 17, 32, 42);

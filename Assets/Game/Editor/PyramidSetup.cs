@@ -147,6 +147,9 @@ public static class PyramidSetup
         if (decal.HasProperty("_AffectSmoothness")) decal.SetFloat("_AffectSmoothness", 1f);
         if (decal.HasProperty("_SmoothnessRemapMax")) decal.SetFloat("_SmoothnessRemapMax", 0.85f);
         if (decal.HasProperty("_SmoothnessRemapMin")) decal.SetFloat("_SmoothnessRemapMin", 0.6f);
+        // A solid default mask makes a glossy square even where the splatter is clear.
+        decal.SetFloat("_MaskBlendSrc", 0f);
+        decal.SetFloat("_Smoothness", .66f);
         HDMaterial.ValidateMaterial(decal);
         EditorUtility.SetDirty(decal);
     }
@@ -371,6 +374,9 @@ public class RoomArtImporter : AssetPostprocessor
         TextureImporter importer = (TextureImporter)assetImporter;
         if (assetPath.Contains("Resources/Textures"))
         {
+            // Object photographs retain their source coordinates through
+            // normalised UVs. POT imports allow desktop block compression.
+            if (assetPath.Contains("/Textures/Pottery/")) importer.npotScale = TextureImporterNPOTScale.ToNearest;
             // Scanned textures: mark normal maps, keep good quality at a sensible size.
             if (assetPath.Contains("_nor.")) importer.textureType = TextureImporterType.NormalMap;
             if (assetPath.Contains("_ao.") || assetPath.Contains("_mask.")) importer.sRGBTexture = false;

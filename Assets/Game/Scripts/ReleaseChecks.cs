@@ -22,6 +22,12 @@ public partial class GameController
     IEnumerator RunChecks()
     {
         string task = RunOptions.Value("-regression");
+        // A visible Windows test can be raised without keyboard focus.
+        // Keep the test's virtual devices in the input loop across focus
+        // changes. Never alter focus handling in an interactive game.
+        if (task is "polish" or "input")
+            UnityEngine.InputSystem.InputSystem.settings.backgroundBehavior =
+                UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
         // Run nested iterators through one error boundary so CI never reports a false pass.
         var steps = new Stack<IEnumerator>();
         steps.Push(CheckScenario(task));
@@ -72,8 +78,10 @@ public partial class GameController
             case "upgrade": yield return CheckLevels(); break;
             case "progression": yield return CheckProgression(false); break;
             case "ammo": yield return CheckAmmo(); break;
+            case "polish": yield return CheckPolish(); break;
             case "chambers": yield return CheckChambers(); break;
             case "halls": yield return CheckHalls(); break;
+            case "arena": yield return CheckArena(); break;
             case "ibis": yield return CheckIbis(); break;
             case "companions": yield return CheckCompanions(); break;
             case "cats": yield return CheckTempleCats(); break;
@@ -461,7 +469,6 @@ public partial class GameController
     IEnumerator CheckAmmoTrade(bool host)
     {
         State.ammo.shotgun = host ? 39 : 24;
-        State.ammo.rifle = host ? 22 : 40;
         Settings.Current.limitedAmmo = !host;
         Signal("ammo");
         yield return SignalFromPeer("ammo");
@@ -479,10 +486,6 @@ public partial class GameController
             PartnerTrade.Confirm(this);
             yield return SignalFromPeer("shells");
             Require(State.ammo.shotgun == 40, "Partial fill");
-            PartnerTrade.Give(this, "ammo:rifle", 3);
-            Require(PartnerTrade.AmmoPending && !SaveNow(), "Ammo in transit");
-            yield return Await(() => !PartnerTrade.Pending, "Full reserve rejected offer");
-            Require(State.ammo.rifle == 22, "Full refund");
             PartnerTrade.Give(this, "ammo:pistol", 7);
             yield return Await(() => !PartnerTrade.Pending, "Pistol rounds accepted");
             Require(State.ammo.pistol == 27, "Unlimited consumes only donated stock");
@@ -499,13 +502,18 @@ public partial class GameController
             Require(PartnerTrade.AmmoPending && PartnerTrade.Acceptable(State, "ammo:shotgun", 40) == 16, "Refund space reserved");
             yield return Await(() => !PartnerTrade.Pending, "Shell receipt");
             Require(State.ammo.shotgun == 23, "Five shells returned");
+            // A second offer hits the now-full host pouch. Keep the full-refund and save interlock check.
+            PartnerTrade.Give(this, "ammo:shotgun", 3);
+            Require(PartnerTrade.AmmoPending && !SaveNow(), "Ammo in transit");
+            yield return Await(() => !PartnerTrade.Pending, "Full reserve rejected offer");
+            Require(State.ammo.shotgun == 23, "Full refund");
             Signal("shells");
             yield return SignalFromPeer("pistol");
-            Require(State.ammo.pistol == 41 && State.ammo.rifle == 40, "Only accepted rounds credited");
+            Require(State.ammo.pistol == 41 && State.ammo.shotgun == 23, "Only accepted rounds credited");
         }
         Settings.Current.limitedAmmo = true;
         PartnerTrade.Close();
-        Debug.Log("[QA] Ammo trade " + State.ammo.pistol + "/" + State.ammo.shotgun + "/" + State.ammo.rifle);
+        Debug.Log("[QA] Ammo trade " + State.ammo.pistol + "/" + State.ammo.shotgun);
     }
 
     IEnumerator CheckTradeScreen(bool host)
@@ -570,7 +578,7 @@ public partial class GameController
         yield return Await(() => Coop.Active, "Handshake", 100);
         Require(Coop.PartnerName == (host ? "Guest" : "Host"), "Partner identity");
         Take("lamp");
-        State.weapon = "rifle";
+        State.weapon = "shotgun";
         yield return Await(() => Coop.Partner && Coop.Partner.LampAtBelt, "Partner wears belt lamp");
         Signal("belt");
         yield return SignalFromPeer("belt");
@@ -608,17 +616,17 @@ public partial class GameController
         Require(!View.trick.button.gameObject.activeInHierarchy && State.flags.Contains(TrickStone.Flag), "Stone shared");
         if (!host) toy.TakeHit(500, Player.transform.position, false);
         yield return Await(() => !toy || toy.IsDead, "Shared toy defeat");
-        var spear = Array.Find(View.caches, c => c.Gear == "spear");
-        Require(spear && spear.Target.isActiveAndEnabled, "Each explorer can find the spear");
+        var axe = Array.Find(View.caches, c => c.Gear == "axe");
+        Require(axe && axe.Target.isActiveAndEnabled, "Each explorer can find the axe");
         if (!host)
         {
-            Interact(spear.Target);
+            Interact(axe.Target);
             State.weapon = "fists";
             View.natron.Burst(this, WorldBuilder.Center(LevelLoader.FindRoom(Level, "study")));
         }
         else View.natron.Burst(this, WorldBuilder.Center(LevelLoader.FindRoom(Level, "west")));
         yield return Await(() => View.natron.Count == 2, "Both explorers can clear a room");
-        Require(spear.Target.isActiveAndEnabled == host, "Partner’s find remains available");
+        Require(axe.Target.isActiveAndEnabled == host, "Partner’s find remains available");
         Settings.Current.lives = true;
         if (!host)
         {
@@ -646,8 +654,8 @@ public partial class GameController
         }
         yield return Await(() => Coop.Active && Pickup(Scarab) != null, "Rejoin with loose scarab");
         Require(State.ammo.pistol == 34 && !View.supplies.Chests[0].target.isActiveAndEnabled, "No second claim after reconnect");
-        spear = Array.Find(View.caches, c => c && c.Gear == "spear");
-        Require(spear && spear.Target.isActiveAndEnabled == host && State.weapons.Contains("spear") != host,
+        axe = Array.Find(View.caches, c => c && c.Gear == "axe");
+        Require(axe && axe.Target.isActiveAndEnabled == host && State.weapons.Contains("axe") != host,
             "Independent equipment survives rejoin");
         Require(View.natron.Count == 2 && View.natron.Repels(WorldBuilder.Center(LevelLoader.FindRoom(Level, "study"))) &&
             View.natron.Repels(WorldBuilder.Center(LevelLoader.FindRoom(Level, "west"))), "Rooms still safe on rejoin");
@@ -696,6 +704,7 @@ public partial class GameController
             Require(State.level == 2 && !LevelFinished && State.banked.Count == 0, "Host portal reset");
             Require(State.Warded && State.ibisFriend && View.ibis.Joined, "Host brings the bird and necklace");
             yield return SignalFromPeer("arrived");
+            yield return CheckPartnerGate(true);
             yield return CheckSharedHunts(true, port);
             Require(Coop.Active && SaveNow(), "Host saved level two");
             Signal("done");
@@ -712,6 +721,7 @@ public partial class GameController
             Require(!LevelFinished && State.banked.Count == 0 && State.potions == 6, "Guest portal reset and supply carryover");
             Require(!State.Warded && State.ibisFriend && View.ibis.Joined, "Our friend follows both explorers");
             Signal("arrived");
+            yield return CheckPartnerGate(false);
             yield return CheckSharedHunts(false, port);
             yield return SignalFromPeer("done");
         }

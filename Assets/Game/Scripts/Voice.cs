@@ -17,9 +17,24 @@ public static class Voice
     [System.Serializable] class LineList { public LineData[] lines; }
 
     static Dictionary<string, LineData> lines;
-    static AudioSource source;
+    static AudioSource source, previous;
+    static float release;
     static string currentLine;
     internal static bool CobraSpeaking => currentLine is "serpent_greet" or "serpent_need" or "serpent_thanks";
+    internal static void EndAnubis()
+    {
+        if (currentLine is not ("anubis_wake" or "anubis_fall")) return;
+        // A defeat or a change of floor retires the subtitle immediately.
+        // Let the source finish with the normal short dialogue fade.
+        if (source && source.isPlaying)
+        {
+            if (previous && previous.isPlaying) previous.Stop();
+            (previous, source) = (source, previous);
+            release = .14f;
+        }
+        SubtitleUntil = 0;
+        currentLine = Speaker = Subtitle = null;
+    }
     internal static void EndHaunt()
     {
         if (currentLine == "daughter_haunt") Clear();
@@ -32,12 +47,22 @@ public static class Voice
     internal static void Tick(bool silence)
     {
         if (silence) Clear();
-        else if (source) source.volume = Settings.Current.voice;
+        else
+        {
+            if (source) source.volume = Settings.Current.voice;
+            if (previous && previous.isPlaying)
+            {
+                release = Mathf.Max(0, release-Time.unscaledDeltaTime);
+                previous.volume = Settings.Current.voice * release / .14f;
+                if (release <= 0) previous.Stop();
+            }
+        }
     }
 
     static void Clear()
     {
         if (source && source.isPlaying) source.Stop();
+        if (previous && previous.isPlaying) previous.Stop();
         SubtitleUntil = 0f;
         currentLine = Speaker = Subtitle = null;
     }
@@ -57,7 +82,15 @@ public static class Voice
         Load();
         if (!lines.TryGetValue(id, out LineData line)) return;
         if (once && !spoken.Add(id)) return;
+        if (currentLine == id && source && source.isPlaying) return;
         AudioClip clip = Resources.Load<AudioClip>("Voices/" + id);
+        // A new answer can replace a greeting. Fade the earlier voice
+        // over its final syllable instead of cutting it off on a sample.
+        if (source && source.isPlaying)
+        {
+            (previous, source) = (source, previous);
+            release = .14f;
+        }
         if (source == null)
         {
             source = new GameObject("Voice").AddComponent<AudioSource>();
@@ -79,7 +112,7 @@ public static class Voice
         Speaker = line.speaker;
         Subtitle = line.text;
         SubtitleUntil = Time.unscaledTime + length;
-        GameController.Instance?.Say("<color=#9FD8FF>" + line.speaker + ":</color> " + line.text);
+        GameController.Instance?.Say("<color=#9FD8FF>" + line.speaker + ":</color> " + line.text,logOnly:true);
     }
 
     // Which lines a puzzle prop speaks: "<kind>_need" when the explorer lacks something,

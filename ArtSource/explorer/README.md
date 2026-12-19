@@ -1,6 +1,6 @@
 # Building Oklahoma Smith
 
-The live explorer uses a MakeHuman MPFB 2 rig and motion from the Quaternius Universal Animation Library. The [source credits](../LICENSES-explorer.md) cover both. Unity keeps four levels of detail in `Assets/Resources/Models/anim_explorer.fbx`. The hand poses are applied after animation by [Fingers](../../Assets/Game/Scripts/Fingers.cs), [FirstPersonArms](../../Assets/Game/Scripts/FirstPersonArms.cs) and [ExplorerHands](../../Assets/Game/Scripts/ExplorerHands.cs). Changing finger poses does not require a new FBX.
+The live explorer uses a MakeHuman MPFB 2 rig and motion from the Quaternius Universal Animation Library. The [source credits](../LICENSES-explorer.md) cover both. Unity keeps four levels of detail in `Assets/Resources/Models/anim_explorer.fbx`. The hand poses are applied after animation by [Fingers](../../Assets/Game/Scripts/Fingers.cs), [FirstPersonArms](../../Assets/Game/Scripts/FirstPersonArms.cs) and [ExplorerHands](../../Assets/Game/Scripts/ExplorerHands.cs). Changing finger poses does not require a new FBX. [ExplorerFit](../../Assets/Game/Editor/ExplorerFit.cs) replaces the short satchel strap on import. Its profile fits the shipped jacket and inherits skin weights from the garment. Check the shoulder and bag anchors in all four LODs if you change the rig or garment.
 
 ## Prepare the source
 

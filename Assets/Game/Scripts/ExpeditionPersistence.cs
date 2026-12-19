@@ -21,6 +21,8 @@ public partial class GameController
         if (Profiles.ReadOnly || !SaveGame.TryLoad(out GameState saved, out SaveGame.Place place, backup, restartLevel))
             return false;
         State = saved;
+        if (State.ammo.hasMode) Settings.Current.limitedAmmo = State.ammo.limited;
+        else State.ammo.Remember(Settings.Current.limitedAmmo);
         ResetForExpedition();
         if (Parental.Blocks(Parental.Lock.Fighting)) State.peaceful = true;
         pendingPlace = place;
@@ -71,6 +73,14 @@ public partial class GameController
             broken = SaveGame.Broken.FindAll(BuiltId), walls = new List<int>(NetIds.OpenedWalls), defeated = new List<int>(SaveGame.Defeated),
             trail = new List<Vector3>(Trail),
         };
+        // A live fight is transient. A continue should offer the same safe
+        // approach as a retry rather than waking the player inside a closed hall.
+        if (View.arena && View.arena.Shut && View.arena.Contains(Player.transform.position))
+        {
+            place.position = View.arena.Approach;
+            place.room = View.arena.Gallery;
+            place.facing = View.arena.transform.eulerAngles.y;
+        }
         foreach (KeyValuePair<int, string> niche in State.niches) { place.nicheNumbers.Add(niche.Key); place.nicheGods.Add(niche.Value); }
         for (int i = 0; i < drops.Count; i++)
             if (drops[i] != null && drops[i].activeInHierarchy) { place.looseItems.Add(dropItems[i]); place.loosePlaces.Add(drops[i].transform.position); }

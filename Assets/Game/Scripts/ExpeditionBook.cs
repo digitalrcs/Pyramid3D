@@ -25,6 +25,7 @@ public partial class Hud
         game.InventoryOpen = page < 3;
         game.JournalOpen = !game.InventoryOpen;
         game.ShopOpen = false;
+        if (page != chapterIndex) selectedItem = 0;
         chapterIndex = page;
         bookFrame = Time.frameCount;
         pageScroll = Vector2.zero;
@@ -53,6 +54,7 @@ public partial class Hud
             if (game.InventoryOpen) ClosePage(); else OpenPage(0);
             return;
         }
+        if (game.InventoryOpen) InspectKeys(keys, pad);
         if (pad != null)
         {
             if (pad.leftShoulder.wasPressedThisFrame) OpenPage((chapterIndex + Chapters.Length - 1) % Chapters.Length);
@@ -83,72 +85,9 @@ public partial class Hud
         switch (chapterIndex)
         {
             case 0:
-                pageTitle = state.inventory.Count + " of " + GameState.SatchelSize + " spaces used";
-                pageDetail = "Bring relics to the altar in " + game.Level.rooms[0].name + " to free up space.";
-                if (state.Warded) Entry("Tyet necklace   /   Worn", "You are protected from the daughters’ curse on every floor.", true);
-                Section("In your satchel");
-                if (state.inventory.Count == 0) Entry("Your satchel is empty", "Approach an object and press " + Controls.Name("Use") + " to pick it up.");
-                foreach (string item in state.inventory)
-                {
-                    bool relic = System.Array.IndexOf(game.Level.relics, item) >= 0;
-                    Entry(WorldBuilder.Capitalise(item), relic ? Codex.Relic(item).text :
-                        item == "lamp" ? (state.lampOn ? "Lit" : "Unlit") + "   /   Press " + Controls.Name("Lamp") + " to switch the lamp." : "", relic);
-                }
-                Section("On the altar");
-                foreach (string relic in game.Level.relics)
-                {
-                    bool placed = state.banked.Contains(relic);
-                    Entry(placed || state.Has(relic) || Codex.Has(state, "relic:" + relic) ? WorldBuilder.Capitalise(relic) : "Undiscovered relic",
-                        placed ? "On the altar" : state.Has(relic) ? "In your satchel" : "Still to collect", placed);
-                }
-                break;
             case 1:
-                pageTitle = Weapons.Get(state.weapon).display + " equipped";
-                pageDetail = "Hold " + Controls.Name("Weapon wheel (hold)") + " for the weapon wheel. Amber packs on the map mark fallen explorers.";
-                Section("Supplies");
-                Entry("Healing potions     " + state.potions + " / " + GameController.MaxPotions,
-                    "Press " + Controls.Name("Potion") + " to restore " + GameController.PotionHealing + " health over " + GameController.PotionSeconds + " seconds.");
-                Entry("Ammunition", "Arrows   " + state.arrows + "      Fire flasks   " + state.flasks + "      Scarab bombs   " + state.scarabBombs + "      Dynamite   " + state.dynamite);
-                Entry("Gun ammo", Settings.Current.limitedAmmo
-                    ? "Pistol   " + state.ammo.pistol + "      Shotgun   " + state.ammo.shotgun + "      Rifle   " + state.ammo.rifle
-                    : "Unlimited");
-                Entry("Protection", (state.hasShield ? "Hide shield" : "No shield") + "      " + state.ArmourStatus);
-                if (!state.peaceful)
-                    Entry("Tyet necklace", state.Warded ? "Worn around your neck. The daughters cannot slow you." :
-                        "Buy at the trader’s stall for " + Shop.NecklacePrice + " coins. Protects you on every floor.", state.Warded);
-                if (state.ibisFriend)
-                    Entry("Sacred ibis", state.IbisRemaining > 0
-                        ? $"Scarab kills left   {state.IbisRemaining} / {GameState.IbisLimit}     She also warns you of danger."
-                        : "She has slain six scarabs and returned to her shrine.", state.IbisRemaining > 0);
-                Section("Equipment");
-                for (int i = 0; i < state.weapons.Count; i++)
-                {
-                    var info = Weapons.Get(state.weapons[i]);
-                    bool held = info.id == state.weapon;
-                    Entry((PadInput.Active ? "" : PlayerController.SlotLabel(i) + "     ") + info.display + (held ? "     /     In hand" : ""), "", held);
-                }
-                bool missing = false;
-                foreach (var weapon in Weapons.All)
-                {
-                    if (state.weapons.Contains(weapon.id)) continue;
-                    if (!missing) Section("Weapons to find");
-                    missing = true;
-                    Entry(weapon.display, ExpeditionCache.Hint(game, weapon.id));
-                }
-                break;
             case 2:
-                pageTitle = Collectibles.TotalValue(state) + " treasure points";
-                pageDetail = "Search clay jars for small treasures and check hidden chambers for gold.";
-                Section("Hidden gold");
-                Entry("Gold coins     " + state.coins + " / " + Secrets.TotalCoins + "       Idols     " + state.idols + " / 5");
-                Section("Collected treasures");
-                if (state.treasures.Count == 0) Entry("No treasures yet");
-                foreach (var info in Collectibles.All)
-                {
-                    int count = 0;
-                    foreach (string known in state.treasures) if (known == info.name) count++;
-                    if (count > 0) Entry(WorldBuilder.Capitalise(info.name) + "    × " + count + "      /      " + info.value * count + " pts", info.about);
-                }
+                BindPossessions(state);
                 break;
             case 3:
                 pageTitle = "Expedition journal";
@@ -165,7 +104,7 @@ public partial class Hud
             case 4:
                 Codex.Progress(state, game.Level, game.SecretsFound, game.SecretsTotal, out int found, out int total);
                 pageTitle = Codex.Percent(found, total) + "% discovered";
-                pageDetail = found + " of " + total + " discoveries on this level. A lit lamp reveals cracks in hidden walls.";
+                pageDetail = found + " of " + total + " discoveries on this level. Look for an ochre stain at the foot of a wall.";
                 CodexEntries(state);
                 break;
             default:
@@ -263,6 +202,21 @@ public partial class Hud
         if (bookRevision != chapterIndex || bookState != state || bookLevel != game.Level ||
             pageEvents != game.MessageRevision || pageDiscoveries != state.codex.Count ||
             pageHunts != state.ibisKills) BindPage(state);
+        if (chapterIndex < 3) DrawPossessions(frame, s);
+        else DrawJournalSummary(frame, s, state);
+        MenuView.Line(frame.x + 40 * s, frame.y + 846 * s, 1210 * s, MenuView.Rule);
+        string hint = chapterIndex < 3
+            ? (PadInput.Active ? "D-pad to examine items     •     Shoulder buttons to turn pages"
+                : "Point to an item or use the arrow keys to inspect it. Use 1–6 to change pages.")
+            : (PadInput.Active ? "Shoulder buttons change pages. Use the right stick to scroll."
+                : "Use 1–6 to change pages. Scroll with the mouse wheel or Page Up and Page Down.");
+        Label(R(43, 859, 930, 60), hint, 20 * s, MenuView.Muted);
+        if (MenuView.Button(R(998, 859, 248, 59), "Back to game")) ClosePage();
+    }
+
+    void DrawJournalSummary(Rect frame, float s, GameState state)
+    {
+        Rect R(float x, float y, float w, float h) => new Rect(frame.x + x * s, frame.y + y * s, w * s, h * s);
         Label(R(48, 205, 385, 55), pageTitle, 29 * s, amber, true);
         MenuView.Text(R(48, 277, 350, 155), pageDetail, 22 * s, MenuView.Muted, false, UpperLeft, true);
         MenuView.Line(frame.x + 48 * s, frame.y + 442 * s, 350 * s, MenuView.Rule);
@@ -282,11 +236,6 @@ public partial class Hud
         if (state.cheated) Label(R(48, 777, 350, 43), "ASSISTED EXPEDITION", 18 * s, MenuView.Warning, true);
         Fill(R(442, 205, 1, 601), MenuView.Rule);
         ReadEntries(R(480, 202, 767, 613), s);
-        MenuView.Line(frame.x + 40 * s, frame.y + 846 * s, 1210 * s, MenuView.Rule);
-        string hint = PadInput.Active ? "Shoulder buttons change pages. Use the right stick to scroll."
-            : "Use 1–6 to change pages. Scroll with the mouse wheel or Page Up and Page Down.";
-        Label(R(43, 859, 900, 60), hint, 20 * s, MenuView.Muted);
-        if (MenuView.Button(R(998, 859, 248, 59), "Back to game")) ClosePage();
     }
 
     void ReadEntries(Rect view, float s)

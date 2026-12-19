@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_models import export, finish, select_only  # noqa: E402
 
 WORDS = ["N", "E", "S", "W", "NEMA", "AMEN", "1", "2", "3", "4", "5", "SUN   RIVER   MOON",
-         "RA", "ISIS", "THOTH", "ANUBIS", "OSIRIS"]
+         "RA", "ISIS", "THOTH", "ANUBIS", "OSIRIS", "WEST", "MIDDLE", "EAST"]
 
 
 def file_name(word):

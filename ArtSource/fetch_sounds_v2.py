@@ -71,7 +71,6 @@ SOURCES = {
 #   level: loudness relative to the standard level, in dB (quieter loops, breaths).
 RECIPES = {
     # Weapons
-    "spear_thrust": {"parts": [("battle", "battle_sound_effects/swish_2.wav", 0, None, 1.0, 0, None)]},
     "axe_swing": {"parts": [("battle", "battle_sound_effects/swish_3.wav", 0, None, 1.0, 0, "asetrate=44100*0.8,aresample=44100")]},
     "bow_draw": {"parts": [("tiny", "sfx-cc0/quiver-leather-squeeze-02.wav", 0.45, 0.8, 1.0, 0, None)], "level": -3},
     "bow_release": {"parts": [("battle", "battle_sound_effects/Bow.wav", 0, None, 1.0, 0, None)]},

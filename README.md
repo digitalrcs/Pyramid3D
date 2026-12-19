@@ -6,9 +6,13 @@ Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the 
 
 [Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.10/Pyramid3D-Setup-2.17.10.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.10/pyramid-intro-2.17.10.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.10)
 
+## 2.17.11 source preview
+
+The preview adds movement and aiming controls, live lever puzzles, relic descriptions and material-specific impacts. Its painted pottery uses [twelve works from The Met](docs/Pottery.md). See the [playtest changes](docs/Release-2.17.11.md) for controls, difficulty defaults and save compatibility.
+
 ## Windows 2.17.10
 
-Watch the walls for explorers who never made it out. Press **E** to search their packs or open a gilded sarcophagus. You can find all twelve weapon choices by the end of the fourth floor. Check **Inventory → Gear** for leads or press **Tab** at the trader’s stall to buy a weapon you missed.
+Watch the walls for explorers who never made it out. Press **E** to search their packs or open a gilded sarcophagus. Each floor offers three equipment caches beside fallen explorers. Check **Inventory → Gear** for leads or press **Tab** at the trader’s stall to buy a weapon you missed.
 
 Scarab bombs keep a room or passage clear of scarabs, even after you reload a save. Green mist marks the edges. Your armour wears down with each hit. Press **R** at the stall to repair it.
 
@@ -16,7 +20,7 @@ The pharaoh’s daughters wait at least ten minutes between visits. When one dra
 
 | A fallen explorer | Ammunition in a gilded sarcophagus |
 | --- | --- |
-| ![A skeleton in a fedora sits beside a coiled whip, lit by the explorer’s lantern](docs/screenshots/fallen-explorer.webp) | ![The lid slides back and a notice lists the pistol, shotgun and rifle rounds recovered](docs/screenshots/gilded-sarcophagus.webp) |
+| ![A skeleton in a fedora sits beside a coiled whip, lit by the explorer’s lantern](docs/screenshots/fallen-explorer.webp) | ![The lid slides back and a notice lists the recovered ammunition](docs/screenshots/gilded-sarcophagus.webp) |
 | **The Tyet necklace** | **A room cleared of scarabs** |
 | ![A gold and red Tyet pendant hangs around Oklahoma Smith’s neck](docs/screenshots/tyet-necklace.webp) | ![A trail of green mist skirts the walls of a dark chamber](docs/screenshots/scarab-perimeter.webp) |
 
@@ -34,7 +38,9 @@ Use your lantern to light wall torches. Turn a sun mirror until its beam hits th
 
 Bring the three relics to the altar and read the scribe’s tablet. When you enter the great hall, red light spills across the dais and Anubis takes shape in a whirl of black smoke. Use the columns for cover.
 
-- Press **V** to switch to third person. Your pistol, shotgun and rifle follow your aim and recoil.
+- Press **V** to switch to third person. Hold right click with a pistol or shotgun to aim down the sights. The crosshair follows recoil.
+- Jump with **Space**, crouch with **Left Ctrl** and dash with **Left Alt**. Hold right click with a khopesh or axe to raise your guard.
+- Aim at each carved lever and press **E** to pull it. Check **Inventory** for the purpose of a puzzle item and the status of each relic.
 - Watch a cobra’s tail trace its turns. Look for scorpions with jointed pincers, emerald and jewel scarabs and newly wrapped mummies.
 - Follow peaked passages through the tomb and watch torchlight ripple across flooded grottos.
 
@@ -104,7 +110,7 @@ Each level has sixteen rooms. Their connections, stairs and supply locations can
 
 Use **Settings > Controls** for your key bindings and **Settings > Gameplay** for camera and controller options. **Settings > Audio** offers the adaptive **Chamber orchestra**, the **Classic** score, sound samples, independent volume controls and subtitles. **Settings > Graphics > Hold frame rate** lets the game vary rendering resolution under load.
 
-Choose **Settings > Gameplay > Gun ammo > Limited** to scavenge supplies and trade ammunition with a partner. Each explorer starts with 20 rounds per gun. Unlimited is the default.
+Choose **Settings > Gameplay > Gun ammo** on any difficulty. New Explorer games use Unlimited. Adventurer starts with 20 pistol rounds and 20 shells, Legend with 10 of each. Both start on Limited. Changing modes preserves the remaining ammunition. Scavenge supplies or trade with a partner.
 
 ### Keeping progress
 

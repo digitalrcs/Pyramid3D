@@ -15,13 +15,13 @@ sealed class PassageStone : MonoBehaviour
 
     internal sealed class Builder
     {
-        const int Floor = 0, Ceiling = 1, Carving = 2, Foot = 3, Trim = 4;
+        const int Floor = 0, Ceiling = 1, Carving = 2, Foot = 3, Trim = 4, Recess = 5;
         readonly Transform parent;
         readonly List<Vector3> vertices = new List<Vector3>();
         readonly List<Vector2> uv = new List<Vector2>();
         readonly List<Vector3> normals = new List<Vector3>();
         readonly List<Vector4> tangents = new List<Vector4>();
-        readonly List<int>[] faces = { new List<int>(), new List<int>(), new List<int>(), new List<int>(), new List<int>() };
+        readonly List<int>[] faces = { new List<int>(), new List<int>(), new List<int>(), new List<int>(), new List<int>(), new List<int>() };
 
         readonly Vector3 origin;
         readonly string pattern;
@@ -85,13 +85,43 @@ sealed class PassageStone : MonoBehaviour
             }
         }
 
-        public void Wall(Vector3 centre, Vector3 size, float ground, int visible = 15)
+        bool pierced;
+        public void Wall(Vector3 centre, Vector3 size, float ground, int visible = 15, Vector3 burrow = default)
         {
             Solid("Wall", centre, size);
-            WallFaces(centre, size, ground, visible);
+            WallFaces(centre, size, ground, visible, null, burrow);
         }
 
-        void WallFaces(Vector3 centre, Vector3 size, float ground, int visible, Bounds? socket = null)
+        // A recessed drain under the carved course. Keep the full collider,
+        // which also closes the space behind the tunnel to rays and players.
+        const float Span = .84f, Rise = .46f, Depth = .73f;
+        void Drain(Vector3 sill, Vector3 across, Vector3 inward)
+        {
+            var half = sill - inward * (Depth * .5f);
+            var centre = half + Vector3.up * (Rise * .5f);
+            Face(Recess, centre - inward * (Depth * .5f), across, Vector3.up, Span, Rise, 1);
+            Face(Foot, half + Vector3.up * Rise, across, inward, Span, Depth, 1);
+            Face(Foot, half + Vector3.up * .006f, across, -inward, Span, Depth, 1);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Face(Foot, centre + across * (side * Span * .5f), side * inward, Vector3.up, Depth, Rise, 1);
+                var jamb = sill + across * (side * (Span * .5f + .043f)) + Vector3.up * (Rise * .5f);
+                Face(Foot, jamb + inward * .034f, across, Vector3.up, .086f, Rise, 1);
+                Face(Foot, jamb - across * (side * .043f) + inward * .017f,
+                    side * inward, Vector3.up, .034f, Rise, 1);
+                Face(Foot, jamb + across * (side * .043f) + inward * .017f,
+                    -side * inward, Vector3.up, .034f, Rise, 1);
+            }
+            // The stone lintel projects a little past the jambs.
+            var cap = sill + Vector3.up * (Rise + .053f);
+            Face(Foot, cap + inward * .065f, across, Vector3.up, 1.04f, .106f, 1);
+            Face(Foot, cap + Vector3.up * .053f + inward * .0325f, across, -inward, 1.04f, .065f, 1);
+            Face(Foot, cap - Vector3.up * .053f + inward * .0325f, across, inward, 1.04f, .065f, 1);
+            for (int side = -1; side <= 1; side += 2)
+                Face(Foot, cap + across * (side * .52f) + inward * .0325f, -side * inward, Vector3.up, .065f, .106f, 1);
+        }
+
+        void WallFaces(Vector3 centre, Vector3 size, float ground, int visible, Bounds? socket = null, Vector3 burrow = default)
         {
             for (int side = 0; side < 4; side++)
             {
@@ -103,11 +133,40 @@ sealed class PassageStone : MonoBehaviour
                 var across = alongX ? -sign * Vector3.right : sign * Vector3.forward;
                 float width = alongX ? size.x : size.z;
                 float low = centre.y - .5f * size.y, high = centre.y + .5f * size.y;
+                Vector3 inward = Vector3.Cross(Vector3.up, across);
+                bool outlet = !pierced && Vector3.Dot(inward, burrow) > .99f &&
+                    width > 3.1f && low <= ground + .01f && high > ground + 1.1f;
+                float offset = width > 7 ? width * .19f : 0;
+                if (outlet)
+                {
+                    pierced = true;
+                    Vector3 sill = edge + across * offset;
+                    sill.y = ground;
+                    Drain(sill, across, inward);
+                    if (!socket.HasValue)
+                    {
+                        var mark = Shapes.Root("Scarab drain", parent, sill).AddComponent<ScarabBurrow>();
+                        mark.transform.localRotation = Quaternion.LookRotation(inward);
+                    }
+                }
                 void Panel(int surface, float bottom, float top, float tile)
                 {
                     bottom = Mathf.Max(low, bottom);
                     top = Mathf.Min(high, top);
                     if (top <= bottom) return;
+                    if (outlet && bottom < ground + Rise)
+                    {
+                        float end = Mathf.Min(top, ground + Rise);
+                        edge.y = (bottom + end) * .5f;
+                        for (int part = -1; part <= 1; part += 2)
+                        {
+                            float span = (width - Span) * .5f - part * offset;
+                            Face(surface, edge + across * (offset + part * (Span + span) * .5f),
+                                across, Vector3.up, span, end - bottom, tile);
+                        }
+                        bottom = end;
+                        if (bottom >= top) return;
+                    }
                     edge.y = (bottom + top) * .5f;
                     if (surface == Carving && socket is Bounds hole &&
                         Mathf.Abs(Vector3.Dot(edge - hole.center, Vector3.Cross(Vector3.up, across))) < .001f)
@@ -156,7 +215,9 @@ sealed class PassageStone : MonoBehaviour
             var cut = new Bounds(centre, across * gap.x + Vector3.up * gap.y);
             var solid = wall.GetComponentInChildren<BoxCollider>();
             var surround = new Builder(wall, pattern);
-            surround.WallFaces(solid.transform.localPosition, solid.size, 0, 15, cut);
+            var marker = wall.GetComponentInChildren<ScarabBurrow>();
+            surround.WallFaces(solid.transform.localPosition, solid.size, 0, 15, cut,
+                marker ? wall.InverseTransformDirection(marker.transform.forward) : Vector3.zero);
             surround.Face(Foot, centre - inward * depth, right, Vector3.up, gap.x, gap.y, 1);
 
             Transform stone = Shapes.Root("Push stone", wall, centre).transform;
@@ -203,7 +264,7 @@ sealed class PassageStone : MonoBehaviour
             mesh.SetUVs(0, uv);
             mesh.SetTangents(tangents);
             Material[] stone = { Art.Floor(Vector2.one), Art.Carving("Nut", Vector2.one),
-                Art.Carving(pattern, Vector2.one), Art.Basalt(), Art.Named("gilt") };
+                Art.Carving(pattern, Vector2.one), Art.Basalt(), Art.Named("gilt"), Art.Black() };
             var materials = new List<Material>();
             for (int i = 0; i < faces.Length; i++)
                 if (faces[i].Count > 0) materials.Add(stone[i]);

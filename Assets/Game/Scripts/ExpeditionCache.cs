@@ -10,12 +10,12 @@ internal sealed class ExpeditionCache : MonoBehaviour
     // pickups, hidden armoury and trader stock are additional sources.
     internal static readonly (string room, string gear)[][] Trails =
     {
-        new[] { ("hub","pistol"), ("west","scarabbomb"), ("x-store","spear") },
+        new[] { ("hub","pistol"), ("west","scarabbomb"), ("x-store","axe") },
         new[] { ("east","shotgun"), ("study","flask"), ("x-store","bow") },
-        new[] { ("west","shotgun"), ("study","dynamite"), ("x-store","mace") },
-        new[] { ("x-store","rifle"), ("west","bow"), ("east","axe") },
-        new[] { ("study","rifle"), ("west","mace"), ("east","bow") },
-        new[] { ("east","shotgun"), ("study","dynamite"), ("x-store","rifle") }
+        new[] { ("west","shotgun"), ("study","dynamite"), ("x-store","bow") },
+        new[] { ("x-store","shotgun"), ("west","bow"), ("east","axe") },
+        new[] { ("study","pistol"), ("west","axe"), ("east","bow") },
+        new[] { ("east","shotgun"), ("study","dynamite"), ("x-store","pistol") }
     };
 
     internal static string Hint(GameController game, string id)
@@ -41,8 +41,9 @@ internal sealed class ExpeditionCache : MonoBehaviour
     internal Interactable Target { get; private set; }
     Transform lid;
     Vector3 closed;
-    Quaternion alignment;
-    float openSide = -1;
+    Quaternion closedTurn;
+    const float FullTravel = .44f;
+    float openSide = -1, travel;
     GameObject contents;
     float lift;
 
@@ -50,6 +51,8 @@ internal sealed class ExpeditionCache : MonoBehaviour
     {
         var state = GameController.Instance.State;
         var tombs = view.root.GetComponentsInChildren<ExpeditionCache>();
+        // Also query the newly placed masonry when restoring an open tomb.
+        Physics.SyncTransforms();
         int start = new System.Random(seed ^ 0x58312).Next(2);
         for (int i = 0; i < tombs.Length; i++)
         {
@@ -60,7 +63,6 @@ internal sealed class ExpeditionCache : MonoBehaviour
             tomb.Prepare(state);
         }
 
-        Physics.SyncTransforms();
         var plan = Trails[level.number - 1];
         for (int i = 0; i < plan.Length; i++)
         {
@@ -146,8 +148,8 @@ internal sealed class ExpeditionCache : MonoBehaviour
     static void RestAgainstWall(GameObject weapon, Transform local, string gear, bool surveyor)
     {
         var t = weapon.transform;
-        bool longGun = gear is "shotgun" or "rifle";
-        bool stick = gear is "spear" or "axe" or "mace";
+        bool longGun = gear == "shotgun";
+        bool stick = gear == "axe";
         if (longGun) t.localRotation = Quaternion.Euler(-73, 0, -12);
         else if (gear == "pistol") t.localRotation = Quaternion.Euler(3, 15, 87);
         else if (stick) t.localRotation = Quaternion.Euler(-12, 0, 14);
@@ -180,7 +182,7 @@ internal sealed class ExpeditionCache : MonoBehaviour
         var cache = root.gameObject.AddComponent<ExpeditionCache>();
         cache.lid = deck;
         cache.closed = deck.localPosition;
-        cache.alignment = deck.localRotation;
+        cache.closedTurn = deck.localRotation;
     }
 
     void Prepare(GameState state)
@@ -232,7 +234,7 @@ internal sealed class ExpeditionCache : MonoBehaviour
             }
             if (Weapons.IsGun(Gear))
             {
-                int amount = Mathf.Min(Gear == "pistol" ? 15 : Gear == "shotgun" ? 6 : 5,
+                int amount = Mathf.Min(Gear == "pistol" ? 15 : 6,
                     GunAmmo.Capacity(Gear) - pouch.Count(Gear));
                 if (amount > 0 && pouch.Change(Gear, amount))
                 {
@@ -240,7 +242,6 @@ internal sealed class ExpeditionCache : MonoBehaviour
                     if (owned) rounds = Gear switch
                     {
                         "shotgun" => "Shotgun shells",
-                        "rifle" => "Rifle rounds",
                         _ => "Pistol rounds"
                     };
                     loot.Add(rounds + " +" + amount);
@@ -262,10 +263,11 @@ internal sealed class ExpeditionCache : MonoBehaviour
             game.View.supplies.Report(game, Target.label, "Ammo pouch full. Come back later.");
             return;
         }
-        if (Tomb && transform.InverseTransformPoint(game.Player.transform.position).x < 0)
+        if (Tomb)
         {
-            Key += "/right";
-            openSide = 1;
+            float away = transform.InverseTransformPoint(game.Player.transform.position).x < 0 ? 1 : -1;
+            PlanSlide(away);
+            if (openSide > 0) Key += "/right";
         }
         state.searched.Add(Key);
         Finish(true);
@@ -288,7 +290,13 @@ internal sealed class ExpeditionCache : MonoBehaviour
             Sound.PlayAt("door_grind",transform.position,.45f,.06f);
             enabled = true;
         }
-        else Slide(1);
+        else
+        {
+            // Preserve the key in old saves even when its preferred side now
+            // meets a column. Only the visible slide needs correcting.
+            PlanSlide(openSide);
+            Slide(1);
+        }
     }
 
     void Update()
@@ -298,10 +306,46 @@ internal sealed class ExpeditionCache : MonoBehaviour
         if (lift >= 1) enabled = false;
     }
 
+    // Check the swept strip beyond the closed lid's edge. Don't let a
+    // passing character change the direction when a save is reloaded.
+    bool Clear(float side, float width)
+    {
+        Vector3 centre = transform.TransformPoint(side * (.518f + width * .5f), .921f, 0);
+        foreach (var other in Physics.OverlapBox(centre, new Vector3(width * .5f + .009f, .257f, 1.15f),
+                     transform.rotation, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (other.transform.IsChildOf(transform) || other is CharacterController ||
+                other.attachedRigidbody || other.GetComponentInParent<Mummy>() ||
+                other.GetComponentInParent<RemoteExplorer>()) continue;
+            return false;
+        }
+        return true;
+    }
+
+    void PlanSlide(float preferred)
+    {
+        openSide = preferred;
+        for (int n = 4; n > 0; n--)
+        {
+            travel = FullTravel * (.25f * n);
+            if (Clear(preferred,travel)) return;
+            if (Clear(-preferred,travel)) { openSide = -preferred; return; }
+        }
+        travel = 0;
+    }
+
     void Slide(float t)
     {
         float offset = Mathf.SmoothStep(0,1,Mathf.InverseLerp(.18f,1,t));
-        lid.localPosition = closed + new Vector3(openSide * .44f * offset, .038f * Mathf.Sin(t * Mathf.PI), .065f * offset);
-        lid.localRotation = Quaternion.Euler(0, openSide * 3f * offset, 0) * alignment;
+        // Keep the head square with the end wall. Where both sides are
+        // obstructed, tip the foot end open about the head of the coffin.
+        float rise = .038f * Mathf.Sin(t * Mathf.PI);
+        lid.localPosition = closed + new Vector3(openSide * travel * offset, rise, 0);
+        if (travel == 0 && offset > 0)
+        {
+            lid.localRotation = closedTurn;
+            lid.RotateAround(transform.TransformPoint(0,.684f,1.139f),transform.right,offset * 6f);
+        }
     }
+
 }

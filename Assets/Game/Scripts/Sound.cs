@@ -35,13 +35,25 @@ public static class Sound
         return clip;
     }
 
+    // The creak lasts for a full draw. Releasing early must stop just
+    // that sound, even if the effects pool has reused the original voice.
+    internal static void EndBowDraw()
+    {
+        if (!clips.TryGetValue("bow_draw",out var draw) || !draw) return;
+        foreach (var source in sources)
+            if (source && source.clip == draw && source.isPlaying) source.Stop();
+    }
+
     static float Trim(string name) => name switch
     {
         "bat_screech" => .19f,
+        "fist_swing" => .31f,
+        "sword_swing" or "axe_swing" => .51f,
+        "shotgun_blast" => .58f,
         "cobra_hiss" or "priest_chant" => .29f,
         "wraith_wail" or "dial_click" or "charm" or "resolve" => .39f,
-        "satchel" or "dynamite_fuse" or "mace_hit" or "axe_hit" or "spear_hit" => .45f,
-        "death" or "parry" or "kill_confirm" or "impact" or "wraith_vanish" or "punch_hit" or "mace_swing" => .52f,
+        "satchel" or "dynamite_fuse" or "axe_hit" => .45f,
+        "death" or "parry" or "kill_confirm" or "impact" or "wraith_vanish" or "punch_hit" => .52f,
         "gates" or "counterweight" or "offering" or "renew" or "boss_roar" => .55f,
         "find" or "turn" or "exchange" or "dynamite_boom" or "pistol_shot" or "fireball" => .64f,
         _ => .8f
@@ -83,13 +95,16 @@ public static class Sound
             src.playOnAwake = false;
             src.dopplerLevel = 0;
             src.minDistance = 1.8f;
-            src.maxDistance = 26f;
             src.rolloffMode = AudioRolloffMode.Linear;
         }
         src.Stop();
         src.transform.position = position;
         src.clip = clip;
         src.priority = ui ? 45 : spatial ? 118 : 65;
+        // A distant wall strike must still carry back to the shooter.
+        // Sources are pooled, so restore the room range for other sounds.
+        src.maxDistance = name.StartsWith("bullet_", System.StringComparison.Ordinal) ? 90f :
+            name.StartsWith("arrow_", System.StringComparison.Ordinal) ? 48f : 26f;
         src.spatialBlend = spatial ? 1f : 0f;
         src.pitch = 1f + (float)(pitch.NextDouble() * 2 - 1) * Mathf.Min(.4f, Mathf.Abs(pitchVariation));
         interfaceSound[index] = ui;
@@ -97,6 +112,15 @@ public static class Sound
         src.volume = gains[index] * Effects;
         src.Play();
     }
+
+#if PYRAMID_QA
+    internal static bool PlayingAt(string name, Vector3 point)
+    {
+        var src = sources[(next + sources.Length - 1) % sources.Length];
+        return src && src.clip == Clip(name) && src.isPlaying && src.volume > 0 && src.spatialBlend == 1
+            && (src.transform.position - point).sqrMagnitude < .0001f;
+    }
+#endif
 
     internal static void Button(Rect area, bool active, bool clicked)
     {

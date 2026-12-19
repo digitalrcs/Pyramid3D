@@ -30,6 +30,31 @@ internal static class QuestItems
         return null;
     }
 
+    internal static string Purpose(LevelData level, GameState state, string item)
+    {
+        bool used = false;
+        foreach (var puzzle in level.puzzles)
+        {
+            if (Array.IndexOf(puzzle.needs, item) < 0) continue;
+            if (state.flags.Contains(puzzle.flag)) { used = true; continue; }
+            var target = Array.Find(level.hotspots, x => x.id == puzzle.hotspot);
+            if (target == null) continue;
+            string room = LevelLoader.FindRoom(level,target.room).name;
+            string action = item switch {
+                "rope" => "Tie the rope to the anchor ring and secure the crossing.",
+                "grain" => "Feed the ibis to open the arch and win her friendship.",
+                "bottle" when puzzle.hotspot == "basin" => "The bottle is full. Pour the water into the basin.",
+                "bottle" => "Fill the bottle at the cistern, then find the counterweight basin.",
+                "bronze key" => "Turn the key in the bronze lock to reach the vault.",
+                "bronze mirror" when puzzle.hotspot == "serpent" => "Show the serpent its own reflection to clear the passage.",
+                _ => puzzle.action + "."
+            };
+            return room + "\n\n" + action;
+        }
+        return used ? "You have used this item in every mechanism that needs it on this floor."
+            : "Carried in your satchel until you leave this floor.";
+    }
+
     public static bool Required(LevelData level, string item)
     {
         if (item == "lamp" || string.IsNullOrEmpty(item) || level == null) return false;

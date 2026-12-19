@@ -86,7 +86,9 @@ public static class PadInput
             case "Forward": case "Back": case "Left": case "Right": return "Left stick";
             case "Run": return ps ? "L3" : "Left stick click";
             case "Use": return ps ? "Cross" : "A";
-            case "Dodge / swim up": return ps ? "Circle" : "B";
+            case "Jump / swim up": return ps ? "Cross" : "A";
+            case "Crouch": return ps ? "Hold R3" : "Hold right stick";
+            case "Dash": return ps ? "Circle" : "B";
             case "Swim down": return ps ? "Circle (hold)" : "B (hold)";
             case "Potion": return ps ? "Square" : "X";
             case "Lamp": return ps ? "Triangle" : "Y";

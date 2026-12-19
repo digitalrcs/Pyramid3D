@@ -66,7 +66,6 @@ public static class Shapes
             case "sun disk": model = "sun_disk"; scale = 1.1f; break;
             case "ankh": model = "ankh"; scale = 1.1f; break;
             case "cedar plank": model = "cedar_plank"; scale = 0.8f; break;
-            case "spear": model = "weapon_spear"; scale = 0.5f; break;
             case "war axe": model = "weapon_axe"; scale = 0.8f; break;
             case "bow": model = "weapon_bow"; scale = 0.6f; break;
             case "arrows": model = "weapon_arrow"; break;
@@ -74,8 +73,6 @@ public static class Shapes
             case "shield": model = "weapon_shield"; scale = 0.8f; break;
             case "shotgun": model = "weapon_shotgun"; break;    // Version 2.7: modelled in ArtSource/build_weapons.py.
             // Version 2.8: the trader's wares (ArtSource/build_shop.py) and the hidden chambers' coin chests.
-            case "hunting rifle": model = "weapon_rifle"; break;
-            case "bronze mace": model = "weapon_mace"; break;
             case "dynamite": model = "weapon_dynamite"; scale = 1.3f; break;
             case "coin chest": model = "decor_chest"; scale = 0.55f; break;
             case "healing potion": model = "pickup_potion"; scale = 1.5f; break;
@@ -226,17 +223,9 @@ public static class Shapes
     public static GameObject Jar(Transform parent, Vector3 position, float size)
     {
         GameObject root = Root("Jar", parent, position);
-        if (Models.Spawn("jar", root.transform, Vector3.zero, size, Random.Range(0f, 360f)) != null)
-        {
-            CapsuleCollider collider = root.AddComponent<CapsuleCollider>();
-            collider.radius = 0.3f * size;
-            collider.height = size;
-            collider.center = new Vector3(0, size / 2f, 0);
-            Breakable.Make(root, true);
-            return root;
-        }
-        Part(PrimitiveType.Sphere, "Body", root.transform, new Vector3(0, size * 0.45f, 0), new Vector3(size * 0.6f, size * 0.8f, size * 0.6f), Art.Stone(), true);
-        Part(PrimitiveType.Cylinder, "Neck", root.transform, new Vector3(0, size * 0.9f, 0), new Vector3(size * 0.28f, size * 0.1f, size * 0.28f), Art.Stone());
+        // Preserve the single yaw roll used in existing seeded expeditions.
+        PaintedJar.Build(root, size, Random.Range(0f, 360f));
+        Breakable.Make(root, true);
         return root;
     }
 

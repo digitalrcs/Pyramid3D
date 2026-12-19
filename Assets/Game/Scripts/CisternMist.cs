@@ -7,7 +7,9 @@ using UnityEngine.Rendering;
 internal sealed class CisternMist : MonoBehaviour
 {
     const float Height = .95f;
-    const float Radius = 26;
+    // Cover a full sightline through two galleries and their connecting passage.
+    // Integration still stops at the first opaque surface, with a fixed step budget.
+    internal const float Radius = 58f;
     const float SettleSeconds = 8f;
     const int SamplesPerSecond = 16, HistorySize = 5 * SamplesPerSecond;
     static readonly int Explorer = Shader.PropertyToID("_Explorer");
@@ -80,7 +82,24 @@ internal sealed class CisternMist : MonoBehaviour
                 var middle = door.face - door.outward * (Layout.WallThickness * .5f);
                 var across = Vector3.Cross(door.outward, Vector3.up);
                 int half = Mathf.FloorToInt(WorldBuilder.DoorWidth * .5f);
-                for (int i = -half; i <= half; i++) cells[Layout.Cell(middle + across * i)] = hall;
+                for (int i = -half; i <= half; i++)
+                {
+                    cells[Layout.Cell(middle + across * i)] = hall;
+                    // Spill a few curling fingers through an otherwise sharp, dry
+                    // threshold. Do not add mist to hazards, pits or the stair itself.
+                    var room = LevelLoader.FindRoom(level, door.room);
+                    if (room == null || hazards.Contains(door.room) || room.floor != door.face.y) continue;
+                    var edge = door.face - door.outward * Layout.WallThickness;
+                    float spread = 4.8f - .46f * Mathf.Abs(i) + .42f * Mathf.Sin(2.7f * i + edge.x + edge.z);
+                    for (int d = 0; d < 6; d++)
+                    {
+                        Vector3 point = edge + across * i - door.outward * (d + .5f);
+                        if (!GameController.InsideRoom(room, point)) break;
+                        Vector2Int k = Layout.Cell(point);
+                        byte fade = (byte)Mathf.RoundToInt(hall * Mathf.SmoothStep(1f, 0f, (d + .5f) / spread));
+                        if (fade > 0 && (!cells.TryGetValue(k, out var old) || fade > old)) cells[k] = fade;
+                    }
+                }
             }
             Threshold(route.a);
             Threshold(route.b);

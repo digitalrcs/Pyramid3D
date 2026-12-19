@@ -66,7 +66,8 @@ public static class ExplorerMaterials
             material.SetFloat("_Smoothness", part.smooth);
             material.SetFloat("_AlphaCutoffEnable", part.clipped ? 1f : 0f);
             material.SetFloat("_AlphaCutoff", 0.4f);
-            material.SetFloat("_DoubleSidedEnable", part.clipped && part.name != "explorer_eyes" ? 1f : 0f);
+            bool bothFaces = part.name == "explorer_hat" || (part.clipped && part.name != "explorer_eyes");
+            material.SetFloat("_DoubleSidedEnable", bothFaces ? 1f : 0f);
             if (part.skin && skin != null)
             {
                 material.SetMaterialType(MaterialId.LitSSS);

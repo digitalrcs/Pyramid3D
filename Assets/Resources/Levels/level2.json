@@ -39,7 +39,7 @@
       "height": 9,
       "lit": false,
       "items": [
-        "spear"
+        "shotgun"
       ],
       "offsetX": 0,
       "offsetZ": 4,
@@ -209,7 +209,7 @@
     {
       "id": "x-levers",
       "name": "Sluice Lever Hall",
-      "description": "Three bronze levers stand west, middle, and east along a blackened wall. A scratched verse reads: 'Middle calls, east answers, west closes the gate.'",
+      "description": "Three bronze levers stand together. A verse scratched into the stone gives their order. Middle, then east, then west.",
       "art": "room16",
       "gridX": -2,
       "gridZ": 0,

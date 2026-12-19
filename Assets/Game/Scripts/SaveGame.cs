@@ -21,7 +21,7 @@ public static class SaveGame
         public bool hasAmmo;
         public GunAmmo ammo;
         public bool expandedRooms;
-        public bool hasShield;
+        public bool hasShield, heardRa;
         public int layoutSeed;
         public int coins, idols, armorFound, armorCharges;
         public int difficulty = 1;
@@ -159,6 +159,7 @@ public static class SaveGame
             place.defeated.Clear();
         }
         summaryFile = null;
+        state.ammo.Remember(Settings.Current.limitedAmmo);
         SaveData data = new SaveData
         {
             schema = Schema, contentRevision = WorldKeys.Revision,
@@ -173,7 +174,7 @@ public static class SaveGame
             gods = state.gods, weapon = state.weapon,
             arrows = state.arrows, flasks = state.flasks, potions = state.potions,
             hasAmmo = true, ammo = state.ammo, expandedRooms = state.expandedRooms,
-            score = state.score, mummiesDefeated = state.mummiesDefeated, hasShield = state.hasShield,
+            score = state.score, mummiesDefeated = state.mummiesDefeated, hasShield = state.hasShield, heardRa = state.heardRa,
             layoutSeed = state.layoutSeed,
             coins = state.coins, idols = state.idols,
             armorFound = state.armorFound, difficulty = state.difficulty, peaceful = state.peaceful,
@@ -290,7 +291,7 @@ public static class SaveGame
                 weapon = data.weapon ?? "fists",
                 arrows = data.arrows, flasks = data.flasks, potions = data.potions,
                 ammo = data.hasAmmo && data.ammo != null ? data.ammo : new GunAmmo(),
-                score = data.score, mummiesDefeated = data.mummiesDefeated, hasShield = data.hasShield,
+                score = data.score, mummiesDefeated = data.mummiesDefeated, hasShield = data.hasShield, heardRa = data.heardRa,
                 layoutSeed = data.layoutSeed,
                 expandedRooms = data.expandedRooms || place == null,
                 coins = data.coins, idols = data.idols,
@@ -302,6 +303,10 @@ public static class SaveGame
                 cheated = data.cheated, crystalLevel = data.crystalLevel,
             };
             state.ammo.Clamp();
+            state.weapons.RemoveAll(Weapons.Retired);
+            if (!state.weapons.Contains("fists")) state.weapons.Insert(0, "fists");
+            if (Weapons.Retired(state.weapon)) state.weapon = state.weapons.Contains("khopesh") ? "khopesh" : "pistol";
+            state.inventory.RemoveAll(Weapons.Retired);
             // Without a place the level starts fresh, so tools found on it are found again.
             if (place == null) state.inventory.RemoveAll(item => item != "lamp");
             bool keptLamp = false;

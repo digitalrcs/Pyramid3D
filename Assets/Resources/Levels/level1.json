@@ -204,7 +204,7 @@
     {
       "id": "x-levers",
       "name": "Hall of Three Levers",
-      "description": "Three bronze levers stand at the west, middle, and east walls. A scratched verse says: east first, then west, middle last.",
+      "description": "Three bronze levers stand together. A verse scratched into the stone gives their order. East, then west, then middle.",
       "art": "room5",
       "gridX": -2,
       "gridZ": 1,

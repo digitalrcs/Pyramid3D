@@ -60,6 +60,7 @@ public partial class GameController
 
             string failure = null;
             yield return solver.PlayLevel(reason => failure = reason, true);
+            if (State.peaceful && !resume) Require(View.arena && !View.arena.Blocked && !View.arena.Shut, "Peaceful guardian leaves the hall open");
             Require(failure == null && LevelFinished, "Cannot complete level " + number + " " + failure);
             foreach (PuzzleData puzzle in Level.puzzles) Require(State.flags.Contains(puzzle.flag), "Missed " + puzzle.flag);
             foreach (string relic in Level.relics) Require(State.banked.Contains(relic), "Not banked " + relic);

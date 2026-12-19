@@ -101,7 +101,9 @@ public static class Carnage
         if (fluid.a > 0f)
         {
             Blood.Spray(at, Vector3.up, fluid, Level == 2 ? 50 : 26, 1.2f);
-            Blood.Pool(enemy.transform.position, fluid, (Level == 2 ? 2.4f : 1.6f) * Mathf.Clamp(enemy.Height, 0.5f, 2.6f) / 1.9f);
+            float size = (Level == 2 ? 2.4f : 1.6f) * Mathf.Clamp(enemy.Height, .5f, 2.6f) / 1.9f;
+            if (Level == 2 && !enemy.IsBoss) Blood.Pool(enemy.transform.position, fluid, size);
+            else enemy.SettlePool(fluid, size);
         }
         // Version 2.6.2: a skeleton leaves only its scattered bones, no stain beneath it.
         else if (enemy.kind != EnemyKind.Wraith && enemy.kind != EnemyKind.Skeleton && !enemy.Flying) Mark(enemy.transform.position, look, Level == 2 ? 1.6f : 1f);

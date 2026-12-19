@@ -97,10 +97,13 @@ internal sealed class RoomCats : MonoBehaviour
         {
             // Offset both the rows and their depth so eyes do not form a line.
             float side = 2f * i / (wanted - 1) - 1;
-            for (int attempt = 0; attempt < 9; ++attempt)
+            for (int attempt = 0; attempt < 18; ++attempt)
             {
-                float across = side * (1.2f + .31f * wanted) + Range(-.34f, .34f);
-                float deep = Range(4.12f, 6.45f) + (i % 2) * .86f;
+                // Watch from behind the threshold. Leave a sight line between
+                // groups on either side, with shorter routes in small shrines.
+                float wing = Mathf.Abs(side) < .1f ? (firstCoat == 0 ? -1 : 1) : Mathf.Sign(side);
+                float across = wing * (.85f + Mathf.Abs(side) * (1.05f + .28f * wanted)) + Range(-.38f, .38f);
+                float deep = (attempt < 12 ? Range(6.6f, 8.95f) : Range(5.55f, 7.15f)) + (i % 2) * .67f;
                 var guess = entrance + into * deep + right * across;
                 if (!FloorRoute.Ground(guess, out var p) || !GameController.InsideRoom(chamber, p) ||
                     Mathf.Abs(p.y - chamber.floor) > .3f ||
@@ -123,7 +126,7 @@ internal sealed class RoomCats : MonoBehaviour
                 cat.coat = (firstCoat + count) % 3;
                 cat.speed = Range(3.6f, 4.8f);
                 cat.delay = Range(0, .17f);
-                cat.turn = Range(0, 6.28f);
+                cat.turn = Range(-15, 15);
                 cat.fade = 0;
                 cat.destination = escape;
                 ++count;
@@ -237,12 +240,13 @@ internal sealed class RoomCats : MonoBehaviour
             }
             else
             {
-                float glance = 42 * Mathf.Sin(age * 1.12f + cat.turn);
-                FloorRoute.Face(body, Quaternion.Euler(0, glance, 0) * (player - body.position), 116);
+                // Settle the paws. The neck can turn without making the
+                // entire animal rotate back and forth on the spot.
+                FloorRoute.Face(body, Quaternion.Euler(0, cat.turn, 0) * (doorway - body.position), 54);
             }
             bool gone = distant || (leaving && elapsed >= cat.duration - .45f);
             cat.fade = Mathf.MoveTowards(cat.fade, gone ? 0 : 1, dt * (gone ? 2.2f : 2.8f));
-            float shy = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(2.35f, 4.18f, Vector3.Distance(player, body.position)));
+            float shy = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(3.65f, 5.6f, Vector3.Distance(player, body.position)));
             cat.art.Pose(cat.coat, cat.fade * shy, travelled, leaving);
             visible |= cat.fade > 0;
         }

@@ -109,7 +109,7 @@ internal sealed class VistaSet
         if (!lamp || !Gate.gameObject.activeSelf) return;
         if (!shoulder || !elbow || !wrist || arms.Right == null)
         {
-            arms.Pose("relax",null,lamp,true,false,false,false);
+            arms.Pose("relax",null,lamp,true,false,false,false,0,0,false);
             return;
         }
         // At the overlook the lantern hangs from the right hand.

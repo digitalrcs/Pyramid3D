@@ -47,7 +47,9 @@ public enum CoopMode { Off, Host, Client }
 public class Coop : MonoBehaviour
 {
     public const int DefaultPort = 47515, DiscoveryPort = 47516;
-    public static readonly string Version = "6-" + WorldKeys.Revision.ToString(CultureInfo.InvariantCulture);
+    // The sleeping guardian can now return to his dais mid-session. Older
+    // peers also use different weapon IDs, supplies and replicated poses.
+    public static readonly string Version = "7-" + WorldKeys.Revision.ToString(CultureInfo.InvariantCulture);
     public static Coop Instance;
     public static CoopMode Mode = CoopMode.Off;
     public static bool Active => Mode != CoopMode.Off && Instance != null && Instance.connected && Instance.welcomed;
@@ -282,7 +284,9 @@ public class Coop : MonoBehaviour
             Transform me = game.Player.transform;
             int pose = (game.State.Has("lamp") ? RemoteExplorer.Carry : 0) | (game.State.lampOn ? RemoteExplorer.Lit : 0)
                 | (game.Player.Blocking ? RemoteExplorer.Guard : 0) | (game.Player.BowDraw > 0 ? RemoteExplorer.Draw : 0)
-                | (game.State.Warded ? RemoteExplorer.Necklace : 0);
+                | (game.State.Warded ? RemoteExplorer.Necklace : 0)
+                | (game.State.hasShield && (game.Player.Blocking || game.Player.Aiming) ? RemoteExplorer.Shield : 0)
+                | (game.Player.Crouching ? RemoteExplorer.Duck : 0) | (game.Player.Jumping ? RemoteExplorer.Jump : 0);
             Send("POS", me.position.x, me.position.y, me.position.z, me.eulerAngles.y, game.State.weapon,
                 game.State.level, game.DeathTimer > 0f ? 1 : 0, pose);
         }
@@ -388,7 +392,7 @@ public class Coop : MonoBehaviour
                     float yaw = F(f[4]);
                     if (!(at.sqrMagnitude < 1e8f) || !(Mathf.Abs(yaw) < 1e5f)) break;
                     if (!Partner) Partner = RemoteExplorer.Create(PartnerName);
-                    Partner.SetTarget(at, yaw, f[5], f[7] == "1", f.Length >= 9 ? I(f[8]) & 31 : 0);
+                    Partner.SetTarget(at, yaw, f[5], f[7] == "1", f.Length >= 9 ? I(f[8]) & RemoteExplorer.PoseMask : 0);
                     break;
                 case "ACT": if (Partner != null) Partner.Act(f[1]); break;
                 case "EN":
@@ -418,6 +422,12 @@ public class Coop : MonoBehaviour
                     game.Player.ReceiveHit(F(f[1]), new Vector3(F(f[2]), F(f[3]), F(f[4])), f[5] == "1", null);
                     break;
                 case "ASSIST": game.State.cheated = true; game.SaveSoon(); break;
+                case "PULL":
+                    if (IsHost && f.Length == 3) game.PullLever(I(f[1]), I(f[2]), true);
+                    break;
+                case "LEVERS":
+                    if (IsClient && f.Length == 4) game.DisplayPull(I(f[1]), I(f[2]), I(f[3]));
+                    break;
                 case "FLAG": game.ApplyRemoteFlag(f[1]); break;
                 case "IBISKILLS":
                     if (IsClient && f.Length == 3 && int.TryParse(f[1], out int total))
@@ -491,6 +501,8 @@ public class Coop : MonoBehaviour
         if (s.cheated) Send("ASSIST");
         Send("SYNC", string.Join(",", NetIds.Taken), string.Join(",", s.banked), string.Join(",", NetIds.OpenedWalls), game.LevelFinished ? 1 : 0);
         game.SendLateJoinState();
+        if (game.View.levers && game.View.levers.Progress > 0 && !game.View.levers.Open)
+            Send("LEVERS", s.level, game.View.levers.Progress, -1);
         foreach (Mummy enemy in Mummy.All)
             if (enemy.Roaming && !enemy.IsDead) enemy.SendSpawn();
         // A guest joining during the lift received the old layout and open gate.

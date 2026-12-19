@@ -47,7 +47,7 @@ public class FoundEffect : MonoBehaviour
 {
     float age;
     Vector3 start;
-    Light flash;
+    Vector3 originalScale;
     bool important;
     readonly List<Transform> sparks = new List<Transform>();
 
@@ -56,13 +56,13 @@ public class FoundEffect : MonoBehaviour
         (Collectibles.Find(item) != null && Collectibles.Find(item).rare) ||
         (level != null && System.Array.IndexOf(level.relics, item) >= 0);
 
-    // Copies the item's model, lifts and spins it with a burst of light, then lets it fade.
+    // Copies the item's model, lifts and spins it with a few warm motes, then lets it fade.
     public static void Play(GameObject source, string item, LevelData level)
     {
         bool important = IsImportant(item, level);
         bool coin = item.StartsWith("gold coin") || item.EndsWith("deben");
         bool weapon = Weapons.FromItem(item) != null || item == "shield";
-        Sound.Play(important ? "find_important" : coin ? "find_coin" : weapon ? "find_weapon" : "find_small", important ? 1f : 0.8f, 0.03f);
+        Sound.Play(important ? "find_important" : coin ? "find_coin" : weapon ? "find_weapon" : "find_small", important ? .76f : coin ? .43f : .58f, 0.03f);
         if (important && item != "golden idol" && (level == null || System.Array.IndexOf(level.relics, item) < 0)) GameController.Instance.Banner(WorldBuilder.Capitalise(item));   // The idol shows its own banner.
 
         // Only the visible model should rise. Copying the entire pickup duplicated
@@ -76,12 +76,16 @@ public class FoundEffect : MonoBehaviour
         FoundEffect effect = copy.AddComponent<FoundEffect>();
         effect.start = copy.transform.position;
         effect.important = important;
-        effect.flash = Atmosphere.PointLight(copy, important ? new Color(1f, 0.8f, 0.4f) : new Color(1f, 0.9f, 0.7f), important ? 8f : 4f, important ? 40f : 12f, false);
-        Material glow = Art.Glow(important ? new Color(1f, 0.75f, 0.3f) : new Color(1f, 0.95f, 0.8f), 6f);
-        int count = important ? 14 : 7;
+        // Bright point lights right beside the lens overwhelmed exposure, especially in
+        // a string of coin pickups. Keep a small glint on the object itself, never a room flash.
+        effect.originalScale = model.lossyScale;
+        copy.transform.localScale = effect.originalScale;
+        foreach (Light light in copy.GetComponentsInChildren<Light>(true)) light.enabled = false;
+        Material glow = Art.Glow(new Color(1f, .62f, .21f), important ? .7f : .29f);
+        int count = important ? 7 : coin ? 2 : 3;
         for (int i = 0; i < count; i++)
         {
-            GameObject spark = Shapes.Part(PrimitiveType.Sphere, "Spark", null, effect.start, Vector3.one * 0.05f, glow);
+            GameObject spark = Shapes.Part(PrimitiveType.Sphere, "Spark", null, effect.start, Vector3.one * .012f, glow);
             spark.transform.rotation = Quaternion.Euler(Random.Range(-30f, 60f), i * 360f / count, 0);
             effect.sparks.Add(spark.transform);
         }
@@ -90,18 +94,17 @@ public class FoundEffect : MonoBehaviour
     void Update()
     {
         age += Time.unscaledDeltaTime;
-        float length = important ? 1.8f : 1f;
+        float length = important ? 1.12f : .55f;
         float t = Mathf.Clamp01(age / length);
-        transform.position = start + Vector3.up * (important ? 1.1f : 0.6f) * Mathf.Sin(t * Mathf.PI * 0.6f);
+        transform.position = start + Vector3.up * (important ? .56f : .31f) * Mathf.Sin(t * Mathf.PI * 0.6f);
         transform.Rotate(0, (important ? 540f : 360f) * Time.unscaledDeltaTime * (1f - t * 0.5f), 0, Space.World);
-        float size = important ? 1f + 0.5f * Mathf.Sin(Mathf.Min(1f, t * 2f) * Mathf.PI * 0.5f) : 1f;
-        transform.localScale = Vector3.one * size * (t > 0.75f ? Mathf.Lerp(1f, 0f, (t - 0.75f) / 0.25f) : 1f);
-        if (flash != null) flash.intensity = Atmosphere.Brightness((important ? 40f : 12f) * (1f - t));
+        float size = important ? 1f + .08f * Mathf.Sin(Mathf.Min(1f, t * 2f) * Mathf.PI * 0.5f) : 1f;
+        transform.localScale = originalScale * size * (t > 0.75f ? Mathf.Lerp(1f, 0f, (t - 0.75f) / 0.25f) : 1f);
         foreach (Transform spark in sparks)
             if (spark != null)
             {
-                spark.position = start + Vector3.up * 0.3f + spark.forward * (t * (important ? 1.6f : 0.9f));
-                spark.localScale = Vector3.one * 0.06f * (1f - t);
+                spark.position = start + Vector3.up * (.12f + t * .26f) + spark.forward * (t * (important ? .38f : .21f));
+                spark.localScale = Vector3.one * (important ? .024f : .013f) * (1f - t);
             }
         if (t >= 1f)
         {
@@ -138,13 +141,14 @@ public class Breakable : MonoBehaviour
     }
 
     // A blow or a bullet. Returns true when it breaks.
-    public bool Hit(Vector3 from)
+    public bool Hit(Vector3 from, bool contact = false)
     {
         if (broken) return false;
         toughness--;
         if (toughness > 0)
         {
-            Sound.PlayAt("jar_break", transform.position + Vector3.up * 0.6f, 0.45f, 0.25f);
+            if (!contact) Sound.PlayAt(CombatContact.Clip(CombatContact.Force.Blade,Debris.StuffOf(name)),
+                transform.position + Vector3.up * .6f, .45f, .13f);
             if (shakeTime <= 0f) rest = transform.position;
             shakeTime = 0.25f;
             return false;
@@ -177,11 +181,16 @@ public class Breakable : MonoBehaviour
         }
         if (looks.Count == 0) looks.Add(Art.Named("clay"));
         float size = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
-        Sound.PlayAt("jar_break", bounds.center, Mathf.Clamp(0.6f + size * 0.2f, 0.6f, 1f), 0.1f);
-        if (size > 1.5f) Sound.PlayAt("door_grind", bounds.center, 0.5f, 0.2f);
+        Stuff stuff = jar ? Stuff.Clay : Debris.StuffOf(gameObject.name);
+        string breaking = stuff switch
+        {
+            Stuff.Clay => "jar_break", Stuff.Metal => "blade_metal",
+            Stuff.Wood => "bullet_wood", _ => "floor_crack"
+        };
+        Sound.PlayAt(breaking, bounds.center, Mathf.Clamp(.49f + size * .16f,.5f,.8f),.11f);
+        if (size > 1.5f && stuff == Stuff.Stone) Sound.PlayAt("door_grind", bounds.center,.33f,.2f);
         // Version 2.5: it falls apart into pieces of what it was (see Debris.cs):
         // clay shards for jars, splinters for chests, chunks for statues and so on.
-        Stuff stuff = Debris.StuffOf(gameObject.name);
         int count = Mathf.Clamp(Mathf.RoundToInt(6 + size * 6), 6, 22);
         Debris.Scatter(stuff, bounds, from, count, Mathf.Clamp(size, 0.4f, 2.5f) * (stuff == Stuff.Clay ? 0.8f : 1f), looks);
         GameController.Instance?.Shake(Mathf.Clamp(size * 0.05f, 0.02f, 0.2f));
@@ -225,7 +234,12 @@ public class Shrine : MonoBehaviour
         game.State.stamina = game.State.maxStamina;
         game.Checkpoint = transform.position + transform.forward * 1.8f + Vector3.up * 0.2f;
         Sound.PlayAt("shrine_activate", transform.position + Vector3.up, 1f, 0f);
-        Voice.Speak("ra_rest");
+        if (!game.State.heardRa)
+        {
+            game.State.heardRa = true;
+            game.SaveSoon();
+            Voice.Speak("ra_rest");
+        }
         if (!lit)
         {
             lit = true;

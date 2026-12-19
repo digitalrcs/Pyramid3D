@@ -211,7 +211,7 @@
     {
       "id": "x-levers",
       "name": "Star Lever Hall",
-      "description": "Three bronze levers stand in a row, labeled west, middle, and east. A scratched verse below them says west first, middle next, east last.",
+      "description": "Three bronze levers stand together. A verse scratched into the stone gives their order. West, then middle, then east.",
       "art": "room27",
       "gridX": -2,
       "gridZ": 1,

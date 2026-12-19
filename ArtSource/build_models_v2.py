@@ -137,22 +137,6 @@ def khopesh_parts(prefix):
 
 # ----- Weapons -----
 
-def build_spear():
-    # Grip at the origin: the shaft runs from 0.55 m below the hand to 1.25 m above it.
-    blade = lathe("Blade", "bronze", [(0, 1.22), (0.022, 1.25), (0.045, 1.33), (0.042, 1.42), (0.025, 1.5),
-                                       (0.01, 1.56), (0, 1.59)], 12)
-    blade.scale = (1, 0.28, 1)
-    parts = [cylinder("Shaft", "wood", (0, 0, -0.55), (0, 0, 1.24), 0.017, 0.015, segments=10),
-             blade,
-             cylinder("Rib", "bronze", (0, 0, 1.24), (0, 0, 1.55), 0.01, 0.003, segments=8),
-             cylinder("Socket", "bronze", (0, 0, 1.14), (0, 0, 1.25), 0.02, 0.016, segments=10),
-             cylinder("Butt", "bronze", (0, 0, -0.62), (0, 0, -0.54), 0.006, 0.019, segments=10),
-             cylinder("Grip", "rope", (0, 0, -0.1), (0, 0, 0.12), 0.0195, segments=10)]
-    for i, z in enumerate((1.12, 1.08, 0.14, -0.12, -0.5)):
-        parts.append(torus("Ring%d" % i, "gold", (0, 0, z), 0.018, 0.005, segments=14))
-    ship("weapon_spear", [join("Spear", parts)])
-
-
 def build_axe():
     head = flat("Head", "bronze", [
         (0.0, 0.62), (-0.05, 0.635), (-0.11, 0.645), (-0.17, 0.625), (-0.205, 0.575), (-0.222, 0.5),
@@ -565,7 +549,7 @@ def build_potion():
 
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for build in (build_spear, build_axe, build_bow, build_arrow, build_flask, build_shield,
+    for build in (build_axe, build_bow, build_arrow, build_flask, build_shield,
                   build_enemy_scarab, build_guardian, build_anubis,
                   build_trap_spikes, build_trap_dart_wall, build_trap_boulder, build_trap_firejet,
                   build_trap_floor_tile, build_trap_pressure_plate, build_potion):

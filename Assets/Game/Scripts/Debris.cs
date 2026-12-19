@@ -93,7 +93,9 @@ public static class Debris
                 break;
         }
         piece.AddComponent<MeshFilter>().sharedMesh = mesh;
-        piece.AddComponent<MeshRenderer>().sharedMaterial = material;
+        var renderer = piece.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = material;
+        if (stuff == Stuff.Clay) PaintedJar.Shard(renderer, material);
         piece.transform.localScale = scale;
         BoxCollider box = piece.AddComponent<BoxCollider>();
         box.center = mesh.bounds.center;

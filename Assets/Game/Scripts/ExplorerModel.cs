@@ -52,7 +52,6 @@ public static class ExplorerModel
         {
             held.transform.localPosition = new Vector3(-0.04f, 0.126f, 0.01f);
             held.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            if (weaponId == "spear") held.transform.localPosition += held.transform.localRotation * Vector3.forward * -0.5f;
         }
     }
 
@@ -70,14 +69,13 @@ public static class ExplorerModel
     public static readonly System.Collections.Generic.Dictionary<string, Vector3[]> Grips = new System.Collections.Generic.Dictionary<string, Vector3[]>
     {
         { "khopesh", InHand(Fingers.Handle - Fingers.HandleTurn * KhopeshCentre) },
-        { "spear", InHand(Fingers.Handle) }, { "axe", InHand(Fingers.Handle) },
-        { "mace", InHand(Fingers.Handle) }, { "bow", InHand(Fingers.Handle) },
+        { "axe", InHand(Fingers.Handle) },
+        { "bow", InHand(Fingers.Handle) },
         { "flask", InHand(new Vector3(.056f,.092f,.054f)) },
         { "dynamite", InHand(Fingers.Handle) },
         { "scarabbomb", InHand(new Vector3(.056f,.092f,.054f) - Fingers.HandleTurn * PotCentre) },
         { "pistol",  Offset(new Vector3(0, .008f, .0025f), -17.5f) },
-        { "shotgun", Offset(new Vector3(0, .012f, -.124f), -56f) },
-        { "rifle",   Offset(new Vector3(0, .021f, -.124f), -56f) },
+        { "shotgun", Offset(new Vector3(0, .006f, -.103f), -37f) },
     };
 
     public static void GripFor(string weaponId, out Vector3 position, out Vector3 angles, float scale = 1f)
@@ -93,7 +91,6 @@ public static class ExplorerModel
     public static readonly System.Collections.Generic.Dictionary<string, Vector3> SupportGrips = new System.Collections.Generic.Dictionary<string, Vector3>
     {
         { "shotgun", new Vector3(0f, 0.02f, 0.18f) },
-        { "rifle",   new Vector3(0f, 0.02f, 0.22f) },
     };
 
     // How far below the left hand the carried lamp hangs (third person), in metres.
@@ -105,7 +102,7 @@ public static class ExplorerModel
     //   spin DEGREES           turn the model alone, to see his face from the third-person camera
     //   grip X Y Z AX AY AZ    move the weapon in hand (metres, degrees) in both views; prints
     //                          the line for Grips above
-    //   support X Y Z          where the left hand steadies the shotgun or rifle (gun space)
+    //   support X Y Z          where the left hand steadies the shotgun (gun space)
     //   lampgrip METRES        how far below the left hand the lamp hangs
     //   walk SECONDS           walk straight ahead (to watch the walk, in a mirror too)
     // Returns the reply to print, or null if the command is not one of these.
@@ -236,7 +233,7 @@ public static class ExplorerModel
         bow.transform.position = wrist.position + finger * .092f + palm * .038f + riser * .020f;
     }
 
-    // The weapon id of a held model, from its name ("Model weapon_rifle" -> "rifle").
+    // The weapon id of a held model, from its name ("Model weapon_shotgun" -> "shotgun").
     static string HeldId(string modelName)
     {
         if (modelName.EndsWith("bronze khopesh")) return "khopesh";

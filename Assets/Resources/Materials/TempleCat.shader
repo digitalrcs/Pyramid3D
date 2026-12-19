@@ -4,7 +4,7 @@ Shader "Pyramid/TempleCat"
     {
         [NoScaleOffset] _Poses("Cat motion", 2D) = "black" {}
         _Frames("Idle, stride, gait, flight", Vector) = (0,0,0,0)
-        _Look("Time, opacity, coat", Vector) = (0,1,0,0)
+        _Look("Time, opacity, coat, glance", Vector) = (0,1,0,0)
     }
     SubShader
     {
@@ -62,9 +62,19 @@ Shader "Pyramid/TempleCat"
                 Varyings o;
                 int2 slot = (int2)round(texel);
                 float3 p = Motion(slot);
+                float3 n = Motion(slot + int2(0, 3));
+                // Use bind-space weights so idle motion never slides the skin
+                // across the neck. The ears, eyes and muzzle turn as one.
+                float neck = smoothstep(.055, .177, vertex.z) * smoothstep(.155, .286, vertex.y);
+                float sn, cs;
+                sincos(_Look.w * neck, sn, cs);
+                float2x2 yaw = float2x2(cs,sn,-sn,cs);
+                float2 hinge = float2(0,.118);
+                p.xz = mul(yaw,p.xz - hinge) + hinge;
+                n.xz = mul(yaw,n.xz);
                 o.positionCS = TransformObjectToHClip(p);
                 o.toEye = GetPrimaryCameraPosition() - TransformObjectToWorld(p);
-                o.normalWS = TransformObjectToWorldNormal(normalize(Motion(slot + int2(0, 3))));
+                o.normalWS = TransformObjectToWorldNormal(normalize(n));
                 o.local = p;
                 o.dye = dye;
                 return o;

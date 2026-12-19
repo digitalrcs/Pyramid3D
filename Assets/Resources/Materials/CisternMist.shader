@@ -166,7 +166,9 @@ Shader "Pyramid/CisternMist"
                 {
                     float2 uv = (p.xz - _Map.xy) * _Map.zw;
                     float extent = SAMPLE_TEXTURE2D_LOD(_Coverage, sampler_Coverage, uv, 0).r;
-                    extent *= 1 - smoothstep(.5, .98, Dist2((p.xz - _Centre.xz) * (2 / _Size.x)));
+                    // Thin out well before the outer edge of the integration volume.
+                    float cameraFalloff = 1 - smoothstep(.30, .965, Dist2((p.xz - _Centre.xz) * (2 / _Size.x)));
+                    extent *= cameraFalloff;
                     if (extent <= 0) continue;
 
                     // Slow, broad currents carry smaller billows. Stretch the
@@ -187,6 +189,9 @@ Shader "Pyramid/CisternMist"
                     float drift = .62 * roll.w + .48 * curl.x + .33 * wisp.z;
                     float ceiling = (.49 + .47 * drift + .17 * roll.y) * (.47 + .53 * extent);
                     ceiling *= lerp(.55, 1, _Flow.x);
+                    // Let the layer settle into wisps as coverage runs out so a
+                    // threshold never looks like a vertical slice of fog.
+                    ceiling *= lerp(.14, 1, smoothstep(.02, .53, extent + .15 * roll.w));
                     float layer = 1 - smoothstep(ceiling - .19, ceiling + .13, p.y);
 
                     // Narrow, rising cores spread and cool near the top of the bank.

@@ -112,6 +112,8 @@ public static class Art
             case "lapis": return Lapis();
             // Version 2.17: inlay stones and alabaster for the royal burial goods (ArtSource/build_relics.py).
             case "carnelian": return WeaponSurface(name, "rock", new Color(.8f, .26f, .11f), .08f, .79f);
+            case "tusk": return WeaponSurface(name, "rock", new Color(.79f,.61f,.34f),.08f,.53f);
+            case "riverstone": return WeaponSurface(name, "rock", new Color(.25f,.39f,.304f),.11f,.54f);
             case "royal_basalt": return WeaponSurface(name, "rock", new Color(.2f, .22f, .25f), .13f, .62f);
             case "porphyry": return WeaponSurface(name, "rock", new Color(.51f, .28f, .20f), .04f, .47f);
             case "fedora_felt": return WeaponSurface(name, "linen", new Color(.52f, .322f, .176f), 0, .18f);
@@ -301,9 +303,39 @@ public static class Art
         return cache[name] = mat;
     }
 
-    // The gold stars and the tomb inscriptions share fine-grained limestone.
-    // Keep the inscription registers at a consistent physical scale across
-    // wall sections, including narrow sections next to doorways.
+    internal static Material FiredClay(int form)
+    {
+        string key = "Throwing slip " + form;
+        if (cache.TryGetValue(key, out var found)) return found;
+        var mat = NewMaterial();
+        Color clay = form switch {
+            1 => new Color(.81f,.53f,.37f), 2 => new Color(.96f,.80f,.65f),
+            3 => new Color(.67f,.32f,.208f), 4 => new Color(.88f,.68f,.51f),
+            _ => new Color(.765f,.469f,.285f)
+        };
+        mat.SetTexture("_BaseColorMap", Resources.Load<Texture2D>("Textures/limestone_diff"));
+        mat.SetTexture("_NormalMap", Resources.Load<Texture2D>("Textures/limestone_nor"));
+        mat.SetColor("_BaseColor", clay);
+        mat.SetFloat("_NormalScale",.52f);
+        SetSurface(mat, 0, .25f);
+        return cache[key] = mat;
+    }
+
+    internal static Material Earthenware(int id)
+    {
+        string key = "Pottery/" + id;
+        if (cache.TryGetValue(key, out var found)) return found;
+        var mat = NewMaterial();
+        mat.name = "Painted clay " + id;
+        mat.SetTexture("_BaseColorMap", Resources.Load<Texture2D>("Textures/" + key));
+        mat.SetColor("_BaseColor", new Color(.94f,.89f,.82f));
+        mat.SetTexture("_NormalMap", Resources.Load<Texture2D>("Textures/limestone_nor"));
+        mat.SetFloat("_NormalScale", .235f);
+        SetSurface(mat, .025f, .28f);
+        return cache[key] = mat;
+    }
+
+    // Keep the inscription registers at a consistent scale across sections.
     static Material PaintedStone(string scan, Vector2 tiles)
     {
         bool sky = scan == "Nut";
@@ -459,17 +491,31 @@ public static class Art
     // material as the weapons: colour, normal and mask maps drawn by make_creature_textures.py.
     static Material CreatureSurface(string name, string scan, Color tint, float smoothness) => WeaponSurface(name, scan, tint, 0f, smoothness);
 
+    // Runtime HDRP materials are cloned from the same template. Preserve
+    // the source instead of inferring the impact sound from the clone name.
+    static readonly Dictionary<Material,Stuff> impactSurfaces = new();
+    internal static bool SurfaceOf(Material material,out Stuff surface) =>
+        impactSurfaces.TryGetValue(material,out surface);
+
     static Material WeaponSurface(string name, string scan, Color tint, float metallic, float smoothness)
     {
         string key = "weapon " + name;
         if (cache.TryGetValue(key, out Material found)) return found;
         Material material = NewMaterial();
+        if (scan=="metal") impactSurfaces[material] = Stuff.Metal;
+        if (scan is "wood" or "oldwood" or "walnut") impactSurfaces[material] = Stuff.Wood;
         SetSurface(material, metallic, smoothness);
         material.SetColor("_BaseColor", tint);
         Texture2D colour = Resources.Load<Texture2D>("Textures/" + scan + "_diff");
         if (colour != null) material.SetTexture("_BaseColorMap", colour);
         Texture2D normal = Resources.Load<Texture2D>("Textures/" + scan + "_nor");
-        if (normal != null) { material.SetTexture("_NormalMap", normal); material.SetFloat("_NormalScale", scan == "rock" ? .32f : 1f); }
+        if (normal != null)
+        {
+            material.SetTexture("_NormalMap", normal);
+            // Raised scratches on blued steel otherwise catch the hand
+            // light like deep grooves, especially at the rear sight.
+            material.SetFloat("_NormalScale", scan == "rock" ? .32f : scan == "metal" ? .29f : 1f);
+        }
         Texture2D mask = Resources.Load<Texture2D>("Textures/" + scan + "_mask");
         if (mask != null)
         {

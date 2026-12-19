@@ -164,6 +164,8 @@ public class SettingsScreen : MonoBehaviour
         if (keepUntil > 0 || confirmingReset) { DrawConfirmation(area); return; }
         MenuView.Text(new Rect(area.x, area.y + 20 * scale, area.width, 56 * scale), "Settings", 40 * scale, MenuView.Gold, true);
         MenuView.Text(new Rect(area.x, area.y + 80 * scale, area.width, 40 * scale), Help[page], 22 * scale, MenuView.Paper);
+        MenuView.Text(new Rect(area.xMax - 306 * scale,area.y + 27 * scale,306 * scale,39 * scale),
+            "Pyramid 3D   v" + Application.version,20 * scale,MenuView.Muted,false,TextAnchor.MiddleRight);
         float tab = area.width / Pages.Length;
         for (int i = 0; i < Pages.Length; i++)
             if (MenuView.Button(new Rect(area.x + i * tab, area.y + 139 * scale, tab - 5 * scale, 54 * scale), Pages[i], i == page))
@@ -476,9 +478,20 @@ public class SettingsScreen : MonoBehaviour
         s.hideIbis = Toggle("Ibis companion", s.hideIbis,
             "Even when hidden, she protects you until her sixth scarab kill.",
             offLabel: "Visible", onLabel: "Hidden");
-        s.limitedAmmo = Toggle("Gun ammo", s.limitedAmmo,
-            "Refill at expedition chests. Unlimited keeps your remaining ammo.",
+        bool limited = Toggle("Gun ammo", s.limitedAmmo,
+            "Switch anytime. Unlimited saves your rounds. New runs follow difficulty.",
             offLabel: "Unlimited", onLabel: "Limited");
+        if (s.limitedAmmo != limited)
+        {
+            s.limitedAmmo = limited;
+            var game = GameController.Instance;
+            if (game != null && !game.TitleOpen && game.State != null)
+            {
+                game.State.ammo.Remember(limited);
+                game.SaveSoon();
+            }
+        }
+        s.autoHints = Toggle("Room hints", s.autoHints, "Brief clues if you linger. You can still ask for a hint at any time.");
         s.mouseSensitivity = Slider("Mouse sensitivity", s.mouseSensitivity, 0.02f, 0.4f, (s.mouseSensitivity * 10f).ToString("0.0"));
         s.invertY = Toggle("Invert mouse up and down", s.invertY);
         s.stickSensitivity = Mathf.Round(Slider("Controller look speed", s.stickSensitivity, 60f, 300f, Mathf.RoundToInt(s.stickSensitivity) + "°/s") / 5f) * 5f;

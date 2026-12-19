@@ -267,7 +267,7 @@ public partial class Hud
         if (!string.IsNullOrEmpty(note)) Text(At(867, 84), note, 20 * s, Warning, false, TextAnchor.MiddleCenter, true);
         else
         {
-            Text(At(884, 34), PadInput.Active ? "D-pad   Move       " + PadInput.Label("Use") + "   Select       " + PadInput.Label("Dodge / swim up") + "   Back"
+            Text(At(884, 34), PadInput.Active ? "D-pad   Move       " + PadInput.Label("Use") + "   Select       " + PadInput.Label("Back to game") + "   Back"
                 : "Arrow keys   Move       Enter   Select       Esc   Back", 18 * s, Paper, false, TextAnchor.MiddleCenter);
             Text(At(922, 28), "DigitalRCS     /     v" + Application.version, 16 * s, Muted, false, TextAnchor.MiddleCenter);
         }
@@ -373,7 +373,7 @@ public partial class Hud
         string Key(string a) => PadInput.Active ? PadInput.Label(a) : Controls.Name(a);
         void Pair(int col, int row, string label, string key)
         {
-            int x = 54 + col * 579, y = 255 + row * 60;
+            int x = 54 + col * 579, y = 246 + row * 55;
             Text(At(x, y, 287, 49), label, 23 * s, Paper);
             Text(At(x + 290, y, 229, 49), key, 22 * s, Jade, true, TextAnchor.MiddleRight);
         }
@@ -389,8 +389,10 @@ public partial class Hud
         Pair(1, 2, "Open inventory", Key("Inventory"));
         Pair(1, 3, "Drink a potion", Key("Potion"));
         Pair(1, 4, "Attack  /  Hold for heavy", PadInput.Active ? Key("Attack") : "Left mouse");
-        Pair(1, 5, "Block", PadInput.Active ? Key("Block") : "Right mouse");
-        Pair(1, 6, "Dodge or swim up", Key("Dodge / swim up"));
+        Pair(1, 5, "Aim gun or block", PadInput.Active ? Key("Block") : "Right mouse");
+        Pair(1, 6, "Dash", Key("Dash"));
+        Pair(0, 7, PadInput.Active ? "Jump if no target" : "Jump or swim up", Key("Jump / swim up"));
+        Pair(1, 7, PadInput.Active ? "Crouch" : "Crouch or swim down", Key("Crouch"));
         Line(area.x + 54 * s, area.y + 698 * s, 1112 * s, Rule);
         Text(At(54, 721, 1090, 43), "Progress saves automatically. In co-op the host keeps the shared expedition.", 22 * s, Muted);
         if (Button(At(54, 787, 250, 59), "Back", true)) GoBack();

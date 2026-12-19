@@ -14,6 +14,8 @@ public class LevelView
 {
     public SurveySupplies supplies;
     internal TrickStone trick;
+    internal LeverBank levers;
+    internal AnubisGate arena;
     internal RoyalHaunting haunting;
     internal Natron natron;
     internal ExpeditionCache[] caches;
@@ -27,7 +29,7 @@ public class LevelView
     public Vector3 playerStart;
     public Transform altarSlots;                        // Banked relics are shown here.
     public Transform gateLeft, gateRight;               // The two gate leaves, which slide open.
-    public List<GameObject> gateLights = new List<GameObject>(); // One glow per banked relic.
+    internal readonly List<OfferingSeal> offerings = new();
 }
 
 public static class WorldBuilder
@@ -53,6 +55,8 @@ public static class WorldBuilder
         alcoves.Clear();
         alcoveExits.Clear();
         layoutSeed = Layout.FloorSeed(level, seed);
+        PaintedJar.Begin(layoutSeed);
+        Decor.BeginFloor(level.number);
         PassageSurface = level.number switch
         {
             2 or 5 => "BlueFaience",
@@ -130,6 +134,7 @@ public static class WorldBuilder
                 Mummy boss = Mummy.Spawn(hall ? GrandHall.BossSpot(level, room) : NextSpot(room), view.root, room.id, level.mummyStrength, EnemyKind.Boss);
                 if (hall) boss.transform.rotation = Quaternion.LookRotation(Vector3.back);    // Facing down the hall.
                 boss.Seal();
+                if (hall) view.arena = AnubisGate.Build(view.root,room,boss);
             }
             if (spawn.kind == "skeletons" && !MummiesIn(level, room.id))
                 for (int i = 0; i < (Difficulty.MaxAttackers > 1 ? 2 : 1); i++)
@@ -336,9 +341,9 @@ public static class WorldBuilder
                     if (sideX * guardedSide.x + sideZ * guardedSide.z > 0) continue;
                     float length = d * 0.3f - 1.4f;
                     Vector3 middle = new Vector3(sideX * w * 0.3f, 1.4f, sideZ * (1.4f + length / 2f));
-                    Box("Screen wall", r, middle, new Vector3(0.6f, 2.8f, length), Art.Carving("Registry", new Vector2(length / 3.7f, .76f)));
+                    CarvedStone.Block("Screen wall",r,middle,new Vector3(.6f,2.8f,length),"Registry",true);
                     Shapes.Part(PrimitiveType.Cube, "Screen cap", r, middle + Vector3.up * 1.45f, new Vector3(.75f, .1f, length + .1f), Art.Gold());
-                    Shapes.Part(PrimitiveType.Cube, "Painted dado", r, middle - Vector3.up * 1.21f, new Vector3(.66f, .38f, length + .08f), Art.Carving("glyphs_frieze", Vector2.one));
+                    CarvedStone.Block("Painted dado",r,middle-Vector3.up*1.21f,new Vector3(.66f,.38f,length+.08f),"glyphs_frieze");
                 }
         HashSet<string> usedSlots = new HashSet<string>();
         foreach (HotspotData hotspot in level.hotspots) if (hotspot.room == room.id) usedSlots.Add(hotspot.slot);
@@ -384,12 +389,12 @@ public static class WorldBuilder
             var mount = Shapes.Root("Angled shrine wall", parent, face).transform;
             mount.localRotation = Quaternion.LookRotation(inward);
             float length = cut * Mathf.Sqrt(2) + .08f;
-            Shapes.Part(PrimitiveType.Cube, "Relief", mount, new Vector3(0, room.height * .5f, -.22f),
-                new Vector3(length, room.height, .44f), Art.Carving("Registry", new Vector2(1, 2)), true);
+            CarvedStone.Block("Relief",mount,new Vector3(0,room.height*.5f,-.22f),
+                new Vector3(length,room.height,.44f),"Registry",true);
             foreach (float y in new[] { .54f, room.height - 1.1f })
             {
-                Shapes.Part(PrimitiveType.Cube, "Faience border", mount, new Vector3(0, y, .02f),
-                    new Vector3(length, .51f, .06f), Art.Carving("glyphs_frieze", Vector2.one));
+                CarvedStone.Block("Faience border",mount,new Vector3(0,y,.02f),
+                    new Vector3(length,.51f,.06f),"glyphs_frieze");
                 Shapes.Part(PrimitiveType.Cube, "Gilt seam", mount, new Vector3(0, y + .28f, .05f),
                     new Vector3(length, .045f, .065f), Art.Gold());
             }
@@ -436,7 +441,11 @@ public static class WorldBuilder
         {
             if (to - from < 0.02f || top - bottom < 0.02f) return;
             Vector3 middle = outward * (inner + WallThickness / 2f) + Vector3.up * ((bottom + top) / 2f) + along * ((from + to) / 2f);
-            stone.Wall(middle, AlongSize(along, to - from, WallThickness, top - bottom), 0);
+            // The old drainage courses survive in ordinary chambers only.
+            bool drain = room.id != "camp" && room.id != "gate" && room.id != "throne" &&
+                secret == null && (room.id == "hub" || side == "north" || side == "south");
+            stone.Wall(middle, AlongSize(along, to - from, WallThickness, top - bottom), 0,
+                burrow: drain ? -outward : Vector3.zero);
         }
         foreach (var opening in openings)
         {
@@ -547,7 +556,8 @@ public static class WorldBuilder
             Box("Shaft end B", c, dir * (gap / 2f + 0.25f) + Vector3.down * 5.25f, AlongSize(dir, 0.5f, DoorWidth, 9.5f), dark);
         }
         stone.Course("Ceiling", Vector3.up * (DoorHeight + .25f), AlongSize(dir, length, DoorWidth + 2, .5f), true);
-        stone.Wall(across * (DoorWidth / 2 + .5f) + Vector3.up * (DoorHeight / 2), AlongSize(dir, length, 1, DoorHeight), 0);
+        stone.Wall(across * (DoorWidth / 2 + .5f) + Vector3.up * (DoorHeight / 2), AlongSize(dir, length, 1, DoorHeight), 0,
+            burrow: !chasm && length > 6 && string.IsNullOrEmpty(exit.requiresFlag) ? -across : Vector3.zero);
         stone.Wall(-across * (DoorWidth / 2 + .5f) + Vector3.up * (DoorHeight / 2), AlongSize(dir, length, 1, DoorHeight), 0);
         stone.Finish();
 
@@ -818,6 +828,7 @@ public static class WorldBuilder
         if (hotspot.kind == "niche") offset = new Vector3(0, 0, 1);  // Face south, into the room.
         if (offset.sqrMagnitude > 0.01f) root.transform.rotation = Quaternion.LookRotation(-new Vector3(offset.x, 0, offset.z));
         if (guarded != null) root.transform.rotation = Quaternion.LookRotation(-guarded.outward);
+        if (hotspot.kind == "levers") root.transform.rotation = Quaternion.identity;
         if (hotspot.kind is "ring" or "ledge" or "plate") root.transform.localScale = Vector3.one * .89f;
         Transform t = root.transform;
 
@@ -839,6 +850,20 @@ public static class WorldBuilder
         if (Props.Build(hotspot, room, t, collider, firstFlag, flag, level))
         {
             if (guarded != null) view.serpent = t.GetComponent<SerpentGuardian>();
+            if (hotspot.kind == "throne")
+            {
+                // Face the same direction as the seat (-Z), clear of the five walk-up niches.
+                var canopy = Shapes.Root("Throne canopy",t,Vector3.zero).transform;
+                canopy.localRotation = Quaternion.Euler(0,180,0);
+                for (int i=0; i<level.relics.Length; ++i)
+                {
+                    var spot = new Vector3((1-i)*1.1f,i==1 ? 3.88f : 3.38f,-.66f);
+                    Shapes.Part(PrimitiveType.Cylinder,"Standard",canopy,new Vector3(spot.x,spot.y*.5f,-.79f),
+                        new Vector3(.074f,spot.y*.5f,.074f),Art.Bronze());
+                    view.offerings.Add(new OfferingSeal(canopy,level.relics[i],spot,1.14f));
+                }
+            }
+            if (hotspot.kind == "levers") view.levers = t.GetComponent<LeverBank>();
             if (hotspot.kind == "sunmirror") view.sun = t.GetComponentInChildren<SunMirrorLight>();
             return;
         }
@@ -984,13 +1009,7 @@ public static class WorldBuilder
                     var block = plinth.AddComponent<BoxCollider>();
                     block.center = Vector3.up * .305f;
                     block.size = new Vector3(.53f, .61f, .53f);
-                    GameObject glow = Shapes.ItemModel(level.relics[i], t);
-                    glow.transform.localPosition = spot + Vector3.up * .905f;
-                    glow.transform.localScale = Vector3.one * 1.15f;
-                    Atmosphere.PointLight(Shapes.Root("Offering", glow.transform, new Vector3(0, .5f, .58f)),
-                        new Color(1f, .84f, .51f), 2.6f, .43f, false);
-                    glow.SetActive(false);
-                    view.gateLights.Add(glow);
+                    view.offerings.Add(new OfferingSeal(t,level.relics[i],spot + Vector3.up * 1.317f,1f));
                 }
                 Shapes.Brazier(t, new Vector3(-2.6f, 0, 0.3f), 12f);
                 Shapes.Brazier(t, new Vector3(2.6f, 0, 0.3f), 12f);

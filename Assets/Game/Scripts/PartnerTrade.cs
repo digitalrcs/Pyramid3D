@@ -15,7 +15,7 @@
 //                  fire flasks and dynamite go by number instead
 //   shield         the hide shield
 //   coins, arrows, potion, flask, dynamite    with a number
-//   ammo:pistol, ammo:shotgun, ammo:rifle   finite reserves even in Unlimited mode
+//   ammo:pistol, ammo:shotgun   finite reserves even in Unlimited mode
 //
 // Messages between the two PCs (sent through Coop.cs):
 //   INVQ                      "what do you carry?"
@@ -127,7 +127,7 @@ public static class PartnerTrade
 
     // ----- What there is -----
 
-    static bool AmmoKey(string key) => key is "ammo:pistol" or "ammo:shotgun" or "ammo:rifle";
+    static bool AmmoKey(string key) => key is "ammo:pistol" or "ammo:shotgun";
     public static bool Counted(string key) => AmmoKey(key) || key is "coins" or "arrows" or "potion" or "flask" or "dynamite";
 
     // How many this explorer has (1 or 0 for single things).
@@ -154,7 +154,7 @@ public static class PartnerTrade
         List<string> list = new List<string>();
         foreach (string item in s.inventory) if (!list.Contains("item:" + item)) list.Add("item:" + item);
         foreach (string weapon in s.weapons) if (weapon != "fists" && weapon != "pistol" && weapon != "flask" && weapon != "dynamite" && weapon != "scarabbomb") list.Add("weapon:" + weapon);   // Flasks and dynamite go by number.
-        foreach (string key in new[] { "coins", "arrows", "potion", "flask", "dynamite", "shield", "ammo:pistol", "ammo:shotgun", "ammo:rifle" })
+        foreach (string key in new[] { "coins", "arrows", "potion", "flask", "dynamite", "shield", "ammo:pistol", "ammo:shotgun" })
             if (Have(s, key) > 0) list.Add(key);
         return list;
     }
@@ -169,7 +169,7 @@ public static class PartnerTrade
         {
             "coins" => "Coins", "arrows" => "Arrows", "potion" => "Healing potions", "flask" => "Fire flasks",
             "dynamite" => "Dynamite", "ammo:pistol" => "Pistol rounds", "ammo:shotgun" => "Shotgun shells",
-            "ammo:rifle" => "Rifle rounds", _ => key
+            _ => key
         };
         return count >= 0 ? name + " (" + count + ")" : name;
     }

@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.10** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.11** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -25,7 +25,7 @@ On Level 6, the Chamber of the Gods, lay the three relics on the altar and speak
 
 Each gate stands at the head of a great columned hall with colossal jackal shrines, carved walls and fallen stones. **Anubis sleeps beneath the dais** until you are ready. On Levels 1–5, read the study tablet even if you already know the answer. Enter the hall with all three relics on the altar and the tablet in your journal. Red and black smoke gathers above the dais. Wait for Anubis to take shape before spending ammunition. If he is still asleep, the hall tells you what remains to do.
 
-Use the hall: the columns, low walls, column drums, sarcophagi and tumbled blocks stop his charge, and **while he cannot see you he slows to search for you**.
+**The stone door closes when the fight starts.** Dodge between columns and fallen stones. Break his line of sight to slow him down. Victory opens the door. If you fall, you wake just outside. The last explorer to fall resets Anubis. A partner can use the outer face of the door to join a fight in progress.
 
 ### The ending
 
@@ -75,9 +75,9 @@ Open **Explorers & scores** and choose **Clear saved games…**. Pick **Current 
 
 | Difficulty | Effect |
 | --- | --- |
-| **Explorer** (easy) | About half the enemies, weaker blows, only one enemy attacks at a time, faster healing. |
-| **Adventurer** (normal) | A fair fight. At most two enemies attack at once. |
-| **Legend** (hard) | Every enemy, stronger blows, tougher enemies, up to three attackers at once, slower healing. |
+| **Explorer** (easy) | Unlimited gun ammo. About half the enemies, weaker blows, one attacker at a time and faster healing. |
+| **Adventurer** (normal) | Limited ammo with 20 pistol rounds and 20 shells. Up to two attackers at once. |
+| **Legend** (hard) | Limited ammo with 10 pistol rounds and 10 shells. Tougher enemies, stronger blows, up to three attackers and slower healing. |
 | **Peaceful** | No enemies. Guardians leave required keys behind. Anubis bows and lets you pass. |
 
 Enemies that are not attacking circle and wait their turn.
@@ -106,14 +106,17 @@ The table shows the default keys. Choose **Settings > Controls** to change the l
 | Push a suspicious wall or press a loose stone | Aim at it and press E | A |
 | Quick attack | Left click | Right trigger (tap) |
 | Heavy attack | Hold left click, release | Right trigger (hold) |
-| Block (parry if just before a blow lands) | Hold right click | Hold left trigger |
-| Dodge | Space | B |
+| Aim down the sights of a gun | Hold right click | Hold left trigger |
+| Block or parry a melee blow | Hold right click | Hold left trigger |
+| Jump | Space | A when nothing is in reach |
+| Crouch | Hold Left Ctrl | Hold right stick in |
+| Dash | Left Alt | B |
 | Swim up / swim down (in water) | Space / C or Ctrl | A / B |
-| Change weapon | 1–9, then 0, - and = for weapons 10 to 12; mouse wheel; Q / Z next / previous | LB / RB |
+| Change weapon | 1–9, mouse wheel, Q for next or Z for previous | LB / RB |
 | Weapon wheel: every weapon in a ring | Hold G or the middle mouse button, point with the mouse, let go | Hold D-pad up, point with the right stick, let go |
 | Drink a healing potion (works mid-fight; heals over 2 seconds) | R | X |
 | Hurricane lantern on or off | L | Y |
-| First / third person view | V | Press right stick |
+| First / third person view | V | Tap right stick |
 | Map | M | View (Share) |
 | Journal | J | D-pad left |
 | Hint | H | D-pad down (tap) |
@@ -125,7 +128,7 @@ The table shows the default keys. Choose **Settings > Controls** to change the l
 | Hide or show the HUD (for screenshots) | F10 | |
 | Save a picture of the screen (to Pictures\Pyramid 3D) | F12 | |
 
-When a choice is on screen (for example at a lever or a dial), the number keys **1–9** pick an option.
+Use **1–9** for numbered choices. At a lever bank, face the handle you want and press **E** or **A**. Watch it move and listen for a click.
 
 **Menus with a controller.** The D-pad or left stick moves between buttons. The picked one glows gold. **A** presses it, **B** goes back, and left and right move a slider. At the gate, a letter board appears under your answer so you can spell it with the controller.
 
@@ -181,11 +184,15 @@ Par time is 15 minutes on Level 1 and 3 minutes more on each level after it. The
 
 ### Inventory (I or Tab)
 
-Lists the **satchel** (puzzle tools and relics, up to **8 items**), weapons, supplies (arrows, fire flasks, potions, shield), hidden gold and every treasure you have collected, with a short description of each.
+Hover over a satchel icon or highlight it with the controls to see its name, purpose and status. A **puzzle item** such as the rope helps you overcome a particular obstacle. **Relics** such as the Sun Disc belong on the starting altar. Each deposited relic lights a matching figure in the great hall.
+
+Your satchel holds **8 items**. Use **Gear** for weapons and ammunition. You can also review armour, potions, hidden gold and your collection of treasures.
 
 ### Hints (H)
 
-Aim at a mechanism and press **H**. Press again to find the missing tool in your expedition. Look for a blue glow around tools and gold around relics. Back at the altar, **H** helps you track down an outstanding offering. These hints leave your score unassisted.
+Look at a mechanism and press **H**. Press it again to locate the missing tool. At the altar, **H** helps you track an outstanding offering. These hints leave your score unassisted.
+
+A short clue may appear beneath the level name if you linger. Turn **Room hints** off in **Settings > Gameplay** to rely on your own observations. You can still ask for a hint at any time.
 
 For the complete floor, choose **Full map & relics** in the developer tools. Select a bright entry to zoom to it. This marks the run **Assisted**. See *Secrets and Cheats* for the controls.
 
@@ -231,7 +238,7 @@ Watch for a flicker at the fire vents. Listen for the other traps, then time you
 | Rolling boulder | A rumble | Entering the long corridor sets it rolling. Run or step aside. |
 | Collapsing floor | A crack | Cracked tiles crumble a moment after you step on them. Keep moving. |
 
-**Falling** into a shaft or off a ledge always returns you to your **checkpoint**: the last shrine of Ra you lit, or the level's first room. Each fall on a level hurts more than the last (20, then 40, then 60 health and so on; less on Explorer, more on Legend), and a tenth of your purse spills into the dark. A fall that would take the last of your health makes you black out (see section 7). The count starts again on each new level.
+**Falling** outside the Anubis battle returns you to your last lit shrine of Ra or the first room. Each fall on a level hurts more than the last (20, then 40, then 60 health and so on; less on Explorer, more on Legend), and a tenth of your purse spills into the dark. A fall that would take the last of your health makes you black out (see section 7). The count starts again on each new level.
 
 ### Swimming
 
@@ -249,7 +256,9 @@ Three fallen explorers rest against the walls on each floor. An amber pack on th
 
 Look at a gilded sarcophagus and press **E** to slide its lid aside. Some contain ammunition, others only dust and linen. An open lid means you've searched it.
 
-In **Settings > Gameplay > Gun ammo**, choose **Limited** to collect ammunition from expedition chests and abandoned excavations. Each explorer starts with 20 pistol rounds, 20 shotgun shells and 20 rifle rounds. You can collect ammunition before you find the matching gun. Open **Inventory > Gear** to check your reserves. **Unlimited** is the default. Switching back to Limited restores your remaining counts. The crosshair moves as each shot kicks back.
+Choose **Settings > Gameplay > Gun ammo** to switch between **Limited** and **Unlimited** at any point on any difficulty. Each new expedition starts with the difficulty defaults above. Explorer keeps 20 rounds and 20 shells in reserve. Unlimited fire preserves the rounds in your pouch. Switching back to Limited resumes from those counts.
+
+Open **Inventory > Gear** to check your reserves. Find ammunition in expedition chests, excavations and sarcophagi, or buy it from the trader. You can carry shells before you find the shotgun. A new floor carries your ammunition forward.
 
 Open a supply chest once to collect everything that fits. **Supplies collected** shows your exact gains for five seconds. To check again, open the inventory (**I**) and select **Recent events** (**6**). An open chest is empty. If your ammo pouch is full, an ordinary expedition chest stays closed for later. Excavation chests can still give you arrows and a potion if you have room.
 
@@ -258,17 +267,16 @@ Open a supply chest once to collect everything that fits. **Supplies collected**
 | Fists | Tap to jab or hold and release for a heavy punch | Scarabs, the pharaoh’s daughters | Guardians, scorpions, Anubis |
 | Pistol | Ranged | Bats, cobras | Wraiths (bullets pass through), guardians, scorpions, Anubis |
 | Khopesh (curved sword) | Balanced | Mummies, fire priests, cobras | — |
-| Spear | Long reach | Cobras, bats, scarabs | — |
 | War axe | Slow, heavy, staggers | Skeletons, guardians, scorpions | — |
 | Bow | Hold to draw, release to shoot; needs arrows | Bats, fire priests | — |
 | Fire flask | Trails flame in flight. Only the burst on impact deals damage. Stand clear of it. | Mummies, wraiths, scarabs | — |
 | **Scarab bomb** | Clears the room or passage where it lands. A green fringe along the walls keeps scarabs out for the rest of the expedition. | Scarab swarms | Other enemies take only a sting |
 | Shotgun | Short range, wide spread | Bats, scarabs | Wraiths, Anubis |
-| Bronze mace | Heavy swing with a slow recovery | Skeletons, priests, scorpions | - |
-| Hunting rifle | High damage, slow reload | Single targets | Wraiths |
 | Dynamite | An 8 m blast. Keep clear. | Groups | Dangerous up close |
 
-Each weapon has its own sound. The pistol cracks, the shotgun booms, the rifle's shot rolls away down the halls, and every blade, haft and fist lands differently. In first person, watch the lantern move to your belt when you switch to a two-handed weapon.
+Hold the right mouse button with a gun to line up its sights. The reticle follows recoil. With the khopesh or axe, the same button raises a guard. The lantern rides on your belt whenever both hands are busy.
+
+Listen for a hard knock on stone, a hollow thump on wood, a metallic ring or the sharp tap of clay. Strike a jar again if it only shakes.
 
 **Finishing-move camera.** Felling Anubis, a tomb guardian, a giant scorpion or the last enemy in a room cuts to a side view for a moment of slow motion (at most once every few seconds). Turn it off in **Settings > Gameplay**.
 
@@ -298,26 +306,26 @@ A level's clay jars hold about **200 coins** if you break every one. The hidden 
 | Hide shield | Blocks almost every blow | 60 |
 | Royal armour | Starts at 100% and stops 20 ordinary hits | 120 |
 | Repair armour (**R**) | Restores missing condition, even after breakage | 1 to 60 |
-| **Bronze mace** | 40, heavy 92; a mummy falls in 3 hits. Strong against skeletons, fire priests, scarabs and scorpions | 90 |
-| **Hunting rifle** | 320 damage. Slow to reload. | 450 |
+| Ten pistol rounds | Pistol ammunition | 18 |
+| Four shotgun shells | You can buy these before finding the shotgun. | 24 |
 | **Dynamite**, three sticks | Blast of 500 across 8 m; clears a whole room. Throw it well away: it hurts you within 4 m | 480 |
 | Tyet necklace (**0**) | Worn automatically. Prevents ghost slowdown on every floor. | 750 |
 
-Click an item or press the key beside it to buy. Select **Weapons** or press **Tab** to see the other shelf. It carries a khopesh (45 coins), spear (55), war axe (110), bow with ten arrows (90) and shotgun (220), as well as the mace, rifle, flasks, scarab bombs and dynamite. You can recover gear you missed on earlier floors.
+Select an item or press the key beside it to buy. Choose **Weapons** or press **Tab** for the second shelf. It carries a khopesh (45 coins), war axe (110), bow with ten arrows (90), shotgun (220), flasks, scarab bombs and dynamite.
 
 Watch your armour percentage below the health bar. Armour absorbs a hit that would cost health. Small bites take 1 percentage point, ordinary hits 5 and heavy blows 10. At zero, the next hit reaches you. Press **R** at the stall to repair it. Half a suit costs 30 coins to mend. You can still drown while wearing it.
 
 ### Attacking, blocking and dodging
 
 - **Quick attack:** click. **Heavy attack:** hold and release. A heavy blow does about double damage and can hit two enemies.
-- **Block:** hold right click. Blocking just before a blow lands is a **parry**, which stuns the attacker.
+- **Block** with the right mouse button while holding a melee weapon. Raising your guard just before impact parries the blow.
 - **Shield:** once found, blocking stops almost every blow.
-- **Dodge:** Space makes a quick dash; blows miss you during it.
+- **Dash** with Left Alt. Incoming blows miss you during the dash. Jump with Space and hold Left Ctrl to crouch.
 - **Melee.** A quick blow hits one enemy. A heavy blow can catch two.
 
 ### Enemies
 
-Sentries patrol the passages between rooms. Expect up to **two** on Explorer, **four** on Adventurer and **six** on Legend. From Level 4, each difficulty adds one more where space allows. A lone scarab can also follow you around bends. Its bite does little damage, and it gives no points or loot.
+Sentries patrol the passages between rooms. Expect up to **two** on Explorer, **four** on Adventurer and **six** on Legend. From Level 4, each difficulty adds one more where space allows. Look for little drain openings along the base of the walls. A lone scarab can crawl out and follow you around bends. Its bite does little damage, and it gives no points or loot.
 
 If you hear a whisper and your steps suddenly slow, look behind you. A **daughter of the pharaoh** can slow you to about a quarter of your usual walking speed without taking any health. Full speed returns as soon as she leaves or you break the spell. Turn toward her, close the gap and land two jabs or one heavy punch with **Fists**. In co-op, either explorer can break the spell. You have at least ten minutes of play before the first visit and another ten or more after each visit. The clock carries over between floors.
 
@@ -329,7 +337,7 @@ Only the trader sells the **Tyet necklace**. Save **750 coins**, then choose it 
 | Skeleton warrior | Level 1 | Shattered by the axe. |
 | Scarab swarm | Level 1 | A scarab bomb can clear a whole nest. |
 | Tomb guardian | Level 1 | Heavily armoured. One carries the vault key. |
-| Cobra | Level 2 | Spits venom from range. Use the spear. |
+| Cobra | Level 2 | Sidestep its venom. Use a bow or pistol from a distance. |
 | Tomb bat | Level 3 | Flies and swoops. Use the bow or pistol. |
 | Giant scorpion | Level 4 | Armoured. Use the war axe. |
 | Sand wraith | Level 5 | Vanishes and reappears beside you. Bullets pass through; use fire. |
@@ -357,15 +365,15 @@ Difficulty changes how fast you heal over time and where your second wind stops.
 
 Below 25 health you hear your **heartbeat** and the edges of the screen pulse red: drink a potion or find an ankh. While a potion works, the edges glow green.
 
-**Recovery.** When your health runs out, you wake beside your last lit shrine of Ra or at the camp. Your satchel stays with you.
+**Recovery.** When your health runs out, you wake at your last lit shrine, at camp or just outside an active Anubis battle. Your satchel stays with you.
 
-**Limited lives.** Enable this under **Settings > Gameplay** to start with three lives. Each blackout costs one. Reaching a new level or crossing another 1,500 points earns a life, up to nine. At zero, solo play restarts the level. In co-op you return to camp and your partner keeps playing.
+**Limited lives.** Enable this under **Settings > Gameplay** to start with three lives. Each blackout costs one. Reaching a new level or crossing another 1,500 points earns a life, up to nine. At zero, solo play restarts the level. In co-op you return to camp or the battle entrance and your partner keeps playing.
 
 ---
 
 ## 8. Settings
 
-Open **Settings** from the title screen or the pause menu. Settings are saved per explorer in `settings.json`.
+Open **Settings** from the title screen or the pause menu to check the game version and adjust your preferences. Settings are saved per explorer in `settings.json`.
 
 ### Graphics presets
 
@@ -388,7 +396,7 @@ Turn on **Hold frame rate** under **Graphics** to let the game reduce rendering 
 | **Display** | Resolution, window mode, vertical sync, frame rate limit, low latency and performance overlay |
 | **Audio** | Pick **Chamber orchestra** for a score that follows the action or **Classic** for the earlier music. Use **Wind, water and echoes** to adjust the surrounding sounds. Torches, lamps and fire jets stay silent. Fire flasks and fireballs use **Sound effects**. Adjust **Character voices** or enable **Subtitles for voices** to read dialogue even with voices muted. |
 | **Controls** | Change a keyboard binding or restore defaults |
-| **Gameplay** | Ibis companion visibility, gun ammo, mouse, controller, field of view, camera shake, finishing camera, limited lives, feedback and combat effects |
+| **Gameplay** | Room hints, ibis companion visibility, gun ammo, mouse, controller, field of view, camera shake, finishing camera, limited lives, feedback and combat effects |
 | **Chat** | Co-op text chat, word filter, hiding your partner's messages; voice chat, push to talk or open mic, microphone, microphone volume, automatic level, noise suppression, open mic sensitivity, level meter, microphone test, partner's volume, mute (see section 10) |
 | **Family** | Parental controls (see section 11) |
 
@@ -470,7 +478,7 @@ Each explorer finds their own lantern, weapons, arrows, fire flasks, healing pot
 
 Look at your partner and press **E** (**A** on a controller) to open the trade screen.
 
-You can give or request pistol rounds, shotgun shells and rifle rounds. A transfer uses the sender’s reserve even if the sender plays on Unlimited. Any rounds that won’t fit in the recipient’s reserve go back to the sender.
+You can give or request pistol rounds and shotgun shells. A transfer uses the sender’s reserve even if the sender plays on Unlimited. Any rounds that won’t fit in the recipient’s reserve go back to the sender.
 
 | Side | What it does |
 | --- | --- |

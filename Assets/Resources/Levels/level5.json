@@ -211,7 +211,7 @@
     {
       "id": "x-levers",
       "name": "Lever Hall of Truth",
-      "description": "Three bronze levers are set into the wall, labeled west, middle, and east. A scratched verse beneath them reads: 'Middle first, then west; East last.'",
+      "description": "Three bronze levers stand together. A verse scratched into the stone gives their order. Middle, then west, then east.",
       "art": "room49",
       "gridX": -2,
       "gridZ": 1,

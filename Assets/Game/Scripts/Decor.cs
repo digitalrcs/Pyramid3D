@@ -14,11 +14,38 @@ public static class Decor
 {
     // Large pieces need a room at least 12 m wide.
     // Version 2.17: the gold coffin, the gold mask on its pedestal, the balance of judgement and
-    // Ammit (ArtSource/build_relics.py). Steles are no longer random decor: every stele is a
+    // Ammit (ArtSource/build_sanctum.py). Steles are no longer random decor: every stele is a
     // history stone (HistoryStones.cs), placed below.
     static readonly string[] Large = { "decor_anubis", "decor_obelisk", "decor_boat", "decor_ruin", "decor_judgement", "decor_ammit" };
     static readonly string[] Small = { "decor_bastet", "decor_canopic", "decor_chest", "decor_offering", "decor_papyrus",
                                        "decor_treasure", "decor_ushabti", "decor_coffin", "decor_mask" };
+
+    static bool jackal, ammit;
+    static int alternate;
+
+    internal static void BeginFloor(int floor)
+    {
+        jackal = ammit = false;
+        alternate = floor;
+    }
+
+    static string Display(string original, RoomData room)
+    {
+        // A single votive guardian and a single Ammit per floor at most.
+        // Keep the ordered decorative rolls, net IDs and saved destruction
+        // keys identical for old expeditions. The great hall is ceremonial.
+        if (original is not ("decor_anubis" or "decor_ammit")) return original;
+        bool guardian = original == "decor_anubis";
+        if (room.id is not ("camp" or "gate" or "throne") && !(guardian ? jackal : ammit))
+        {
+            if (guardian) jackal = true; else ammit = true;
+            return guardian ? "Sanctum/Guardian" : "decor_ammit";
+        }
+        return (alternate++ % 5) switch {
+            0 => "decor_obelisk", 1 => "decor_boat", 2 => "decor_offering",
+            3 => "decor_papyrus", _ => "decor_mask"
+        };
+    }
 
     public static void Furnish(LevelData level, RoomData room, int roomIndex, Transform parent, List<Vector3> taken)
     {
@@ -115,7 +142,7 @@ public static class Decor
     static void Place(RoomData room, string model, Vector3 position, float yaw, Transform parent)
     {
         GameObject root = Shapes.Root(model, parent, position);
-        GameObject shape = Models.Spawn(model == "decor_anubis" ? "Sanctum/Guardian" : model, root.transform, Vector3.zero, 1f, yaw);
+        GameObject shape = Models.Spawn(Display(model,room), root.transform, Vector3.zero, 1f, yaw);
         if (shape == null) { Object.Destroy(root); return; }
         // A simple box collider around the whole object so the player cannot walk through it.
         Bounds bounds = new Bounds(position, Vector3.zero);

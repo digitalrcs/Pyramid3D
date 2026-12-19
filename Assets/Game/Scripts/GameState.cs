@@ -25,7 +25,7 @@ public class GameState
     public string weapon = "fists";
     public int arrows, flasks, potions;
     public GunAmmo ammo = new GunAmmo();
-    public bool hasShield;
+    public bool hasShield, heardRa;
     public List<string> searched = new(); // Personal weapons and sarcophagi, by floor and stable placement key.
     public float stamina = 100f, maxStamina = 100f;
 

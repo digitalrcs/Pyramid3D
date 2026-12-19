@@ -32,7 +32,11 @@ public static class Props
             case "throne": Throne(t); Size(collider, 0, 1.2f, 0, 2.4f, 2.4f, 2f); return true;
             case "niche": Niche(t, hotspot); Size(collider, 0, 1.4f, 0, 1.8f, 2.8f, 0.8f); return true;
             // Version 2.4: the challenges in the new rooms.
-            case "levers": Levers(t, lastFlag); Size(collider, 0, 1f, 0, 4.4f, 2f, 1.2f); return true;
+            case "levers":
+                t.GetComponent<Interactable>().enabled = false;
+                Size(collider, 0, .32f, 0, 4.3f, .64f, 1f);
+                Levers(t, System.Array.Find(level.puzzles,p => p.hotspot == hotspot.id));
+                return true;
             case "keyhole": Keyhole(t, lastFlag); Size(collider, 0, 0.8f, 0, 1f, 1.6f, 1f); return true;
             case "weightplate": WeightPlate(t, lastFlag); Size(collider, 0, 0.4f, 0, 1.6f, 0.8f, 1.6f); return true;
             case "sunmirror": SunMirror(t, lastFlag, room, level); Size(collider, 0, 1.1f, 0, 1.4f, 2.2f, 0.8f); return true;
@@ -338,12 +342,12 @@ public static class Props
     // ----- Version 2.4: lever hall, keyhole, pressure plate and sun mirror -----
 
     // Three bronze levers on a stone base (west, middle, east, seen from the room).
-    // When the right order is pulled, all three swing down.
-    static void Levers(Transform t, string openFlag)
+    static void Levers(Transform t, PuzzleData puzzle)
     {
         Part(PrimitiveType.Cube, "Base", t, new Vector3(0, 0.3f, 0), new Vector3(4.2f, 0.6f, 0.9f), Art.Sandstone(Vector2.one));
         Part(PrimitiveType.Cube, "Trim", t, new Vector3(0, 0.62f, 0), new Vector3(4.3f, 0.06f, 1f), Art.Gold());
-        string[] names = { "East", "Middle", "West" };   // The base faces the room, so its left is the room's east.
+        var bank = t.gameObject.AddComponent<LeverBank>();
+        string[] names = { "West", "Middle", "East" };
         for (int i = 0; i < 3; i++)
         {
             float x = (i - 1) * 1.4f;
@@ -352,11 +356,17 @@ public static class Props
             pivot.transform.localRotation = Quaternion.Euler(-35, 0, 0);
             Part(PrimitiveType.Cylinder, "Handle", pivot.transform, new Vector3(0, 0.55f, 0), new Vector3(0.09f, 0.55f, 0.09f), Art.Bronze());
             Part(PrimitiveType.Sphere, "Knob", pivot.transform, new Vector3(0, 1.12f, 0), new Vector3(0.22f, 0.22f, 0.22f), Art.Gold());
-            FlagReactor pull = pivot.AddComponent<FlagReactor>();
-            pull.flag = openFlag;
-            pull.effect = FlagEffect.Tilt;
-            pull.tiltTo = new Vector3(35, 0, 0);
-            Label(t, names[i].ToUpper(), new Vector3(x, 0.32f, 0.47f), 0.12f, GoldText);
+            bank.Fit(puzzle, i, pivot);
+            foreach (int side in new[] { -1, 1 })
+            {
+                var plaque = Shapes.Root("Nameplate",t,new Vector3(x,.45f,side*.481f)).transform;
+                plaque.localRotation = Quaternion.Euler(-28, side > 0 ? 0 : 180, 0);
+                Part(PrimitiveType.Cube,"Bezel",plaque,Vector3.zero,new Vector3(1.14f,.33f,.13f),Art.Bronze());
+                Part(PrimitiveType.Cube,"Cartouche",plaque,Vector3.forward*.069f,new Vector3(1.065f,.277f,.024f),Art.Basalt());
+                var lettering = Label(plaque,names[i].ToUpperInvariant(),Vector3.forward*.096f,.226f,GoldText);
+                foreach (var glyph in lettering.GetComponentsInChildren<Renderer>())
+                    glyph.sharedMaterial = Art.Glow(new Color(1,.76f,.33f),.56f);
+            }
         }
     }
 

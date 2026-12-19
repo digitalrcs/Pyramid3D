@@ -14,7 +14,7 @@ internal sealed class TempleCatArt
     readonly MaterialPropertyBlock values = new();
     readonly MeshRenderer skin;
     readonly float phase;
-    float pace, walking, running;
+    float pace, walking, running, glance, lookTime;
 
     static bool Load()
     {
@@ -69,18 +69,28 @@ internal sealed class TempleCatArt
         skin.enabled = false;
     }
 
+    static float Peek(float clock, float start, float period, float duration)
+    {
+        float t = Mathf.Repeat(clock - start, period) / duration;
+        return Mathf.SmoothStep(0, 1, Mathf.Clamp01(Mathf.Min(t * 4, (1 - t) * 3)));
+    }
+
     internal void Pose(int coat, float opacity, float distance, bool trot)
     {
         if (!skin) return;
         skin.enabled = opacity > .001f;
-        if (!skin.enabled) { walking = running = pace = 0; return; }
+        if (!skin.enabled) { walking = running = pace = glance = lookTime = 0; return; }
         float dt = Time.deltaTime;
         walking = Mathf.MoveTowards(walking, distance > .00001f ? 1 : 0, dt * 6f);
         running = Mathf.MoveTowards(running, trot ? 1 : 0, dt * 8f);
         pace = Mathf.Repeat(pace + distance / Mathf.Lerp(.88f, 1.66f, running), 1);
-        float clock = Time.time + phase;
+        lookTime += dt;
+        float clock = lookTime + phase;
+        // Two short, irregular glances in a longer watch. Bodies stay planted.
+        float turn = Peek(clock, .94f, 9.3f, 1.42f) * .47f - Peek(clock, 5.4f, 9.3f, .94f) * .38f;
+        glance = Mathf.MoveTowards(glance, turn * (1f - walking), 1.75f * dt);
         values.SetVector(Frames, new Vector4(Mathf.Repeat(clock * .235f, 1), pace, walking, running));
-        values.SetVector(Look, new Vector4(clock, opacity, coat, 0));
+        values.SetVector(Look, new Vector4(clock, opacity, coat, glance));
         skin.SetPropertyBlock(values);
     }
 }

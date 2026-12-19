@@ -37,7 +37,7 @@ public partial class GameController
         int score = State.score;
         var start = cat.transform.position;
         Vector3 Direction() => Vector3.ProjectOnPlane(View.cat.transform.position - Player.transform.position, Vector3.up).normalized;
-        Require((start - Player.transform.position).magnitude >= 6, "First sight at a distance");
+        Require((start - Player.transform.position).magnitude >= 7.5f, "First sight near the distant doorway");
         WatchFrom(Player.transform.position, start + Vector3.up * .38f);
         yield return Await(() => cat.Called, "Meow after arriving", 5);
         Require(cat.GetComponent<MeshRenderer>().enabled, "Cat mesh visible");
@@ -50,11 +50,12 @@ public partial class GameController
         yield return new WaitForSeconds(.12f);
         Player.view.fieldOfView = normalView;
         var approach = Direction();
-        WatchFrom(start - approach * 5.45f, start + Vector3.up * .36f);
+        WatchFrom(start - approach * 8.15f, start + Vector3.up * .36f);
         yield return new WaitForSeconds(.65f);
         ReviewFrame("cat-pacing");
         yield return Await(() => (start - cat.transform.position).sqrMagnitude > .19f, "Cat walks on its own", 12);
-        Require(!cat.Fleeing && State.health == health && State.score == score, "Sightings do not harm or reward");
+        Require(State.health == health && State.score == score, "Sightings do not harm or reward");
+        Require(!cat.Fleeing, "A distant observer may watch the cat");
         Player.view.fieldOfView = 28f;
         yield return new WaitForSeconds(.27f);
         WatchFrom(Player.transform.position, cat.transform.position + Vector3.up * .35f);

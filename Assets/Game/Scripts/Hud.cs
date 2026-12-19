@@ -139,6 +139,7 @@ public partial class Hud : MonoBehaviour
         DrawPopups();
         DrawStatus(state);
         DrawMessages();
+        DrawRoomHint();
         DrawVoice();
         DrawCrosshair();
         DrawFeel(state);
@@ -227,13 +228,16 @@ public partial class Hud : MonoBehaviour
     float DrawSubtitle()
     {
         if (!HasSubtitle) return Screen.height;
-        float width = Mathf.Min(Screen.width * 0.7f, 1100 * scale);
-        GUIStyle style = Styled(text, TextAnchor.MiddleCenter, 24f);
+        float s = scale;
+        float available = Screen.width - 540*s;
+        bool narrow = available < 400*s;
+        float width = narrow ? Screen.width * .82f : Mathf.Min(895*s,available);
+        GUIStyle style = Styled(text,TextAnchor.MiddleCenter,22);
         string line = "<color=#9FD8FF>" + Voice.Speaker + ":</color>  " + Voice.Subtitle;
-        float height = style.CalcHeight(Content(line), width - 40 * scale) + 20 * scale;
-        // Leave the lower part of the doorway visible as the guardian uncoils.
-        float centre = Voice.CobraSpeaking ? .81f : .66f;
-        Rect area = new Rect((Screen.width - width) / 2f, Screen.height * centre - height / 2f, width, height);
+        width = Mathf.Min(width,style.CalcSize(Content(line)).x + 48*s);
+        float height = style.CalcHeight(Content(line), width-40*s) + 17*s;
+        float bottom = Screen.height - (narrow ? 125 : 31)*s;
+        var area = new Rect((Screen.width-width)*.5f,bottom-height,width,height);
         Fill(area, new Color(0, 0, 0, 0.65f));
         Outlined(new Rect(area.x + 20 * scale, area.y, area.width - 40 * scale, area.height), line, style);
         return area.yMin;

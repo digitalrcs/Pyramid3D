@@ -17,7 +17,10 @@ public partial class GameController
             case "gate": OpenWord(); break;
             case "answer": if (State.level == 6) ReadArchive(); else ReadTablet(); OpenWord(); break;
             case "retry": OpenWord(); SubmitWord("wrong"); break;
-            case "lever": OpenChoice(System.Array.Find(Level.puzzles, p => p.hotspot == "levers")); break;
+            case "lever":
+                var panel = View.levers.transform;
+                WatchFrom(panel.position + panel.forward*2.8f, panel.position+Vector3.up*1.2f);
+                break;
             case "niche": OpenNicheChoice(2); break;
         }
     }
@@ -56,8 +59,10 @@ public partial class GameController
         }
         yield return null;
         var start = Player.transform.position;
+        var initialHeading = Player.transform.forward;
         yield return Press(Key.W, .4f);
-        Require((Player.transform.position - start).z > .3f && !Paused, "Walk forward");
+        var moved = Player.transform.position - start;
+        Require(Vector3.Dot(moved, initialHeading) > .3f && !Paused, $"Walk forward, heading {initialHeading}, displacement {moved}, paused {Paused}");
         yield return Press(Key.Escape);
         Require(MenuOpen && Paused && Time.timeScale == 0f, "Pause freezes solo simulation");
         start = Player.transform.position;
@@ -157,10 +162,10 @@ public partial class GameController
         State.weapons.Remove("bow");
         var arrowsBefore = State.arrows;
         yield return Press(Key.Tab);
-        Require(ShopOpen && ShoppingForWeapons && Stock.Length == 10, "Weapon shelf open");
-        yield return Press(Key.Digit4);
+        Require(ShopOpen && ShoppingForWeapons && Stock.Length == 7 && Stock[2].id == "bow", "Weapon shelf open");
+        yield return Press(Key.Digit3);
         Require(State.weapons.Contains("bow") && State.arrows == arrowsBefore + 10 && State.purse == 110, "Buy a missed bow with arrows");
-        yield return Press(Key.Digit4);
+        yield return Press(Key.Digit3);
         Require(State.arrows == arrowsBefore + 10 && State.purse == 110, "No double charge for an owned weapon");
         yield return Press(Key.Tab);
         Require(ShopOpen && !ShoppingForWeapons, "Return to supplies");
@@ -168,16 +173,17 @@ public partial class GameController
         Require(!ShopOpen && !Paused, "Leave stall");
         var levers = System.Array.Find(Level.puzzles, p => p.hotspot == "levers");
         Require(levers != null && !HasRiddle, "First riddle stays hidden until discovered");
-        OpenChoice(levers);
-        yield return null;
+        var panel = View.levers;
         int correct = System.Array.IndexOf(levers.options, levers.answer[0]);
-        yield return Press((Key)((int)Key.Digit1 + (correct + 1) % levers.options.Length));
-        Require(ChoiceOpen && ChoiceEntries.Count == 0 && ChoiceFeedback.Length > 0, "Visible feedback for a reset sequence");
-        yield return Press((Key)((int)Key.Digit1 + correct));
-        Require(ChoiceOpen && ChoiceEntries.Count == 1 && ChoiceFeedback == "", "Correct lever advances the sequence");
+        Interact(panel.handles[(correct+1)%3]);
+        Require(!ChoiceOpen && panel.Progress == 0 && !Paused, "Wrong lever resets without pausing");
+        Interact(panel.handles[correct]);
+        yield return new WaitForSeconds(.35f);
+        Require(!ChoiceOpen && panel.Progress == 1 && panel.handles[correct].transform.localEulerAngles.x < 50,
+            "Correct lever moves and advances the sequence");
         int oldScore = State.score;
         ApplyRemoteFlag(levers.flag);
-        Choose(0);
+        Interact(panel.handles[correct]);
         SolvePuzzle(levers);
         Require(!Paused && State.score == oldScore, "Partner completes the open puzzle just once");
         UseGate();

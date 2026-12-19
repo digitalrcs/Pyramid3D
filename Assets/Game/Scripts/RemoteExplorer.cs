@@ -15,7 +15,10 @@ public class RemoteExplorer : MonoBehaviour
     bool hasTarget, fallen;
     public bool Fallen => fallen;
     // Optional cosmetic bits ride on the position update. They grant no items.
-    internal const int Carry = 1, Lit = 2, Guard = 4, Draw = 8, Necklace = 16;
+    internal const int Carry = 1, Lit = 2, Guard = 4, Draw = 8, Necklace = 16, Duck = 32, Jump = 64, Shield = 128;
+    internal const int PoseMask = Carry | Lit | Guard | Draw | Necklace | Duck | Jump | Shield;
+    float crouch, jumpPose;
+    CapsuleCollider capsule;
     readonly System.Collections.Generic.Dictionary<string, GameObject> gear = new();
     ExplorerHands hands;
     GameObject lamp, held, necklace;
@@ -46,7 +49,7 @@ public class RemoteExplorer : MonoBehaviour
         remote.acting = CharacterAnimation.Attach(model);
         if (remote.acting) remote.MakeHands(model);
         if (model == null) Shapes.Part(PrimitiveType.Capsule, "Body", root.transform, new Vector3(0, 0.9f, 0), new Vector3(0.6f, 0.9f, 0.6f), Art.Named("linen_cloth"));
-        CapsuleCollider body = root.AddComponent<CapsuleCollider>();
+        CapsuleCollider body = remote.capsule = root.AddComponent<CapsuleCollider>();
         body.height = 1.8f;
         body.radius = 0.35f;
         body.center = new Vector3(0, 0.9f, 0);
@@ -137,6 +140,13 @@ public class RemoteExplorer : MonoBehaviour
     public void Act(string clip)
     {
         if (clip == "death" || fallen || !acting) return;
+        if (equipped == "pistol" && clip == "pistol_shoot") RevolverAction.Fire(held);
+        if (clip is "cut" or "cut_heavy")
+        {
+            bool heavy = clip == "cut_heavy";
+            if (hands?.CanPunch == true && equipped is "khopesh" or "axe") { hands.BeginCut(equipped,heavy); return; }
+            clip = heavy ? "attack_heavy" : "attack_light";
+        }
         if (clip is "punch" or "punch_heavy")
         {
             bool heavy = clip == "punch_heavy";
@@ -164,8 +174,17 @@ public class RemoteExplorer : MonoBehaviour
 
     void LateUpdate()
     {
-        if (hasTarget) hands?.Pose(equipped, held, lamp, (pose & Carry) != 0,
-            (pose & Guard) != 0, (pose & Draw) != 0, fallen);
+        if (!hasTarget) return;
+        float next = Mathf.MoveTowards(crouch, !fallen && (pose & Duck) != 0 ? 1 : 0, Time.deltaTime * 6);
+        if (next != crouch && capsule)
+        {
+            crouch = next;
+            capsule.height = PlayerController.StandingHeight - crouch * PlayerController.CrouchDrop;
+            capsule.center = Vector3.up * (capsule.height * .5f);
+        }
+        jumpPose = Mathf.MoveTowards(jumpPose, (pose & Jump) != 0 ? 1 : 0, Time.deltaTime * 9);
+        hands?.Pose(equipped, held, lamp, (pose & Carry) != 0,
+            (pose & Guard) != 0, (pose & Draw) != 0, fallen, crouch, jumpPose, (pose & Shield) != 0);
     }
 
     void OnGUI()

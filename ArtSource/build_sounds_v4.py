@@ -8,12 +8,8 @@
 #   python ArtSource/build_sounds_v4.py
 #
 #   shotgun_blast   a deep double-barrel boom with a long tail and the breech clacking shut
-#   rifle_shot      a sharp, high crack that rolls away down the halls, then the bolt cycling
 #   fist_swing      a quick, light whoosh
-#   mace_swing      a slow, heavy whoosh
-#   mace_hit        a blunt thud with a crunch of bone
 #   axe_hit         a chop: a hard bite into the target and a short ring of bronze
-#   spear_hit       a quick stab
 #   dynamite_fuse   the fuse sizzling as the stick is thrown
 #   dynamite_boom   the blast itself, deep and long
 #   scarab_bomb     a clay pot bursting and the smoke hissing out
@@ -51,23 +47,6 @@ def shotgun_blast():
     finish("shotgun_blast", out, d, fade_in=0.0005, fade_out=0.12)
 
 
-def rifle_shot():
-    d = 2.1
-    t = time(d)
-    snap = highpass(noise(d), 3000) * np.exp(-t * 700) * 2.0
-    crack = bandpass(noise(d), 3800, 1.0) * np.exp(-t * 90) * 1.6
-    body = np.sin(phase_of(70 + 140 * np.exp(-t * 45))) * np.exp(-t * 20) * 1.0
-    dry = drive(snap + crack + body, 3.0)
-    # A long, rolling echo: distinct slaps off far walls.
-    early = ((0.05, 0.5), (0.11, 0.42), (0.19, 0.35), (0.29, 0.25), (0.42, 0.18), (0.6, 0.12))
-    out = reverb(dry, 1.9, 2600, 0.6, early)
-    out = v3.fit(out, d)
-    for at, centre, gain in ((1.35, 2100, 0.45), (1.45, 1500, 0.5), (1.6, 2400, 0.4)):   # The bolt: up, back, forward.
-        burst = noise(0.035) * np.exp(-time(0.035) * 300)
-        place(out, bandpass(burst, centre, 3.5) * gain, at)
-    finish("rifle_shot", out, d, fade_in=0.0005, fade_out=0.15)
-
-
 def whoosh(name, d, low, high, darkness, gain=1.0):
     t = time(d)
     centre = low + (high - low) * np.sin(np.pi * np.clip(t / d, 0, 1))
@@ -88,24 +67,6 @@ def fist_swing():
     whoosh("fist_swing", 0.22, 700, 1700, 4000)
 
 
-def mace_swing():
-    whoosh("mace_swing", 0.5, 220, 620, 1400, 1.3)
-
-
-def mace_hit():
-    d = 0.5
-    t = time(d)
-    thud = np.sin(phase_of(45 + 70 * np.exp(-t * 25))) * np.exp(-t * 12) * 1.8
-    body = lowpass(noise(d), 500) * np.exp(-t * 20) * 2.5
-    out = drive(thud + body, 2.5)
-    # The crunch: a few sharp crackles just after the impact.
-    for i in range(6):
-        at = 0.01 + i * 0.012 + v3.rand.uniform(0, 0.006)
-        burst = noise(0.012) * np.exp(-time(0.012) * 500)
-        place(out, bandpass(burst, v3.rand.uniform(1500, 3200), 2.0) * 1.4, at)
-    finish("mace_hit", out, d, fade_in=0.0005, fade_out=0.06)
-
-
 def axe_hit():
     d = 0.45
     t = time(d)
@@ -114,15 +75,6 @@ def axe_hit():
     ring = (np.sin(2 * np.pi * 1730 * t) + 0.5 * np.sin(2 * np.pi * 2890 * t)) * np.exp(-t * 14) * 0.25
     out = drive(bite + thunk + ring, 2.0)
     finish("axe_hit", out, d, fade_in=0.0005, fade_out=0.06)
-
-
-def spear_hit():
-    d = 0.32
-    t = time(d)
-    stab = bandpass(noise(d), 2600, 1.6) * np.exp(-t * 70) * 1.8
-    thud = np.sin(phase_of(90 + 60 * np.exp(-t * 40))) * np.exp(-t * 25) * 1.0
-    out = drive(stab + thud, 2.0)
-    finish("spear_hit", out, d, fade_in=0.0005, fade_out=0.05)
 
 
 def dynamite_fuse():
@@ -208,7 +160,7 @@ def heartbeat():
     finish("heartbeat", out, d, fade_in=0.001, fade_out=0.08)
 
 
-SOUNDS = [shotgun_blast, rifle_shot, fist_swing, mace_swing, mace_hit, axe_hit, spear_hit,
+SOUNDS = [shotgun_blast, fist_swing, axe_hit,
           dynamite_fuse, dynamite_boom, scarab_bomb, hit_tick, kill_confirm, combo_up, heartbeat]
 
 if __name__ == "__main__":

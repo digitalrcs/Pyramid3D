@@ -10,11 +10,11 @@
 #
 #   blender -b --factory-startup --python ArtSource/build_weapons.py
 #
-# Exports to Assets/Resources/Models: khopesh, weapon_spear, weapon_axe,
+# Exports to Assets/Resources/Models: khopesh, weapon_axe,
 # weapon_bow, weapon_arrow, weapon_flask, weapon_shield, weapon_pistol and the
 # new weapon_shotgun. Each keeps the grip point and direction of the model it
 # replaces, so the game holds them exactly as before:
-#   khopesh, spear, axe   grip at the origin, pointing up Blender +Z
+#   khopesh, axe   grip at the origin, pointing up Blender +Z
 #   bow                   grip at the origin, limbs along Z, bending to +Y
 #   arrow                 origin mid-shaft, pointing Blender -Y
 #   flask                 origin at the middle of the body
@@ -225,24 +225,6 @@ def build_khopesh():
     ship("khopesh", assemble("Khopesh", parts))
 
 
-def build_spear():
-    # Grip at the origin: the shaft runs from 0.55 m below the hand to 1.25 m above it.
-    blade = lathe("Blade", "w_bronze", [(0, 1.2), (0.02, 1.23), (0.042, 1.3), (0.048, 1.36), (0.043, 1.42), (0.03, 1.48),
-                                         (0.016, 1.54), (0.005, 1.58), (0, 1.6)], 16)
-    blade.scale = (1, 0.24, 1)
-    parts = [cylinder("Shaft", "w_oldwood", (0, 0, -0.55), (0, 0, 1.18), 0.017, 0.015, segments=12),
-             blade,
-             cylinder("Midrib", "w_bronze", (0, 0, 1.2), (0, 0, 1.57), 0.0085, 0.002, segments=10),
-             lathe("Socket", "w_bronze", [(0.016, 1.06), (0.021, 1.07), (0.019, 1.12), (0.017, 1.16), (0.019, 1.18),
-                                          (0.014, 1.22), (0, 1.23)], 14),
-             lathe("Butt", "w_bronze", [(0, -0.64), (0.008, -0.62), (0.018, -0.57), (0.019, -0.55), (0.016, -0.53), (0, -0.53)], 12),
-             cylinder("Sleeve", "w_leather", (0, 0, -0.13), (0, 0, 0.15), 0.0185, segments=12)]
-    parts += wrap("Grip", "w_leather", 0, 0, -0.12, 0.14, 0.019, 10)
-    parts += wrap("Lash", "w_cord", 0, 0, 0.98, 1.06, 0.0168, 6, 0.0025, lean=0)
-    parts += [band("Ring%d" % i, "w_gold", (0, 0, z), 0.0175, 0.003) for i, z in enumerate((0.96, 0.16, -0.15, -0.5))]
-    ship("weapon_spear", assemble("Spear", parts))
-
-
 def build_axe():
     head = flat("Head", "w_bronze", [
         (0.0, 0.62), (-0.05, 0.635), (-0.11, 0.645), (-0.17, 0.625), (-0.205, 0.575), (-0.222, 0.5),
@@ -349,8 +331,26 @@ def build_shield():
              box("StandoffA", "w_oldwood", (0, -0.02, 0.085), (0.03, 0.04, 0.02), 0.003),
              box("StandoffB", "w_oldwood", (0, -0.02, -0.085), (0.03, 0.04, 0.02), 0.003),
              lathe("Boss", "w_bronze", [(0, -0.115), (0.022, -0.112), (0.036, -0.1), (0.04, -0.09), (0, -0.09)], 20, (0, 0, 0))]
-    parts[-1].rotation_euler = (math.radians(90), 0, 0)
+    # Negative profile heights must point outwards (-Y). The other
+    # direction puts the bronze boss in the player's palm.
+    parts[-1].rotation_euler = (math.radians(-90), 0, 0)
     parts[-1].location = (0, 0, 0.12)
+    # Reinforce the rear of the hide with a leather binding and two
+    # pegged cross bars. Leave clearance for the knuckles.
+    loop = [(-y, -.039, z) for y, z in shield_outline(.212,.242,-.332,.19,24)]
+    parts.append(tube("InsideBinding","w_leather",loop+[loop[0]],.012))
+    for i, (x, _, z) in enumerate(loop[:-1:2]):
+        parts.append(sphere("Peen%d"%i,"w_brass",(x,-.027,z),(.005,.003,.005),10,5))
+    for side in (-1,1):
+        z = .155 * side
+        parts.append(grain(box("Crossbar","w_walnut",(0,-.032,z),(.407,.021,.042),.005),"x"))
+        for x in (-.166,-.05,.05,.166):
+            parts.append(cylinder("Stud","w_bronze",(x,-.023,z),(x,-.017,z),.009,segments=12))
+            parts.append(sphere("Pin","w_brass",(x,-.017,z),(.004,.002,.004),10,5))
+        parts.append(cylinder("Ferrule","w_bronze",(0,0,.066*side),(0,0,.081*side),.022,segments=16))
+    for x in (-.155,-.076,.076,.155):
+        top = .19 + math.sqrt(.221**2-x*x)
+        parts.append(box("Joint","w_leather",(x,-.040,(-.32+top)*.5),(.0025,.001,top+.32)))
     parts += wrap("GripWrap", "w_leather", 0, 0, -0.07, 0.07, 0.018, 7)
     # A bronze rim around the edge, fixed with gold rivets.
     rim = [(-y, -0.083, z) for y, z in shield_outline(0.23, 0.26, -0.35, 0.19, 16)]
@@ -375,16 +375,21 @@ def build_pistol():
     swap = {"iron": "w_blued", "silver": "w_steel", "brass": "w_brass", "wood": "w_walnut"}
 
     def ship_textured(filename, objects):
-        obj = objects[0]
-        for slot in obj.material_slots:
-            name = slot.material.name.split(".")[0] if slot.material else ""
-            if name in swap:
-                slot.material = build_models.material(swap[name])
-        box_uv(obj, "y", {"w_walnut": "z"})     # Grain runs down the grip.
-        ship(filename, obj)
+        for obj in objects:
+            for slot in obj.material_slots:
+                name = slot.material.name.split(".")[0] if slot.material else ""
+                if name in swap:
+                    slot.material = build_models.material(swap[name])
+            box_uv(obj, "y", {"w_walnut": "z"})
+        build_creatures.report(objects)
+        export(filename, objects)
 
-    build_creatures.ship = ship_textured
-    build_creatures.build_pistol()
+    original = build_creatures.ship
+    try:
+        build_creatures.ship = ship_textured
+        build_creatures.build_pistol()
+    finally:
+        build_creatures.ship = original
 
 
 def build_shotgun():
@@ -426,7 +431,7 @@ def build_shotgun():
 
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    for build in (build_khopesh, build_spear, build_axe, build_bow, build_arrow, build_flask, build_shield, build_pistol, build_shotgun):
+    for build in (build_khopesh, build_axe, build_bow, build_arrow, build_flask, build_shield, build_pistol, build_shotgun):
         print("Building", build.__name__)
         build()
     print("Weapons exported")

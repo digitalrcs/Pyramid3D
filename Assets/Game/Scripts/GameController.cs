@@ -162,6 +162,8 @@ public partial class GameController : MonoBehaviour
         State = new GameState();
         ResetForExpedition();
         State.difficulty = difficulty;
+        State.ammo = GunAmmo.Start(difficulty);
+        Settings.Current.limitedAmmo = State.ammo.limited;
         // Version 2.14: Peaceful has no enemies; parental controls can make every expedition Peaceful.
         State.peaceful = peaceful || Parental.Blocks(Parental.Lock.Fighting);
         Voice.NewExpedition();
@@ -194,6 +196,7 @@ public partial class GameController : MonoBehaviour
         DeathTimer = 0;
         gameOver = false;
         Messages.Clear();
+        ResetRoomHint();
         ChoiceOpen = JournalOpen = WordPromptOpen = InventoryOpen = ShopOpen = MapOpen = false;
         Combo = 0;
         HurtFlash = ArmourFlash = 0;
@@ -234,7 +237,9 @@ public partial class GameController : MonoBehaviour
         LevelFinished = false;
         gateOpenTimer = -1f;
         advanceTimer = -1f;
+        Voice.EndAnubis();
         anubisToldToWait = false;
+        anubisCheck = 0;
 
         SetAtmosphere();
         Art.TextureSet = number % 2 == 0 ? 1 : 0;      // Even levels are built from a different stone.
@@ -422,12 +427,12 @@ public partial class GameController : MonoBehaviour
 
     void CheckAnubis()
     {
-        if (Level == null || Player == null || LevelFinished || Time.time < anubisCheck) return;
+        if (Level == null || Player == null || LevelFinished || Time.time < anubisCheck || View.arena && View.arena.Retry) return;
         anubisCheck = Time.time + 0.25f;
         Mummy boss = SealedBoss();
         if (boss == null) return;
         RoomData hall = LevelLoader.FindRoom(Level, boss.roomId);
-        bool meInside = InsideRoom(hall, Player.transform.position);
+        bool meInside = DeathTimer <= 0 && State.health > 0 && InsideRoom(hall, Player.transform.position);
         bool ready = ReadyForAnubis();
 
         // Version 2.13.1: every time you walk into the hall before he can rise, it says exactly
@@ -439,7 +444,8 @@ public partial class GameController : MonoBehaviour
         }
         anubisToldToWait = meInside;
         if (Coop.IsClient && Coop.Active) return;        // The host wakes him; the joining PC follows.
-        bool explorerInside = meInside || (Coop.Active && Coop.Partner != null && InsideRoom(hall, Coop.Partner.transform.position));
+        bool explorerInside = meInside || (Coop.Active && Coop.Partner && Coop.Partner.gameObject.activeInHierarchy &&
+            !Coop.Partner.Fallen && InsideRoom(hall, Coop.Partner.transform.position));
         if (explorerInside && ready) boss.Emerge();
     }
 
@@ -533,8 +539,12 @@ public partial class GameController : MonoBehaviour
     {
         Shake(0.8f);
         Sound.Play("arrival_air", .87f, 0f);
-        Sound.Play("door_grind", .41f, 0f);
-        Banner("Anubis awakens", "The guardian of the gate takes form");
+        if (View.arena && View.arena.Guardian == boss) View.arena.Close(this);
+        bool sealedHall = View.arena && View.arena.Shut;
+        bool outside = sealedHall && !View.arena.Contains(Player.transform.position);
+        if (!sealedHall) Sound.Play("door_grind", .41f, 0f);
+        Banner("Anubis awakens", !sealedHall ? "The guardian of the gate takes form" :
+            outside ? "Use the gallery door to join your partner" : "The door seals behind you. Take cover in the hall.");
         Say(State.peaceful ? "Black smoke coils above the dais. ANUBIS takes shape in the red mist. He looks upon you..."
             : "Black smoke coils above the dais. ANUBIS takes shape in the red mist. Use the columns and fallen stones for cover: while he cannot see you, he slows to search.", true);
     }
@@ -716,6 +726,11 @@ public partial class GameController : MonoBehaviour
 
     public void Say(string text, bool important = false, bool logOnly = false)
     {
+        if (text != null && text.StartsWith("Hint: ", System.StringComparison.Ordinal))
+        {
+            ShowRoomHint(text.Substring(6), true);
+            logOnly = true;
+        }
         MessageRevision++;
         Messages.Add(new Message { text = text, time = Time.time, important = important, logOnly = logOnly });
         Debug.Log("[Game] " + text);
@@ -730,6 +745,7 @@ public partial class GameController : MonoBehaviour
         if (room == null) return;
         if (State.room == roomId && State.visited.Contains(roomId)) return; // Already here.
         State.room = roomId;
+        ResetRoomHint();
         lastMechanism = null;
         if (State.visited.Add(roomId))
         {
@@ -752,7 +768,10 @@ public partial class GameController : MonoBehaviour
     {
         switch (target.kind)
         {
-            case InteractKind.Item: return target.itemName == "magic armor" ? "Take royal armour" : "Take " + target.label.ToLowerInvariant();
+            case InteractKind.Item:
+                if (IsRelic(target.itemName)) return "Take relic  •  " + WorldBuilder.Capitalise(target.itemName);
+                if (QuestItems.Required(Level,target.itemName)) return "Take puzzle item  •  " + WorldBuilder.Capitalise(target.itemName);
+                return target.itemName == "magic armor" ? "Take royal armour" : "Take " + target.label.ToLowerInvariant();
             case InteractKind.Ankh: return "Take healing ankh";
             case InteractKind.Torch:
                 if (!State.Has("lamp")) return "Unlit wall torch • Lamp needed";
@@ -760,12 +779,14 @@ public partial class GameController : MonoBehaviour
             case InteractKind.Cache: return target.GetComponent<ExpeditionCache>().Prompt(State);
             case InteractKind.SupplyChest: return "Open " + target.label;
             case InteractKind.TrickStone: return "Press the loose stone";
+            case InteractKind.AnubisGate: return View.arena.MayEnter(this) ? "Join the battle" : "Examine the seal";
             case InteractKind.Sealed: return "Examine " + target.label.ToLowerInvariant();
             case InteractKind.Shrine: return target.GetComponent<Shrine>() != null && target.GetComponent<Shrine>().lit ? "Rest at the shrine of Ra" : "Light the shrine of Ra";
             case InteractKind.Shop: return "Trade at the stall (" + State.purse + " coins)";
             case InteractKind.Partner: return "Trade with " + target.label + (PartnerTrade.Asked.Count > 0 ? " (they ask for something)" : "");
             case InteractKind.History: return (Codex.Has(State, target.hotspotId) ? "Read again: " : "Read the history stone: ") + target.label;   // Version 2.17.
         }
+        if (target.lever >= 0 && View.levers) return View.levers.Prompt(target.lever);
         HotspotData hotspot = FindHotspot(target.hotspotId);
         if (hotspot == null) return target.label;
         switch (hotspot.kind)
@@ -797,9 +818,13 @@ public partial class GameController : MonoBehaviour
             case InteractKind.TrickStone:
                 if (View.trick?.Press(this) == true) Coop.Send("FLAG", TrickStone.Flag);
                 break;
+            case InteractKind.AnubisGate: View.arena.Join(this); break;
             case InteractKind.Sealed: Say(target.message); break;
             case InteractKind.Shrine: target.GetComponent<Shrine>().Light(); break;
-            case InteractKind.Hotspot: UseHotspot(target.hotspotId); break;
+            case InteractKind.Hotspot:
+                if (target.lever >= 0) PullLever(State.level,target.lever);
+                else UseHotspot(target.hotspotId);
+                break;
             case InteractKind.Shop: ShoppingForWeapons = false; Shop.LastSale = ""; UiStyle.ChangedScreen(); ShopOpen = true; shopOpened = Time.frameCount; Sound.Play("weapon_pickup", 0.5f, 0.1f); break;
             case InteractKind.Partner: PartnerTrade.Show(); break;
             case InteractKind.History: HistoryStones.ReadStone(this, target); break;
@@ -830,6 +855,7 @@ public partial class GameController : MonoBehaviour
     // Takes an item (from the world, or given by the developer console). False if the satchel is full.
     public bool TakeItem(string item)
     {
+        if (Weapons.Retired(item)) return false;
         if (item == "lamp" && State.Has("lamp")) { Say("You already have a lamp."); return false; }
         if (item == "magic armor" && State.hasArmour && State.durability == 100)
         {
@@ -848,8 +874,11 @@ public partial class GameController : MonoBehaviour
             return false;
         }
         State.inventory.Add(item);
-        Say("Taken: " + item + ".", logOnly: item == "lamp");
-        Sound.Play(IsRelic(item) ? "relic" : "pickup", 0.8f, 0f);
+        bool relicItem = IsRelic(item);
+        bool tool = !relicItem && QuestItems.Required(Level, item);
+        if (!relicItem) Say(tool ? "Puzzle item    •    " + WorldBuilder.Capitalise(item)
+            + "    /    " + Controls.Name("Inventory") + " to inspect" : "Taken " + item + ".", logOnly: item == "lamp");
+        Sound.Play(relicItem ? "relic" : "pickup", relicItem ? .51f : .35f, 0f);
         if (item == "lamp") Say("Press " + Controls.Name("Lamp") + " to light your lamp.", logOnly: State.visited.Count <= 1);
         if (item == "bronze khopesh") { Say("A curved bronze sword. Click to strike."); Sound.Play("sword_draw", 0.8f, 0f); }
         foreach (ReadableData readable in Level.readables)
@@ -863,8 +892,10 @@ public partial class GameController : MonoBehaviour
             Codex.RelicFound(State, item);
             int carried = 0;
             foreach (string relic in Level.relics) if (State.Has(relic) || State.banked.Contains(relic)) carried++;
-            Say("A relic! Take the " + item + " back to the relic altar in the " + Level.rooms[0].name.ToLowerInvariant() + ", where you started, and lay it there. Relics found: " + carried + " of " + Level.relics.Length + ".", true);
-            Banner(item, "Return it to the altar in the " + Level.rooms[0].name.ToLowerInvariant());
+            string altar = Level.rooms[0].name;
+            Say("Relic    •    " + WorldBuilder.Capitalise(item) + "    (" + carried + "/" + Level.relics.Length +
+                ")    Place it on the altar in " + altar + ".", true, logOnly: true);
+            Banner("Relic    •    " + WorldBuilder.Capitalise(item), "Offer it at the altar in " + altar);
             State.score += 10;
         }
         return true;
@@ -931,6 +962,7 @@ public partial class GameController : MonoBehaviour
         foreach (string item in puzzle.needs) if (!State.Has(item)) missing.Add(item);
         if (missing.Count > 0) { Voice.ForHotspot(hotspot.kind, "need"); Say("You need to carry: " + string.Join(", ", missing) + ". Press " + Controls.Name("Hint") + " for a hint."); return; }
         if (!State.FlagsSet(puzzle.requires)) { Say("Something must be prepared first. Press " + Controls.Name("Hint") + " for a hint."); return; }
+        if (puzzle.hotspot == "levers") { Say("Aim at one of the bronze handles to pull it."); return; }
         if (puzzle.IsChoice) { OpenChoice(puzzle); return; }
         SolvePuzzle(puzzle);
     }
@@ -960,7 +992,8 @@ public partial class GameController : MonoBehaviour
         {
             State.score += 20 * laid.Count;
             Sound.Play("relic", 0.8f, 0f);
-            Say("Secured: " + string.Join(", ", laid) + ". The altar holds " + State.banked.Count + " of " + Level.relics.Length + " relics.", true);
+            Say("Offered " + string.Join(", ", laid) + ". " + State.banked.Count + " of " + Level.relics.Length +
+                " figures are lit in Anubis’s chamber.", true);
             RefreshWorld();
         }
         else Say("You carry no relics. The altar holds " + State.banked.Count + " of " + Level.relics.Length + ".");
@@ -1145,6 +1178,7 @@ public partial class GameController : MonoBehaviour
     {
         State = new GameState { difficulty = difficulty, layoutSeed = seed, peaceful = peaceful, joinedPartner = true };
         State.level = level;
+        State.ammo = GunAmmo.Start(difficulty);
         State.expandedRooms = expanded;
         var key = (Profiles.CurrentId, seed);
         State.ibisFriend = friend;
@@ -1166,6 +1200,7 @@ public partial class GameController : MonoBehaviour
             State.flasks = kit.flasks;
             State.hasShield = kit.hasShield;
         }
+        Settings.Current.limitedAmmo = State.ammo.limited;
         guestEquipment[key] = State;
         ResetForExpedition();
         highestLevelThisRun = level;
@@ -1217,7 +1252,8 @@ public partial class GameController : MonoBehaviour
         State.inventory.Remove(relic);
         State.banked.Add(relic);
         Codex.RelicFound(State, relic);
-        Say(Coop.PartnerName + " laid the " + relic + " on the altar. The altar holds " + State.banked.Count + " of " + Level.relics.Length + ".", true);
+        Say(Coop.PartnerName + " offered the " + relic + ". " + State.banked.Count + " of " + Level.relics.Length +
+            " figures are lit in Anubis’s chamber.", true);
         RefreshWorld();
     }
 
@@ -1274,6 +1310,7 @@ public partial class GameController : MonoBehaviour
     void RefreshWorld(bool restored = false)
     {
         View.sun?.Check(State, restored);
+        if (View.levers && State.flags.Contains(View.levers.Puzzle.flag)) View.levers.Show(3);
         View.serpent?.Check(State, restored);
         if (State.level == 1) State.ibisFriend = State.flags.Contains("east-open");
         if (State.IbisRemaining > 0 && !View.ibis)
@@ -1290,11 +1327,14 @@ public partial class GameController : MonoBehaviour
             for (int i = 0; i < State.banked.Count; i++)
             {
                 GameObject model = Shapes.ItemModel(State.banked[i], View.altarSlots);
-                model.transform.localPosition = new Vector3(-0.85f + i * 0.85f, 0, 0);
+                int slot = System.Array.IndexOf(Level.relics, State.banked[i]);
+                model.transform.localPosition = new Vector3((slot-1)*.85f, 0, 0);
+                Shapes.Part(PrimitiveType.Cylinder,"Altar inlay",View.altarSlots,
+                    model.transform.localPosition + Vector3.down*.011f,new Vector3(.44f,.012f,.44f),
+                    Art.Glow(new Color(1,.64f,.19f),.93f));
             }
         }
-        for (int i = 0; i < View.gateLights.Count; i++)
-            View.gateLights[i].SetActive(i < Level.relics.Length && State.banked.Contains(Level.relics[i]));
+        foreach (var seal in View.offerings) seal.Set(State.banked.Contains(seal.Item));
         foreach (NicheView niche in FindObjectsByType<NicheView>())
         {
             State.niches.TryGetValue(niche.number, out string god);
@@ -1374,7 +1414,6 @@ public partial class GameController : MonoBehaviour
         if (puzzle == null || State.flags.Contains(puzzle.flag)) { CloseChoice(); return; }
         ChoiceFeedback = "";
         ChoiceEntries.Add(picked);
-        bool levers = puzzle.hotspot == "levers";
         Sound.Play(puzzle.hotspot == "bell" ? "bell_strike" : "dial_click", 0.8f, 0.02f);
         int step = ChoiceEntries.Count - 1;
         if (step >= puzzle.answer.Length || ChoiceEntries[step] != puzzle.answer[step])
@@ -1388,7 +1427,6 @@ public partial class GameController : MonoBehaviour
             CloseChoice();
             SolvePuzzle(puzzle);
         }
-        else if (levers) Say(picked + " thuds down. Somewhere in the wall, a weight shifts...");
         else if (puzzle.hotspot == "bell") Say(picked + ". The note hangs in the air...");
     }
 
@@ -1532,6 +1570,45 @@ public partial class GameController : MonoBehaviour
         return puzzle.hints.Length == 0 ? puzzle.action : puzzle.hints[Mathf.Min(index, puzzle.hints.Length - 1)];
     }
 
+    string activeHint;
+    float hintUntil, hintNext;
+    bool requestedHint;
+
+    void ResetRoomHint()
+    {
+        activeHint = null;
+        requestedHint = false;
+        hintUntil = 0;
+        hintNext = Time.time + (State?.level == 1 && !State.Has("lamp") ? 9 : 25);
+    }
+
+    void ShowRoomHint(string clue, bool requested)
+    {
+        activeHint = clue;
+        requestedHint = requested;
+        hintUntil = Time.time + Mathf.Clamp(clue.Length*.058f,3.5f,requested ? 11 : 6.4f);
+        hintNext = hintUntil + 53;
+    }
+
+    // Passive hints never advance the increasingly explicit clues requested
+    // with H. Let players work undisturbed after entering a room or solving it.
+    internal string RoomHint(bool available,out float opacity,System.Func<GameState,string> guidance)
+    {
+        opacity = 0;
+        if (!requestedHint && (!Settings.Current.autoHints || !available)) return null;
+        if (Time.time >= hintUntil)
+        {
+            requestedHint = false;
+            if (!Settings.Current.autoHints || !available || Time.time < hintNext) return null;
+            var puzzle = HintPuzzle();
+            string clue = puzzle != null ? PuzzleHint(puzzle,0) : guidance(State);
+            if (string.IsNullOrWhiteSpace(clue)) { hintNext = Time.time + 22; return null; }
+            ShowRoomHint(clue,false);
+        }
+        opacity = Mathf.Clamp01((hintUntil-Time.time)/.37f);
+        return activeHint;
+    }
+
     internal void GiveHint()
     {
         PuzzleData puzzle = HintPuzzle();
@@ -1591,6 +1668,7 @@ public partial class GameController : MonoBehaviour
 
     void Collapse(string message)
     {
+        if (View.arena) View.arena.Fall(this);
         State.health = 0f;
         Player.PlayDeath(true);
         Sound.Play("death", 0.7f, 0f);
@@ -1600,18 +1678,21 @@ public partial class GameController : MonoBehaviour
         {
             State.lives = Mathf.Max(0, State.lives - 1);
             gameOver = State.lives == 0;
-            bool returnToCamp = gameOver && Coop.Active;
-            if (returnToCamp)
+            bool renewed = gameOver && Coop.Active;
+            bool atHall = renewed && View.arena && View.arena.Retry;
+            if (renewed)
             {
-                // Both players keep the shared world. Only the fallen player returns to camp.
+                // Keep the shared world. A partner rejoining Anubis still
+                // needs the gallery approach and their regular checkpoint.
                 State.lives = StartLives;
                 gameOver = false;
-                Checkpoint = View.playerStart;
-                Say("Out of lives. You return to camp with three lives. Shared progress is safe.", true);
+                if (!atHall) Checkpoint = View.playerStart;
+                Say(atHall ? "Three new lives. You return to the hall entrance."
+                    : "Out of lives. You return to camp with three lives. Shared progress is safe.", true);
             }
-            CollapseTitle = returnToCamp ? "RETURN TO CAMP" : gameOver ? "EXPEDITION LOST" : "A LIFE IS LOST";
+            CollapseTitle = atHall ? "RETURN TO THE HALL" : renewed ? "RETURN TO CAMP" : gameOver ? "EXPEDITION LOST" : "A LIFE IS LOST";
             DeathTimer = 3f;
-            if (!returnToCamp)
+            if (!renewed)
                 Say(message + (gameOver ? " No lives left. The level begins again." : " Lives left " + State.lives + "."), true);
         }
         else
@@ -1659,10 +1740,17 @@ public partial class GameController : MonoBehaviour
         State.stamina = State.maxStamina;
         State.room = "";
         Player.PlayDeath(false);
-        Player.TeleportTo(Checkpoint);
-        SafeSpot = Checkpoint;
         Combo = 0;
         potionHealingLeft = 0f;
+        if (View.arena && View.arena.Retry)
+        {
+            View.arena.ReturnExplorer(this);
+            Say(View.arena.Shut ? "Your partner is fighting. Use the stone door to rejoin the battle."
+                : "You wake outside the hall. Enter when you are ready to face Anubis again.", true);
+            return;
+        }
+        Player.TeleportTo(Checkpoint);
+        SafeSpot = Checkpoint;
         Say(Checkpoint != View.playerStart ? "You wake beside the shrine of Ra." : "You wake at the threshold, sand in your mouth. Your satchel is still with you.", true);
         EnterRoom(RoomIdAt(Checkpoint));
     }
@@ -1681,11 +1769,17 @@ public partial class GameController : MonoBehaviour
         float damage = DevConsole.God ? 0f : FallDamage * FallsThisLevel * Difficulty.EnemyDamage / 0.8f;
         int lost = Mathf.CeilToInt(State.purse * 0.1f);
         State.purse -= lost;
-        Player.TeleportTo(Checkpoint);
-        SafeSpot = Checkpoint;
-        State.room = "";
-        EnterRoom(RoomIdAt(Checkpoint));
-        string where = Checkpoint != View.playerStart ? "beside the shrine of Ra" : "at the threshold";
+        bool arenaFall = View.arena && View.arena.Fall(this);
+        if (arenaFall) View.arena.ReturnExplorer(this, State.health - damage <= 0f);
+        else
+        {
+            Player.TeleportTo(Checkpoint);
+            SafeSpot = Checkpoint;
+            State.room = "";
+            EnterRoom(RoomIdAt(Checkpoint));
+        }
+        string where = arenaFall ? "outside the hall of Anubis" :
+            Checkpoint != View.playerStart ? "beside the shrine of Ra" : "at the threshold";
         string coins = lost > 0 ? " " + lost + (lost == 1 ? " coin" : " coins") + " spill into the dark." : "";
         if (State.health - damage <= 0f)
         {
@@ -1720,7 +1814,7 @@ public partial class GameController : MonoBehaviour
     // The first time each new kind of enemy appears: a warning and a hint.
     static readonly System.Collections.Generic.Dictionary<EnemyKind, string[]> FirstMeeting = new System.Collections.Generic.Dictionary<EnemyKind, string[]>
     {
-        { EnemyKind.Cobra, new[] { "The cobra coils low and spits venom before you can strike.", "Tip: a spear pierces it from beyond the reach of its fangs." } },
+        { EnemyKind.Cobra, new[] { "The cobra coils low and spits venom before you can strike.", "Tip: give the cobra space and fire your pistol as its hood opens." } },
         { EnemyKind.Bat, new[] { "The tomb bat shrieks and dives through the torchlight.", "Tip: a bow or the pistol brings it down while it flies." } },
         { EnemyKind.Scorpion, new[] { "The giant scorpion raises its stinging tail behind hard armour.", "Tip: a war axe splits its armoured hide." } },
         { EnemyKind.Wraith, new[] { "A sand wraith! It fades away, and bullets pass straight through it.", "Tip: fire burns it as it reappears. Throw a fire flask." } },
@@ -1730,6 +1824,9 @@ public partial class GameController : MonoBehaviour
 
     public void OnMummyWakes(Mummy mummy)
     {
+        // The guardian has just delivered his own warning and the hall
+        // banner. Keep the instruction to take cover visible.
+        if (mummy.IsBoss) return;
         if (FirstMeeting.TryGetValue(mummy.kind, out string[] lines) && met.Add(mummy.kind))
         {
             Banner(Mummy.NameOf(mummy.kind));
@@ -1798,6 +1895,11 @@ public partial class GameController : MonoBehaviour
 
     public void OnMummyDefeated(Mummy mummy)
     {
+        if (mummy.IsBoss && View.arena && View.arena.Guardian == mummy)
+        {
+            View.arena.Open();
+            SaveSoon();
+        }
         State.mummiesDefeated++;
         State.levelKills++;
         Codex.FoeDefeated(State, mummy.kind);
@@ -1901,6 +2003,7 @@ public partial class GameController : MonoBehaviour
 
     public void GiveWeapon(string id)
     {
+        if (Weapons.Get(id).id != id) return;
         if (!State.weapons.Contains(id)) State.weapons.Add(id);
         State.weapon = id;
     }

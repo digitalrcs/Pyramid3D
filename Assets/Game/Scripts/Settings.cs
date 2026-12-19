@@ -64,7 +64,8 @@ public class SettingsData
     public float fieldOfView = 70f;
     public bool cameraShake = true;
     public bool hideIbis;                // Visibility only. She still protects both explorers.
-    public bool limitedAmmo;              // New and existing explorers start with unlimited gun ammo.
+    public bool autoHints = true;
+    public bool limitedAmmo;              // Mirrors the active expedition. New runs use the chosen difficulty.
     // Version 2.17: off (default): you never die, you black out and wake at the last checkpoint.
     // On: three lives; each black-out costs one, more are earned, and losing the last restarts the level.
     public bool lives;
@@ -309,8 +310,8 @@ public static class Settings
 // Keyboard bindings for the actions that can be changed in the settings.
 public static class Controls
 {
-    public static readonly string[] Actions = { "Forward", "Back", "Left", "Right", "Run", "Use", "Dodge / swim up", "Swim down", "Potion", "Lamp", "View", "Map", "Journal", "Hint", "Inventory", "Next weapon", "Previous weapon", "Weapon wheel (hold)", "Push to talk", "Text chat" };
-    static readonly Key[] Defaults = { Key.W, Key.S, Key.A, Key.D, Key.LeftShift, Key.E, Key.Space, Key.C, Key.R, Key.L, Key.V, Key.M, Key.J, Key.H, Key.I, Key.Q, Key.Z, Key.G, Key.B, Key.Enter };
+    public static readonly string[] Actions = { "Forward", "Back", "Left", "Right", "Run", "Use", "Jump / swim up", "Dash", "Crouch", "Swim down", "Potion", "Lamp", "View", "Map", "Journal", "Hint", "Inventory", "Next weapon", "Previous weapon", "Weapon wheel (hold)", "Push to talk", "Text chat" };
+    static readonly Key[] Defaults = { Key.W, Key.S, Key.A, Key.D, Key.LeftShift, Key.E, Key.Space, Key.LeftAlt, Key.LeftCtrl, Key.C, Key.R, Key.L, Key.V, Key.M, Key.J, Key.H, Key.I, Key.Q, Key.Z, Key.G, Key.B, Key.Enter };
     static readonly Dictionary<string, Key> bound = new Dictionary<string, Key>();
 
     public static Key KeyFor(string action) => bound.TryGetValue(action, out Key key) ? key : Defaults[Mathf.Max(0, Array.IndexOf(Actions, action))];
@@ -359,9 +360,15 @@ public static class Controls
     public static void Load(SettingsData data)
     {
         bound.Clear();
+        // Replay swaps so a custom Alt or Ctrl binding from an older save
+        // moves the new action to a free key instead of firing both at once.
         for (int i = 0; i < data.actions.Count && i < data.keys.Count; i++)
-            if (Array.IndexOf(Actions, data.actions[i]) >= 0 && Enum.TryParse(data.keys[i], out Key key)
-                && key != Key.None && Enum.IsDefined(typeof(Key), key)) bound[data.actions[i]] = key;
+        {
+            string action = data.actions[i];
+            if (!Enum.TryParse(data.keys[i], out Key key) || key == Key.None || !Enum.IsDefined(typeof(Key), key)) continue;
+            if (action == "Dodge / swim up") action = key == Key.Space ? "Jump / swim up" : "Dash";
+            if (Array.IndexOf(Actions, action) >= 0) Rebind(action, key);
+        }
     }
 
     public static void Store(SettingsData data)

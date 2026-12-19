@@ -13,7 +13,6 @@
 #   decor_mask       the gold mask on a basalt pedestal (wall decor)
 #   decor_coffin     the gold coffin standing on a plinth (wall decor)
 #   decor_judgement  the great balance of judgement with heart and feather (wall decor)
-#   decor_ammit      a statue of Ammit the Devourer on a plinth (wall decor)
 #
 # Same conventions as build_models.py: metres, +Z up, floor at z = 0, fronts face
 # Blender -Y. Materials are matched by name in Unity (Art.Named): gold, lapis,
@@ -378,44 +377,6 @@ def judgement_parts():
     return parts
 
 
-# ----- Ammit -----
-
-def ammit_parts():
-    lion, hippo, croc = "gold", "bronze", "jade"
-    parts = [box("Plinth", "basalt", (0, 0, 0.15), (0.7, 1.5, 0.3), 0.02),
-             box("PlinthBand", "gold", (0, 0, 0.27), (0.72, 1.52, 0.03))]
-    z0 = 0.3
-    # Hippopotamus hindquarters (rear, +Y) and legs.
-    parts.append(sphere("Hind", hippo, (0, 0.35, z0 + 0.38), (0.24, 0.3, 0.24)))
-    for sx in (-1, 1):
-        parts.append(cylinder("HindLeg", hippo, (sx * 0.15, 0.4, z0 + 0.3), (sx * 0.15, 0.42, z0), 0.09, 0.08))
-        parts.append(cylinder("ForeLeg", lion, (sx * 0.12, -0.25, z0 + 0.45), (sx * 0.12, -0.3, z0), 0.06, 0.045))
-        parts.append(sphere("Paw", lion, (sx * 0.12, -0.36, z0 + 0.03), (0.06, 0.09, 0.035)))
-    parts.append(tube("Tail", hippo, [(0, 0.62, z0 + 0.42), (0, 0.72, z0 + 0.3), (0.03, 0.72, z0 + 0.12)], 0.025))
-    # Lion chest and mane.
-    parts.append(sphere("Chest", lion, (0, -0.15, z0 + 0.52), (0.2, 0.28, 0.24)))
-    parts.append(sphere("Mane", "carnelian", (0, -0.28, z0 + 0.72), (0.22, 0.16, 0.22)))
-    for k in range(10):
-        a = math.radians(-90 + k * 20)
-        parts.append(sphere("Tuft%d" % k, "lapis" if k % 2 else "carnelian", (0.2 * math.cos(math.radians(k * 36)), -0.28, z0 + 0.72 + 0.2 * math.sin(math.radians(k * 36))), (0.06, 0.05, 0.08)))
-    # Crocodile head with open jaws.
-    head = (0, -0.42, z0 + 0.82)
-    parts.append(sphere("Skull", croc, head, (0.12, 0.14, 0.09)))
-    parts.append(box("UpperJaw", croc, (0, -0.68, z0 + 0.84), (0.13, 0.42, 0.05), 0.02))
-    lower = box("LowerJaw", croc, (0, -0.66, z0 + 0.74), (0.12, 0.38, 0.04), 0.02)
-    lower.rotation_euler = (math.radians(-12), 0, 0)
-    parts.append(lower)
-    for k in range(8):
-        for sx in (-1, 1):
-            parts.append(lathe("Tooth", "ivory", [(0, 0), (0.008, 0), (0, -0.025)], 6, (sx * 0.055, -0.52 - k * 0.045, z0 + 0.815)))
-    for sx in (-1, 1):
-        parts.append(sphere("Eye", "amber", (sx * 0.07, -0.47, z0 + 0.9), (0.025, 0.025, 0.02)))
-        parts.append(sphere("Pupil", "obsidian", (sx * 0.075, -0.49, z0 + 0.905), (0.008, 0.008, 0.016)))
-    # A striped royal headcloth behind the head, as in the papyri.
-    parts.append(sphere("Headcloth", "lapis", (0, -0.36, z0 + 0.86), (0.15, 0.1, 0.12)))
-    return parts
-
-
 # ----- Displays -----
 
 def pedestal(height, top_size, mat="basalt"):
@@ -433,7 +394,6 @@ def build_all():
     export("canopic_jar", [join("CanopicJar", canopic_parts())])
     export("papyrus_scroll", [join("PapyrusScroll", scroll_parts())])
     export("decor_judgement", [join("Judgement", judgement_parts())])
-    export("decor_ammit", [join("Ammit", ammit_parts())])
 
 
 if __name__ == "__main__":

@@ -13,9 +13,8 @@
 // the three chambers: another 280 coins, so an explorer who finds them more than doubles their money.
 //
 // Prices follow from that. A potion or a bundle of arrows costs about a tenth of a level's
-// jars. The hunting rifle, which fells almost anything with one shot, and the dynamite,
-// which clears a whole room, cost more than two levels of jar coins (450 and 480), or
-// about one level with every jar broken and every hidden chamber found.
+// jars. The trader also sells small ammunition packs so explorers who missed
+// a cache can restock before the next fight.
 //
 // Purchases are kept in each explorer's own save (and in co-op each explorer has their own
 // purse; nothing is shared).
@@ -49,8 +48,8 @@ public static class Shop
         new ShopItem { id = "scarabbombs", display = "Two scarab bombs", price = 30, about = "Sealed pots of natron and incense. Green mist keeps scarabs out of the room or passage for good." },
         new ShopItem { id = "shield", display = "Hide shield", price = 60, about = "Ox-hide on a wooden frame. Blocking stops almost every blow." },
         new ShopItem { id = "armour", display = "Royal armour", price = 120, about = "Bronze scales protect your health. Heavy blows wear them down faster. Repair them here." },
-        new ShopItem { id = "mace", display = "Bronze mace", price = 90, about = "A flanged bronze head on an old wooden haft. Cracks bone and shell." },
-        new ShopItem { id = "rifle", display = "Hunting rifle", price = 450, about = "A rare item from the trader’s private collection." },
+        new ShopItem { id = "rounds", display = "Ten pistol rounds", price = 18, about = "A packet of ten brass cartridges for your pistol." },
+        new ShopItem { id = "shells", display = "Four shotgun shells", price = 24, about = "Four shells for the shotgun. You can carry them before finding the gun." },
         new ShopItem { id = "dynamite", display = "Dynamite, three sticks", price = 480, about = "A bundle of three sticks. Each takes one space in your supply count." },
         new ShopItem { id = "ward", display = "Tyet necklace", price = NecklacePrice, about = "Wear this red jasper knot around your neck. The pharaoh’s daughters can visit, but they cannot slow you." },
         new ShopItem { id = "repair", display = "Repair armour", price = 60, about = "The trader replaces worn scales and mends broken straps. Pay only for the damage." },
@@ -62,11 +61,10 @@ public static class Shop
     public static readonly ShopItem[] Armoury =
     {
         new ShopItem { id = "khopesh", display = "Khopesh", price = 45, about = "A quick curved blade. Especially effective against mummies and priests." },
-        new ShopItem { id = "spear", display = "Spear", price = 55, about = "Keep a cobra at the end of a long bronze point." },
         new ShopItem { id = "axe", display = "War axe", price = 110, about = "A slow, powerful swing. Allow time to recover." },
         new ShopItem { id = "bow", display = "Bow and ten arrows", price = 90, about = "Hold to draw, release to shoot. More arrows are on the supplies shelf." },
         new ShopItem { id = "shotgun", display = "Shotgun", price = 220, about = "Two short barrels, a wide spread. Find shells in supply chests and sarcophagi." },
-        Supply("mace"), Supply("rifle"), Supply("flasks"), Supply("scarabbombs"), Supply("dynamite")
+        Supply("flasks"), Supply("scarabbombs"), Supply("dynamite")
     };
 
     // Coins in the purse for a collected treasure (0 for amulets and the rest).
@@ -83,9 +81,10 @@ public static class Shop
     // What one hit does, shown beside each weapon (the "hit amount").
     public static string HitText(GameController game, string id)
     {
-        float mummy = 90f * Difficulty.EnemyHealth * (game.Level != null ? game.Level.mummyStrength : 1f);
         switch (id)
         {
+            case "rounds": return game.State.ammo.pistol + " / " + GunAmmo.Capacity("pistol") + " in pouch";
+            case "shells": return game.State.ammo.shotgun + " / " + GunAmmo.Capacity("shotgun") + " in pouch";
             case "ward": return "Worn automatically for the rest of this expedition.";
             case "potion": return "Heals " + GameController.PotionHealing + " over " + GameController.PotionSeconds + " s";
             case "scarabbombs": return "Clears the entire area where the bomb lands.";
@@ -97,15 +96,8 @@ public static class Shop
                 game.State.durability == 100 ? "Already in perfect condition." : "Restore " + game.State.durability + "% to 100%.";
         }
         WeaponInfo weapon = Weapons.Get(id);
-        int blows = Mathf.CeilToInt(mummy / (weapon.damage * Weapons.Effect(id, EnemyKind.Mummy)));
-        string fell = blows <= 1 ? "one hit fells a mummy" : "a mummy falls in " + blows + " hits";
         switch (id)
         {
-            case "mace": return "Hit " + weapon.damage + ", heavy " + Mathf.RoundToInt(weapon.damage * weapon.heavyFactor) + "; " + fell;
-            case "rifle":
-                // The tomb guardian is the toughest enemy after Anubis (220 before level and difficulty).
-                bool guardian = 220f * mummy / 90f <= weapon.damage;
-                return "Hit " + weapon.damage + "; one shot fells " + (guardian ? "any enemy but Anubis" : "most enemies");
             case "dynamite": return "Blast " + weapon.damage + " across " + weapon.radius + " m; clears a room";
         }
         return "Hit " + weapon.damage;
@@ -114,6 +106,12 @@ public static class Shop
     // Why an item cannot be bought just now ("" when it can).
     public static string Unavailable(GameState state, ShopItem item)
     {
+        if (item.id is "rounds" or "shells")
+        {
+            string id = item.id == "rounds" ? "pistol" : "shotgun";
+            int pack = id == "pistol" ? 10 : 4;
+            if (GunAmmo.Capacity(id) - state.ammo.Count(id) < pack) return "need room for " + pack;
+        }
         if (item.id == "armour" && state.hasArmour) return "owned";
         if (item.id == "repair" && !state.hasArmour) return "no armour";
         if (item.id == "repair" && state.durability >= 100) return "fully repaired";
@@ -145,6 +143,8 @@ public static class Shop
         state.purse -= paid;
         switch (id)
         {
+            case "rounds": state.ammo.Change("pistol", 10); break;
+            case "shells": state.ammo.Change("shotgun", 4); break;
             case "ward": game.WearNecklace(); break;
             case "potion": state.potions++; break;
             case "arrows": state.arrows += 10; break;
@@ -156,7 +156,7 @@ public static class Shop
             case "bow": state.arrows += 10; game.GiveWeapon(id); break;
             default: game.GiveWeapon(id); break;
         }
-        Sound.Play(id == "rifle" || id == "mace" ? "sword_draw" : "weapon_pickup", 0.8f, 0.05f);
+        Sound.Play("weapon_pickup", 0.8f, 0.05f);
         LastSale = (id == "repair" ? "Armour restored to 100%" : id == "ward" ? "Tyet necklace equipped" : "Bought " + item.display.ToLowerInvariant()) + " for " + paid + (paid == 1 ? " coin." : " coins.");
         game.Say(LastSale, true);
         game.SaveSoon();
@@ -225,8 +225,8 @@ public static class Shop
         panel.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
         // Wares on the counter (local +Z is the customer's side).
-        Lay(root.transform, "hunting rifle", new Vector3(-0.55f, 1.01f, 0.18f), Quaternion.Euler(0, 90, 90), 1f);
-        Lay(root.transform, "bronze mace", new Vector3(-0.95f, 1.03f, 0.42f), Quaternion.Euler(0, -10, -90), 1f);
+        Lay(root.transform, "shotgun", new Vector3(-0.55f, 1.01f, 0.18f), Quaternion.Euler(0, 90, 90), 1f);
+        Lay(root.transform, "bronze khopesh", new Vector3(-0.95f, 1.03f, 0.42f), Quaternion.Euler(0, -10, -90), 1f);
         Lay(root.transform, "dynamite", new Vector3(0.15f, 1.0f, 0.42f), Quaternion.Euler(90, 70, 0), 1f);
         Lay(root.transform, "healing potion", new Vector3(0.65f, 0.98f, 0.3f), Quaternion.identity, 1f);
         Lay(root.transform, "fire flasks", new Vector3(0.95f, 1.06f, 0.3f), Quaternion.identity, 1f);

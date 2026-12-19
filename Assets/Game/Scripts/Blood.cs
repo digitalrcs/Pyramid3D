@@ -28,7 +28,11 @@ public static class Blood
         Material baseDecal = Resources.Load<Material>("Materials/BaseDecal");
         if (baseDecal == null) return null;
         Material material = new Material(baseDecal);
-        material.SetTexture("_BaseColorMap", Resources.Load<Texture2D>("Textures/" + texture));
+        var colour = Resources.Load<Texture2D>("Textures/" + texture);
+        if (!colour) { Object.Destroy(material); return null; }
+        colour.wrapMode = TextureWrapMode.Clamp;
+        material.SetTexture("_BaseColorMap", colour);
+        material.SetFloat("_MaskBlendSrc", 0f); // The same alpha for wetness and pigment.
         material.SetColor("_BaseColor", tint);
         if (material.HasProperty("_DecalBlend")) material.SetFloat("_DecalBlend", 1f);   // Full strength; the texture's own alpha shapes it.
         materials[key] = material;
@@ -47,9 +51,11 @@ public static class Blood
         Vector3 up = Mathf.Abs(normal.y) < 0.5f ? Vector3.up : Quaternion.Euler(0, Random.Range(0f, 360f), 0) * Vector3.forward;
         holder.transform.SetPositionAndRotation(point, Quaternion.LookRotation(-normal, up));
         if (stickTo != null) holder.transform.SetParent(stickTo, true);
+        else if (GameController.Instance?.View?.root is Transform floor && floor)
+            holder.transform.SetParent(floor, true);
         DecalProjector projector = holder.AddComponent<DecalProjector>();
         projector.material = material;
-        projector.size = new Vector3(size, size * (texture == "blood_drips" ? 1.4f : 1f), 0.5f);
+        projector.size = new Vector3(size, size * (texture == "blood_drips" ? 1.4f : 1f), stickTo ? .22f : .083f);
         projector.pivot = Vector3.zero;
         projector.fadeFactor = Random.Range(0.85f, 1f);
         projector.drawDistance = 60f;
@@ -68,6 +74,7 @@ public static class Blood
         for (int i = 0; i < count; i++)
         {
             GameObject drop = new GameObject("Droplet");
+            if (GameController.Instance?.View?.root is Transform floor && floor) drop.transform.SetParent(floor);
             drop.transform.position = at + Random.insideUnitSphere * 0.12f;
             GameObject ball = Shapes.Part(PrimitiveType.Sphere, "Drop", drop.transform, Vector3.zero, Vector3.one * Random.Range(0.015f, 0.04f), look);
             Droplet droplet = drop.AddComponent<Droplet>();
@@ -78,10 +85,24 @@ public static class Blood
         }
     }
 
+    static readonly RaycastHit[] poolHits = new RaycastHit[12];
+
     // A pool that spreads slowly beneath a body.
     public static void Pool(Vector3 at, Color tint, float size)
     {
-        if (!Physics.Raycast(at + Vector3.up * 0.8f, Vector3.down, out RaycastHit ground, 2.5f, ~0, QueryTriggerInteraction.Ignore)) return;
+        // The wound can be under the explorer who dealt the last blow.
+        // A character standing over it must not intercept the floor projection.
+        int hits = Physics.RaycastNonAlloc(at + Vector3.up * .72f, Vector3.down, poolHits, 3.8f, ~0, QueryTriggerInteraction.Ignore);
+        RaycastHit ground = default;
+        for (int i = 0; i < hits; i++)
+        {
+            var h = poolHits[i];
+            if (h.normal.y < .65f || (ground.collider && h.distance >= ground.distance)
+                || h.collider.GetComponentInParent<Mummy>() || h.collider.GetComponentInParent<PlayerController>()
+                || h.collider.GetComponentInParent<RemoteExplorer>()) continue;
+            ground = h;
+        }
+        if (!ground.collider) return;
         GameObject pool = Stain(ground.point, ground.normal, tint, 0.3f, "blood_pool");
         if (pool != null) pool.AddComponent<Spread>().target = size;
     }
@@ -110,7 +131,7 @@ public static class Blood
         {
             if (projector == null) return;
             grown = Mathf.MoveTowards(grown, target, Time.deltaTime * target / 4f);
-            projector.size = new Vector3(grown, grown, 0.5f);
+            projector.size = new Vector3(grown, grown, .083f);
             if (grown >= target) Destroy(this);
         }
     }

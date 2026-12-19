@@ -37,13 +37,13 @@ public partial class GameController
         foreach (bool third in new[] { false, true })
         {
             if (Player.ThirdPerson != third) Player.ToggleView();
-            foreach (string item in new[] { "khopesh", "bow", "shotgun", "rifle", "khopesh" })
+            foreach (string item in new[] { "khopesh", "bow", "shotgun", "khopesh" })
             {
                 State.weapon = item;
                 State.lampOn = item != "shotgun";
                 yield return new WaitForSeconds(.42f);
                 Require(Player.LampAtBelt == (item != "khopesh"), "Lamp location " + item + " third " + third);
-                if (item == "rifle") ReviewFrame(third ? "belt-side" : "belt-view");
+                if (item == "shotgun") ReviewFrame(third ? "belt-side" : "belt-view");
                 if (item == "khopesh") ReviewFrame(third ? "lantern-carry" : "lantern-hand");
                 if (item == "shotgun" && third) ReviewFrame("lantern-dark");
                 yield return new WaitForSeconds(.18f);
@@ -109,10 +109,13 @@ public partial class GameController
                 yield return new WaitForSeconds(.55f);
                 Player.TeleportTo(mid + Vector3.up * .08f);
                 yield return new WaitForSeconds(.2f);
+                Require(Vector3.Distance(mid, SafeSpot) < .5f,
+                    $"Bridge save point {SafeSpot} near {mid}, player {Player.transform.position}");
                 Require(SaveNow() && ContinueGame(), "Continue on bridge");
                 yield return new WaitForSeconds(.25f);
                 Require(View.root.GetComponentInChildren<Crossing>().Ready &&
-                    Vector3.Distance(mid, Player.transform.position) < .5f, "Resume on open crossing");
+                    Vector3.Distance(mid, Player.transform.position) < .5f,
+                    $"Resume on open crossing at {mid}, got {Player.transform.position}");
                 Require(!QuestItems.Pickup(puzzle.needs[0]), "No duplicate after reload");
             }
         }

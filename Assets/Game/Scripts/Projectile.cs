@@ -78,8 +78,14 @@ public class Projectile : MonoBehaviour
         velocity += Vector3.down * gravity * Time.deltaTime;
         Vector3 step = velocity * Time.deltaTime;
 
-        if (Physics.Raycast(transform.position, step.normalized, out RaycastHit hit, step.magnitude + 0.05f, ~0, QueryTriggerInteraction.Ignore)
-            && !PlayerController.IsPickup(hit.collider))   // Pickups on the floor never stop a shot.
+        // A moving arrow can cross both a pickup and a wall in a single
+        // frame. Ignore the pickup without discarding the rest of the ray.
+        RaycastHit hit;
+        bool struck = fromPlayer
+            ? PlayerController.ShotCast(transform.position, step.normalized, step.magnitude + .05f, out hit)
+            : Physics.Raycast(transform.position, step.normalized, out hit, step.magnitude + .05f, ~0, QueryTriggerInteraction.Ignore)
+                && !PlayerController.IsPickup(hit.collider);
+        if (struck)
         {
             Impact(hit);
             return;
@@ -114,7 +120,9 @@ public class Projectile : MonoBehaviour
             return;
         }
         Breakable thing = hit.collider.GetComponentInParent<Breakable>();
-        if (fromPlayer && thing != null) thing.Hit(transform.position);
+        bool arrowContact = fromPlayer && kind == Kind.Arrow && !enemy && !player;
+        if (arrowContact) CombatContact.At(CombatContact.Force.Arrow, hit.collider, hit.point);
+        bool shattered = fromPlayer && thing && thing.Hit(transform.position, arrowContact);
         if (fromPlayer && enemy != null && !enemy.IsDead)
         {
             enemy.TakeHit(damage, transform.position - velocity.normalized, false, "bow");
@@ -125,10 +133,10 @@ public class Projectile : MonoBehaviour
             player.ReceiveHit(damage, transform.position - velocity.normalized * 2f, false, null);
             Sound.PlayAt("dart_hit", hit.point, 0.8f);
         }
-        else Sound.PlayAt("arrow_hit", hit.point, 0.5f);
+        else if (!arrowContact) Sound.PlayAt("arrow_hit", hit.point, 0.5f);
 
         // Leave arrows stuck in walls for a while.
-        if (kind == Kind.Arrow && enemy == null && player == null)
+        if (!shattered && kind == Kind.Arrow && enemy == null && player == null)
         {
             transform.position = hit.point - velocity.normalized * 0.25f;
             enabled = false;

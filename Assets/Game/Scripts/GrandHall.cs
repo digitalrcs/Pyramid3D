@@ -79,7 +79,7 @@ public static class GrandHall
             }
         // Carved beams along the tops of the colonnades, and gold beams across the ceiling.
         foreach (float side in new[] { -1f, 1f })
-            Shapes.Part(PrimitiveType.Cube, "Architrave", r, new Vector3(side * columnX, h - 0.6f, 0), new Vector3(2.4f, 1.2f, d), Art.Carving("glyphs_frieze", new Vector2(1, d / 3f)));
+            CarvedStone.Block("Architrave",r,new Vector3(side*columnX,h-.6f,0),new Vector3(2.4f,1.2f,d),"glyphs_frieze");
         for (int i = 0; i < perSide; i++)
         {
             float z = Mathf.Lerp(firstZ, lastZ, i / (perSide - 1f));
@@ -309,25 +309,37 @@ public static class GrandHall
         relief.transform.localRotation = Quaternion.LookRotation(outward);
         relief.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         Vector3 trim = along.x > 0.5f ? new Vector3(length, 0.1f, 0.1f) : new Vector3(0.1f, 0.1f, length);
-        Shapes.Part(PrimitiveType.Cube, "Band trim", r, middle + Vector3.up * (height / 2f + 0.05f) - outward * 0.02f, trim, Art.Gold());
-        Shapes.Part(PrimitiveType.Cube, "Band trim", r, middle - Vector3.up * (height / 2f + 0.05f) - outward * 0.02f, trim, Art.Gold());
+        // A shallow gilded moulding is part of the relief. It must not
+        // cast a disconnected black stripe across the inscription above it.
+        for (int sign = -1; sign <= 1; sign += 2)
+        {
+            var edge = Shapes.Part(PrimitiveType.Cube, "Band trim",r,
+                middle + Vector3.up * (sign*(height*.5f+.05f)) - outward*.02f,trim,Art.Gold());
+            edge.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
     }
 
     static Material PaintedBand(float length) => Art.Carving("glyphs_painted", new Vector2(Mathf.Max(1, Mathf.Round(length / 4f)), 1));
 
-    // A jackal shrine of colossal size on a stepped basalt plinth (the decor_anubis model).
+    // A jackal shrine of colossal size on a stepped basalt plinth (Sanctum/Guardian).
     static void Colossus(Transform parent, Vector3 position, float scale)
     {
         GameObject root = Shapes.Root("Colossus of Anubis", parent, position);
         Transform t = root.transform;
         Shapes.Part(PrimitiveType.Cube, "Plinth", t, new Vector3(0, 0.4f, 0), new Vector3(1.15f * scale, 0.8f, 1.65f * scale), Art.Basalt());
         Shapes.Part(PrimitiveType.Cube, "Plinth band", t, new Vector3(0, 0.62f, 0), new Vector3(1.17f * scale, 0.12f, 1.67f * scale), Art.Gold());
-        Shapes.Part(PrimitiveType.Cube, "Plinth glyphs", t, new Vector3(0, 0.3f, -0.83f * scale), new Vector3(1.05f * scale, 0.45f, 0.02f), Art.Carving("glyphs_painted", new Vector2(2, 1)));
+        CarvedStone.Block("Plinth glyphs",t,new Vector3(0,.3f,-.83f*scale),
+            new Vector3(1.05f*scale,.45f,.02f),"glyphs_painted");
         if (Models.Spawn("Sanctum/Guardian", t, new Vector3(0, .8f, 0), scale, 180f + Mathf.Sign(position.x) * 18f) == null)
         {
             Shapes.Part(PrimitiveType.Cube, "Shrine", t, new Vector3(0, 0.8f + 0.35f * scale, 0), new Vector3(0.9f, 0.7f, 1.4f) * scale, Art.Basalt());
             Shapes.Part(PrimitiveType.Sphere, "Jackal", t, new Vector3(0, 0.8f + 1f * scale, -0.1f * scale), new Vector3(0.4f, 0.7f, 0.6f) * scale, Art.Basalt());
         }
+        // The plinth projects past the sculpture. Include its gilt rim in
+        // movement, impact and nearby sarcophagus clearance checks.
+        var foot = root.AddComponent<BoxCollider>();
+        foot.center = Vector3.up * .4f;
+        foot.size = new Vector3(1.17f * scale, .8f, 1.67f * scale);
         BoxCollider collider = root.AddComponent<BoxCollider>();
         collider.center = new Vector3(0, 0.8f + 0.5f * scale, 0);
         collider.size = new Vector3(1.0f * scale, 1.6f + scale, 1.5f * scale);

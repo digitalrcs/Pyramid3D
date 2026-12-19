@@ -218,7 +218,7 @@ public partial class GameController
                 if (cache.Tomb) { if (cache.Stocked) loaded++; else empty++; } else count++;
                 Require(AimFromFloor(cache.Target), "Reachable find " + cache.Key);
                 bool show = pictures && ((number == 1 && (cache.Gear == "scarabbomb" || (cache.Tomb && loaded == 1 && cache.Stocked))) ||
-                    (number == 2 && cache.Gear == "shotgun") || (number == 4 && cache.Gear == "rifle"));
+                    (number == 2 && cache.Gear == "shotgun") || (number == 4 && cache.Gear == "shotgun"));
                 if (show)
                 {
                     var t = cache.transform;
@@ -236,12 +236,11 @@ public partial class GameController
                     {
                         State.ammo.pistol = GunAmmo.Capacity("pistol");
                         State.ammo.shotgun = GunAmmo.Capacity("shotgun");
-                        State.ammo.rifle = GunAmmo.Capacity("rifle");
                         Interact(cache.Target);
                         Require(cache.Target.isActiveAndEnabled && !State.searched.Contains(cache.Key), "Full pouch leaves tomb unopened");
                         Require(View.supplies.Collected == null && View.supplies.ReceiptText.Contains("full"), "Full pouch supersedes old loot");
                     }
-                    State.ammo.pistol = State.ammo.shotgun = State.ammo.rifle = 0;
+                    State.ammo.pistol = State.ammo.shotgun = 0;
                 }
                 int total = State.searched.Count;
                 Interact(cache.Target);
@@ -255,7 +254,7 @@ public partial class GameController
                     {
                         int rounds = State.ammo.Count(cache.Gear);
                         Require(rounds > 0 && View.supplies.Collected.Contains("+" + rounds), "Gun with credited rounds");
-                        if (show && cache.Gear == "rifle") yield return See("explorer-rifle-taken", .7f);
+                        if (show && cache.Gear == "shotgun") yield return See("explorer-shotgun-taken", .7f);
                     }
                     else if (cache.Gear is "flask" or "dynamite" or "scarabbomb")
                         Require(View.supplies.Collected.Contains("+") && !View.supplies.Collected.Contains("•"),

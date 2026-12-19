@@ -4,7 +4,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Player,
-    [ValidateSet('Regression','Progression','Ammo','Encounters','Chambers','Halls','Ibis','Companions','Cats','RoomCats','Surprises','Tools','Ascent','Mist','Haunt','FieldGear','Tribute','Campaign','Coop','Storage','Input','Audio','Updates','Intro','Bench','All')][string]$Suite='Campaign',
+    [ValidateSet('Regression','Progression','Polish','Ammo','Encounters','Chambers','Halls','Arena','Ibis','Companions','Cats','RoomCats','Surprises','Tools','Ascent','Mist','Haunt','FieldGear','Tribute','Campaign','Coop','Storage','Input','Audio','Updates','Intro','Bench','All')][string]$Suite='Campaign',
     [string]$Output, [string]$SignedFixture,
     [ValidateRange(1,999999)][int]$Seed=8963
 )
@@ -25,7 +25,7 @@ $results=[Collections.Generic.List[object]]::new()
 function Start-PlayerCheck([string]$Name,[string]$Options,[string]$Slot=([Guid]::NewGuid().ToString('N')),[int]$Width=1280,[int]$Height=720) {
     $log = Join-Path $Output ($Name+'.log')
     $options = "-screen-fullscreen 0 -screen-width $Width -screen-height $Height -noaudio -nomic -noupdate -allowmultiple -testslot qa-$Slot -seed $Seed -logFile ""$log"" $Options"
-    if ($Name -in 'audio','intro','ascent','tribute') { $options=$options.Replace(' -noaudio ', ' ') }
+    if ($Name -in 'audio','intro','ascent','tribute','polish') { $options=$options.Replace(' -noaudio ', ' ') }
     Write-Host "Starting $Name"
     [PSCustomObject]@{ Name=$Name; Log=$log; Slot=$Slot; Task=[IsolatedPlayer]::BeginRun($Player,$options,420000) }
 }
@@ -130,6 +130,15 @@ if ($Suite -in @('Audio','All')) {
         Copy-Item -LiteralPath (Join-Path $fixture $file) -Destination $Output
     }
 }
+if ($Suite -in @('Polish','Regression','All')) {
+    $check=Start-PlayerCheck 'polish' '-force-d3d11 -preset high -localcoop -savetest -regression polish -capturechecks' ([guid]::NewGuid().ToString('N')) 1600 900
+    Complete-PlayerCheck $check '\[QA\] PASS polish'
+    $fixture=Join-Path $env:USERPROFILE ('AppData/LocalLow/DigitalRCS/Pyramid 3D/savetest/slot-qa-'+$check.Slot)
+    Copy-Item -LiteralPath (Join-Path $fixture 'mix.wav') -Destination (Join-Path $Output 'impacts.wav')
+    foreach ($frame in (Get-ChildItem -LiteralPath $fixture -Filter 'review-*.png' -File)) {
+        Copy-Item -LiteralPath $frame.FullName -Destination $Output
+    }
+}
 if ($Suite -in @('Mist','Regression','All')) {
     $check=Start-PlayerCheck 'mist' '-force-d3d11 -preset high -localcoop -savetest -regression mist -capturechecks' ([guid]::NewGuid().ToString('N')) 1600 900
     Complete-PlayerCheck $check '\[QA\] PASS mist'
@@ -152,7 +161,7 @@ if ($Suite -in @('Ascent','Regression','All')) {
         }
     }
 }
-foreach ($scenario in 'ammo','encounters','chambers','halls','ibis','companions','cats','roomcats','surprises','tools','haunt','fieldgear','tribute') {
+foreach ($scenario in 'ammo','encounters','chambers','halls','arena','ibis','companions','cats','roomcats','surprises','tools','haunt','fieldgear','tribute') {
     if ($Suite -in @('Regression',$scenario,'All')) {
         $check=Start-PlayerCheck $scenario "-force-d3d11 -preset low -localcoop -savetest -regression $scenario"
         Complete-PlayerCheck $check ("\[QA\] PASS " + $scenario)

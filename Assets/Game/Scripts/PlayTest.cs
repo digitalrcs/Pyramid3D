@@ -98,8 +98,23 @@ public class PlayTest : MonoBehaviour
                 bool carried = true;
                 foreach (string need in puzzle.needs) if (!game.State.Has(need)) carried = false;
                 if (!carried) continue;
-                game.Interact(hotspot);
-                if (puzzle.IsChoice)
+                if (puzzle.hotspot == "levers")
+                {
+                    var bank = game.View.levers;
+                    if (!bank) { fail("missing physical levers"); yield break; }
+                    void Pull(string label) => game.Interact(bank.handles[System.Array.IndexOf(puzzle.options,label)]);
+#if PYRAMID_QA
+                    if (stopAtGate)
+                    {
+                        Pull(puzzle.answer[0]); Pull(puzzle.answer[1]); Pull(puzzle.answer[0]);
+                        if (bank.Progress != 0 || game.ChoiceOpen || game.State.flags.Contains(puzzle.flag))
+                        { fail("lever reset"); yield break; }
+                    }
+#endif
+                    foreach (string step in puzzle.answer) Pull(step);
+                }
+                else game.Interact(hotspot);
+                if (puzzle.IsChoice && puzzle.hotspot != "levers")
                 {
                     if (!game.ChoiceOpen) { fail("choice did not open for " + puzzle.action); yield break; }
 #if PYRAMID_QA

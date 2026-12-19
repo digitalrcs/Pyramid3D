@@ -49,9 +49,18 @@ public partial class GameController
         Require(Profiles.Create("Survey") && StartExpedition(1, true), "Start isolated expedition");
         yield return new WaitForSeconds(.8f);
         CheckShotRaycasts();
-        Require(!Settings.Current.limitedAmmo && !View.supplies.Chests[0].target.isActiveAndEnabled, "Unlimited default");
+        Require(Settings.Current.limitedAmmo && View.supplies.Chests[0].target.isActiveAndEnabled, "Normal starts with finite ammunition");
+        Require(Weapons.All.Length == 9 && !Weapons.IsGun("rifle") && Weapons.FromItem("spear") == null &&
+            PartnerTrade.Counted("ammo:rifle") == false, "Only current weapons can supply or trade rounds");
+        Settings.Current.limitedAmmo = false;
+        State.weapon = "rifle";
+        State.weapons.AddRange(new[] { "rifle", "spear", "mace" });
+        Require(SaveNow() && ContinueGame() && State.weapon == "pistol" && !State.weapons.Exists(Weapons.Retired),
+            "Retired equipment resolves to an available weapon");
+        yield return null;
+        Require(!Settings.Current.limitedAmmo && !View.supplies.Chests[0].target.isActiveAndEnabled, "Normal can use unlimited ammunition");
         State.weapon = "pistol";
-        Require(State.ammo.pistol == 20 && State.ammo.shotgun == 20 && State.ammo.rifle == 20, "Twenty per gun at start");
+        Require(State.ammo.pistol == 20 && State.ammo.shotgun == 20, "Twenty per gun at start");
         Require(Player.TryFireGun(State) && State.ammo.pistol == 20, "Unlimited shot");
         yield return new WaitForSeconds(.65f);
 
@@ -59,7 +68,7 @@ public partial class GameController
         Require(SaveNow(), "Prepare legacy save");
         string old = File.ReadAllText(SnapshotPath).Replace("\"hasAmmo\"", "\"legacyFlag\"").Replace("\"ammo\"", "\"legacyBag\"");
         File.WriteAllText(SnapshotPath, old);
-        Require(ContinueGame() && State.ammo.pistol == 20 && State.ammo.shotgun == 20 && State.ammo.rifle == 20, "Starting reserves on upgrade");
+        Require(ContinueGame() && State.ammo.pistol == 20 && State.ammo.shotgun == 20, "Starting reserves on upgrade");
         Settings.Current.limitedAmmo = true;
         Settings.Current.cameraShake = false;
         Settings.Save();
@@ -74,12 +83,11 @@ public partial class GameController
         Take("lamp");
         State.lampOn = true;
         State.weapons.Add("shotgun");
-        State.weapons.Add("rifle");
-        State.ammo.pistol = State.ammo.shotgun = State.ammo.rifle = 1;
-        foreach (string id in new[] { "pistol", "shotgun", "rifle" })
+        State.ammo.pistol = State.ammo.shotgun = 1;
+        foreach (string id in new[] { "pistol" , "shotgun" })
         {
             State.weapon = id;
-            if (id == "rifle") Player.ToggleView();
+            if (id == "shotgun") Player.ToggleView();
             yield return new WaitForSeconds(.6f);
             ReviewFrame(id + "-ready");
             yield return new WaitForSeconds(.3f);
@@ -110,7 +118,7 @@ public partial class GameController
         Require(Player.TryFireGun(State) && State.ammo.pistol == 0 && !View.supplies.Chests[0].target.isActiveAndEnabled, "Unlimited preserves empty pouch");
         yield return new WaitForSeconds(.6f);
         Settings.Current.limitedAmmo = true;
-        Require(SaveNow() && ContinueGame() && State.ammo.pistol == 0 && State.ammo.shotgun == 0 && State.ammo.rifle == 0, "Empty saved pouch stays empty");
+        Require(SaveNow() && ContinueGame() && State.ammo.pistol == 0 && State.ammo.shotgun == 0, "Empty saved pouch stays empty");
         for (int level = 1; level <= 6; level++)
         {
             if (level > 1) LoadLevel(level);
@@ -136,7 +144,7 @@ public partial class GameController
                 }
                 if (level == 2 && chest.room == "hub")
                 {
-                    State.ammo.pistol = 120; State.ammo.shotgun = 40; State.ammo.rifle = 40;
+                    State.ammo.pistol = 120; State.ammo.shotgun = 40;
                     Interact(target);
                     Require(target.isActiveAndEnabled && View.supplies.Collected == null, "No claim or receipt with a full pouch");
                 }
@@ -153,20 +161,20 @@ public partial class GameController
                 }
                 if (level == 2 && chest.room == "study")
                 {
-                    State.ammo.pistol = 119; State.ammo.shotgun = 40; State.ammo.rifle = 39;
+                    State.ammo.pistol = 119; State.ammo.shotgun = 40;
                     Interact(target);
                     string partial = View.supplies.Collected;
-                    Require(partial.Contains("Pistol +1") && partial.Contains("Rifle +1") &&
+                    Require(partial.Contains("Pistol +1") &&
                         !partial.Contains("Shotgun") && State.ammo.Full, "Receipt only lists credited rounds");
                     continue;
                 }
                 if (level == 3 && dig) State.potions = MaxPotions;
-                State.ammo.pistol = State.ammo.shotgun = State.ammo.rifle = 0;
+                State.ammo.pistol = State.ammo.shotgun = 0;
                 int arrows = State.arrows, potions = State.potions;
                 Interact(target);
                 string receipt = View.supplies.Collected;
                 Require(receipt.Contains(dig ? "Pistol +22" : "Pistol +14") && receipt.Contains(dig ? "Shotgun +5" : "Shotgun +4")
-                    && receipt.Contains(dig ? "Rifle +3" : "Rifle +2") && receipt.Contains("Arrows +6") == dig
+                    && receipt.Contains("Arrows +6") == dig
                     && receipt.Contains("Potion +1") == (dig && potions < MaxPotions), "Itemised positive gains");
                 int journal = Messages.Count;
                 Require(Messages[journal-1].text.Contains(receipt) && Messages[journal-1].logOnly, "Receipt kept in Recent events");
@@ -197,8 +205,7 @@ public partial class GameController
                     Require(View.supplies.Collected == null && !target.isActiveAndEnabled, "Toggling supplies keeps the empty chest");
                 }
                 Require(!target.isActiveAndEnabled && (State.ammo.opened & chest.bit) != 0, "Single claim");
-                Require(State.ammo.pistol == (dig ? 22 : 14) && State.ammo.shotgun == (dig ? 5 : 4)
-                    && State.ammo.rifle == (dig ? 3 : 2), "No duplicate or wrong supplies");
+                Require(State.ammo.pistol == (dig ? 22 : 14) && State.ammo.shotgun == (dig ? 5 : 4), "No duplicate or wrong supplies");
                 Require(State.arrows == arrows + (dig ? 6 : 0) && State.potions == Mathf.Min(MaxPotions, potions + (dig ? 1 : 0)), "Survey extras");
             }
             Player.TeleportTo(View.playerStart);
@@ -215,10 +222,10 @@ public partial class GameController
             }
             Debug.Log("[Ammo] Floor " + level + " reached and restored all four chests");
         }
-        var pouch = new GunAmmo { pistol = 119, shotgun = 39, rifle = 39 };
+        var pouch = new GunAmmo { pistol = 119, shotgun = 39 };
         pouch.Refill(true);
         Require(pouch.Full, "Limited pouch caps");
-        State.ammo = new GunAmmo { pistol = 120, shotgun = 40, rifle = 40 };
+        State.ammo = new GunAmmo { pistol = 120, shotgun = 40 };
         State.potions = MaxPotions;
         LoadLevel(1);
         yield return null;
@@ -227,6 +234,33 @@ public partial class GameController
         Interact(fullDig);
         Require(View.supplies.Collected == "Arrows +6" && State.arrows == beforeArrows + 6 &&
             !fullDig.isActiveAndEnabled, "Dig chest lists only arrows with full pouch and belt");
+        NewGame(0, true);
+        yield return null;
+        Require(!Settings.Current.limitedAmmo && State.ammo.pistol == 20, "Easy defaults to unlimited");
+        NewGame(2, true);
+        yield return null;
+        Require(Settings.Current.limitedAmmo && State.ammo.pistol == 10 && State.ammo.shotgun == 10, "Hard starts at ten each after Easy");
+        State.weapon = "pistol";
+        State.ammo.pistol = 0;
+        Require(!Player.TryFireGun(State), "Hard cannot fire empty");
+        Settings.Current.limitedAmmo = false;
+        Require(Player.TryFireGun(State) && State.ammo.pistol == 0, "Hard can switch to unlimited without refilling");
+        LoadLevel(2);
+        yield return null;
+        Require(!Settings.Current.limitedAmmo && State.ammo.pistol == 0 && State.ammo.shotgun == 10, "Carry choice and empty reserve up stairs");
+        Require(SaveNow(), "Save override");
+        Settings.Current.limitedAmmo = true;
+        Require(ContinueGame() && !Settings.Current.limitedAmmo && State.ammo.pistol == 0, "Resume exact hard-mode toggle");
+        NewGame(1, true);
+        yield return null;
+        Require(Settings.Current.limitedAmmo && State.ammo.shotgun == 20 && State.ammo.pistol == 20, "New Normal clears prior override");
+        State.purse = 100;
+        Shop.Buy(this, "rounds");
+        Shop.Buy(this, "shells");
+        Require(State.ammo.pistol == 30 && State.ammo.shotgun == 24 && State.purse == 58, "Trader delivers both ammunition packs");
+        State.ammo.pistol = 119;
+        Shop.Buy(this, "rounds");
+        Require(State.purse == 58 && State.ammo.pistol == 119, "No charge for a partial pack");
     }
 
     void CheckCreatureModels()
@@ -333,6 +367,8 @@ public partial class GameController
                 bug = roaming.TryEncounter();
             }
             Require(bug && bug.Roaming && bug.health <= 13 && !roaming.TryEncounter(), "One wandering scarab on floor " + level);
+            var drain = roaming.Mouth(bug.transform.position);
+            Require(drain && Vector3.Distance(drain.Landing, bug.transform.position) < .12f, "Wanderer starts inside a real drain");
             if (i == 1)
             {
                 Vector3 from = bug.transform.position;

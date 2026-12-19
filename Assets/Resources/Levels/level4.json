@@ -213,7 +213,7 @@
     {
       "id": "x-levers",
       "name": "Hall of Bronze Levers",
-      "description": "Three bronze levers stand marked west, middle, and east beneath a carved eye. A scratched verse reads: East, then middle, last west.",
+      "description": "Three bronze levers stand together. A verse scratched into the stone gives their order. East, then middle, then west.",
       "art": "room38",
       "gridX": -2,
       "gridZ": 1,

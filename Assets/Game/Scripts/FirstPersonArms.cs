@@ -5,7 +5,7 @@
 // simple two-bone reach ("inverse kinematics") so that:
 //   - the right hand closes on the weapon at the same grip used in third person
 //     (ExplorerModel.Grips), so both views agree;
-//   - the left hand holds the lamp, or steadies the shotgun or rifle under the barrel,
+//   - the left hand holds the lamp, or steadies the shotgun under the barrel,
 //     holds the bow, or the shield while blocking.
 // If the model is missing, nothing is shown and the weapons float as before.
 
@@ -28,6 +28,7 @@ public class FirstPersonArms : MonoBehaviour
     bool showing = true;
     public string Describe() => "Camera " + fingersR?.Describe() + "\nCamera " + fingersL?.Describe();
     Camera view;
+    internal Vector3 GripCorrection { get; private set; }
 
     public static FirstPersonArms Build(Camera camera)
     {
@@ -107,7 +108,7 @@ public class FirstPersonArms : MonoBehaviour
             if (gap.sqrMagnitude > 0.000001f)
             {
                 (weapon.parent != null ? weapon.parent : weapon).position += gap;
-                if (leftTarget.HasValue && leftHolds == "support") leftTarget = leftTarget.Value + gap;   // The left hand stays under the barrel.
+                if (leftTarget.HasValue && leftHolds is "support" or "brace") leftTarget = leftTarget.Value + gap;   // The left hand stays under the barrel.
             }
         }
         else if (rightTarget.HasValue)
@@ -123,12 +124,15 @@ public class FirstPersonArms : MonoBehaviour
             }
         }
 
+        GripCorrection = Vector3.zero;
         if (leftTarget.HasValue && upperL != null && lowerL != null && handL != null)
         {
             if (leftAim.HasValue && fingersL != null)
             {
                 // The palm rests on the point (under a barrel, round the bow, under the lamp).
-                Reach(upperL, lowerL, handL, fingersL.WristFor(leftTarget.Value, leftAim.Value.finger, leftAim.Value.palm, leftHolds), down - side * 0.6f);
+                Vector3 wrist = fingersL.WristFor(leftTarget.Value, leftAim.Value.finger, leftAim.Value.palm, leftHolds);
+                Reach(upperL, lowerL, handL, wrist, down - side * 0.6f);
+                GripCorrection = handL.position - wrist;
                 fingersL.Aim(leftAim.Value.finger, leftAim.Value.palm);
             }
             else

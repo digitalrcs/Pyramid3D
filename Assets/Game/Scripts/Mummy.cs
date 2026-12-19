@@ -104,6 +104,19 @@ public class Mummy : MonoBehaviour
     internal Vector3[] approach;
     int footprint;
     float roamingAge;
+    float emerging;
+    Vector3 shellScale;
+
+    void LeaveDrain()
+    {
+        const float duration = .37f;
+        emerging = Mathf.Min(duration, emerging + Time.deltaTime);
+        float t = emerging / duration;
+        Animate(true, 0);
+        model.localPosition += Vector3.back * (.89f * (1 - t));
+        model.localScale = shellScale * Mathf.Lerp(.61f, 1, Mathf.SmoothStep(0, 1, t));
+        if (emerging >= duration) emerging = 0;
+    }
 
     // ----- Version 2.13: Anubis waits sealed in his hall -----
     // A sealed enemy is not drawn, cannot be hit and does nothing. GameController.CheckAnubis
@@ -117,8 +130,35 @@ public class Mummy : MonoBehaviour
     const float RiseTime = 2.2f;
     float RiseDepth => stats.height + 1.5f;
 
+    Vector3 dais;
+    Quaternion waitingRotation;
+
+    internal void ReturnToDais()
+    {
+        if (!IsBoss || Sealed || IsDead) return;
+        global::Voice.EndAnubis();
+        state = State.Dormant;
+        body.enabled = false;
+        transform.SetPositionAndRotation(dais,waitingRotation);
+        health = maxHealth;
+        ShowWear();
+        riseTimer = windUpTimer = stunTimer = strikeTimer = hurtTimer = peaceTimer = 0;
+        sidestepTimer = stuckTime = sightTimer = 0;
+        attackTimer = .8f;
+        slamTimer = 6;
+        groanTimer = 3;
+        slamming = lastWalking = false;
+        hunted = null;
+        knockback = Vector3.zero;
+        // Already summoned scarabs remain. Repeated retries cannot spawn
+        // another group on top of them.
+        Seal();
+    }
+
     public void Seal()
     {
+        dais = transform.position;
+        waitingRotation = transform.rotation;
         Sealed = true;
         foreach (Renderer part in GetComponentsInChildren<Renderer>(true)) part.enabled = false;
         if (body != null) body.enabled = false;
@@ -193,7 +233,8 @@ public class Mummy : MonoBehaviour
     public static int NextNet;
     Transform hunted;                               // The explorer this enemy is after.
     Vector3 netPosition; float netYaw; bool netWalking, hasNet;
-    public int NetState => (int)state;
+    const int WaitingOnDais = -1;
+    public int NetState => Sealed ? WaitingOnDais : (int)state;
     public bool NetWalking => lastWalking;
     internal bool Cleansed { get; private set; }
     bool lastWalking;
@@ -207,6 +248,15 @@ public class Mummy : MonoBehaviour
     // The host's view of this enemy, applied on the joining PC.
     public void ApplyNetState(Vector3 position, float yaw, float hp, int netState, bool walking, bool cleansed = false)
     {
+        if (netState == WaitingOnDais)
+        {
+            if (IsBoss && !Sealed && !IsDead)
+            {
+                ReturnToDais();
+                GameController.Instance.View.arena?.Open();
+            }
+            return;
+        }
         netPosition = position; netYaw = yaw; netWalking = walking; hasNet = true;
         health = hp;
         ShowWear();
@@ -361,6 +411,15 @@ public class Mummy : MonoBehaviour
         }
         enemy.body = controller;
         enemy.model = model;
+        if (roaming && enemy.grounds && enemy.grounds.Mouth(position) is ScarabBurrow mouth)
+        {
+            root.transform.rotation = mouth.transform.rotation;
+            enemy.shellScale = model.localScale;
+            enemy.emerging = .0001f;
+            model.localPosition = Vector3.back * .89f;
+            model.localScale *= .61f;
+            Sound.PlayAt("scarab_skitter", position + Vector3.up * .13f, .52f, .1f);
+        }
         if (playful) enemy.toy = new ToyMotion(model, kind);
         enemy.legLeft = legLeft;
         enemy.legRight = legRight;
@@ -428,9 +487,20 @@ public class Mummy : MonoBehaviour
         if (Frozen) return;      // Developer console "freeze": every enemy stands still (for close-up checks).
         GameController game = GameController.Instance;
         if (game == null || game.Player == null || (game.Paused && !Coop.Active)) return;
+        if (emerging > 0)
+        {
+            // Sanctuary and natron apply during the first crawl, too.
+            if (!(Coop.IsClient && Coop.Active) &&
+                (!grounds || game.LevelFinished || grounds.OffLimits(transform.position) ||
+                 grounds.OffLimits(Coop.TargetFor(transform.position).position))) Burrow();
+            else LeaveDrain();
+            return;
+        }
         if (Coop.IsClient && Coop.Active && netId != 0) { Puppet(); return; }     // The host runs this enemy.
         if (toy != null && toy.Emerging) { toy.Animate(false, 0); return; }
-        hunted = Coop.TargetFor(transform.position);
+        hunted = IsBoss && game.View.arena && game.View.arena.Shut
+            ? game.View.arena.Opponent(game) : Coop.TargetFor(transform.position);
+        if (!hunted) return;
 
         Vector3 toPlayer = hunted.position - transform.position;
         toPlayer.y = 0;
@@ -498,7 +568,11 @@ public class Mummy : MonoBehaviour
         FaceToward(toPlayer, kind == EnemyKind.Scarab || kind == EnemyKind.Bat ? 10f : 4f);
         Vector3 move = knockback;
         float pace = stats.speed * (1f + (strength - 1f) * 0.4f);
-        if (IsBoss && !SeesHunted()) pace *= 0.6f;      // Version 2.13: hidden from Anubis, he slows to search.
+        bool screened = IsBoss && distance < stats.range && CoverBetween(false);
+        if (IsBoss && (screened || !SeesHunted())) pace *= .6f;
+        // At arm's length the guardian would normally stand and attack.
+        // A carved wall between the two feet means he must circle instead.
+        if (screened && sidestepTimer <= 0) sidestepTimer = .55f;
         if (sidestepTimer > 0f) { sidestepTimer -= Time.deltaTime; move += Vector3.Cross(Vector3.up, toPlayer.normalized) * circleSide * pace; }
         bool engaged = IsBoss || CanEngage(distance);
         bool keepAway = kind == EnemyKind.Priest && distance < 6f && distance > stats.range;   // Priests prefer to throw.
@@ -525,7 +599,7 @@ public class Mummy : MonoBehaviour
         {
             slamTimer -= Time.deltaTime;
             if (!calledSwarm && health < maxHealth * 0.5f && !Coop.IsClient) CallSwarm();
-            if (slamTimer <= 0f && distance < 7f)
+            if (slamTimer <= 0f && distance < 7f && !CoverBetween(true))
             {
                 slamTimer = Random.Range(6f, 9f);
                 slamming = true;
@@ -546,7 +620,7 @@ public class Mummy : MonoBehaviour
             }
         }
         if (!engaged) return;
-        if (distance < stats.range && attackTimer <= 0f)
+        if (!screened && distance < stats.range && attackTimer <= 0f)
         {
             slamming = false;
             state = State.WindUp;
@@ -756,6 +830,33 @@ public class Mummy : MonoBehaviour
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), speed * Time.deltaTime);
     }
 
+    // His eyes are several metres above his reach. Seeing an explorer
+    // over a wall does not let a hand or a ground shock pass through it.
+    // Recheck at impact so it is possible to dodge behind cover mid-swing.
+    bool CoverBetween(bool shock)
+    {
+        Vector3 start = transform.position + Vector3.up * (shock ? .43f : 1.18f);
+        var target = hunted.GetComponent<Collider>();
+        Vector3 end = !shock && target ? target.bounds.center :
+            hunted.position + Vector3.up * (shock ? .43f : .88f);
+        Vector3 path = end - start;
+        return path.sqrMagnitude > .01f &&
+            PlayerController.ShotCast(start,path.normalized,path.magnitude,out var stop,true)
+            && !stop.collider.transform.IsChildOf(hunted);
+    }
+
+#if PYRAMID_QA
+    internal void TestGuardianBlow(GameController game, bool shock)
+    {
+        hunted = game.Player.transform;
+        slamming = shock;
+        Vector3 delta = hunted.position - transform.position;
+        delta.y = 0;
+        FaceToward(delta,10000);
+        Strike(game,delta.magnitude);
+    }
+#endif
+
     // The blow lands if the player is still close (and in front, unless it is a slam).
     void Strike(GameController game, float distance)
     {
@@ -770,7 +871,7 @@ public class Mummy : MonoBehaviour
             slamming = false;
             game.Shake(0.5f);
             Sound.PlayAt("boss_hit", transform.position, 1f, 0.05f);
-            if (distance < 4f)
+            if (distance < 4f && !CoverBetween(true))
             {
                 if (partner) Coop.Send("HURT", stats.damage * 1.3f * strength, transform.position.x, transform.position.y, transform.position.z, 1);
                 else player.ReceiveHit(stats.damage * 1.3f * strength, transform.position, true, this);
@@ -784,6 +885,7 @@ public class Mummy : MonoBehaviour
         Vector3 impact = transform.position + transform.forward * stats.range * 0.65f;
         Vector3 offset = hunted.position - impact;
         offset.y = 0;
+        if (IsBoss && CoverBetween(false)) return;
         if ((Roaming || patrol) && (Mathf.Abs(hunted.position.y - transform.position.y) > .65f || !CanSee(hunted))) return;
         if (kind == EnemyKind.Scarab) knockback = transform.forward * 4f;   // The scarab pounces.
         if (distance < stats.range && Vector3.Angle(transform.forward, toPlayer) < 45f && offset.magnitude < stats.range * 0.55f + 0.35f)
@@ -1050,6 +1152,23 @@ public class Mummy : MonoBehaviour
         Sound.PlayAt(kind == EnemyKind.Scarab ? "scarab_die" : kind == EnemyKind.Boss ? "boss_roar" : kind == EnemyKind.Skeleton ? "skeleton_die" : "mummy_death", mouth, 1f, 0.05f);
         if (Roaming) Codex.FoeDefeated(GameController.Instance.State, kind); // Repeat encounters give no loot or points.
         else GameController.Instance.OnMummyDefeated(this);
+    }
+
+    // A rig may fall forward or backward. Wait for its chest to settle instead of
+    // placing a pool at the feet on the first frame of the death animation.
+    internal void SettlePool(Color colour, float size) => StartCoroutine(PoolAfterFall(colour, size));
+
+    System.Collections.IEnumerator PoolAfterFall(Color colour, float size)
+    {
+        Transform chest = acting ? acting.Bone("chest") ?? acting.Bone("spine") ?? acting.Bone("hips") : null;
+        yield return new WaitForSeconds(chest ? (IsBoss ? 2.45f : 1.88f) : .75f);
+        if (!model || Settings.Current.gore <= 0) yield break;
+        var spot = chest ? chest.position : model.position;
+        if (!chest && !acting && !Flying && kind != EnemyKind.Scarab)
+            spot += model.up * (Height * .54f);
+        // Keep the contact point on this storey for a floating creature.
+        spot.y = transform.position.y + .15f;
+        Blood.Pool(spot, colour, size);
     }
 
     // Topples backward (scarabs flip over), then sinks into the floor and disappears.

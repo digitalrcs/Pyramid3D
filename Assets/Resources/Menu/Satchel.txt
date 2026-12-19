@@ -1,0 +1,64 @@
+golden scarab
+ivory ibis
+sun disk
+lapis tablet
+bronze heron
+crystal vessel
+silver crescent
+star sapphire
+obsidian eye
+amber mask
+golden reed
+echo pearl
+jade heart
+royal seal
+serpent crown
+feather of maat
+ankh of ages
+solar heart
+lamp
+bottle
+grain
+rope
+bronze key
+stone weight
+oil flask
+iron weight
+cedar plank
+polishing cloth
+brass cog
+star chart
+wooden mallet
+reed flute
+tuning fork
+feather
+bronze mirror
+stone cube
+copper rod
+copper_deben
+silver_deben
+scarab_amulet
+eye_of_horus
+tyet_amulet
+ushabti
+gold_ring
+broad_collar
+papyrus_scroll
+canopic_jar
+gold_coffin
+gold_mask
+fists
+weapon_pistol
+khopesh
+weapon_axe
+weapon_bow
+weapon_shotgun
+weapon_flask
+weapon_dynamite
+scarabbomb
+weapon_shield
+magic_armor
+tyet_necklace
+pickup_potion
+golden_idol
+coin_1

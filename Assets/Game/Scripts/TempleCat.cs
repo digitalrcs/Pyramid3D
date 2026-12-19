@@ -5,7 +5,7 @@ using UnityEngine;
 internal sealed class TempleCat : MonoBehaviour
 {
     internal const float FirstVisit = 105f;
-    const float Shy = 4.9f, Vanish = 3.4f;
+    const float Shy = 6.7f, Vanish = 4.7f, FollowGap = 8.25f;
     TempleCatArt art;
     System.Random rng;
     ScarabRoaming grounds;
@@ -55,14 +55,17 @@ internal sealed class TempleCat : MonoBehaviour
     bool Arrive(GameController game)
     {
         var me = game.Player.transform;
-        // Start well away, often along the corridor the explorer is facing.
+        // Prefer the fringe of the view. In narrow passages try an
+        // offset beside the far jamb before falling back to the centre.
         float side = rng.Next(2) == 0 ? -1 : 1;
-        for (int i = 0; i < 20; ++i)
+        for (int i = 0; i < 32; ++i)
         {
-            float angle = i == 0 ? 0 : i == 1 ? 180 : i * 18f * side;
-            var candidate = me.position + Quaternion.Euler(0, angle, 0) * me.forward * Range(6.4f, 8.3f);
+            float angle = i < 10 ? ((i / 2) switch { 0 => 32, 1 => 24, 2 => 16, 3 => 8, _ => 5 })
+                * (i % 2 == 0 ? side : -side) : (i - 10) * 18f * side;
+            var candidate = me.position + Quaternion.Euler(0, angle, 0) * me.forward *
+                (i < 21 ? Range(8.65f, 10.8f) : Range(7.65f, 9.05f));
             if (!FloorRoute.Ground(candidate, out var p) || !Open(p) ||
-                (Nearest(game, p).position - p).sqrMagnitude < 36 ||
+                (Nearest(game, p).position - p).sqrMagnitude < 57 ||
                 !FloorRoute.Clear(me.position, p) || !FloorRoute.Walkable(me.position, p)) continue;
             transform.SetPositionAndRotation(p, Quaternion.LookRotation(Vector3.ProjectOnPlane(me.position - p, Vector3.up)));
             coat = (coat + 1 + rng.Next(2)) % 3;
@@ -125,7 +128,7 @@ internal sealed class TempleCat : MonoBehaviour
         }
         // Catch up when the explorer walks away. Keep a larger gap on
         // approach than the flight distance so the cat cannot chase into reach.
-        bool track = observer == game.Player.transform && gap > (following ? 7.1f : 8.5f);
+        bool track = observer == game.Player.transform && gap > (following ? FollowGap + .4f : FollowGap + 2.4f);
         if (!Fleeing && (age >= rethink || track != following))
         {
             following = track;
@@ -135,8 +138,8 @@ internal sealed class TempleCat : MonoBehaviour
             // passage and pause to watch with both eyes facing the explorer.
             if (following)
             {
-                if (FloorRoute.Follow(game, at, 6.6f, out var step)) goal = step;
-                else Stroll(-away.normalized, Mathf.Min(2.8f, gap - 6.6f), false);
+                if (FloorRoute.Follow(game, at, FollowGap, out var step)) goal = step;
+                else Stroll(-away.normalized, Mathf.Min(2.8f, gap - FollowGap), false);
             }
             else if (rng.Next(4) != 0)
             {
@@ -148,7 +151,7 @@ internal sealed class TempleCat : MonoBehaviour
         to.y = 0;
         float travelled = 0;
         bool moving = to.sqrMagnitude > .018f;
-        float pace = Fleeing ? 3.45f : following ? Mathf.Clamp((gap - 6.6f) * 1.28f, .91f, 5.25f) : .97f;
+        float pace = Fleeing ? 3.45f : following ? Mathf.Clamp((gap - FollowGap) * 1.28f, .91f, 5.25f) : .97f;
         FloorRoute.Face(transform, moving ? to : -away, Fleeing ? 770 : following ? 365 : 180);
         if (moving && Vector3.Dot(to.normalized, transform.forward) > .8f)
         {
@@ -186,7 +189,7 @@ internal sealed class TempleCat : MonoBehaviour
             float turn = ((i+1)/2) * (i%2 == 0 ? 1 : -1) * 24;
             var p = here + Quaternion.Euler(0, turn, 0) * direction * length;
             if (!FloorRoute.Ground(p, out var floor) || !Open(floor) || !FloorRoute.Walkable(here, floor)) continue;
-            if (!retreat && (Nearest(GameController.Instance, floor).position - floor).sqrMagnitude < 32) continue;
+            if (!retreat && (Nearest(GameController.Instance, floor).position - floor).sqrMagnitude < 55) continue;
             goal = floor;
             return true;
         }

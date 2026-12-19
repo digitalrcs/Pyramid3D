@@ -105,16 +105,18 @@ internal static partial class TombDetails
         foreach (int side in new[] { -1, 1 })
         {
             var jamb = centre - normal * 0.057f + along * (side * (width * 0.5f + 0.16f));
-            Shapes.Part(PrimitiveType.Cube, "Carved jamb", room, jamb + Vector3.up * (height * 0.5f),
-                Size(.31f, height, .19f), Art.Carving("glyphs_column", new Vector2(1, 2)));
+            CarvedStone.Block("Carved jamb",room,jamb + Vector3.up * (height*.5f),
+                Size(.31f,height,.19f),"glyphs_column");
             Shapes.Part(PrimitiveType.Cube, "Gilt return", room,
                 jamb - normal * 0.106f + along * (side * 0.146f) + Vector3.up * (height * .5f),
                 Size(.036f, height, .035f), Gilt);
             Shapes.Part(PrimitiveType.Cube, "Basalt foot", room, jamb - normal * .028f + Vector3.up * .168f,
                 Size(.37f, .336f, .22f), Art.DarkStone());
         }
-        Shapes.Part(PrimitiveType.Cube, "Door architrave", room, trim + Vector3.up * .083f,
-            Size(width + .82f, .166f, .37f), Gilt);
+        // A projecting lower lip clears the stone soffit by 24 mm.
+        // Their undersides previously occupied exactly the same plane.
+        Shapes.Part(PrimitiveType.Cube,"Door architrave",room,trim+Vector3.up*.071f,
+            Size(width+.82f,.190f,.37f),Gilt);
         float faceWidth = width + .7f;
         float panelHeight = royal ? faceWidth / 3f : .34f;
         Vector3 middle = trim + Vector3.up * (.166f + .5f * panelHeight);

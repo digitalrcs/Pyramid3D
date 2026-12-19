@@ -24,6 +24,7 @@ import sys
 
 import bmesh
 import bpy
+from mathutils import Vector
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -375,7 +376,9 @@ def build_pistol():
         cylinder("Muzzle", "iron", (0, -0.19, axis_z), (0, -0.201, axis_z), 0.0105, segments=24),
         cylinder("Bore", "black", (0, -0.2005, axis_z), (0, -0.2018, axis_z), 0.0055, segments=16),
         box("Rib", "iron", (0, -0.128, axis_z + 0.009), (0.006, 0.136, 0.006), 0.0015),
-        box("FrontSight", "silver", (0, -0.19, axis_z + 0.016), (0.003, 0.012, 0.01), 0.001),
+        box("RibRamp", "iron", (0, -0.184, 0.111), (0.006, 0.029, 0.015), 0.0015),
+        box("FrontSight", "iron", (0, -0.186, 0.122), (0.004, 0.014, 0.012), 0.0005),
+        box("Bead", "brass", (0, -0.1786, 0.1255), (0.0026, 0.001, 0.005), 0.00035),
         cylinder("RodHousing", "iron", (0, -0.062, axis_z - 0.014), (0, -0.14, axis_z - 0.014), 0.0052, segments=14),
         sphere("RodTip", "silver", (0, -0.142, axis_z - 0.014), (0.0055, 0.004, 0.0055), 12, 6),
         # Frame: lower frame, top strap, recoil shield and the front of the frame holding the barrel.
@@ -383,7 +386,10 @@ def build_pistol():
         box("TopStrap", "iron", (0, -0.02, 0.118), (0.016, 0.08, 0.008), 0.002),
         box("Shield", "iron", (0, 0.022, 0.094), (0.028, 0.012, 0.048), 0.003),
         box("FrameFront", "iron", (0, -0.062, 0.096), (0.02, 0.012, 0.04), 0.003),
-        box("RearSight", "iron", (0, 0.02, 0.124), (0.01, 0.01, 0.005), 0.001),
+        box("RearLeft", "iron", (-.0055, .016, .1245), (.006, .009, .007), .0007),
+        box("RearRight", "iron", (.0055, .016, .1245), (.006, .009, .007), .0007),
+        box("RearMarkL", "silver", (-.0046,.0206,.126),(.0012,.0005,.0025)),
+        box("RearMarkR", "silver", (.0046,.0206,.126),(.0012,.0005,.0025)),
         # Six-shot cylinder with bevelled ends, flutes, chamber mouths and a silver centre pin.
         cylinder("Drum", "iron", (0, -0.054, axis_z), (0, 0.014, axis_z), 0.021, segments=36),
         torus("DrumFront", "iron", (0, -0.054, axis_z), 0.019, 0.0028, rotation=(90, 0, 0), segments=36),
@@ -407,6 +413,9 @@ def build_pistol():
         c, s = math.cos(a), math.sin(a)
         parts.append(box("Flute%d" % k, "black", (c * 0.0205, -0.022, axis_z + s * 0.0205), (0.004, 0.04, 0.004), 0.0015))
         parts[-1].rotation_euler = (0, -a, 0)
+        # One brass witness makes cylinder movement visible from the rear.
+        if k == 2:
+            parts.append(box("FluteMark", "brass", (c*.021, .006, axis_z+s*.021), (.002,.004,.002), .0005))
         b = math.radians(k * 60)
         parts.append(cylinder("Chamber%d" % k, "black", (math.cos(b) * 0.012, -0.0545, axis_z + math.sin(b) * 0.012),
                               (math.cos(b) * 0.012, -0.0552, axis_z + math.sin(b) * 0.012), 0.0045, segments=12))
@@ -418,24 +427,49 @@ def build_pistol():
     cy = sum(y for y, _ in outline) / len(outline)
     cz = sum(z for _, z in outline) / len(outline)
     panel = [(cy + (y - cy) * 0.86, cz + (z - cz) * 0.86 - 0.002) for y, z in outline]
-    slant = math.atan2(0.039, 0.124)
+    def limits(z):
+        # Intersect the actual inset walnut silhouette at each row. At
+        # the butt the panel narrows well before the steel outline does.
+        cuts = [y1+(z-z1)*(y2-y1)/(z2-z1)
+                for (y1,z1),(y2,z2) in zip(panel,panel[1:]+panel[:1])
+                if min(z1,z2) <= z < max(z1,z2)]
+        return min(cuts), max(cuts)
 
-    def grip_y(z):  # the middle of the grip at height z
-        return 0.029 + (0.064 - z) / 0.124 * 0.039
+    def grip_y(z):
+        lo,hi = limits(z)
+        return (lo+hi)*.5
 
     parts.append(slab("GripFrame", "iron", outline, 0.018, 0.0, 0.0025))
     for side in (-1, 1):
         parts.append(slab("Panel%d" % side, "wood", panel, 0.008, side * 0.011, 0.0025))
         parts.append(cylinder("Medallion%d" % side, "brass", (side * 0.0145, grip_y(0.03), 0.03), (side * 0.0158, grip_y(0.03), 0.03), 0.0065, segments=16))
         parts.append(cylinder("GripScrew%d" % side, "silver", (side * 0.0145, grip_y(-0.02), -0.02), (side * 0.0156, grip_y(-0.02), -0.02), 0.0028, segments=10))
-        for row in range(6):  # chequering grooves on the walnut, square to the grip
-            z = -0.045 + row * 0.011
-            if abs(z - 0.03) > 0.01:
-                groove = box("Groove%d%d" % (side, row), "wood", (side * 0.0152, grip_y(z), z), (0.0012, 0.034, 0.0018), 0)
-                groove.rotation_euler = (slant, 0, 0)
-                parts.append(groove)
+        # Shallow knurled diamonds sit inside the bevel. Keep the chequering
+        # clear of the medallion and grip screw even on the tapered end.
+        for row in range(21):
+            z = -.045 + row*.0045
+            low, high = zip(*(limits(z+dz) for dz in (-.0025,0,.0025)))
+            for column in range(-4,5):
+                y = grip_y(z) + (column + (row%2)*.5)*.005
+                if y < max(low)+.005 or y > min(high)-.005:
+                    continue
+                if any(math.hypot(z-h,y-grip_y(h)) < gap for h,gap in ((.03,.009),(-.02,.0055))):
+                    continue
+                diamond = box("Check", "wood", (side*.01497,y,z),(.00058,.0029,.0029))
+                diamond.rotation_euler.x = math.pi/4
+                parts.append(diamond)
     parts.append(torus("Lanyard", "silver", (0, 0.07, -0.07), 0.007, 0.0018, rotation=(0, 90, 0), segments=20))
-    export_parts = [join("Pistol", parts, (0, grip_y(0.0), 0.0))]
+    grip = Vector((0,.04913,0))
+    cylinder_parts = [p for p in parts if p.name.startswith(("Drum","Flute","Chamber"))]
+    hammer_parts = [p for p in parts if p.name.startswith(("Hammer","Spur"))]
+    frame_parts = [p for p in parts if p not in cylinder_parts and p not in hammer_parts]
+    # Export separate meshes with origins at their actual pivots relative
+    # to the old grip origin. All three meshes are drawn in the inventory.
+    export_parts = [join("Pistol",frame_parts,grip),
+                    join("ChamberWheel",cylinder_parts,(0,-.020,axis_z)),
+                    join("HammerArm",hammer_parts,(0,.029,.096))]
+    for obj in export_parts:
+        obj.location -= grip
     ship("weapon_pistol", export_parts)
 
 

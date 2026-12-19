@@ -8,7 +8,7 @@
 // Which walls hide chambers changes with each expedition (the layout seed).
 //
 // Version 2.17: the lit hand lamp finds them. Within a few metres of a false wall the lamp's
-// flame catches the draught through the crack: the crack shows from further away and glints
+// flame catches the draught through the crack: the crack shows from further away in lamplight
 // gold, and the first time it happens on a wall the explorer is told. Hidden chambers are
 // never in the starting room and never on the way to the gate, so they are always optional.
 
@@ -162,6 +162,17 @@ public static class Secrets
             secret.inCorridor ? null : WorldBuilder.WallSurface(room, secret.side));
         stone.Wall(centre, size, 0);
         stone.Finish();
+        // Tiny, uneven mineral deposits sit flush with the same stone as the lintel.
+        // They take the lamp's actual light, without revealing the entrance across a room.
+        Material mineral = Art.Plain("ochre seam", new Color(.31f, .195f, .106f), 0f, .04f);
+        for (int i = 0; i < 5; i++)
+        {
+            float h = .19f - .028f * i + (i % 2) * .038f;
+            var stain = Shapes.Part(PrimitiveType.Sphere, "Crack", slab.transform,
+                new Vector3(-OpeningWidth * .5f + .024f + .018f * i, OpeningHeight - h * .5f - .02f,
+                    -wallThickness * .5f - .002f), new Vector3(.027f, h, .007f), mineral);
+            stain.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
         Material crack = Art.Plain("crack", new Color(0.16f, 0.11f, 0.07f), 0f, 0.1f);
         Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(-OpeningWidth / 2f + 0.02f, OpeningHeight / 2f, -wallThickness / 2f - 0.004f), new Vector3(0.006f, OpeningHeight, 0.006f), crack);
         Shapes.Part(PrimitiveType.Cube, "Crack", slab.transform, new Vector3(OpeningWidth / 2f - 0.02f, OpeningHeight / 2f, -wallThickness / 2f - 0.004f), new Vector3(0.006f, OpeningHeight, 0.006f), crack);
@@ -287,12 +298,11 @@ public class HiddenWall : MonoBehaviour
     bool opening;
     float sunk;
     Renderer[] cracks;
-    Light glint;          // Version 2.17: the gold glint the lit lamp brings out of the crack.
     bool told;            // The explorer has been told about this wall's draught.
     public float faceZ = -0.6f;   // Local z just in front of the wall's room-side face.
 
     public const float NearDistance = 3.2f;     // The cracks show this close without a light.
-    public const float LampDistance = 7f;       // With the lamp lit, from this far, and they glint.
+    public const float LampDistance = 7f;       // With the lamp lit, from this far, without giving away the opening.
 
     // The hairline cracks only show within a few steps of the wall, or further with the lamp lit.
     void LateUpdate()
@@ -310,28 +320,11 @@ public class HiddenWall : MonoBehaviour
         bool lampFinds = lamp && distance < LampDistance;
         bool show = distance < NearDistance || lampFinds;
         foreach (Renderer crack in cracks) if (crack != null && crack.enabled != show) crack.enabled = show;
-        Glint(lampFinds, distance);
-        if (lampFinds && !told && distance < LampDistance - 1.5f)
+        if (lampFinds && !told && distance < 2.65f && Settings.Current.autoHints)
         {
             told = true;
-            game.Say("Your lamp flame leans toward the wall. A draught through a crack in the stone... push it or strike it.");
+            game.Say("The flame leans toward a draught between the stones.");
         }
-    }
-
-    // A small pulsing gold light on the face of the crack, made the first time it is needed.
-    void Glint(bool on, float distance)
-    {
-        if (!on) { if (glint != null && glint.enabled) glint.enabled = false; return; }
-        if (glint == null)
-        {
-            GameObject holder = new GameObject("Crack glint");
-            holder.transform.SetParent(transform, false);
-            holder.transform.localPosition = new Vector3(0f, Secrets.OpeningHeight * 0.55f, faceZ);
-            glint = Atmosphere.PointLight(holder, new Color(1f, 0.78f, 0.4f), 2.2f, 0f, false);
-        }
-        glint.enabled = true;
-        float closeness = Mathf.InverseLerp(LampDistance, 1.5f, distance);
-        glint.intensity = Atmosphere.Brightness((0.6f + 0.4f * Mathf.Sin(Time.time * 3.2f)) * (0.4f + closeness) * 1.2f);
     }
 
     public void Open(bool fromPartner = false)
