@@ -17,6 +17,7 @@ internal sealed class SummitView : MonoBehaviour
     Transform[] wings = new Transform[18];
     float clock;
     static Mesh wing;
+    Mesh[] summitSand;
 
     internal static SummitView Create(Transform top)
     {
@@ -57,6 +58,8 @@ internal sealed class SummitView : MonoBehaviour
 
     void OnDestroy()
     {
+        if (summitSand != null)
+            foreach (var mesh in summitSand) if (mesh) Destroy(mesh);
         if (!air) return;
         foreach (var item in air.components) if (item) Destroy(item);
         Destroy(air);
@@ -108,6 +111,9 @@ internal sealed class SummitView : MonoBehaviour
         Plant("Palm",40,-50,1.1f,98,.18f);
         Plant("Palm",34,-51,.74f,225,.18f);
         foreach (var collider in ground) { collider.enabled=false; Destroy(collider); }
+        summitSand=new Mesh[surfaces.Length];
+        for(int i=0;i<surfaces.Length;i++)
+            summitSand[i]=ClearStairwell(surfaces[i]);
 
         // Successive courses of casing can be seen immediately below the sill.
         for (int side=0;side<4;side++)
@@ -122,6 +128,41 @@ internal sealed class SummitView : MonoBehaviour
                     new(outer*2,.723f,.54f),Art.Carving("Ashlar",new(outer*.56f,.33f)));
             }
         }
+    }
+
+    // The cinematic dunes span the whole pyramid. Cut only the triangles
+    // crossing the enclosed stair, on an instance owned by this vista.
+    // Stair coordinates work for every orientation of the ascent.
+    Mesh ClearStairwell(MeshFilter surface)
+    {
+        var stair=GetComponentInParent<GoldenSummit>().transform;
+        var toStair=stair.worldToLocalMatrix*surface.transform.localToWorldMatrix;
+        var vertices=surface.sharedMesh.vertices;
+        for(int i=0;i<vertices.Length;i++)
+            vertices[i]=toStair.MultiplyPoint3x4(vertices[i]);
+        Mesh copy=null;
+        var indices=new System.Collections.Generic.List<int>();
+        for(int part=0;part<surface.sharedMesh.subMeshCount;part++)
+        {
+            surface.sharedMesh.GetTriangles(indices,part);
+            int keep=0;
+            for(int i=0;i<indices.Count;i+=3)
+            {
+                var a=vertices[indices[i]];
+                var b=vertices[indices[i+1]];
+                var c=vertices[indices[i+2]];
+                var lo=Vector3.Min(a,Vector3.Min(b,c));
+                var hi=Vector3.Max(a,Vector3.Max(b,c));
+                if(lo.x<=1.55f && hi.x>=-1.55f && lo.z<=GoldenSummit.Threshold && hi.z>=0 &&
+                   hi.y>=GoldenSummit.Tread(lo.z)-.1f && lo.y<=GoldenSummit.Tread(hi.z)+4.8f)
+                    continue;
+                for(int j=0;j<3;j++) indices[keep++]=indices[i+j];
+            }
+            if(keep==indices.Count) continue;
+            if(!copy) copy=surface.mesh;
+            copy.SetTriangles(indices,0,keep,part,false);
+        }
+        return copy;
     }
 
     void AtmosphereOfDawn()

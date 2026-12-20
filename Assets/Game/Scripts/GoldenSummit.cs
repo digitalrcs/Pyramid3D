@@ -7,8 +7,8 @@ internal sealed class GoldenSummit : MonoBehaviour
 {
     // The sand on the other side of the pyramid must clear even the
     // 25 m roof of Anubis's hall. Keep each step under the controller limit.
-    const int Flights=3, Steps=52;
-    const float Rise=.28f, Run=.36f, Landing=1.4f, First=1.9f;
+    internal const int Flights=3, Steps=52;
+    internal const float Rise=.28f, Run=.36f, Landing=1.4f, First=1.9f;
     const float Altitude=Steps*Flights*Rise, Flight=Steps*Run;
     internal const float Radius=7.5f, Peak=11.6f;
     internal const float Threshold=First + Flights*Flight + (Flights-1)*Landing;

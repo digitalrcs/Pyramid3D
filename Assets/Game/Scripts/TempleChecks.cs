@@ -268,7 +268,29 @@ public partial class GameController
         yield return null;
         yield return null;
         Require(hill.Revealed && hill.Vista.gameObject.activeSelf && camera.farClipPlane>600,"Reach the open sky");
-        float sand=hill.Vista.transform.Find("Model intro_dunes").GetComponentInChildren<Renderer>().bounds.min.y;
+        var dunes=hill.Vista.transform.Find("Model intro_dunes");
+        float sand=dunes.GetComponentInChildren<Renderer>().bounds.min.y;
+        // Walking alone cannot detect decorative sand hiding the stairs.
+        foreach(var surface in dunes.GetComponentsInChildren<MeshFilter>())
+        {
+            var probe=surface.gameObject.AddComponent<MeshCollider>();
+            probe.sharedMesh=surface.sharedMesh;
+            Physics.SyncTransforms();
+            try
+            {
+                foreach(float x in new[]{-1.35f,0,1.35f})
+                for(int flight=0;flight<GoldenSummit.Flights;flight++)
+                for(int step=-1;step<GoldenSummit.Steps;step++)
+                {
+                    float z=GoldenSummit.First+flight*(GoldenSummit.Steps*GoldenSummit.Run+GoldenSummit.Landing)
+                        +(step<0 ? -.5f*GoldenSummit.Landing : (step+.5f)*GoldenSummit.Run);
+                    var foot=frame.TransformPoint(new Vector3(x,GoldenSummit.Tread(z),z));
+                    Require(!probe.Raycast(new Ray(foot+Vector3.up*4.8f,Vector3.down),out _,4.9f),
+                        $"Clear descent at flight {flight}, step {step}, x {x}");
+                }
+            }
+            finally { probe.enabled=false; Destroy(probe); }
+        }
         foreach(var chamber in Level.rooms)
             Require(sand>chamber.floor+chamber.height+.5f,"Dunes clear "+chamber.id+" at "+sand);
         var pivot=camera.transform.Find("Weapon pivot");
@@ -341,6 +363,16 @@ public partial class GameController
         if (RunOptions.Has("-outlook")) yield return RecordOutlook(hill);
         WatchFrom(centre+forward*3.14f,centre-forward*5f+Vector3.up*4.39f);
         yield return Observe("summit-return");
+        if(RunOptions.Has("-capturechecks"))
+        {
+            foreach(float below in new[]{4f,12f,16f,19.2f,24f,44f})
+            {
+                float z=GoldenSummit.Threshold-below;
+                var foot=frame.TransformPoint(new Vector3(0,GoldenSummit.Tread(z),z));
+                WatchFrom(foot,foot-forward*4f-Vector3.up*1.7f);
+                yield return Observe("summit-down-"+Mathf.RoundToInt(below));
+            }
+        }
         Walk(-1);
         yield return null;
         yield return null;
