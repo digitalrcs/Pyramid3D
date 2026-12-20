@@ -166,7 +166,8 @@ public partial class GameController
         ClearFoes();
         var bird = View.root.Find("Hotspot ibis").GetComponent<Interactable>();
         Require(!State.ibisFriend && !View.ibis.Joined, "Ibis waits for grain");
-        var torch = View.torches[0];
+        var sconces = Array.FindAll(View.torches, t => t.Reflected);
+        var torch = sconces[0];
         var wick = torch.GetComponent<Interactable>();
         Require(AimFromFloor(wick), "Aim at the unlit sconce");
         Interact(wick);
@@ -196,13 +197,13 @@ public partial class GameController
         yield return new WaitForSeconds(.85f);
         ReviewFrame("torch-alone");
         yield return new WaitForSeconds(.35f);
-        var other = View.torches[1];
+        var other = sconces[1];
         WatchFrom(other.transform.position + other.transform.forward * 2.6f - other.transform.right * .9f - Vector3.up * 1.76f, other.transform.position + Vector3.up * .42f);
         yield return new WaitForSeconds(.7f);
         ReviewFrame("other-before");
         yield return new WaitForSeconds(.25f);
-        ApplyRemoteFlag(View.torches[1].Flag);
-        Require(View.torches[1].Lit && !View.torches[2].Lit, "Partner lights one torch at a time");
+        ApplyRemoteFlag(sconces[1].Flag);
+        Require(sconces[1].Lit && !sconces[2].Lit, "Partner lights one torch at a time");
         yield return new WaitForSeconds(1.1f);
         ReviewFrame("other-after");
         yield return new WaitForSeconds(.38f);
@@ -248,6 +249,9 @@ public partial class GameController
             Require(View.torches.Length >= 3, "Several torches on " + level);
             foreach (var fixture in View.torches)
             {
+                // Pool mounts sit over water and hanging bowls are aimed at from below.
+                // Their reach is tested separately in the temple tour.
+                if (!fixture.Reflected) continue;
                 var mount = fixture.transform;
                 Vector3 fire = mount.position + mount.forward * .492f + Vector3.up * .55f;
                 Require(!Physics.CheckSphere(fire, .27f, ~0, QueryTriggerInteraction.Ignore) &&

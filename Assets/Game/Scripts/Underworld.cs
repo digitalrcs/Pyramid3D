@@ -66,7 +66,7 @@ public static class Underworld
     }
 
     // A solid block given by its lower and upper corners in the local frame.
-    static GameObject Solid(Transform root, string name, Vector3 min, Vector3 max, Material material)
+    internal static GameObject Solid(Transform root, string name, Vector3 min, Vector3 max, Material material)
     {
         GameObject block = Shapes.Part(PrimitiveType.Cube, name, root, (min + max) / 2f, max - min, material, true);
         return block;
@@ -125,12 +125,15 @@ public static class Underworld
         Vector3 centre = new Vector3(0, y, z + depth / 2f);
         foreach (Vector3 corner in new[] { new Vector3(-4, 0, -4), new Vector3(4, 0, -4), new Vector3(-4, 0, 4), new Vector3(4, 0, 4) })
             Shapes.Pillar(root, centre + corner, height);
-        foreach (Vector3 spot in new[] { new Vector3(-6.4f, 3f, 0), new Vector3(6.4f, 3f, 0), new Vector3(0, 3.2f, -4) })
+        int lamp = 0;
+        foreach (Vector3 spot in new[] { new Vector3(-6.4f, 2.75f, 0), new Vector3(6.4f, 2.75f, 0), new Vector3(0, 2.75f, -4) })
         {
             GameObject torch = Shapes.Root("Dungeon torch", root, centre + spot);
-            Atmosphere.PointLight(torch, new Color(1f, 0.55f, 0.25f), 9f, 3.5f, true);
-            torch.AddComponent<Flicker>();
-            Firelight.HangingBowl(torch.transform, height - spot.y, 1.14f);
+            var holder = Shapes.Root("Brazier light",torch.transform,Vector3.zero);
+            var light = Atmosphere.PointLight(holder, new Color(1f, .55f, .25f), 9f, 3.5f, true);
+            holder.AddComponent<Flicker>();
+            Firelight.HangingBowl(torch.transform, height - spot.y, 1.14f,
+                WallTorch.Key("vault", (lamp++).ToString()), light);
         }
         Shapes.Jar(root, centre + new Vector3(-5.5f, 0, 5.5f), 1f);
         Shapes.Jar(root, centre + new Vector3(5.5f, 0, 5.5f), 0.9f);
@@ -154,7 +157,7 @@ public static class Underworld
 
     // ----- Flooded grotto -----
 
-    public static void BuildGrotto(LevelData level, RoomData room, SecretPlan plan, Transform parent, float wallThickness)
+    internal static FloodTreasury BuildGrotto(LevelData level, RoomData room, SecretPlan plan, Transform parent, float wallThickness)
     {
         Transform root = Frame(room, plan, parent, wallThickness, out Vector3 outward);
         Material stone = Art.Sandstone(new Vector2(2, 2)), dark = Art.DarkStone(), floor = Art.Floor(new Vector2(2, 2));
@@ -167,7 +170,7 @@ public static class Underworld
 
         // Pool hall: a walkway along the near side, then the pool, 4 m deep.
         float hall0 = start + 4f, hall1 = hall0 + 8f, w = 4f;
-        Solid(root, "Walkway", new Vector3(-w, -4.5f, hall0), new Vector3(w, 0, hall0 + 2f), floor);
+        var vault = new FloodTreasury(root, hall0 + 2f, hall1, floor, dark);
         Solid(root, "Pool floor", new Vector3(-w, -4.5f, hall0 + 2f), new Vector3(w, -4f, hall1), dark);
         Solid(root, "Hall left", new Vector3(-w - 1f, -4.5f, hall0), new Vector3(-w, 5f, hall1), Art.Carving("glyphs_wall", new Vector2(2, 1)));
         Solid(root, "Hall right", new Vector3(w, -4.5f, hall0), new Vector3(w + 1f, 5f, hall1), Art.Carving("glyphs_wall", new Vector2(2, 1)));
@@ -197,14 +200,11 @@ public static class Underworld
         Solid(root, "Grotto roof", new Vector3(-w - 1f, 3.5f, g0), new Vector3(w + 1f, 4f, g1 + 1f), ceiling);
         Solid(root, "Rock", new Vector3(-0.6f, -4f, g0 + 3.4f), new Vector3(0.6f, -0.9f, g0 + 4.6f), dark);
 
-        PoolFacade(root, hall1, 5f);
-        PoolFacade(root, g1, 3.5f);
-
         // Adjacent optical volumes stop at the stone, independent of the
         // overlapping swim triggers below. No colliders or second camera.
-        WaterVolume(root, "Pool water", w, hall0 + 2f, hall1, 5f);
+        PoolFacade(root, hall1, 5f, WaterVolume(root, "Pool water", w, hall0 + 2f, hall1, 5f));
         WaterVolume(root, "Tunnel water", 1.5f, t0, t1, -1.2f);
-        WaterVolume(root, "Grotto water", w, g0, g1, 3.5f);
+        PoolFacade(root, g1, 3.5f, WaterVolume(root, "Grotto water", w, g0, g1, 3.5f));
 
         // Where the water is, for swimming and breath.
         AddWater(root, new Vector3(-w, -4f, hall0 + 2f), new Vector3(w, WaterLevel, hall1));
@@ -224,12 +224,13 @@ public static class Underworld
         Atmosphere.Bounce(root, new Vector3(0, -2.3f, t1 - .4f), new Color(.24f, .86f, .83f), 4.5f, 1.2f);
 
         Register(root);
-        AddNotice(root, new Vector3(0, 1f, hall0 + 4f), new Vector3(2 * w, 6f, 8f), "THE FLOODED GROTTO", "Firelight dances on the water. Something glimmers far below the surface. (Swim: W to swim where you look, Space up, C down.)");
+        AddNotice(root, new Vector3(0, 1f, hall0 + 4f), new Vector3(2 * w, 6f, 8f), "THE FLOODED GROTTO", "Something glimmers beneath the water. (Swim: W to swim where you look, Space up, C down.)");
+        return vault;
     }
 
     // The two lights have matching reflections in GrottoWater. Keep the
     // flooded gateway clear of solid props and the upper air pocket open.
-    static void PoolFacade(Transform root, float wall, float ceiling)
+    static void PoolFacade(Transform root, float wall, float ceiling, Renderer surface)
     {
         var gold = Art.Named("gilt");
         var blue = Art.Carving("BlueFaience", new Vector2(1, 2));
@@ -248,15 +249,17 @@ public static class Underworld
                 Panel(new Vector3(x + edge * .42f, (ceiling - 1f) / 2, wall - .14f),
                     new Vector3(.06f, ceiling + 1f, .25f), gold);
             var bowl = Shapes.Root("Pool lights", root, new Vector3(x, .95f, wall - .23f));
-            TombDetails.Sconce(bowl.transform, 180f);
-            var lamp = bowl.GetComponentInChildren<Light>();
+            TombDetails.Sconce(bowl.transform, 180f, WallTorch.Key(ceiling > 4 ? "pool" : "grotto", x < 0 ? "left" : "right"));
+            var torch = bowl.GetComponentInChildren<WallTorch>(true);
+            if (torch && surface) torch.ReflectIn(surface,x < 0 ? 0 : 1);
+            var lamp = bowl.GetComponentInChildren<Light>(true);
             if (lamp) lamp.shadows = LightShadows.None;
         }
     }
 
     static Material grottoWater;
 
-    static void WaterVolume(Transform root, string name, float width, float z0, float z1, float roof)
+    internal static Renderer WaterVolume(Transform root, string name, float width, float z0, float z1, float roof)
     {
         float top = Mathf.Min(roof, WaterLevel);
         Vector3 centre = new Vector3(0, (top - 4f) * .5f, (z0 + z1) * .5f);
@@ -276,7 +279,7 @@ public static class Underworld
             if (roof > WaterLevel)
                 Shapes.Part(PrimitiveType.Cube, name, root, new Vector3(0, top, centre.z),
                     new Vector3(size.x, .02f, size.z), Art.Water());
-            return;
+            return null;
         }
         var waterObject = Shapes.Part(PrimitiveType.Cube, name, root, centre, size, grottoWater);
         var surface = waterObject.GetComponent<Renderer>();
@@ -288,9 +291,10 @@ public static class Underworld
         // Positions of the existing light sources, relative to each waterline.
         values.SetVector("_Light", roof > 4f ? new Vector4(0, 3f - top, -1f, 0) : new Vector4(0, 1.1f - top, 0, 1));
         surface.SetPropertyBlock(values);
+        return surface;
     }
 
-    static void AddWater(Transform root, Vector3 min, Vector3 max)
+    internal static void AddWater(Transform root, Vector3 min, Vector3 max)
     {
         Bounds bounds = new Bounds(root.TransformPoint((min + max) / 2f), Vector3.zero);
         for (int i = 0; i < 8; i++)
@@ -299,7 +303,7 @@ public static class Underworld
     }
 
     // An invisible area that announces the place the first time the player walks in.
-    static void AddNotice(Transform root, Vector3 centre, Vector3 size, string title, string text)
+    internal static void AddNotice(Transform root, Vector3 centre, Vector3 size, string title, string text)
     {
         GameObject zone = Shapes.Root("Notice", root, centre);
         zone.layer = 2;

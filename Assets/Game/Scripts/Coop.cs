@@ -49,7 +49,7 @@ public class Coop : MonoBehaviour
     public const int DefaultPort = 47515, DiscoveryPort = 47516;
     // The sleeping guardian can now return to his dais mid-session. Older
     // peers also use different weapon IDs, supplies and replicated poses.
-    public static readonly string Version = "7-" + WorldKeys.Revision.ToString(CultureInfo.InvariantCulture);
+    public static readonly string Version = "8-" + WorldKeys.Revision.ToString(CultureInfo.InvariantCulture);
     public static Coop Instance;
     public static CoopMode Mode = CoopMode.Off;
     public static bool Active => Mode != CoopMode.Off && Instance != null && Instance.connected && Instance.welcomed;
@@ -300,7 +300,9 @@ public class Coop : MonoBehaviour
                 Vector3 p = enemy.transform.position;
                 if (all.Length > 0) all.Append(';');
                 all.Append(string.Format(Num, "{0},{1:0.##},{2:0.##},{3:0.##},{4:0},{5:0.#},{6},{7}", enemy.netId, p.x, p.y, p.z, enemy.transform.eulerAngles.y, enemy.health, enemy.NetState, enemy.NetWalking ? 1 : 0));
-                if (enemy.Cleansed) all.Append(",1");
+                if (enemy.Eel != null)
+                    all.Append(",0,").Append(enemy.transform.eulerAngles.x.ToString("0.#", Num));
+                else if (enemy.Cleansed) all.Append(",1");
             }
             if (all.Length > 0) Send("EN", all.ToString());
             game.View?.haunting?.SendPose();
@@ -346,7 +348,7 @@ public class Coop : MonoBehaviour
                     break;
                 case "WELCOME":     // The host tells the joining explorer where the expedition stands.
                     if (!IsClient || welcomed) break;
-                    if (f.Length != 12 || f[8] != Version)
+                    if (f.Length != 13 || f[8] != Version || f[12] is not ("0" or "1"))
                     {
                         Stop();
                         Status = "Different game versions. Both players need the same update.";
@@ -374,7 +376,7 @@ public class Coop : MonoBehaviour
                         break;
                     }
                     Status = "Joined " + PartnerName + "'s expedition.";
-                    game.StartCoopExpedition(stage, seed, difficulty, gods, peaceful, f[9] == "1", f[10] == "1", kills);
+                    game.StartCoopExpedition(stage, seed, difficulty, gods, peaceful, f[9] == "1", f[10] == "1", kills, f[12] == "1");
                     welcomed = true;
                     foreach (string flag in f[5].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) game.ApplyRemoteFlag(flag);
                     break;
@@ -401,7 +403,8 @@ public class Coop : MonoBehaviour
                     {
                         string[] e = entry.Split(',');
                         Mummy enemy = Mummy.FindNet(I(e[0]));
-                        if (enemy != null) enemy.ApplyNetState(new Vector3(F(e[1]), F(e[2]), F(e[3])), F(e[4]), F(e[5]), I(e[6]), e[7] == "1", e.Length > 8 && e[8] == "1");
+                        if (enemy != null) enemy.ApplyNetState(new Vector3(F(e[1]), F(e[2]), F(e[3])), F(e[4]), F(e[5]), I(e[6]), e[7] == "1",
+                            e.Length > 8 && e[8] == "1", e.Length > 9 ? F(e[9]) : 0);
                     }
                     break;
                 case "SPAWN":       // Anubis's swarm or a wandering scarab.
@@ -497,7 +500,7 @@ public class Coop : MonoBehaviour
         GameController game = GameController.Instance;
         GameState s = game.State;
         Debug.Log("[Coop] sending welcome for level " + s.level);
-        Send("WELCOME", s.level, s.layoutSeed, s.difficulty, string.Join(",", s.gods), string.Join(",", s.flags), Profiles.CurrentSafe, s.peaceful ? 1 : 0, Version, s.expandedRooms ? 1 : 0, s.ibisFriend ? 1 : 0, s.ibisKills);
+        Send("WELCOME", s.level, s.layoutSeed, s.difficulty, string.Join(",", s.gods), string.Join(",", s.flags), Profiles.CurrentSafe, s.peaceful ? 1 : 0, Version, s.expandedRooms ? 1 : 0, s.ibisFriend ? 1 : 0, s.ibisKills, s.deepStore ? 1 : 0);
         if (s.cheated) Send("ASSIST");
         Send("SYNC", string.Join(",", NetIds.Taken), string.Join(",", s.banked), string.Join(",", NetIds.OpenedWalls), game.LevelFinished ? 1 : 0);
         game.SendLateJoinState();

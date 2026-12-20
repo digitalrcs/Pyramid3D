@@ -33,6 +33,8 @@ public static class Art
     public static Material Bronze() => Named("w_bronze");
     public static Material Stone() => WeaponSurface("ashlar", "limestone", new Color(.64f, .59f, .5f), .02f, .32f);
     public static Material DarkStone() => WeaponSurface("darkstone", "rock", new Color(.31f, .31f, .33f), .08f, .41f);
+    public static Material DressedBase() =>
+        WeaponSurface("foundation", "limestone", new Color(.68f,.62f,.506f), .03f, .39f);
     public static Material Basalt() => WeaponSurface("basalt", "rock", new Color(.17f, .19f, .23f), .06f, .52f);
     public static Material Wood() => WeaponSurface("wood", "oldwood", new Color(.77f, .64f, .51f), .01f, .34f);
     public static Material Rope() => WeaponSurface("rope", "cord", new Color(.92f, .78f, .54f), 0, .27f);
@@ -134,6 +136,33 @@ public static class Art
             case "iron": return Plain("iron", new Color(0.18f, 0.17f, 0.16f), 0.8f, 0.35f);
             case "silver": return WeaponSurface(name, "metal", new Color(.88f, .9f, .98f), .68f, .71f);
             case "sapphire": return Plain("sapphire", new Color(0.08f, 0.2f, 0.85f), 0.2f, 0.95f);
+            // Furnishings and portable antiquities (ArtSource/build_temple.py).
+            case "patinated_bronze": return WeaponSurface(name,"metal",new Color(.27f,.435f,.362f),.51f,.53f);
+            case "ebony": return WeaponSurface(name,"walnut",new Color(.21f,.115f,.099f),.07f,.51f);
+            case "kohl": return WeaponSurface(name,"rock",new Color(.061f,.09f,.12f),.09f,.31f);
+            case "honey_calcite": return WeaponSurface(name,"limestone",new Color(1.29f,1.14f,.875f),.015f,.54f);
+            case "glaze_blue": return WeaponSurface(name,"rock",new Color(.082f,.289f,.666f),.16f,.75f);
+            case "jasper_red": return WeaponSurface(name,"rock",new Color(.79f,.227f,.102f),.08f,.68f);
+            case "papyrus_green": return WeaponSurface(name,"linen",new Color(.29f,.66f,.234f),0f,.38f);
+            case "leaf_light": return WeaponSurface(name,"linen",new Color(.538f,.752f,.293f),0f,.32f);
+            case "fresh_reed": return WeaponSurface(name,"linen",new Color(.671f,.838f,.334f),0f,.31f);
+            case "leaf_dark": return WeaponSurface(name,"linen",new Color(.22f,.477f,.205f),0f,.27f);
+            case "bread": return WeaponSurface(name,"limestone",new Color(1.07f,.614f,.33f),0f,.26f);
+            case "bread_cut": return WeaponSurface(name,"limestone",new Color(1.4f,1.04f,.71f),0f,.31f);
+            case "grape": return WeaponSurface(name,"rock",new Color(.37f,.16f,.378f),.01f,.65f);
+            case "pomegranate": return WeaponSurface(name,"rock",new Color(.986f,.198f,.13f),.01f,.57f);
+            case "clay_ochre": return WeaponSurface(name,"limestone",new Color(.946f,.484f,.249f),.03f,.39f);
+            case "worn_lime": return WeaponSurface(name,"limestone",new Color(.914f,.881f,.756f),.015f,.26f);
+            case "fresh_lime": return WeaponSurface(name,"rock",new Color(1.13f,.957f,.747f),.01f,.2f);
+            case "flax": return WeaponSurface(name,"cord",new Color(1.14f,.95f,.823f),0f,.23f);
+            case "sunstone": return WeaponSurface(name,"rock",new Color(1.27f,.33f,.076f),.127f,.81f);
+            case "old_gilt": return WeaponSurface(name,"metal",new Color(.896f,.575f,.18f),.68f,.51f);
+            case "eel_mottle": return CreatureSurface(name, "leather", new Color(.41f,.52f,.51f), .88f);
+            case "eel_olive": return CreatureSurface(name, "leather", new Color(.75f,.79f,.54f), .82f);
+            case "eel_belly": return CreatureSurface(name, "linen", new Color(.89f,.84f,.64f), .74f);
+            case "eel_fin_olive": return Plain(name, new Color(.52f,.46f,.23f),0,.71f);
+            case "eel_fin": return Plain(name, new Color(.23f,.35f,.33f),0,.72f);
+            case "eel_gums": return Plain(name, new Color(.55f,.18f,.165f),0,.76f);
             case "chitin": return Chitin(name, false);
             case "chitin_grain": return Chitin(name, true);
             case "chitin_hinge": return Plain(name, new Color(.215f,.138f,.093f), 0f,.45f);
@@ -248,6 +277,13 @@ public static class Art
     // A carved hieroglyph surface (textures from ArtSource/make_glyphs.py). Falls back to plain sandstone.
     public static Material Carving(string scan, Vector2 tiling)
     {
+        if (scan == "Ashlar") return Textured("cut limestone",SandstoneTexture,tiling,.19f,"wall");
+        if (scan == "RoughBlocks") return Textured("quarried stone",SandstoneTexture,tiling,.27f,"wall2");
+        return CarvedStone.Upright(Engraving(scan,tiling));
+    }
+
+    static Material Engraving(string scan, Vector2 tiling)
+    {
         if (scan == "Registry" || scan == "Nut" || scan == "BlueFaience" || scan == "Aswan") return PaintedStone(scan, tiling);
         if (Resources.Load<Texture2D>("Textures/" + scan + "_diff") == null) return Sandstone(tiling);
         return Textured(scan, SandstoneTexture, tiling, 0.2f, scan);
@@ -299,8 +335,26 @@ public static class Art
         mat.SetTexture("_EmissiveColorMap", image);
         mat.SetColor("_BaseColor", Color.white);
         Relief(mat, name, .87f);
-        SetEmission(mat, new Color(.31f, .28f, .22f));
-        return cache[name] = mat;
+        SetEmission(mat, new Color(.14f, .122f, .096f));
+        return cache[name] = CarvedStone.Upright(mat);
+    }
+
+    // A chased gold sheet keeps the relief normals and occlusion of the
+    // original carving. The colours come from metal and incident light.
+    internal static Material GoldRelief(string scene,int across=1)
+    {
+        string key = "Gold relief " + scene + " " + across;
+        if (cache.TryGetValue(key, out var found)) return found;
+        var sheet = new Material(Named("gilt")) { name = key };
+        sheet.SetTexture("_BaseColorMap",Resources.Load<Texture2D>("Textures/metal_diff"));
+        sheet.SetTextureScale("_BaseColorMap",new Vector2(across,1));
+        Relief(sheet,scene,2.13f);
+        SetSurface(sheet,.56f,.48f);
+        sheet.SetFloat("_AORemapMin",.04f);
+        sheet.SetFloat("_SmoothnessRemapMin",.27f);
+        sheet.SetFloat("_SmoothnessRemapMax",.68f);
+        sheet.SetColor("_BaseColor",new Color(1f,.744f,.32f));
+        return cache[key] = CarvedStone.Upright(sheet);
     }
 
     internal static Material FiredClay(int form)
@@ -377,7 +431,7 @@ public static class Art
         SetSurface(panel, 0.16f, 0.38f);
         Relief(panel, key, .73f);
         SetEmission(panel, new Color(.57f, .54f, .51f));
-        return cache[key] = panel;
+        return cache[key] = CarvedStone.Upright(panel);
     }
 
     // Keep a whole number of complete, upright repeats on each stretch of wall.
@@ -392,8 +446,8 @@ public static class Art
         mat.SetTextureScale("_BaseColorMap", scale);
         mat.SetTextureScale("_EmissiveColorMap", scale);
         mat.SetColor("_BaseColor", new Color(.87f, .85f, .83f));
-        SetEmission(mat, new Color(.53f, .48f, .4f));
-        return cache[key] = mat;
+        SetEmission(mat, new Color(.265f, .24f, .2f));
+        return cache[key] = CarvedStone.Upright(mat);
     }
 
     // Small panels retain the original room emblems from the illustrated adventure.
@@ -418,7 +472,7 @@ public static class Art
         material.SetColor("_BaseColor", Color.white);
         SetSurface(material, 0f, 0.45f);
         SetEmission(material, new Color(.34f, .28f, .16f));
-        cache[key] = material;
+        cache[key] = CarvedStone.Upright(material);
         return material;
     }
 
@@ -561,7 +615,7 @@ public static class Art
 
     static Material Textured(string name, System.Func<Texture2D> painter, Vector2 tiling, float smoothness, string scan = null)
     {
-        if (TextureSet == 1 && scan != null && System.Array.IndexOf(SecondSet, scan) >= 0) scan += "2";
+        if (name != "cut limestone" && TextureSet == 1 && scan != null && System.Array.IndexOf(SecondSet, scan) >= 0) scan += "2";
         // Round the tiling so walls of similar size share one material.
         Vector2 rounded = new Vector2(Mathf.Max(1, Mathf.Round(tiling.x)), Mathf.Max(1, Mathf.Round(tiling.y)));
         string key = name + (scan ?? "") + rounded;

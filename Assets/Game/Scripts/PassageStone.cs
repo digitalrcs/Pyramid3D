@@ -264,7 +264,7 @@ sealed class PassageStone : MonoBehaviour
             mesh.SetUVs(0, uv);
             mesh.SetTangents(tangents);
             Material[] stone = { Art.Floor(Vector2.one), Art.Carving("Nut", Vector2.one),
-                Art.Carving(pattern, Vector2.one), Art.Basalt(), Art.Named("gilt"), Art.Black() };
+                Art.Carving(pattern, Vector2.one), Art.DressedBase(), Art.Named("gilt"), Art.Black() };
             var materials = new List<Material>();
             for (int i = 0; i < faces.Length; i++)
                 if (faces[i].Count > 0) materials.Add(stone[i]);

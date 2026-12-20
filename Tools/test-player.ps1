@@ -4,7 +4,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Player,
-    [ValidateSet('Regression','Progression','Polish','Ammo','Encounters','Chambers','Halls','Arena','Ibis','Companions','Cats','RoomCats','Surprises','Tools','Ascent','Mist','Haunt','FieldGear','Tribute','Campaign','Coop','Storage','Input','Audio','Updates','Intro','Bench','All')][string]$Suite='Campaign',
+    [ValidateSet('Regression','Temple','Progression','Polish','Ammo','Encounters','Chambers','Halls','Arena','Ibis','Companions','Cats','RoomCats','Surprises','Tools','Ascent','Mist','Haunt','FieldGear','Tribute','Campaign','Coop','Storage','Input','Audio','Updates','Intro','Bench','All')][string]$Suite='Campaign',
     [string]$Output, [string]$SignedFixture,
     [ValidateRange(1,999999)][int]$Seed=8963
 )
@@ -161,7 +161,7 @@ if ($Suite -in @('Ascent','Regression','All')) {
         }
     }
 }
-foreach ($scenario in 'ammo','encounters','chambers','halls','arena','ibis','companions','cats','roomcats','surprises','tools','haunt','fieldgear','tribute') {
+foreach ($scenario in 'temple','ammo','encounters','chambers','halls','arena','ibis','companions','cats','roomcats','surprises','tools','haunt','fieldgear','tribute') {
     if ($Suite -in @('Regression',$scenario,'All')) {
         $check=Start-PlayerCheck $scenario "-force-d3d11 -preset low -localcoop -savetest -regression $scenario"
         Complete-PlayerCheck $check ("\[QA\] PASS " + $scenario)

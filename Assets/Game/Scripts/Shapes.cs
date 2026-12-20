@@ -37,6 +37,7 @@ public static class Shapes
         part.transform.localPosition = position;
         part.transform.localEulerAngles = rotation;
         part.transform.localScale = scale;
+        if (type == PrimitiveType.Cube) CarvedStone.Orient(part,material);
         part.GetComponent<Renderer>().sharedMaterial = material;
         return part;
     }
@@ -74,7 +75,7 @@ public static class Shapes
             case "shotgun": model = "weapon_shotgun"; break;    // Version 2.7: modelled in ArtSource/build_weapons.py.
             // Version 2.8: the trader's wares (ArtSource/build_shop.py) and the hidden chambers' coin chests.
             case "dynamite": model = "weapon_dynamite"; scale = 1.3f; break;
-            case "coin chest": model = "decor_chest"; scale = 0.55f; break;
+            case "coin chest": model = "decor_chest"; scale = 0.71f; break;
             case "healing potion": model = "pickup_potion"; scale = 1.5f; break;
             case "golden idol": model = "golden_idol"; scale = 1.3f; break;
             case "magic armor": model = "magic_armor"; scale = 1f; break;

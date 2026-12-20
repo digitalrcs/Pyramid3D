@@ -16,6 +16,7 @@ RES = HERE.parent / "Assets" / "Resources"
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 import build_models as bm
+from temple_mesh import SWATCHES
 
 args = sys.argv[sys.argv.index("--")+1:]
 out = Path(args[0]).resolve()
@@ -60,7 +61,8 @@ angles = {
     "Relics/golden_scarab": (7, 0, 3), "Relics/ivory_ibis": (8, 0, 7),
     "Relics/solar_heart": (4, 0, 7), "Relics/lapis_tablet": (8, 0, 14),
     "Relics/golden_reed": (11, 0, 10), "grain": (36, 0, 17),
-    "gold_coffin": (18, -18, 6), "lamp": (10, 0, -16), "coin_1": (27, 0, -15),
+    "gold_coffin": (18, -18, 6), "lamp": (10, 0, -16), "coin_1": (4, 0, 9),
+    "Relics/sun_disk": (3, 0, 6), "magic_armor": (8, 0, -14), "golden_idol": (8, 0, 27),
     "stone_weight": (-27, 0, 31), "fists": (-12, -13, -16)
 }
 
@@ -135,6 +137,7 @@ for index, name in enumerate(items.values()):
         ob.matrix_world = placement @ matrix
 
 palette = {
+    **SWATCHES,
     "amber": (.91,.33,.043), "velvet": (.61,.022,.051), "wick": (1,.7,.21),
     "dyn_paper": (.66,.034,.012), "reed": (.66,.42,.13), "teal_glow": (.015,.55,.64),
     "linen_cloth": (.74,.58,.34), "flame_glow": (1,.31,.012), "bronze_bright": (.93,.59,.21),

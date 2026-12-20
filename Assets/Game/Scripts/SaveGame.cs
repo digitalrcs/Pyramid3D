@@ -20,7 +20,7 @@ public static class SaveGame
         public int arrows, flasks, potions, score, mummiesDefeated;
         public bool hasAmmo;
         public GunAmmo ammo;
-        public bool expandedRooms;
+        public bool expandedRooms, deepStore;
         public bool hasShield, heardRa;
         public int layoutSeed;
         public int coins, idols, armorFound, armorCharges;
@@ -173,7 +173,7 @@ public static class SaveGame
             journal = new List<string>(state.journal), weapons = new List<string>(state.weapons),
             gods = state.gods, weapon = state.weapon,
             arrows = state.arrows, flasks = state.flasks, potions = state.potions,
-            hasAmmo = true, ammo = state.ammo, expandedRooms = state.expandedRooms,
+            hasAmmo = true, ammo = state.ammo, expandedRooms = state.expandedRooms, deepStore = state.deepStore,
             score = state.score, mummiesDefeated = state.mummiesDefeated, hasShield = state.hasShield, heardRa = state.heardRa,
             layoutSeed = state.layoutSeed,
             coins = state.coins, idols = state.idols,
@@ -294,6 +294,7 @@ public static class SaveGame
                 score = data.score, mummiesDefeated = data.mummiesDefeated, hasShield = data.hasShield, heardRa = data.heardRa,
                 layoutSeed = data.layoutSeed,
                 expandedRooms = data.expandedRooms || place == null,
+                deepStore = data.deepStore || place == null,
                 coins = data.coins, idols = data.idols,
                 armorFound = data.armorFound, difficulty = data.difficulty, peaceful = data.peaceful,
                 treasures = data.treasures ?? new List<string>(),

@@ -230,7 +230,7 @@ public partial class Hud
         Stat("Relics on altar", state.banked.Count + " / " + game.Level.relics.Length);
         Stat("Chambers visited", state.visited.Count + " / " + game.Level.rooms.Length);
         Stat("Secret rooms", game.SecretsFound + " / " + game.SecretsTotal);
-        Stat("Coins to spend", Number(state.purse));
+        Stat("Copper to spend", Number(state.purse));
         if (!state.peaceful) Stat("Mummies defeated", Number(state.mummiesDefeated));
         Stat("Score", Number(state.score));
         if (state.cheated) Label(R(48, 777, 350, 43), "ASSISTED EXPEDITION", 18 * s, MenuView.Warning, true);
@@ -282,11 +282,11 @@ public partial class Hud
         if (MenuView.Button(R(635, 24, 300, 60), shelf + (PadInput.Active ? "" : "    [Tab]"))) game.ChangeShelf();
         var stock = game.Stock;
         selection = Mathf.Clamp(selection, 0, stock.Length - 1);
-        Label(R(47, 85, 940, 40), game.ShoppingForWeapons ? "Missed a weapon? You can buy it here or search fallen explorers." : "Buy supplies and equipment with coins from your purse.", 23 * s, MenuView.Muted);
+        Label(R(47, 85, 950, 40), Shop.Rates + "     •     Added to your purse on pickup", 22 * s, MenuView.Muted);
         if (Event.current.type == EventType.Repaint)
-            ExpeditionMarks.Draw(ExpeditionMarks.Mark.Coin, frame.x + 1019 * s, frame.y + 63 * s, 43 * s, amber);
-        string Price(int n) => n + (n == 1 ? " coin" : " coins");
-        Label(R(1056, 33, 192, 56), Price(state.purse), 29 * s, amber, true, MiddleRight);
+            ExpeditionMarks.Draw(ExpeditionMarks.Mark.Coin, frame.x + 984 * s, frame.y + 63 * s, 43 * s, amber);
+        string Price(int n) => n + " copper";
+        Label(R(1016, 33, 232, 56), Price(state.purse), 26 * s, amber, true, MiddleRight);
         float step = 690f / stock.Length;
         for (int i = 0; i < stock.Length; i++)
         {
@@ -316,7 +316,7 @@ public partial class Hud
         Label(R(861, 616, 364, 39), "Potions    " + state.potions + " / " + GameController.MaxPotions + "        Arrows    " + state.arrows, 22 * s, MenuView.Muted);
         Label(R(861, 661, 364, 39), state.ArmourStatus, 22 * s, MenuView.Muted);
         string notice = Shop.LastSale;
-        MenuView.Text(R(861, 724, 374, 105), notice.Length > 0 ? notice : "Look for coins in jars and hidden chambers.", 21 * s, notice.Length > 0 ? mint : MenuView.Muted, false, UpperLeft, true);
+        MenuView.Text(R(861, 724, 374, 105), notice.Length > 0 ? notice : game.ShoppingForWeapons ? "You can also search fallen explorers for weapons." : "Search jars and hidden rooms for coins. Spending copper keeps your gold discoveries.", 21 * s, notice.Length > 0 ? mint : MenuView.Muted, false, UpperLeft, true);
         MenuView.Line(frame.x + 40 * s, frame.y + 846 * s, 1210 * s, MenuView.Rule);
         string hint = PadInput.Active ? "Choose an item and press " + PadInput.Label("Use") + " to buy."
             : game.ShoppingForWeapons ? "Click an item or press its key to buy. Tab returns to supplies."

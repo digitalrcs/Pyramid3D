@@ -5,6 +5,7 @@ Shader "Pyramid/GrottoWater"
         _Eddies("Flow field", 3D) = "white" {}
         _Relief("Painted stone", 2D) = "white" {}
         _Pool("Dimensions, air height", Vector) = (8,3.6,6,5.4)
+        _BowlLight("Left and right torch strength", Vector) = (0,0,0,0)
         _Light("Light position, crystal", Vector) = (0,3.4,-1,0)
     }
     SubShader
@@ -31,7 +32,7 @@ Shader "Pyramid/GrottoWater"
             TEXTURE2D(_Relief);
             SAMPLER(sampler_Relief);
             CBUFFER_START(UnityPerMaterial)
-                float4 _Pool, _Light;
+                float4 _Pool, _Light, _BowlLight;
             CBUFFER_END
 
             struct Varyings { float4 positionCS : SV_POSITION; float3 local : TEXCOORD0; };
@@ -99,8 +100,8 @@ Shader "Pyramid/GrottoWater"
                 float right = saturate(dot(r, normalize(toBowl)));
                 toBowl.x -= 4.72;
                 float left = saturate(dot(r, normalize(toBowl)));
-                float lobe = max(left, right);
-                float fire = pow(lobe, 56) * 1.85 + pow(lobe, 860) * 51;
+                float fire = _BowlLight.x * (pow(left, 56) * 1.85 + pow(left, 860) * 51)
+                           + _BowlLight.y * (pow(right, 56) * 1.85 + pow(right, 860) * 51);
                 float3 shine = light * (broad * 1.35 + glint * 10.6) + float3(1, .44, .11) * fire;
                 return room * amount + shine * step(0, v.y);
             }
@@ -132,7 +133,7 @@ Shader "Pyramid/GrottoWater"
                 // between a pool and the swimming tunnel.
                 if ((stop - 1) * metres < .026)
                 {
-                    float spill = tunnel ? .76 * smoothstep(.6, 4.8, abs(end.z)) : 1;
+                    float spill = tunnel && _Pool.z > 5 ? .76 * smoothstep(.6, 4.8, abs(end.z)) : 1;
                     colour += float3(.35, 1.38, 1.42) * Caustics(end, t) * spill *
                         transmission * smoothstep(.012, .23, thickness);
                 }

@@ -416,9 +416,22 @@ public static class GrandHall
         GameObject root = Shapes.Root("Fallen drum", parent, position);
         root.transform.localEulerAngles = new Vector3(0, yaw, 0);
         Transform t = root.transform;
-        Shapes.Part(PrimitiveType.Cylinder, "Drum", t, new Vector3(0, 0.85f, 0), new Vector3(1.7f, 1.3f, 1.7f), Art.Carving("glyphs_column", new Vector2(2, 1)), true, new Vector3(0, 0, 90));
-        Shapes.Part(PrimitiveType.Cylinder, "Band", t, new Vector3(0.7f, 0.85f, 0), new Vector3(1.75f, 0.1f, 1.75f), Art.Lapis(), false, new Vector3(0, 0, 90));
-        Shapes.Part(PrimitiveType.Cube, "Chip", t, new Vector3(-1.9f, 0.25f, 0.6f), new Vector3(0.6f, 0.5f, 0.5f), Art.Stone(), true, new Vector3(10, 40, 0));
+        if (Models.Spawn("Sanctum/Drum", t, Vector3.zero) == null)
+        {
+            Shapes.Part(PrimitiveType.Cylinder, "Drum", t, new Vector3(0, .85f, 0), new Vector3(1.7f, 1.3f, 1.7f),
+                Art.Stone(), true, new Vector3(0, 0, 90));
+            return;
+        }
+        // A single smooth surface to slide around under fire. The loose
+        // fragments use a separate low collider so bullets pass above them.
+        var drum = root.AddComponent<CapsuleCollider>();
+        drum.direction = 0;
+        drum.radius = .85f;
+        drum.height = 2.6f;
+        drum.center = new Vector3(0, .85f, 0);
+        var chip = root.AddComponent<BoxCollider>();
+        chip.center = new Vector3(1.83f, .216f, .62f);
+        chip.size = new Vector3(.61f, .43f, .43f);
     }
 
     // Tumbled blocks of a collapsed wall.
@@ -437,10 +450,8 @@ public static class GrandHall
     {
         GameObject root = Shapes.Root("Broken column", parent, position);
         Transform t = root.transform;
-        Shapes.Part(PrimitiveType.Cube, "Plinth", t, new Vector3(0, 0.25f, 0), new Vector3(2.4f, 0.5f, 2.4f), Art.Stone());
-        Shapes.Part(PrimitiveType.Cylinder, "Shaft", t, new Vector3(0, 1.6f, 0), new Vector3(1.8f, 1.1f, 1.8f), Art.Carving("glyphs_column", new Vector2(3, 1)));
-        Shapes.Part(PrimitiveType.Cylinder, "Break", t, new Vector3(0.2f, 2.75f, 0), new Vector3(1.6f, 0.25f, 1.6f), Art.Stone(), false, new Vector3(12, 0, 8));
-        Shapes.Part(PrimitiveType.Cylinder, "Band", t, new Vector3(0, 1.0f, 0), new Vector3(1.85f, 0.12f, 1.85f), Art.Lapis());
+        if (Models.Spawn("Sanctum/Stump", t, Vector3.zero) == null)
+            Shapes.Part(PrimitiveType.Cylinder, "Shaft", t, new Vector3(0, 1.45f, 0), new Vector3(1.8f, 1.45f, 1.8f), Art.Stone());
         CapsuleCollider collider = root.AddComponent<CapsuleCollider>();
         collider.radius = 1.0f;
         collider.height = 3f;

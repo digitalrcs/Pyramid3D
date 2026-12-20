@@ -166,15 +166,15 @@ public partial class Hud
             Add("magic_armor","Armour","Protection","Absorbs hits until it breaks. Repair it at the trader’s stall.",
                 s.hasArmour ? s.durability + "%" : "To find",!s.hasArmour);
             if (!s.peaceful) Add("tyet_necklace","Tyet necklace","Protection",s.Warded ? "You are protected from the daughters’ curse on every floor."
-                : "Buy it from the trader for " + Shop.NecklacePrice + " coins to resist the curse.",s.Warded ? "Worn" : "At trader",!s.Warded);
+                : "Buy it from the trader for " + Shop.NecklacePrice + " copper to resist the curse.",s.Warded ? "Worn" : "At trader",!s.Warded);
             if (s.ibisFriend) Add("ivory ibis","Sacred ibis","Companion",s.IbisRemaining > 0 ? "Warns of danger and pecks nearby scarabs."
                 : "She has slain six scarabs and returned to her shrine.", s.IbisRemaining + " strikes left", s.IbisRemaining == 0);
         }
         else
         {
             pageTitle = Collectibles.TotalValue(s) + " treasure points";
-            pageDetail = s.purse + " coins to spend";
-            Add("coin_1","Gold coins","Treasure","Search hidden rooms for coins. Spend them at the trader’s stall.",
+            pageDetail = s.purse + " copper to spend";
+            Add("coin_1","Gold coins","Treasure","Each gold coin adds " + Shop.GoldCoin + " copper to your purse. Spending copper keeps your discovery count.",
                 s.coins + " / " + Secrets.TotalCoins, s.coins == 0);
             Add("golden_idol","Golden idols","Treasure","Explore the hidden chambers to recover the idols.",
                 s.idols + " / 5", s.idols == 0);

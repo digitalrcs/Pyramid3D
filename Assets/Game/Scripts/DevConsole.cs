@@ -742,8 +742,9 @@ public partial class DevConsole : MonoBehaviour
         }
         const float perJar = 1.79f;     // 0.08 x 4 + 0.32 x 2.5 deben per jar, worth 1.6 coins each.
         int fromJars = Mathf.RoundToInt(jars * perJar);
-        Print("Level " + game.State.level + ": " + jars + " jars (about " + fromJars + " coins), " + gold + " gold coins (" + gold * Shop.GoldCoin + "), "
-              + chests + " chests (" + chests * Shop.ChestCoins + "). Hidden: " + (gold * Shop.GoldCoin + chests * Shop.ChestCoins) + ".");
+        Print($"Floor {game.State.level}  •  {jars} jars (about {fromJars} copper), {gold} gold coins " +
+              $"({gold * Shop.GoldCoin} copper) and {chests} coin chests ({chests * Shop.ChestCoins} copper). " +
+              $"Hidden total {gold * Shop.GoldCoin + chests * Shop.ChestCoins} copper.");
         Debug.Log("ECONOMY level " + game.State.level + " jars " + jars + " jarcoins " + fromJars + " gold " + gold + " chests " + chests);
     }
 
@@ -793,6 +794,9 @@ public partial class DevConsole : MonoBehaviour
         if (walls.Length == 0) { Print("No hidden walls left on this level."); return; }
         int.TryParse(number, out int index);
         HiddenWall wall = walls[Mathf.Clamp(index - 1, 0, walls.Length - 1)];
+        // The pool seal faces out of the treasury. Its reverse side is
+        // underwater and locked. Always approach it from dry ground.
+        if (wall.vault != null) { PoolLedge(wall.vault); return; }
         Vector3 into = wall.transform.forward;
         MovePlayer(wall.transform.position - into * 2.5f + Vector3.up * 0.2f);
         game.Player.transform.rotation = Quaternion.LookRotation(new Vector3(into.x, 0, into.z));
@@ -825,13 +829,70 @@ public partial class DevConsole : MonoBehaviour
 
     void ListRooms()
     {
+        if (game.View.shallows)
+        {
+            Print("  descent  -  Stairs to the Sunken Store");
+            if (game.View.shallows.DripCount > 0) Print("  spring  -  Water in the Sunken Store");
+        }
+        if (game.View.summit) Print("  summit  -  Golden Summit window");
+        if (game.View.treasury != null) Print("  pool  -  Grotto ledge");
         foreach (RoomData room in game.Level.rooms)
             Print("  " + room.id + "  -  " + room.name + (game.State.visited.Contains(room.id) ? "" : "  (not visited)"));
+    }
+
+    void PoolLedge(FloodTreasury treasury)
+    {
+        var forward = treasury.Frame.forward;
+        var ledge = treasury.Pool.center - forward * 3.83f + Vector3.up * 2.32f;
+        MovePlayer(ledge);
+        game.Player.transform.rotation = Quaternion.LookRotation(forward);
+        game.Player.Pitch = 36f;
+        Print("Pool ledge. Dive and turn around to see the seal below you.");
     }
 
     void Teleport(string name)
     {
         string wanted = name.ToLowerInvariant();
+        if (wanted == "descent")
+        {
+            var route = Layout.Routes.Find(r => r.DeepStair);
+            if (route == null) { Print("Start a new expedition to visit the Level 1 descent."); return; }
+            MovePlayer(route.a.face-route.a.outward*.68f+Vector3.up*.12f);
+            game.Player.transform.rotation = Quaternion.LookRotation(route.a.outward);
+            game.Player.Pitch = 14f;
+            Print("Stairs to the Sunken Store. Light the hanging bowls on the way down.");
+            return;
+        }
+        if (wanted == "spring")
+        {
+            var water = game.View.shallows;
+            if (!water || water.DripCount == 0) { Print("Start a new Level 1 expedition to see the springs."); return; }
+            Vector3 target = water.DripSpot;
+            float side = Mathf.Sign(water.StoreCentre.z-target.z);
+            Vector3 back = new Vector3(1.68f, 0, side*2.02f);
+            MovePlayer(target + back + Vector3.up*.07f);
+            game.Player.transform.rotation = Quaternion.LookRotation(-back);
+            game.Player.Pitch = 19.5f;
+            game.EnterRoom("x-store");
+            Print("Sunken Store. Follow the rising steps to return to the Hall of Dust.");
+            return;
+        }
+        if (wanted == "pool")
+        {
+            if (game.View.treasury != null) PoolLedge(game.View.treasury);
+            else Print("A flooded grotto appears on levels 1, 3 and 5.");
+            return;
+        }
+        if (wanted == "summit")
+        {
+            var hill = game.View.summit;
+            if (!hill) { Print("The Golden Summit is on level 6."); return; }
+            MovePlayer(hill.Centre + hill.Room.forward * 5.94f + Vector3.up * .07f);
+            game.Player.transform.rotation = Quaternion.LookRotation(hill.Room.forward);
+            game.Player.Pitch = 10.8f;
+            Print("Golden Summit. Look out over the camp. Use tp camp to return.");
+            return;
+        }
         RoomData found = null;
         foreach (RoomData room in game.Level.rooms)
             if (room.id.ToLowerInvariant() == wanted) found = room;

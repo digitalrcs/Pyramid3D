@@ -54,6 +54,7 @@ internal sealed class CisternMist : MonoBehaviour
                 "gallery" when level.number == 5 => 76, // Keep the guardian visible as she slips away.
                 "hub" or "gallery" => 182,
                 "west" or "east" => 203,
+                "x-store" when room.floor < -4 => 32, // Reveal the reflected water and its ripples.
                 "study" or "x-store" or "x-chamber" => 173,
                 _ => 0
             });

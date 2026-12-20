@@ -26,7 +26,8 @@ internal sealed class ScarabRoaming : MonoBehaviour
     }
 
     internal bool Sanctuary(Vector3 point) => GameController.InsideRoom(camp, point) ||
-        GameController.InsideRoom(hall, point) || Underworld.InWater(point);
+        GameController.InsideRoom(hall, point) || Underworld.InWater(point) ||
+        GameController.Instance.View?.summit?.Contains(point) == true;
 
     // Ghosts and temple cats also ask about sanctuaries. Incense only
     // affects scarabs and must never suppress either kind of visitor.

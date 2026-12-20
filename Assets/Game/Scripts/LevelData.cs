@@ -22,6 +22,8 @@ public class RoomData
     public float height = 7f;    // Ceiling height in metres.
     public float floor;          // Floor height in metres (rooms up or down a stairway).
     public float offsetX, offsetZ;   // Metres from the grid position, so rooms need not line up.
+    // Chosen once per floor, also used by the separate hidden-wall meshes.
+    [NonSerialized] internal int wallStyle, mural;
     public bool lit;             // True when daylight reaches the room without a lamp.
     public bool keepItems;       // Version 2.4: items stay in this room (a reward behind a sealed door), not scattered.
     public string[] items = new string[0];
@@ -112,18 +114,18 @@ public class LevelData
 public static class LevelLoader
 {
     // Reads Resources/Levels/level{number}.json. Returns null when the file does not exist.
-    public static LevelData Load(int number, bool expanded = true)
+    public static LevelData Load(int number, bool expanded = true, bool deepStore = true)
     {
         TextAsset file = Resources.Load<TextAsset>("Levels/level" + number);
         if (file == null) return null;
         var level = JsonUtility.FromJson<LevelData>(file.text);
-        if (expanded) Expand(level);
+        if (expanded) Expand(level, deepStore);
         return level;
     }
 
     // Keep the original measurements in the level files for expeditions with
     // saved world positions. New floors use the same puzzle graph at a larger scale.
-    static void Expand(LevelData level)
+    static void Expand(LevelData level, bool deepStore)
     {
         bool even = level.number % 2 == 0;
         foreach (var room in level.rooms)
@@ -135,7 +137,18 @@ public static class LevelLoader
                 case "east": room.width = even ? 12 : 16; room.depth = even ? 16 : 12; break;
                 case "gallery": room.width = 18; room.height = 10; break;
                 case "study": room.width = 14; break;
-                case "x-store": room.width = 16; room.depth = 12; room.height = 8; break;
+                case "x-store":
+                    room.width = 16; room.depth = 12; room.height = 8;
+                    if (level.number == 1 && deepStore)
+                    {
+                        // Enough run west of the hub for 8.4 m of descent and
+                        // level landings at the doors and bends.
+                        room.offsetX = -29;
+                        room.floor = -8.4f;
+                        room.name = "Sunken Store";
+                        room.description = "Water beads on the stone. Behind the old baskets, something glints in the shallows.";
+                    }
+                    break;
                 case "x-guard": room.width = 16; room.depth = 14; break;
                 case "x-levers": room.depth = 16; break;
                 case "west-shrine": case "east-shrine": case "north-shrine":

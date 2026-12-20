@@ -23,7 +23,7 @@
 
 using UnityEngine;
 
-public enum EnemyKind { Mummy, Guardian, Scarab, Boss, Skeleton, Cobra, Bat, Scorpion, Wraith, Priest, RubberDuck, HotDog }
+public enum EnemyKind { Mummy, Guardian, Scarab, Boss, Skeleton, Cobra, Bat, Scorpion, Wraith, Priest, RubberDuck, HotDog, Eel }
 
 public class Mummy : MonoBehaviour
 {
@@ -39,6 +39,7 @@ public class Mummy : MonoBehaviour
     {
         switch (kind)
         {
+            case EnemyKind.Eel: return new Stats { health = 36, damage = 7, speed = 1.84f, range = 1.18f, windUp = .42f, rest = 3.1f, height = .44f, radius = .2f, scale = 1 };
             case EnemyKind.HotDog:
             case EnemyKind.RubberDuck: return new Stats { health = 55, damage = 6, speed = 3.3f, wake = 6, range = 1.65f, windUp = .48f, rest = 1.15f, height = kind == EnemyKind.HotDog ? 1.13f : 1.33f, radius = .51f, scale = 1f };
             case EnemyKind.Guardian: return new Stats { health = 220, damage = 22, speed = 1.6f, wake = 11, range = 2.2f, windUp = 0.75f, rest = 1.6f, height = 2.1f, radius = 0.45f, scale = 1f, model = "enemy_guardian" };
@@ -64,6 +65,13 @@ public class Mummy : MonoBehaviour
     CharacterController body;
     Transform model, legLeft, legRight, armLeft, armRight;
     ToyMotion toy;
+    internal RiverEel Eel { get; private set; }
+    internal void EnterPool(Bounds pool, Transform frame, bool pale)
+    {
+        Eel = new RiverEel(this, model, pool, frame, pale);
+        attackTimer = pale ? 3.4f : 1.25f;
+    }
+
     internal void EmergeFromStone(Vector3 point) => toy.EmergeFrom(point);
     float attackTimer = 0.8f;
     float windUpTimer, stunTimer, strikeTimer, hurtTimer, deathTimer, walkCycle;
@@ -232,7 +240,7 @@ public class Mummy : MonoBehaviour
     public int netId;                               // The same number on both PCs (0: only on this PC).
     public static int NextNet;
     Transform hunted;                               // The explorer this enemy is after.
-    Vector3 netPosition; float netYaw; bool netWalking, hasNet;
+    Vector3 netPosition; float netYaw, netPitch; bool netWalking, hasNet;
     const int WaitingOnDais = -1;
     public int NetState => Sealed ? WaitingOnDais : (int)state;
     public bool NetWalking => lastWalking;
@@ -246,7 +254,7 @@ public class Mummy : MonoBehaviour
     }
 
     // The host's view of this enemy, applied on the joining PC.
-    public void ApplyNetState(Vector3 position, float yaw, float hp, int netState, bool walking, bool cleansed = false)
+    public void ApplyNetState(Vector3 position, float yaw, float hp, int netState, bool walking, bool cleansed = false, float pitch = 0)
     {
         if (netState == WaitingOnDais)
         {
@@ -257,7 +265,7 @@ public class Mummy : MonoBehaviour
             }
             return;
         }
-        netPosition = position; netYaw = yaw; netWalking = walking; hasNet = true;
+        netPosition = position; netYaw = yaw; netPitch = Eel == null ? 0 : pitch; netWalking = walking; hasNet = true;
         health = hp;
         ShowWear();
         State wanted = (State)netState;
@@ -277,13 +285,15 @@ public class Mummy : MonoBehaviour
     // On the joining PC: follow the host's positions smoothly and animate.
     void Puppet()
     {
-        if (!hasNet) { Animate(false, 0f); return; }
+        Eel?.BindSwimmer();
+        if (!hasNet) { if (Eel == null) Animate(false, 0f); return; }
         // Imported models have no colliders. Keep the capsule available for the
         // guest's hit tests while the host alone advances the enemy AI.
-        if (!body.enabled) body.enabled = true;
+        if (body && !body.enabled) body.enabled = true;
         transform.position = Vector3.Lerp(transform.position, netPosition, Mathf.Clamp01(Time.deltaTime * 10f));
-        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0, netYaw, 0), Mathf.Clamp01(Time.deltaTime * 10f));
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(netPitch, netYaw, 0), Mathf.Clamp01(Time.deltaTime * 10f));
         hurtTimer -= Time.deltaTime;
+        if (Eel != null) { Eel.Pose(state == State.WindUp); return; }
         Animate(netWalking, state == State.WindUp ? 0.8f : state == State.Stunned ? -0.6f : 0f);
     }
     public bool IsHunting => state != State.Dormant && !IsDead;
@@ -301,6 +311,7 @@ public class Mummy : MonoBehaviour
             case EnemyKind.Scarab: return "Scarab";
             case EnemyKind.Skeleton: return "Skeleton warrior";
             case EnemyKind.Cobra: return "Cobra";
+            case EnemyKind.Eel: return "Nile eel";
             case EnemyKind.Bat: return "Tomb bat";
             case EnemyKind.Scorpion: return "Giant scorpion";
             case EnemyKind.Wraith: return "Sand wraith";
@@ -337,11 +348,17 @@ public class Mummy : MonoBehaviour
             stats.wake = 10f;
         }
         GameObject root = Shapes.Root(kind.ToString(), parent, position);
-        CharacterController controller = root.AddComponent<CharacterController>();
-        controller.height = stats.height;
-        controller.radius = stats.radius;
-        controller.center = new Vector3(0, kind == EnemyKind.Bat ? 1.7f : stats.height / 2f, 0);
-        controller.stepOffset = roaming ? .35f : Mathf.Min(0.3f, stats.height * 0.45f);
+        // The swimming rig supplies its own query capsules. An upright
+        // walking controller would turn off-axis when the skull dives.
+        CharacterController controller = null;
+        if (kind != EnemyKind.Eel)
+        {
+            controller = root.AddComponent<CharacterController>();
+            controller.height = stats.height;
+            controller.radius = stats.radius;
+            controller.center = new Vector3(0, kind == EnemyKind.Bat ? 1.7f : stats.height / 2f, 0);
+            controller.stepOffset = roaming ? .35f : Mathf.Min(0.3f, stats.height * 0.45f);
+        }
 
         Transform model, legLeft = null, legRight = null, armLeft = null, armRight = null;
         // Prefer the rigged, animated model (anim_*.fbx); fall back to the posed parts.
@@ -349,11 +366,13 @@ public class Mummy : MonoBehaviour
         GameObject blender = kind switch
         {
             EnemyKind.RubberDuck => RubberDuckArt.Build(root.transform).gameObject,
+            EnemyKind.Eel => Shapes.Root("Nile eel", root.transform, Vector3.zero),
             EnemyKind.HotDog => HotDogArt.Build(root.transform).gameObject,
             _ => Models.Spawn(RiggedModel(kind), root.transform, Vector3.zero, stats.scale, 0f)
         };
-        CharacterAnimation acting = playful ? null : CharacterAnimation.Attach(blender);
-        if (!playful && blender != null && acting == null) { Object.Destroy(blender); blender = null; }
+        bool procedural = playful || kind == EnemyKind.Eel;
+        CharacterAnimation acting = procedural ? null : CharacterAnimation.Attach(blender);
+        if (!procedural && blender != null && acting == null) { Object.Destroy(blender); blender = null; }
         // Version 2.8: the sand wraith (a ghostly green mummy) and the fire priest (a scorched
         // red skeleton) keep every texture and detail of the face, only tinted; they used to be
         // painted over in one flat colour.
@@ -501,6 +520,7 @@ public class Mummy : MonoBehaviour
         hunted = IsBoss && game.View.arena && game.View.arena.Shut
             ? game.View.arena.Opponent(game) : Coop.TargetFor(transform.position);
         if (!hunted) return;
+        if (Eel != null) { Swim(game); return; }
 
         Vector3 toPlayer = hunted.position - transform.position;
         toPlayer.y = 0;
@@ -629,6 +649,67 @@ public class Mummy : MonoBehaviour
             if (kind == EnemyKind.Guardian) Sound.PlayAt("guardian_roar", transform.position + Vector3.up * 1.8f, 0.7f, 0.1f);
             if (kind == EnemyKind.Scorpion) Sound.PlayAt("scorpion_click", transform.position + Vector3.up, 0.9f, 0.1f);
             if (kind == EnemyKind.Bat) Sound.PlayAt("bat_screech", transform.position + Vector3.up * 1.7f, 0.8f, 0.15f);
+        }
+    }
+
+    // Separate attack passes. The companion keeps circling during a bite.
+    void Swim(GameController game)
+    {
+        // A partner watching from the bank must not draw aggro away from
+        // the diver. When both swim the ordinary nearest-target rule applies.
+        if (Coop.Active && Coop.Partner && Coop.Partner.gameObject.activeSelf &&
+            !Coop.Partner.Fallen && !Eel.InPool(hunted))
+        {
+            var other = hunted == game.Player.transform ? Coop.Partner.transform : game.Player.transform;
+            if (Eel.InPool(other)) hunted = other;
+        }
+        if (!Eel.Near(hunted)) return;
+        float dt = Time.deltaTime;
+        attackTimer -= dt;
+        hurtTimer -= dt;
+        if (state == State.Stunned)
+        {
+            Eel.Glide(dt, .47f);
+            if ((stunTimer -= dt) <= 0f) { state = State.Chasing; attackTimer = 1.2f; }
+            return;
+        }
+        Vector3 aim = hunted.position + Vector3.up * 1.15f;
+        if (!Eel.InPool(hunted))
+        {
+            state = State.Dormant;
+            Eel.Glide(dt, 1.1f);
+            return;
+        }
+        if (state == State.Dormant) Wake();
+        float distance = Vector3.Distance(Eel.Head, aim);
+        if (state == State.WindUp)
+        {
+            windUpTimer -= dt;
+            Eel.Lunge(dt, windUpTimer, aim);
+            if (windUpTimer > 0) return;
+            state = State.Chasing;
+            attackTimer = stats.rest;
+            Sound.PlayAt("wade1", Eel.Head, .28f, .11f);
+            Vector3 delta = aim - Eel.Head;
+            if (delta.magnitude > stats.range || Vector3.Dot(delta.normalized, Eel.Course) < -.06f) return;
+            if (Coop.Partner && hunted == Coop.Partner.transform)
+                Coop.Send("HURT", stats.damage * strength, transform.position.x, transform.position.y, transform.position.z, 0);
+            else if (game.Player.ReceiveHit(stats.damage * strength, transform.position, false, this) == HitResult.Parried)
+                Stun(1.4f);
+            return;
+        }
+        if (attackTimer > 1.15f || !CanEngage(distance) ||
+            (Eel.Mate && !Eel.Mate.IsDead && Eel.Mate.state == State.WindUp))
+        {
+            Eel.Glide(dt, stats.speed);
+            return;
+        }
+        Eel.Pursue(dt, aim, stats.speed);
+        if (attackTimer <= 0 && distance < 1.65f &&
+            Vector3.Dot(Eel.Course, (aim-Eel.Head).normalized) > .4f)
+        {
+            state = State.WindUp;
+            windUpTimer = stats.windUp;
         }
     }
 
@@ -790,7 +871,7 @@ public class Mummy : MonoBehaviour
     // Wounds show: the enemy darkens and reddens as its health falls.
     void ShowWear()
     {
-        if (toy != null) return;
+        if (toy != null || Eel != null) return;
         float wear = 1f - Mathf.Clamp01(health / maxHealth);
         if (Mathf.Abs(wear - shownWear) < 0.02f || skin == null) return;
         shownWear = wear;
@@ -947,6 +1028,7 @@ public class Mummy : MonoBehaviour
     {
         if (state != State.Dormant) return;
         state = State.Chasing;
+        if (Eel != null) return;
         if (toy != null)
         {
             Sound.PlayAt(toy.call, transform.position + Vector3.up, .5f, .08f);
@@ -1072,7 +1154,7 @@ public class Mummy : MonoBehaviour
             Sound.PlayAt("enemy_hit", transform.position + Vector3.up, 0.6f, 0.15f);
             if (!Roaming) GameController.Instance.ComboHit();
             if (weapon != null) Feel.Hit(false);
-            if (toy == null) Carnage.Hit(this, attackerPosition, shown);
+            if (toy == null && Eel == null) Carnage.Hit(this, attackerPosition, shown);
             hurtTimer = 0.2f;
             return;
         }
@@ -1094,7 +1176,7 @@ public class Mummy : MonoBehaviour
         Sound.PlayAt("enemy_hit", transform.position + Vector3.up, 0.6f, 0.15f);
         if (!Roaming) GameController.Instance.ComboHit();
         if (weapon != null && !fromNetwork) Feel.Hit(health <= 0f);      // Version 2.17: hit marker and kill tick.
-        if (toy == null) Carnage.Hit(this, attackerPosition, damage);
+        if (toy == null && Eel == null) Carnage.Hit(this, attackerPosition, damage);
         ShowWear();
         hurtTimer = 0.2f;
         if (state != State.WindUp && health > 0f) Act("hit");
@@ -1107,7 +1189,7 @@ public class Mummy : MonoBehaviour
         if (state == State.Dormant) Wake();
         if (health <= 0f)
         {
-            if (toy != null) { Die(); return; }
+            if (toy != null || Eel != null) { Die(); return; }
             if (weapon != null && !fromNetwork) GameController.Instance.FinishingBlow(this);   // Version 2.17: the finishing-move camera.
             // A finishing blow on a big foe, or any heavy kill, plays in slow motion.
             if (maxHealth >= 150f || heavy || state == State.Stunned)
@@ -1135,7 +1217,13 @@ public class Mummy : MonoBehaviour
     {
         state = State.Dead;
         if (!Roaming) SaveGame.NoteDefeated(netId); // Wanderers have no persistent spawn key.
-        body.enabled = false;
+        if (body) body.enabled = false;
+        if (Eel != null)
+        {
+            Eel.Fall();
+            GameController.Instance.OnMummyDefeated(this);
+            return;
+        }
         if (toy != null)
         {
             Sound.PlayAt("toy_deflate", transform.position + Vector3.up, .5f, .08f);
@@ -1175,6 +1263,12 @@ public class Mummy : MonoBehaviour
     void UpdateDeath()
     {
         deathTimer += Time.deltaTime;
+        if (Eel != null)
+        {
+            Eel.Sink(deathTimer);
+            if (deathTimer > 2.6f) Destroy(gameObject);
+            return;
+        }
         if (toy != null)
         {
             if (toy.Deflate(deathTimer)) Destroy(gameObject);

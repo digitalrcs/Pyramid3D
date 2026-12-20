@@ -1,6 +1,6 @@
 # Pyramid 3D | Secrets and Cheats
 
-**Player Guide addendum · Windows 2.17.11** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Player Guide addendum · Windows 2.17.12** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -10,7 +10,7 @@
 
 Every level hides **two coin chambers**, and Levels 1 to 5 also hide a **golden idol shrine**. Which walls hide them changes with every new expedition, so there is no fixed map.
 
-Each floor also has two themed chambers. Search the pedestals for supplies and treasures. You can check your **Secret rooms** count in the inventory.
+Each floor also has two themed chambers. Levels 1, 3 and 5 have an extra hidden treasury in the entry pool. Search the pedestals for supplies and treasures. You can check your **Secret rooms** count in the inventory.
 
 ### The loose stone
 
@@ -31,7 +31,7 @@ Face the wall and press **E** to push it, or strike it with the khopesh or axe. 
 
 | Chamber | Contents | Effect |
 | --- | --- | --- |
-| **Coin chamber** | Five gold coins struck with hieroglyphs | Each coin: +25 points, +12 health |
+| **Coin chamber** | Five gold coins struck with hieroglyphs | 10 copper, 25 points and up to 12 health per coin |
 | **Idol shrine** (Levels 1–5) | The golden idol of Horus | +150 points and up to 40 health |
 
 | Themed chamber | Levels | On the pedestals |
@@ -51,7 +51,7 @@ Finding **all 60 coins** (2 chambers × 5 coins × 6 levels) and **all 5 idols**
 
 ### Coin chests and supply chests
 
-Each coin chamber and idol shrine also holds a **chest of coins** worth **60 coins** at the trader’s stall. Together with the loose gold coins, that makes **280 coins** on each of Levels 1–5 and **220 coins** on Level 6.
+The trader pays **10 copper per gold coin**, **3 per silver** and **1 per copper**. Each coin chamber, idol shrine and submerged treasury has one chest worth **60 copper**. Counting only hidden gold and coin chests, the totals are **340 copper** on Levels 1, 3 and 5, **280** on Levels 2 and 4, and **220** on Level 6. The all-gold bonus still counts the original 60 loose gold coins.
 
 In **Settings > Gameplay > Gun ammo**, choose **Limited** or **Unlimited** on any difficulty. Explorer begins with Unlimited selected. Adventurer begins with 20 rounds and 20 shells, Legend with 10 each. Switching the setting preserves your ammunition.
 
@@ -92,7 +92,7 @@ Once taken it stays with you for the rest of the expedition and is kept in the s
 
 ## 3. Dungeons (Levels 2, 4 and 6)
 
-The stairs below the open archway on Levels 2, 4 and 6 lead to a torch-lit dungeon. Bring a war axe for the skeletons. Royal armour waits at the far wall. Picking it up fits a suit at **100% condition**. You can also buy one for 120 coins.
+The stairs below the open archway on Levels 2, 4 and 6 lead to a dark dungeon. Carry a lit lantern and press **E** at each cold bowl. Bring a war axe for the skeletons. Royal armour waits at the far wall. Picking it up fits a suit at **100% condition**. You can also buy one for 120 coins.
 
 Small bites wear down the armour by one point, ordinary hits by five and heavy blows by ten. The blow that breaks it is still absorbed. Press **R** at the trader's stall to repair it. The price is 60 coins for a broken suit and less for a partial repair.
 
@@ -106,7 +106,19 @@ Each odd-numbered level has a **pool** leading to a flooded grotto. Dive in, swi
 - **Space** swims up, **C** or **Ctrl** swims down; you swim where you look.
 - The crystal writes the **gate riddle’s answer** in your journal and unlocks **Next level** on your map for the rest of this floor.
 
-Dungeons and grottos are optional.
+### The Sunken Treasury
+
+1. Dive into the entry pool. Defeat **both** Nile eels. Move away when the jaws open. Return to the surface for air between attacks. There are no eels in Peaceful.
+2. Turn back toward the ledge where you entered. Dive under the lip and look for the two gold circles. Press **E** at the seal. Let the stone sink and surface for a full breath.
+3. Swim straight through to the altar between two Bastet statues. Take the **60 copper** from the chest, turn around and return to the pool. Swim up once you clear the ledge.
+
+The tunnel opposite the ledge still leads to the crystal. Dungeons, grottos and the submerged treasury are optional.
+
+### From the Sunken Store to the Golden Summit
+
+On a new Level 1 expedition, follow the long stairs down from the Hall of Dust. Water starts to run from the stone partway down. The store is ankle-deep and safe to walk through. A Level 1 save made before this update retains its original flat route.
+
+On Level 6, turn the mirror **east** in the Solar Passage to open the Chamber of the Rising Sun. Look for the **Stair of the Morning Sun**. Follow its three flights to the top. Light the eight sconces with the lantern and **E**. At the window opposite the stairs, look down past the palms to find the tent and campfire. The side windows overlook the ruins. There is no loot here and the climb is optional.
 
 ---
 
@@ -260,7 +272,8 @@ Press **F2** while playing to open a small command line at the bottom of the scr
 | `level N` | Also the way to the start of any level (1 to 6) |
 | `view X Y Z YAW PITCH` | Fly mode, standing at that spot measured from the centre of your room, looking that way (for screenshots) |
 | `fps` | Show the frame rate, the graphics preset and DirectX version |
-| `rooms`, `tp ROOM` | List the level's rooms; go to one (by id or part of its name) |
+| `rooms`, `tp ROOM` | List rooms or travel by name or ID. Use `tp camp` to return. |
+| `tp descent`, `tp spring`, `tp pool`, `tp summit` | Visit the stairs or spring on Level 1, the pool ledge on Levels 1, 3 and 5, or the window on Level 6. Travel marks the run Assisted. |
 | `secret [N]`, `idol` | Stand before a hidden wall; go to the idol shrine |
 | `passage [N]`, `enemy [KIND]` | Go to a passage; stand facing an enemy |
 | `portal`, `stairs [top]` | Go to the gate and portal stair |
@@ -305,7 +318,7 @@ Viewing the command list does not mark an expedition. Changing gameplay with an 
 
 - The underwater **Crystal of Thoth** reveals the gate answer. Check **Next level** on the map before leaving that floor.
 - The **pharaoh’s daughters** slow you to a quarter of walking speed. Turn around, step close and land two jabs or one heavy punch. Either partner can help. The first visit takes at least ten minutes. Later visits take another 10 to 14 minutes of play, longer in safe areas.
-- **Tyet necklace.** Press **0** at the stall and spend **750 coins**. The knot goes around your neck and lifts the spell. It lasts through saves and all remaining floors. Each explorer needs their own.
+- **Tyet necklace.** Press **0** at the stall and spend **750 copper**. The knot goes around your neck and lifts the spell. It lasts through saves and all remaining floors. Each explorer needs their own.
 - **The ibis** hunts six scarabs across all floors, even when hidden. Only her kills count. The two of you share the remaining hunts shown in **Gear**.
 - **Ghost cats** scatter in groups of three to five in six rooms per floor. Lone cats follow at a distance.
 - **Light each shrine of Ra** to set your next waking place. Every fall costs more.

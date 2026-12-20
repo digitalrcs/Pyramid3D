@@ -52,7 +52,7 @@ public partial class DevConsole
         new Entry(1, "blast", "Preview the blast effect"),
         new Entry(2, "level 1–6", "Go to a level and reset its progress"),
         new Entry(2, "next", "Jump to the next level"),
-        new Entry(2, "tp ROOM", "Move to a named room or ID"),
+        new Entry(2, "tp ROOM", "Room, pool, descent, spring or summit"),
         new Entry(2, "passage [N]", "List passages or visit one"),
         new Entry(2, "portal", "Face the level gate"),
         new Entry(2, "stairs [top]", "Move to the stairs"),

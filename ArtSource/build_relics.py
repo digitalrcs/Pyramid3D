@@ -8,7 +8,7 @@
 # Exports into Assets/Resources/Models:
 #   gold_mask        a gold funerary mask with a striped nemes headcloth (0.55 m)
 #   gold_coffin      a gold anthropoid coffin with feathered wings (1.9 m)
-#   canopic_jar      one alabaster canopic jar with a royal head lid (0.45 m)
+#   The individual canopic jar and the set are made by build_temple.py.
 #   papyrus_scroll   a rolled papyrus tied with cord (0.3 m)
 #   decor_mask       the gold mask on a basalt pedestal (wall decor)
 #   decor_coffin     the gold coffin standing on a plinth (wall decor)
@@ -315,22 +315,7 @@ def coffin_parts(height=1.9, base=0.0):
     return parts
 
 
-# ----- Canopic jar and papyrus scroll -----
-
-def canopic_parts(base=0.0, s=1.0):
-    profile = [(0, 0), (0.07 * s, 0)]
-    for k in range(13):
-        t = k / 12
-        profile.append(((0.085 + 0.045 * math.sin(math.pi * (0.15 + 0.75 * t)) - 0.01 * t) * s, (0.01 + 0.29 * t) * s))
-    profile += [(0.075 * s, 0.31 * s), (0, 0.31 * s)]
-    jar = lathe("Jar", "alabaster", profile, 48, (0, 0, base))
-    parts = [jar, torus("Band", "lapis", (0, 0, base + 0.2 * s), 0.124 * s, 0.005 * s), box("Inscription", "lapis", (0, -0.116 * s, base + 0.14 * s), (0.04 * s, 0.012 * s, 0.13 * s))]
-    lid_s = 0.055 * s
-    centre = (0, 0, base + 0.38 * s)
-    parts.append(royal_face(lid_s, centre, 40, 50, "alabaster"))
-    parts += nemes(lid_s, centre, ("alabaster", "carnelian"), lappet_length=1.1)
-    return parts
-
+# ----- Papyrus scroll -----
 
 def scroll_parts():
     parts = [cylinder("Roll", "papyrus", (-0.15, 0, 0.035), (0.15, 0, 0.035), 0.035, segments=24),
@@ -391,7 +376,6 @@ def build_all():
     export("gold_coffin", [join("GoldCoffin", coffin_parts())])
     export("decor_coffin", [join("CoffinDisplay", [box("Plinth", "basalt", (0, 0, 0.06), (0.8, 0.7, 0.12), 0.02),
                                                    box("PlinthBand", "gold", (0, 0, 0.125), (0.82, 0.72, 0.02))] + coffin_parts(1.9, 0.13))])
-    export("canopic_jar", [join("CanopicJar", canopic_parts())])
     export("papyrus_scroll", [join("PapyrusScroll", scroll_parts())])
     export("decor_judgement", [join("Judgement", judgement_parts())])
 

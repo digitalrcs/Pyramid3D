@@ -62,7 +62,7 @@ public static class Feel
         {
             case 5: state.stamina = state.maxStamina; Show("COMBO x5  Stamina restored"); break;
             case 10: state.health = Mathf.Min(state.maxHealth, state.health + 5f); Show("COMBO x10  +5 life"); break;
-            case 20: state.purse += 10; Show("COMBO x20  +10 coins"); break;
+            case 20: state.purse += 10; Show("COMBO x20  +10 copper"); break;
             default: return;
         }
         Sound.Play("combo_up", 0.8f, 0f);

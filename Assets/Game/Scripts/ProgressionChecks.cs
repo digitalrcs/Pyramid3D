@@ -262,7 +262,7 @@ public partial class GameController
                 Vector3 stand = target + Quaternion.Euler(0, 22.5f * i, 0) * Vector3.forward * (1.3f + i / 16 * .8f);
                 if (!Physics.Raycast(stand + Vector3.up * .35f, Vector3.down, out RaycastHit floor, 4f, ~0, QueryTriggerInteraction.Ignore)
                     || floor.normal.y < .85f || Mathf.Abs(floor.point.y - obj.transform.position.y +
-                        (obj.kind == InteractKind.Torch ? 1.76f : 0f)) > .5f) continue;
+                        (obj.kind == InteractKind.Torch ? (obj.GetComponent<WallTorch>().Hanging ? 2.8f : 1.76f) : 0f)) > .5f) continue;
                 stand = floor.point + Vector3.up * .06f;
                 if (Physics.CheckCapsule(stand + Vector3.up * .35f, stand + Vector3.up * 1.45f, .35f, ~0, QueryTriggerInteraction.Ignore)) continue;
                 Player.TeleportTo(stand);

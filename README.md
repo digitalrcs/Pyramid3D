@@ -1,12 +1,28 @@
 # Pyramid 3D
 
-![Anubis takes shape in red and black smoke above the stairs](docs/screenshots/anubis-storm.webp)
+![Ibises pass over the expedition camp and the ruins beyond the palms](docs/screenshots/golden-summit.webp)
 
 Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the scribe's clues, bring three relics back to the altar and open the gate on each floor. At the summit, five names decide whether the chamber lets you leave.
 
-[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.11/Pyramid3D-Setup-2.17.11.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.11/pyramid-intro-2.17.11.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.11)
+[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.12/Pyramid3D-Setup-2.17.12.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.12/pyramid-intro-2.17.12.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.12)
 
-## Windows 2.17.11
+## New in Windows 2.17.12
+
+From the new Sunken Store on the first floor, climb through six levels to the windows of the Golden Summit. Light wall torches and hanging bowls with the lantern and **E**. In each flooded grotto, two Nile eels guard a stone seal under the ledge.
+
+| Inside the Golden Summit | Lighting the coronation scene |
+| --- | --- |
+| ![The explorer looks up at carved gold walls and a window into the desert](docs/screenshots/summit-reliefs.webp) | ![The painted scene above the offerings, lit by the explorer’s lantern](docs/screenshots/coronation.webp) |
+| **A dive in the entry pool** | **The descent to the Sunken Store** |
+| ![A Nile eel approaches a diver beside the submerged door](docs/screenshots/nile-eel.webp) | ![A spring spills from a stone joint onto the flooded stairs](docs/screenshots/sunken-store.webp) |
+
+The trader prices both shelves in copper. **One gold coin is worth 10 copper** and a silver deben is worth 3. Spending your purse preserves your hidden gold count.
+
+Both players need **2.17.12** for co-op. Read the [release notes](docs/Release-2.17.12.md) or see [the new temple artwork](ArtSource/Art-2.17.12.md).
+
+## The door of Anubis
+
+![Anubis takes shape in red and black smoke above the stairs](docs/screenshots/anubis-storm.webp)
 
 When Anubis wakes, a carved slab drops behind you. Duck behind a fallen block or circle a column to break his line of sight. Defeat him to reopen the gallery. If everyone falls, you can try again from outside the chamber. In solo Limited Lives, losing your last life restarts the floor.
 
@@ -18,7 +34,7 @@ When Anubis wakes, a carved slab drops behind you. Duck behind a fallen block or
 
 Press **I** to inspect a relic and find out where to offer it. Look for five new jar shapes with [twelve designs from The Met’s collection of ancient Egyptian pottery](docs/Pottery.md). Fire at a wall, strike a jar or hit a bronze gate to hear how the sounds change with the material.
 
-**Both co-op players need 2.17.11.** A partner outside the chamber can press **E** to join the battle. See the [release notes](docs/Release-2.17.11.md) for changes to weapons, ammunition and existing saves.
+A partner outside the chamber can press **E** to join the battle. The [2.17.11 notes](docs/Release-2.17.11.md) cover earlier changes to weapons, ammunition and existing saves.
 
 ### Equipment and survival
 
@@ -86,13 +102,13 @@ Bring the three relics to the altar and read the scribe’s tablet. When you ent
 | --- | --- |
 | ![The low sun casts long shadows from palms and columns beside the stepped pyramid](docs/screenshots/opening-desert.webp) | ![A jackal statue overlooks two open chests and a mound of gold beneath a painted mural](docs/screenshots/opening-treasure.webp) |
 
-[Watch the 63-second opening film in 1080p at 60 fps](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.11/pyramid-intro-2.17.11.mp4)
+[Watch the 63-second opening film in 1080p at 60 fps](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.12/pyramid-intro-2.17.12.mp4)
 
 </details>
 
 ### Getting started
 
-1. Run **Pyramid3D-Setup-2.17.11.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
+1. Run **Pyramid3D-Setup-2.17.12.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
 2. Open **Pyramid 3D** from Start. The standard shortcut uses DirectX 11. **Pyramid 3D (DirectX 12)** supports ray tracing on compatible cards and can take longer to start. **Pyramid 3D (safe mode)** uses the Low preset.
 3. Select **Play solo** or **Play co-op**. For exploration without enemies, choose **Peaceful**. There are still traps.
 
@@ -102,7 +118,7 @@ Each level has sixteen rooms. Their connections, stairs and supply locations can
 
 - [Player guide](docs/PlayerGuide.md) · [Printable PDF](docs/Pyramid3D-PlayerGuide.pdf). Also installed with the game.
 - [Secrets and Cheats](docs/SecretsAndCheats.md) · [Printable PDF](docs/Pyramid3D-SecretsAndCheats.pdf). Contains spoilers and developer commands.
-- [Release changes](docs/Release-2.17.11.md) · [Art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
+- [Release changes](docs/Release-2.17.12.md) · [New temple art](ArtSource/Art-2.17.12.md) · [Earlier art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
 
 ### Entering the first chamber
 
@@ -154,11 +170,12 @@ if ($LASTEXITCODE) { throw 'Unity build failed' }
 - **Progression** uses the QA player to check all six floors. It reloads saves, targets pickups, retries wrong answers, verifies all offerings, tests both directions of every passage and checks the final invocation. Set `-Seed` to reproduce a particular layout.
 - **RoomCats** walks the QA player through all 36 group encounters. It checks doorway timing, safe escape paths, fading, pause and reload. **Cats** checks the solitary cat in rooms and corridors.
 - **FieldGear** checks armour wear and repair prices, the live console, scarab protection, all six floors' equipment, sarcophagi, saves and the cobra's departure. **Haunt** measures movement with and without the necklace.
+- **Temple** checks the imported sculptures, wall and passage lighting, wading and climbing, eel combat and the three flooded treasuries, the summit windows and spending copper.
 - **Companions** tests the six-kill ibis limit, its save data, the Tyet necklace, lighting torches and the sun mirrors. **Coop** also verifies that the host and guest share the hunts after reconnecting.
 - **All** requires the QA build and runs migration, recovery, co-op, input, audio, update, campaign, intro and frame timing checks. Supply `-SignedFixture` with a trusted existing signed game EXE to include the publisher check.
 - **Campaign**, **Intro** and **Bench** also work with a release player. **Intro** plays the full score and measures frame times without writing images. **Bench** samples levels 1, 4 and 6. Each invocation writes a fresh result folder under `Builds/Checks`.
 - To screen the film once, run `Pyramid3D.exe -force-d3d11 -playintro -showtest`. To save two stills per shot, replace `-playintro` with `-captureintro <new-folder>`. [The recorder](Tools/record-intro.ps1) renders fixed-rate frames and combines the score and location sound.
-- For manual inspection, start with `-dev` or type `khufu` in the pause menu. Press **F2** to enter a command without pausing or tilde to open the searchable catalogue. Select a command, review the arguments, then press **Run**. Assists mark the expedition and its score. `Pyramid3D.exe -showtest -run "fps; rooms"` starts an isolated test.
+- For manual inspection, start with `-dev` or type `khufu` in the pause menu. Press **F2** to enter a command without pausing or tilde to open the searchable catalogue. Select a command, review the arguments, then press **Run**. Assists mark the expedition and its score. `Pyramid3D.exe -showtest -run "fps; rooms"` starts an isolated test. Try `tp descent` or `tp spring` on Level 1, `tp pool` on Levels 1, 3 or 5, and `tp summit` on Level 6.
 
 ## Source map
 

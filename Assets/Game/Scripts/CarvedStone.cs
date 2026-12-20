@@ -8,6 +8,23 @@ internal static class CarvedStone
 {
     static readonly Dictionary<(Vector3Int size, string pattern),Mesh> blocks = new();
 
+    // Unity's primitive cube unwraps some faces with inverted V. Keep exactly
+    // one full image per face on small tablets, secret chambers and lintels.
+    static readonly HashSet<Material> directional = new();
+    static Mesh uprightCube;
+    internal static Material Upright(Material surface)
+    {
+        directional.Add(surface);
+        return surface;
+    }
+
+    internal static void Orient(GameObject block,Material surface)
+    {
+        if (!directional.Contains(surface)) return;
+        if (!uprightCube) uprightCube = Build(Vector3.one,Vector2.one);
+        block.GetComponent<MeshFilter>().sharedMesh = uprightCube;
+    }
+
     static Vector2 Tile(string pattern) => pattern switch
     {
         "glyphs_column" => new Vector2(.98f,1.96f),

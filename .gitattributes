@@ -1,0 +1,2 @@
+# Unity imports .bytes assets as raw binary. Preserve height samples on Windows.
+*.bytes binary

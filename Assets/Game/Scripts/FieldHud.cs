@@ -38,8 +38,7 @@ public partial class Hud
             gainedAt = -10f;
             promptTarget = null;
         }
-        RoomData room = game.CurrentRoom;
-        location = room?.name ?? "Passage";
+        location = game.LocationName;
         Shade(560 * s, 197 * s, false, false);
         Draw(Mark.Scarab, left + 24 * s, 56 * s, 50 * s, amber);
         Label(new Rect(left + 63 * s, 23 * s, 362 * s, 25 * s), chapter, 17 * s, amber, true);
@@ -146,7 +145,7 @@ public partial class Hud
         if (purseLabel == null || coins != amount)
         {
             coins = amount;
-            purseLabel = coins.n + (coins.n == 1 ? " coin" : " coins") + (coins.extra > 0 ? "    +" + coins.extra : "");
+            purseLabel = coins.n + " copper" + (coins.extra > 0 ? "    +" + coins.extra : "");
         }
         return purseLabel;
     }
@@ -255,7 +254,7 @@ public partial class Hud
             step = state.room == game.Level.rooms[0].id ? 1 : 2;
             key = Controls.Name("Use");
         }
-        else if (lamp && !state.lampOn && (state.visited.Count <= 1 || game.CurrentRoom?.lit == false))
+        else if (lamp && !state.lampOn && (state.visited.Count <= 1 || game.CurrentRoom is RoomData here && !WallTorch.Prelit(game.Level,here) && !WallTorch.LightsRoom(state,here.id)))
         {
             step = 3;
             key = Controls.Name("Lamp");

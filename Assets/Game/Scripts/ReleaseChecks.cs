@@ -78,6 +78,7 @@ public partial class GameController
             case "upgrade": yield return CheckLevels(); break;
             case "progression": yield return CheckProgression(false); break;
             case "ammo": yield return CheckAmmo(); break;
+            case "temple": yield return CheckTemple(); break;
             case "polish": yield return CheckPolish(); break;
             case "chambers": yield return CheckChambers(); break;
             case "halls": yield return CheckHalls(); break;
@@ -520,7 +521,9 @@ public partial class GameController
     {
         var weapons = new List<string>(State.weapons);
         var original = (State.purse, State.arrows, State.flasks, State.dynamite, State.hasShield);
-        State.purse = host ? 60 : 93;
+        int gold=State.coins;
+        State.purse = host ? 50 : 93;
+        if (host) Require(TakeItem("gold coin 1"),"Gold credited to the host");
         State.arrows = 18;
         State.flasks = 3;
         State.dynamite = 2;
@@ -529,6 +532,8 @@ public partial class GameController
             if (!State.weapons.Contains(weapon.id)) State.weapons.Add(weapon.id);
         Signal("packed");
         yield return SignalFromPeer("packed");
+        Require(State.purse==(host ? 60 : 93) && State.coins==gold+(host ? 1 : 0),
+            "Gold credits the collector alone");
         PartnerTrade.Show();
         yield return Await(() => PartnerTrade.PartnerHas.Count >= 12, "Second trade page populated");
         if (host)
@@ -557,6 +562,8 @@ public partial class GameController
         }
         PartnerTrade.Close();
         State.weapons = weapons;
+        Require(State.coins==gold+(host ? 1 : 0),"Copper transfer leaves hidden gold with the collector");
+        State.coins=gold;
         (State.purse, State.arrows, State.flasks, State.dynamite, State.hasShield) = original;
         Signal("unpacked");
         yield return SignalFromPeer("unpacked");

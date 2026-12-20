@@ -1,16 +1,14 @@
 // Shop.cs
 // Version 2.8: the trader's stall. Every level's camp has a stall where the coins found in
-// the pyramid buy weapons, potions and other supplies. Coins go in the purse (State.purse):
+// the pyramid buy weapons, potions and other supplies. The purse holds copper.
 //
 //   copper deben (clay jars)        1 coin
 //   silver deben (clay jars)        3 coins
 //   gold coin (hidden chambers)    10 coins
 //   chest of coins (every hidden chamber, new in 2.8)   60 coins
 //
-// What one level gives, measured with the developer console's "economy" command: about
-// 115 clay jars, which hold about 205 coins if every one is broken (they are random; about
-// 1.8 coins a jar on average). The hidden chambers add 10 gold coins and a chest in each of
-// the three chambers: another 280 coins, so an explorer who finds them more than doubles their money.
+// Clay jars give about 1.8 copper on average. Hidden rooms can add chests
+// and ten gold coins per floor. Grotto floors have an extra submerged chest.
 //
 // Prices follow from that. A potion or a bundle of arrows costs about a tenth of a level's
 // jars. The trader also sells small ammunition packs so explorers who missed
@@ -32,7 +30,10 @@ public class ShopItem
 
 public static class Shop
 {
-    public const int GoldCoin = 10, ChestCoins = 60;
+    // Balances and prices are copper. The hidden-gold counter is a record
+    // of discoveries, independent of what the explorer has spent.
+    public const int SilverCoin = 3, GoldCoin = 10, ChestCoins = 60;
+    public static readonly string Rates = $"1 gold = {GoldCoin} copper     •     1 silver = {SilverCoin} copper";
     // More than an ordinary floor's gold, chests, jars and enemy drops together.
     public const int NecklacePrice = 750;
 
@@ -68,7 +69,7 @@ public static class Shop
     };
 
     // Coins in the purse for a collected treasure (0 for amulets and the rest).
-    public static int CoinValue(string item) => item == "copper deben" ? 1 : item == "silver deben" ? 3 : 0;
+    public static int CoinValue(string item) => item == "copper deben" ? 1 : item == "silver deben" ? SilverCoin : 0;
 
     // A save made before 2.8 starts with the coins already found.
     public static int CoinsFound(GameState state)
@@ -157,7 +158,7 @@ public static class Shop
             default: game.GiveWeapon(id); break;
         }
         Sound.Play("weapon_pickup", 0.8f, 0.05f);
-        LastSale = (id == "repair" ? "Armour restored to 100%" : id == "ward" ? "Tyet necklace equipped" : "Bought " + item.display.ToLowerInvariant()) + " for " + paid + (paid == 1 ? " coin." : " coins.");
+        LastSale = (id == "repair" ? "Armour restored to 100%" : id == "ward" ? "Tyet necklace equipped" : "Bought " + item.display.ToLowerInvariant()) + " for " + paid + " copper.";
         game.Say(LastSale, true);
         game.SaveSoon();
     }

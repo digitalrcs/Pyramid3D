@@ -156,6 +156,13 @@ public partial class Hud
                 Include(route.straightStart, 3, 3);
                 Include(route.straightEnd, 3, 3);
             }
+        var ascent=PreviewingNext ? null : game.View.summit;
+        bool climbed=ascent && (developerChart || ascent.Revealed);
+        if (climbed)
+        {
+            Include(ascent.Start,3,3);
+            Include(ascent.Centre,GoldenSummit.Radius*2,GoldenSummit.Radius*2);
+        }
         if (developerChart)
         {
             foreach (var area in Secrets.Chambers) Include(area.center, area.size.x, area.size.z);
@@ -234,6 +241,14 @@ public partial class Hud
                 Mark((route.straightStart + route.straightEnd) * .5f,
                     (Mathf.Abs(size.x) + 3) * pixels, (Mathf.Abs(size.z) + 3) * pixels, path);
             }
+        }
+        if (climbed)
+        {
+            Vector3 span=ascent.Span;
+            Mark(ascent.Start+span*.5f,(Mathf.Abs(span.x)+3)*pixels,
+                (Mathf.Abs(span.z)+3)*pixels,stairsPin);
+            float edge=2*GoldenSummit.Radius*pixels;
+            Mark(ascent.Centre,edge,edge,new Color32(223,166,53,231));
         }
         // A single draw for up to 4,000 individual steps. Never draw a
         // connecting line across a teleport, collapse or hidden area.
@@ -572,6 +587,11 @@ public partial class Hud
                 if (chest.target && chest.target.isActiveAndEnabled && (allRooms || state.visited.Contains(chest.room)))
                     ExpeditionMarks.Draw(ExpeditionMarks.Mark.Pack, At(chest.target.transform.position).x,
                         At(chest.target.transform.position).y, 18*s, mint);
+        if (!PreviewingNext && game.View.summit && (developerChart || game.View.summit.Revealed))
+        {
+            var centre=At(game.View.summit.Centre);
+            Label(new Rect(centre.x-96*s,centre.y-43*s,192*s,28*s),"Golden Summit",17*s,ivory,true,MiddleCenter);
+        }
         if (developerChart)
         {
             badges.Clear();

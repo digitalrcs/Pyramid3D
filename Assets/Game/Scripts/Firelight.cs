@@ -111,12 +111,14 @@ internal static class Firelight
     }
 
     // A real bowl and hanging support for lights in the stair and tunnels.
-    public static void HangingBowl(Transform light, float drop, float size = 1)
+    public static void HangingBowl(Transform light, float drop, float size = 1, string key = null, Light flame = null)
     {
         var body = Shapes.Root("Suspended oil bowl", light, Vector3.down * (.19f * size)).transform;
         body.localScale = size * Vector3.one;
         TombDetails.Bowl(body);
-        Plume(body, Vector3.zero, .47f, .53f, .84f);
+        var fire = Plume(body, Vector3.zero, .47f, .53f, .84f);
+        if (key != null)
+            WallTorch.Prepare(light,key,body.gameObject,fire,flame,flame.GetComponent<Flicker>(),true);
         if (drop <= 0) return;
         for (int i = 0; i < 3; i++)
         {

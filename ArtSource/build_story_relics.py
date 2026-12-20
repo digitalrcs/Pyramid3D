@@ -415,7 +415,7 @@ def ankh():
 
 
 DESIGNS = {
-    "golden scarab": scarab, "ivory ibis": sacred_bird, "sun disk": disk,
+    "golden scarab": scarab, "ivory ibis": sacred_bird, "sun disk": None,  # shared with build_temple.py
     "lapis tablet": prayer, "bronze heron": lambda: sacred_bird(True), "crystal vessel": oil,
     "silver crescent": moon, "star sapphire": star, "obsidian eye": wedjat,
     "amber mask": mask, "golden reed": reed, "echo pearl": pearl,
@@ -425,6 +425,11 @@ DESIGNS = {
 
 
 def build(label):
+    if label == "sun disk":
+        # Keep the carried relic identical to its larger counterpart on the barque.
+        from build_temple import emit, sun_disk
+        result = emit("sun_disk", sun_disk, Path(bm.OUT))
+        return dict(triangles=result["triangles"], dimensions=result["extent"], materials=result["materials"])
     PARTS.clear()
     DESIGNS[label]()
     name = label.replace(" ", "_")

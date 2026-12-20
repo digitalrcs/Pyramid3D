@@ -76,24 +76,25 @@ public static class Passages
         }
         stone.Finish();
 
-        // Two pools of light on stairs. Leave darkness between pools on long
-        // passages so the handheld lamp still matters and alcoves stay hidden.
+        // Lock each oil bowl to a passage slot for saves and partner joins.
         int count = stairs ? (route.line.Count > 8 ? 2 : 0) : Mathf.Min(3, (route.line.Count + 6) / 14);
         for (int i = 0; i < count; i++)
         {
             int index = (i + 1) * route.line.Count / (count + 1);
             Vector2Int cell = route.line[index];
             if (route.floor.TryGetValue(cell, out float h))
-                LightWay(t, Layout.CellCentre(cell, h), stairs);
+                LightWay(t, Layout.CellCentre(cell, h), stairs, route.exit, i);
         }
     }
 
-    internal static void LightWay(Transform parent, Vector3 floor, bool stairs)
+    internal static void LightWay(Transform parent, Vector3 floor, bool stairs, ExitData exit, int index)
     {
         var torch = Shapes.Root(stairs ? "Stair light" : "Passage light", parent, floor + Vector3.up * 2.8f);
-        var light = Atmosphere.PointLight(torch, new Color(1f, .66f, .36f), stairs ? 7f : 5.9f, stairs ? 2.5f : 1.12f, false);
+        var glow = Shapes.Root("Brazier light", torch.transform, Vector3.zero);
+        var light = Atmosphere.PointLight(glow, new Color(1f, .66f, .36f), stairs ? 7f : 5.9f, stairs ? 2.5f : 1.12f, false);
         if (!stairs) Atmosphere.NoHaze(light);
-        torch.AddComponent<Flicker>();
-        Firelight.HangingBowl(torch.transform, Height - 2.8f, stairs ? .82f : .72f);
+        glow.AddComponent<Flicker>();
+        string key = WallTorch.Key("passage-" + exit.from + "-" + exit.to, index.ToString());
+        Firelight.HangingBowl(torch.transform, Height - 2.8f, stairs ? .82f : .72f, key, light);
     }
 }

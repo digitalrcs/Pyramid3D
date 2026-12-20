@@ -217,8 +217,9 @@ public partial class GameController : MonoBehaviour
         if (number != State.level)
         {
             State.expandedRooms = true;
+            State.deepStore = true;
         }
-        Level = LevelLoader.Load(number, State.expandedRooms);
+        Level = LevelLoader.Load(number, State.expandedRooms, State.deepStore);
         State.level = number;
         GetComponent<Hud>().ResetMapPreview();
         // Only the first threshold has a lamp pickup. An explorer can leave it behind.
@@ -754,12 +755,35 @@ public partial class GameController : MonoBehaviour
             State.score += 2;
         }
         else Say(room.name, logOnly: true);
-        if (!room.lit && !State.lampOn && !WallTorch.LightsRoom(State, roomId) &&
+        if (!WallTorch.Prelit(Level,room) && !State.lampOn && !WallTorch.LightsRoom(State, roomId) &&
             !(roomId == "gallery" && View.sun && View.sun.Shining))
             Say(State.Has("lamp") ? "Press " + Controls.Name("Lamp") + " to light your lamp." : "It is pitch dark. The lamp waits at the threshold.");
     }
 
     public RoomData CurrentRoom => LevelLoader.FindRoom(Level, State.room);
+
+    // Puzzles and saves keep the last main room. Describe the actual
+    // viewpoint to the explorer when standing in an optional area.
+    internal string LocationName
+    {
+        get
+        {
+            if (Player && View != null)
+            {
+                Vector3 at = Player.transform.position;
+                if (View.summit && View.summit.Contains(at))
+                    return View.summit.Room.InverseTransformPoint(at).z >= -GoldenSummit.Radius
+                        ? "Golden Summit" : "Stair of the Morning Sun";
+                if (View.shallows && View.shallows.OnDescent(at)) return "Sunken Store stairs";
+                if (Underworld.Below(at))
+                {
+                    if (View.treasury == null) return "Dungeon";
+                    return View.treasury.Vault.Contains(at) ? FloodTreasury.Title : "Flooded Grotto";
+                }
+            }
+            return CurrentRoom?.name ?? "Passage";
+        }
+    }
 
     // ----- Using things -----
 
@@ -769,20 +793,24 @@ public partial class GameController : MonoBehaviour
         switch (target.kind)
         {
             case InteractKind.Item:
+                if (target.itemName.StartsWith("gold coin ")) return "Take gold coin  •  +" + Shop.GoldCoin + " copper";
+                if (target.itemName=="coin chest") return "Collect chest  •  +" + Shop.ChestCoins + " copper";
                 if (IsRelic(target.itemName)) return "Take relic  •  " + WorldBuilder.Capitalise(target.itemName);
                 if (QuestItems.Required(Level,target.itemName)) return "Take puzzle item  •  " + WorldBuilder.Capitalise(target.itemName);
                 return target.itemName == "magic armor" ? "Take royal armour" : "Take " + target.label.ToLowerInvariant();
             case InteractKind.Ankh: return "Take healing ankh";
+            case InteractKind.FloodSeal: return View.treasury.Guarded ? "Sealed by the two eels" : "Push the submerged seal";
             case InteractKind.Torch:
-                if (!State.Has("lamp")) return "Unlit wall torch • Lamp needed";
-                return State.lampOn ? "Light wall torch with your lamp" : "Unlit wall torch • Light your lamp with " + Controls.Name("Lamp");
+                if (!State.Has("lamp")) return target.label + " • Lamp needed";
+                if (!State.lampOn) return target.label + " • Light your lamp with " + Controls.Name("Lamp");
+                return target.GetComponent<WallTorch>().Hanging ? "Light brazier with your lamp" : "Light wall torch with your lamp";
             case InteractKind.Cache: return target.GetComponent<ExpeditionCache>().Prompt(State);
             case InteractKind.SupplyChest: return "Open " + target.label;
             case InteractKind.TrickStone: return "Press the loose stone";
             case InteractKind.AnubisGate: return View.arena.MayEnter(this) ? "Join the battle" : "Examine the seal";
             case InteractKind.Sealed: return "Examine " + target.label.ToLowerInvariant();
             case InteractKind.Shrine: return target.GetComponent<Shrine>() != null && target.GetComponent<Shrine>().lit ? "Rest at the shrine of Ra" : "Light the shrine of Ra";
-            case InteractKind.Shop: return "Trade at the stall (" + State.purse + " coins)";
+            case InteractKind.Shop: return "Trade at the stall (" + State.purse + " copper)";
             case InteractKind.Partner: return "Trade with " + target.label + (PartnerTrade.Asked.Count > 0 ? " (they ask for something)" : "");
             case InteractKind.History: return (Codex.Has(State, target.hotspotId) ? "Read again: " : "Read the history stone: ") + target.label;   // Version 2.17.
         }
@@ -812,6 +840,7 @@ public partial class GameController : MonoBehaviour
         {
             case InteractKind.Item: PickUp(target); break;
             case InteractKind.Ankh: UseAnkh(target); break;
+            case InteractKind.FloodSeal: target.GetComponent<HiddenWall>().Open(); break;
             case InteractKind.Torch: target.GetComponent<WallTorch>().LightFromLamp(this); break;
             case InteractKind.Cache: target.GetComponent<ExpeditionCache>().Search(this); break;
             case InteractKind.SupplyChest: View.supplies.Open(this, target); break;
@@ -1174,12 +1203,13 @@ public partial class GameController : MonoBehaviour
     readonly Dictionary<(string explorer, int seed), GameState> guestEquipment = new();
 
     // The joining explorer starts the host's expedition: same level, layout, gods and difficulty.
-    public void StartCoopExpedition(int level, int seed, int difficulty, string[] gods, bool peaceful = false, bool expanded = true, bool friend = false, int ibisKills = 0)
+    public void StartCoopExpedition(int level, int seed, int difficulty, string[] gods, bool peaceful = false, bool expanded = true, bool friend = false, int ibisKills = 0, bool deepStore = true)
     {
         State = new GameState { difficulty = difficulty, layoutSeed = seed, peaceful = peaceful, joinedPartner = true };
         State.level = level;
         State.ammo = GunAmmo.Start(difficulty);
         State.expandedRooms = expanded;
+        State.deepStore = deepStore;
         var key = (Profiles.CurrentId, seed);
         State.ibisFriend = friend;
         State.ibisKills = ibisKills;
@@ -1780,7 +1810,7 @@ public partial class GameController : MonoBehaviour
         }
         string where = arenaFall ? "outside the hall of Anubis" :
             Checkpoint != View.playerStart ? "beside the shrine of Ra" : "at the threshold";
-        string coins = lost > 0 ? " " + lost + (lost == 1 ? " coin" : " coins") + " spill into the dark." : "";
+        string coins = lost > 0 ? " " + lost + " copper lost." : "";
         if (State.health - damage <= 0f)
         {
             // Too many falls: you black out, and wake at the same checkpoint.
@@ -1903,6 +1933,14 @@ public partial class GameController : MonoBehaviour
         State.mummiesDefeated++;
         State.levelKills++;
         Codex.FoeDefeated(State, mummy.kind);
+        if (mummy.Eel != null)
+        {
+            State.score += 12;
+            Say(mummy.Eel.Mate && !mummy.Eel.Mate.IsDead ? "One eel remains." :
+                "The pool is still. A seal glimmers beneath the entry ledge.", true);
+            SaveSoon();
+            return;
+        }
         // Version 2.17: modest loot. Elites (Anubis, guardians, scorpions) always drop a few
         // coins; other enemies now and then drop one or two; scarabs never. A level's enemies
         // give about 30 coins in all, next to about 200 in its jars.
@@ -2035,8 +2073,8 @@ public partial class GameController : MonoBehaviour
             State.purse += Shop.ChestCoins;
             State.score += Shop.ChestCoins;
             Sound.Play("relic", 0.8f, 0f);
-            Say("A chest of old coins! +" + Shop.ChestCoins + " coins to spend at the trader's stall in the camp. Purse: " + State.purse + ".", true);
-            Banner("HIDDEN TREASURE", "+" + Shop.ChestCoins + " coins for the trader's stall");
+            Say("Coin chest  •  +" + Shop.ChestCoins + " copper  •  Purse " + State.purse, true);
+            Banner("HIDDEN TREASURE", "+" + Shop.ChestCoins + " copper for the trader’s stall");
             return;
         }
         if (item.StartsWith("gold coin"))
@@ -2046,7 +2084,7 @@ public partial class GameController : MonoBehaviour
             State.score += 25;
             State.health = Mathf.Min(State.maxHealth, State.health + 12f);
             Sound.Play("relic", 0.7f, 0.05f);
-            Say("A gold coin struck with a hieroglyph. Hidden gold: " + State.coins + " of " + Secrets.TotalCoins + ". You feel stronger.", true);
+            Say("Gold coin  •  +" + Shop.GoldCoin + " copper  •  Hidden gold " + State.coins + " of " + Secrets.TotalCoins + ". You feel stronger.", true);
             return;
         }
         if (item == "magic armor")

@@ -21,7 +21,7 @@ public class SecretPlan
     public string side;        // Wall: north, south, east or west.
     public float offset;       // Metres along the wall from its centre.
     public bool idol;          // A golden idol chamber instead of a coin chamber.
-    public string kind = "coins";   // coins, idol, dungeon (stairs down) or water (flooded grotto).
+    public string kind = "coins";   // coins, idol, dungeon (stairs down) water (flooded grotto) or summit.
     public string passageTo;        // For a chamber off a passage: the room the passage leads to (room is where it starts).
     public bool inCorridor;    // Behind a passage wall instead of a room wall.
     public Vector3 origin;     // Middle of the wall opening at floor height (in the wall's thickness).
@@ -119,6 +119,14 @@ public static class Secrets
                 });
                 break;
             }
+        // Fit the open climb last. Older saves keep exactly the same secrets.
+        if (level.number == 6)
+        {
+            kinds.Add("summit");
+            SecretPlan climb = GoldenSummit.FindClimb(level,candidates,plan);
+            if (climb != null) plan.Add(climb);
+            else Debug.LogError("No clear ascent to the Golden Summit");
+        }
         // Report what was placed, so a crowded level that loses a chamber is noticed.
         List<string> placed = new List<string>();
         foreach (SecretPlan secret in plan) placed.Add(secret.kind + (secret.inCorridor ? " (passage)" : " in " + secret.room));
@@ -134,7 +142,7 @@ public static class Secrets
 
     static string Opposite(string d) => d == "north" ? "south" : d == "south" ? "north" : d == "east" ? "west" : "east";
 
-    static Vector3 Out(string side) => side == "north" ? Vector3.forward : side == "south" ? Vector3.back : side == "east" ? Vector3.right : Vector3.left;
+    internal static Vector3 Out(string side) => side == "north" ? Vector3.forward : side == "south" ? Vector3.back : side == "east" ? Vector3.right : Vector3.left;
 
     // Where the false wall stands (inner face of the room wall), for keeping furniture clear.
     public static Vector3 EntranceSpot(RoomData room, SecretPlan secret)
@@ -250,7 +258,7 @@ public static class Secrets
             var obstacle = stand.AddComponent<BoxCollider>();
             obstacle.center = new Vector3(0, .305f, 0);
             obstacle.size = new Vector3(.55f, .61f, .55f);
-            GameObject idol = WorldBuilder.PlaceItemAt("golden idol", world(c + new Vector3(0, 0.9f, 1f)), parent);
+            GameObject idol = WorldBuilder.PlaceItemAt("golden idol", world(c + new Vector3(0, 0.9f, 1f)), parent, false);
             idol.transform.rotation = Quaternion.LookRotation(-outward);
             // Version 2.6: on Level 2 the idol shares its shrine with a hidden armoury:
             // a shotgun on a weapon rack against the left wall.
@@ -295,6 +303,7 @@ public class HiddenWall : MonoBehaviour
 {
     public bool idol;
     internal string discovery;
+    internal FloodTreasury vault;
     bool opening;
     float sunk;
     Renderer[] cracks;
@@ -307,6 +316,7 @@ public class HiddenWall : MonoBehaviour
     // The hairline cracks only show within a few steps of the wall, or further with the lamp lit.
     void LateUpdate()
     {
+        if (vault != null) return;
         if (cracks == null)
         {
             List<Renderer> found = new List<Renderer>();
@@ -330,6 +340,12 @@ public class HiddenWall : MonoBehaviour
     public void Open(bool fromPartner = false)
     {
         if (opening) return;
+        if (!fromPartner && vault != null && vault.Guarded)
+        {
+            GameController.Instance.Say("The seal resists. Defeat both eels in this pool.",true);
+            return;
+        }
+        if (vault != null) GetComponent<Interactable>().enabled = false;
         opening = true;
         if (!fromPartner) { int id = NetIds.IdOf(gameObject); if (id != 0) { NetIds.OpenedWalls.Add(id); Coop.Send("WALL", id); } }
         Sound.PlayAt("door_grind", transform.position + Vector3.up, 1f, 0.05f);

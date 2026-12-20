@@ -40,3 +40,7 @@ For the twelve photographs in Textures/Pottery, append the object number from th
 | Sennedjem collar | [551117](https://www.metmuseum.org/art/collection/search/551117) | 86.1.12 | ca. 1290–1224 BCE |
 | Large spiral | [558195](https://www.metmuseum.org/art/collection/search/558195) | 07.228.137 | ca. 3850–2960 BCE |
 | Blue petals | [551210](https://www.metmuseum.org/art/collection/search/551210) | 12.180.39 | ca. 1386–1347 BCE |
+
+## Temple art and Windows icon (version 2.17.12)
+
+The Windows pyramid and winged scarab icon, the blue faience design and revisions to the coronation and procession panels used OpenAI image generation. See [Inside the temple](Art-2.17.12.md) for museum references and production details. The spring height data was simulated in Blender for this game.

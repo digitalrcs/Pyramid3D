@@ -22,7 +22,7 @@ STYLE = """
   @bottom-right {content:counter(page) "   /   " counter(pages);font:8pt 'Segoe UI';color:#806338}
 }
 * {box-sizing:border-box}
-body {margin:0; font:10.2pt/1.35 'Segoe UI',Arial,sans-serif; color:#242421;
+body {margin:0; font:10.2pt/1.322 'Segoe UI',Arial,sans-serif; color:#242421;
       -webkit-print-color-adjust:exact; print-color-adjust:exact}
 header {height:44mm; position:relative; overflow:hidden; border-bottom:2pt solid #bc863b}
 header img {width:100%; height:100%; object-fit:contain; object-position:right; background:#112423}
@@ -39,16 +39,23 @@ ul,ol {padding-left:18pt}
 li {margin:2pt 0}
 li::marker {color:#95530e; font-weight:bold}
 strong {font-weight:650}
+h2:has(+ figure) {break-before:page; margin-top:0}
+figure {break-inside:avoid; margin:6pt 0 8pt}
+figure img {width:100%; display:block}
+figcaption {color:#304442; font-size:9pt; margin:4pt 0}
+p:has(+ table) {break-after:avoid}
 hr {border:0; margin:0}
 blockquote {margin:7pt 0; border-left:2.3pt solid #b98132; background:#faf3df; padding:4pt 8pt}
 blockquote p {margin:2pt 0}
 table {border-collapse:collapse; width:100%;font-size:9.3pt;line-height:1.33;margin:6pt 0 10pt}
 th {background:#184947;color:white;text-align:left;font-weight:600}
-th,td {padding:2.48pt 5.5pt;vertical-align:top;border:.45pt solid #c5ccc2}
+th,td {padding:2.38pt 5.5pt;vertical-align:top;border:.45pt solid #c5ccc2}
 /* Keep short reference tables intact and repeat headers on longer ones. */
 table:not(:has(tbody tr:nth-child(8))) {break-inside:avoid}
 thead {display:table-header-group}
 tr {break-inside:avoid}
+tbody tr:first-child {break-after:avoid}
+tbody tr:last-child {break-before:avoid}
 h2:last-of-type:has(+ ul) + ul {break-inside:avoid}
 tr:nth-child(even) td {background:#f1f5f0}
 td:first-child {color:#173f3e; min-width:27mm}
@@ -67,6 +74,7 @@ def make(name, title):
     style = STYLE.replace("GUIDE", title.upper()).replace("VERSION", VERSION)
     image = (ROOT / "Assets/Resources/Menu/Threshold.png").as_uri()
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+        <base href="{DOCS.as_uri()}/">
         <title>Pyramid 3D | {title} | {VERSION}</title><style>{style}</style></head>
         <body><header><img src="{image}" alt=""><aside><b>PYRAMID 3D</b>
         <h1>{title}</h1></aside></header>{body}</body></html>"""

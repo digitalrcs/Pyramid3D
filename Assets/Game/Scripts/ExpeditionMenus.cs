@@ -342,7 +342,7 @@ public partial class Hud
         if (Action("Quit game")) { leaving = ExitAction.Quit; UiStyle.ChangedScreen(); }
 
         Text(At(564, 205, 530, 45), Profiles.Current, 30 * s, MenuView.Gold, true);
-        Text(At(564, 257, 530, 42), "Level " + game.State.level + " of 6    /    " + (game.CurrentRoom?.name ?? "Passage"), 23 * s, Paper);
+        Text(At(564, 257, 530, 42), "Level " + game.State.level + " of 6    /    " + game.LocationName, 23 * s, Paper);
         Text(At(564, 303, 530, 42), "Relics on altar    " + game.State.banked.Count + " / " + game.Level.relics.Length + "       Score    " + game.State.score, 22 * s, Muted);
         Line(area.x + 564 * s, area.y + 369 * s, 530 * s, Rule);
         Text(At(564, 388, 530, 45), "Objective", 24 * s, MenuView.Gold, true);

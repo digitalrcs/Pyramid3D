@@ -330,7 +330,12 @@ public partial class GameController
             if (i > 1) LoadLevel(level);
             yield return new WaitForSeconds(.4f);
             var sentries = View.root.GetComponentsInChildren<ExtraEncounters>();
-            int expected = (State.difficulty == 0 ? 2 : State.difficulty == 1 ? 4 : 6) + (level >= 4 ? 1 : 0);
+            int population = (State.difficulty == 0 ? 3 : State.difficulty == 1 ? 6 : 9) + (level >= 4 ? 1 : 0);
+            int lanes = 0, turns = 0;
+            foreach (var r in Layout.Routes)
+                if (!r.straight && r.line.Count>=12 && r.a.room is not ("camp" or "gate") && r.b.room is not ("camp" or "gate"))
+                    lanes++;
+            int expected = Mathf.Min(population,lanes*2);
             Require(sentries.Length == expected, "Passage enemies on " + level + " count " + sentries.Length);
             Require(Difficulty.MaxAttackers == State.difficulty + 1, "Concurrent attacker cap unchanged");
             var starts = new Vector3[sentries.Length];
@@ -341,6 +346,13 @@ public partial class GameController
             {
                 var patrol = sentries[n];
                 var route = patrol.Passage;
+                if (patrol.Corner >= 0)
+                {
+                    int k = patrol.Corner;
+                    Require(k>=2 && k<route.line.Count-2 &&
+                        route.line[k]-route.line[k-1] != route.line[k+1]-route.line[k], "Guard at a genuine bend");
+                    turns++;
+                }
                 Require(!route.straight && route.a.room != "camp" && route.b.room != "camp" &&
                     route.a.room != "gate" && route.b.room != "gate", "No hazard, camp or gate patrol");
                 Require(patrol.Contains(patrol.transform.position) && !patrol.GetComponent<Mummy>().IsHunting,
@@ -348,6 +360,7 @@ public partial class GameController
                 if (Vector3.Distance(starts[n], patrol.transform.position) > .25f) moving++;
             }
             Require(moving > 0, "Sentries patrol before spotting the player");
+            Debug.Log("[Corners] Floor "+level+" mode "+State.difficulty+" has "+turns+" bend patrols of "+expected+" sentries in "+lanes+" lanes");
             foreach (var actor in sentries)
             {
                 var enemy = actor.GetComponent<Mummy>();
@@ -399,20 +412,30 @@ public partial class GameController
         {
             LoadLevel(1);
             PlayerController.LookEnabled = false;
-            var patrol = View.root.GetComponentInChildren<ExtraEncounters>();
-            Route route = patrol.Passage;
-            var body = patrol.GetComponent<CharacterController>();
-            body.enabled = false;
-            var cell = route.line[3];
-            patrol.transform.SetPositionAndRotation(Layout.CellCentre(cell, route.floor[cell]), Quaternion.LookRotation(-route.a.outward));
-            body.enabled = true;
-            patrol.ReturnToBeat();
-            Player.TeleportTo(route.a.face - route.a.outward * 1.25f + Vector3.up * .08f);
-            Player.transform.rotation = Quaternion.LookRotation(route.a.outward);
-            Player.Pitch = 6;
-            yield return new WaitForSeconds(.75f);
+            if (!State.Has("lamp")) Take("lamp");
+            State.lampOn = true;
+            State.weapon = "pistol";
+            // Use a real sentry at its allocated post. Face the far side of
+            // the bend so the captures show how it steps into the corridor.
+            var patrols = View.root.GetComponentsInChildren<ExtraEncounters>();
+            var patrol = System.Array.Find(patrols, p => p.Corner >= 2 &&
+                p.GetComponent<Mummy>().kind is EnemyKind.Skeleton or EnemyKind.Mummy);
+            if (!patrol) patrol = System.Array.Find(patrols, p => p.Corner >= 2) ?? patrols[0];
+            var route = patrol.Passage;
+            int post = patrol.Corner >= 2 ? patrol.Corner : route.line.Count/2;
+            var cell = route.line[Mathf.Max(0,post-5)];
+            var bend = route.line[post];
+            var foot = Layout.CellCentre(cell,route.floor[cell]);
+            var guard = patrol.GetComponent<Mummy>();
+            var target = Layout.CellCentre(bend,route.floor[bend]) + Vector3.up *
+                (guard.kind is EnemyKind.Scorpion or EnemyKind.Cobra ? .48f : 1.25f);
+            WatchFrom(foot,target);
+            foreach (var wick in View.torches)
+                if (wick && Vector3.Distance(wick.transform.position,target)<6) wick.Ignite(this,false);
+            Debug.Log("[Corners] " + guard.kind + " at turn " + patrol.Corner);
+            yield return new WaitForSeconds(.48f);
             ReviewFrame("patrol-near");
-            yield return new WaitForSeconds(2.5f);
+            yield return new WaitForSeconds(.85f);
             ReviewFrame("patrol-turn");
             yield return new WaitForSeconds(.55f);
         }

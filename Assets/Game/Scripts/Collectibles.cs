@@ -116,7 +116,7 @@ public static class Collectibles
         // Version 2.8: deben also go in the purse, to spend at the trader's stall in the camp.
         int coins = Shop.CoinValue(item);
         game.State.purse += coins;
-        if (coins > 0) { game.Say("Found: " + item + " (+" + coins + (coins == 1 ? " coin" : " coins") + ")  Purse: " + game.State.purse + "."); return; }
+        if (coins > 0) { game.Say(WorldBuilder.Capitalise(item) + "  •  +" + coins + " copper  •  Purse " + game.State.purse); return; }
         game.Say("Found: " + item + " (+" + info.value + ")" + (count > 1 ? "  You now have " + count + "." : "  Press I to see your treasures."));
         if (info.rare) game.Banner(item);
     }

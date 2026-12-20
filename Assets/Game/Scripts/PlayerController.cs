@@ -343,6 +343,19 @@ public partial class PlayerController : MonoBehaviour
         lampLightObject.transform.parent == handLamp.transform;
 #endif
 
+    // Lower the first-person rig as one unit while admiring the skyline.
+    // Restore the previous pose before input, IK and combat run again.
+    float summitRest;
+    Vector3 displayShift;
+    void MoveDisplay(Vector3 delta)
+    {
+        if (delta==Vector3.zero) return;
+        if (arms) arms.transform.localPosition+=delta;
+        if (lampModel) lampModel.transform.localPosition+=delta;
+        if (weaponPivot) weaponPivot.localPosition+=delta;
+        if (shieldModel) shieldModel.transform.localPosition+=delta;
+    }
+
     void LateUpdate()
     {
         GameState state = GameController.Instance != null ? GameController.Instance.State : null;
@@ -351,6 +364,14 @@ public partial class PlayerController : MonoBehaviour
         UpdateLamp(state, hasLamp, fallen);
         if (!ThirdPerson && !CinematicView) PoseFirstPersonArms(state);
         else if (arms != null) arms.Show(false);   // Third person or the finishing cut: the first-person arms are hidden.
+        bool resting = !ThirdPerson && !CinematicView && !Aiming && !Blocking && !Braced && !holding &&
+            attackCooldown<=0 && swingTimer<=0 && GameController.Instance.View?.summit?.LookingOutside(view.transform)==true;
+        summitRest=Mathf.MoveTowards(summitRest,resting ? 1 : 0,Time.deltaTime*(resting ? 2.2f : 5.4f));
+        if (!ThirdPerson && !CinematicView && summitRest>0f)
+        {
+            displayShift=Vector3.down*Mathf.SmoothStep(0,.97f,summitRest);
+            MoveDisplay(displayShift);
+        }
         // The body is posed in first person too: mirrors show it (version 2.17).
         handWeapons.TryGetValue(state.weapon, out var held);
         bodyHands?.Pose(state.weapon, held, handLamp, hasLamp, Blocking, BowDraw > 0, fallen,
@@ -604,6 +625,8 @@ public partial class PlayerController : MonoBehaviour
 
     void Update()
     {
+        MoveDisplay(-displayShift);
+        displayShift=Vector3.zero;
         GameController game = GameController.Instance;
         if (Necklace && Necklace.activeSelf != game.State.Warded) Necklace.SetActive(game.State.Warded);
         UpdateSights(game);
@@ -857,6 +880,8 @@ public partial class PlayerController : MonoBehaviour
             walked.y = 0;
             stepDistance += walked.magnitude;
             float stride = running ? 2.4f : 1.9f;
+            if (GameController.Instance.View.shallows && GameController.Instance.View.shallows.Wet(transform.position))
+                stride *= .79f;
             if (stepDistance >= stride)
             {
                 stepDistance %= stride;
@@ -925,7 +950,7 @@ public partial class PlayerController : MonoBehaviour
         float bestAngle = AimAssistAngle;
         foreach (Interactable candidate in Interactable.Active)
         {
-            if (candidate == null || candidate.kind == InteractKind.TrickStone) continue;
+            if (candidate == null || candidate.kind is InteractKind.TrickStone or InteractKind.FloodSeal) continue;
             Collider shape = candidate.Shape;
             if (shape == null || !shape.enabled) continue;
             Vector3 toCentre = shape.bounds.center - eye;

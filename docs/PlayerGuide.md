@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.11** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.12** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -200,7 +200,7 @@ For the complete floor, choose **Full map & relics** in the developer tools. Sel
 
 ## 5. Exploring
 
-- **Darkness.** Press **L** to light the **hurricane lantern**. Oklahoma carries it by its handle. When both hands are busy, it hangs from the left side of his belt. When you find a cold wall torch, aim at the bowl with your lantern lit and press **E**. The flame stays lit when you return.
+- **Lighting the tomb.** The camp and the hall of Anubis start lit. Hidden chambers have their own lights. Elsewhere, press **L** to light your hurricane lantern. Aim at a cold wall torch or hanging bowl and press **E**. Each flame brightens the surrounding stone and stays lit when you return. The lantern rides on your left hip when both hands are busy.
 - **The sacred ibis.** Give her grain on Level 1. She warns you of danger and pecks nearby scarabs. After her sixth kill she returns to her shrine. Check **Gear** for the number of hunts left. The count carries across floors and saves. Choose **Settings > Gameplay > Ibis companion > Hidden** to hide her while she helps.
 - **The pharaoh’s cats.** Pause in a doorway and look for eyes in the mist. Groups of ghost cats scatter and fade when you step inside. A lone cat may meow or follow you at a distance in the halls. All of them are harmless, even in Peaceful mode.
 - **Your camp** has a relic altar and a trader. On Level 1, take the lantern and bronze khopesh before you leave. Return to the altar with each relic.
@@ -208,11 +208,11 @@ For the complete floor, choose **Full map & relics** in the developer tools. Sel
 - **Crossings** have a control on the near edge of the gap. Look for the bronze ring, the broken ledge or the tuning plate. Wait for the deck to finish moving before you cross.
 - **Readables.** Tablets and scratched verses hold clues. They are copied into your journal.
 - **History stones.** Every level has at least four round-topped stelae with a soft gold glow, never in the first room. Look at one and press **E** to read a true piece of pyramid history; it is added to the codex in your journal. Read every stone on a level for a **100 point** bonus, shown in the end-of-level summary.
-- **Wall paintings and royal treasures.** Chambers are painted with scenes in the style of the tombs and papyri: the weighing of the heart, a king in the blue crown before a goddess, offering bearers, the sky goddess Nut and the sun boat of Ra. Gold coffins, gold masks on pedestals, the great balance of judgement and statues of Ammit the Devourer stand among the furnishings.
+- **Walls and furnishings.** Look for painted scenes between stretches of cut limestone and rough blocks. Bastet statues, painted chests, sets of four canopic jars and a gilded solar boat share the rooms with offering tables and papyrus.
 - **Clay jars.** Break them (strike or shoot). About two in three hold something: coins, amulets, figurines, rings, Book of the Dead scrolls, canopic jars, and rarely a gold coffinette or a gold funerary mask, healing herbs, arrows or scarab bombs. Walk over spilled items to gather them.
 - **Jars with a gold seal** on the lid hold a **healing ankh**. Healing no longer lies in the open: break the sealed jar (a blow or a shot) to free the ankh, then take it with **E**. At full health you can still take it: its healing goes on your belt as a potion, if the belt has room.
 - **Breakable things.** Statues, decorative chests, urns, braziers and coffins also break. Big ones take a few blows. Use **E** to open a supply chest.
-- **Passages** branch into alcoves and become stairways where rooms are higher or lower. Explore every branch.
+- **Passages.** Check both sides of a bend. More sentries patrol blind corners on Adventurer and Legend. Peaceful keeps the passages clear.
 
 ### Rooms that guard their doors
 
@@ -220,11 +220,13 @@ Every level has six special rooms:
 
 | Room | How it works |
 | --- | --- |
-| **Store room** | Break jars for coins and supplies. With **Limited** gun ammo, look for an excavation chest here. |
+| **Store room** | Break jars for copper and supplies. Look for an excavation chest in Limited mode. New expeditions begin with a deep descent to the Level 1 store. Seeping water at the bottom is shallow enough to walk through. |
 | **Hall of three levers** | Pull the levers in the order its scratched verse gives. This opens a treasury that holds one of the level's puzzle tools. |
 | **Guard post** | A tomb guardian carries the bronze key to the vault next door. Defeat it and take the key. |
 | **Vault** | Opened with the guard post's bronze key. |
 | **Sealed chamber** | Opened from the gallery: by a stone weight on a pressure plate (odd-numbered levels), or by turning a sun mirror the way the chamber door's words say (even-numbered levels). When the beam strikes the lotus on the ceiling, sunlight fills the gallery. |
+
+On Level 6, look for stairs leading up to the **Golden Summit**. Light its torches to see the carved gold walls. Step close to the windows and lower your weapon to see the camp. This lookout holds no items or relics.
 
 ### Traps
 
@@ -242,7 +244,9 @@ Watch for a flicker at the fire vents. Listen for the other traps, then time you
 
 ### Swimming
 
-Space swims up, C or Ctrl swims down, and you swim where you look. You have **15 seconds of breath** under water; it refills quickly at the surface. When it runs out you lose health every second until you surface.
+Swim where you look. Hold **Space** to rise and **C** or **Ctrl** to dive. You have **15 seconds of breath**. It refills quickly at the surface. Once it runs out you lose health each second.
+
+On Levels 1, 3 and 5 two Nile eels circle the entry pool. They attack divers in turns. Surface between passes and search the walls after defeating both. The tunnel to the crystal stays open. Peaceful players can explore without fighting.
 
 ---
 
@@ -284,20 +288,20 @@ Scarab bombs come in pairs: one pair lies in the room of each level's first scar
 
 Hits show **"Effective!"** or **"Barely scratched"** so you learn which weapon to use.
 
-### The trader's stall (coins and shopping)
+### The trader's stall
 
-Every level's first room, the camp, has a **trader's stall** with a striped awning. Look at it and press **E** to trade. Your coins (the **purse**) show at the top right beside the score, and in the inventory.
+At camp, face the striped awning and press **E**. The stall prices everything in **copper**. The purse adds each pickup automatically. Spending copper leaves your hidden gold discoveries in the journal.
 
-| Coin | Where | Worth |
+| Find | Where | Copper value |
 | --- | --- | --- |
-| Copper deben | Clay jars | 1 coin |
-| Silver deben | Clay jars | 3 coins |
-| Gold coin | Five in each coin chamber | 10 coins |
-| Chest of coins | One in each coin chamber and idol shrine | 60 coins |
+| Copper deben | Clay jars | 1 |
+| Silver deben | Clay jars | 3 |
+| Gold coin | Five in each coin chamber | 10 |
+| Chest of coins | Coin chambers, idol shrines and submerged treasuries | 60 |
 
-A level's clay jars hold about **200 coins** if you break every one. The hidden coins and coin chests add **280 coins** on each of Levels 1–5 and **220 coins** on Level 6.
+Breaking jars can add about **200 copper** per floor. Look for extra treasure beneath the water on odd-numbered levels.
 
-| For sale | Effect | Price |
+| For sale | Effect | Copper |
 | --- | --- | --- |
 | Healing potion (the belt holds 6) | Heals 50 over 2 seconds | 25 |
 | Two scarab bombs | Keep scarabs out of two separate areas | 30 |
@@ -311,9 +315,9 @@ A level's clay jars hold about **200 coins** if you break every one. The hidden 
 | **Dynamite**, three sticks | Blast of 500 across 8 m; clears a whole room. Throw it well away: it hurts you within 4 m | 480 |
 | Tyet necklace (**0**) | Worn automatically. Prevents ghost slowdown on every floor. | 750 |
 
-Select an item or press the key beside it to buy. Choose **Weapons** or press **Tab** for the second shelf. It carries a khopesh (45 coins), war axe (110), bow with ten arrows (90), shotgun (220), flasks, scarab bombs and dynamite.
+Select an item or press the key beside it to buy. Choose **Weapons** or press **Tab** for the second shelf. It carries a khopesh (45 copper), war axe (110), bow with ten arrows (90), shotgun (220), flasks, scarab bombs and dynamite.
 
-Watch your armour percentage below the health bar. Armour absorbs a hit that would cost health. Small bites take 1 percentage point, ordinary hits 5 and heavy blows 10. At zero, the next hit reaches you. Press **R** at the stall to repair it. Half a suit costs 30 coins to mend. You can still drown while wearing it.
+Watch your armour percentage below the health bar. Armour absorbs a hit that would cost health. Small bites take 1 percentage point, ordinary hits 5 and heavy blows 10. At zero, the next hit reaches you. Press **R** at the stall to repair it. Half a suit costs 30 copper to mend. You can still drown while wearing it.
 
 ### Attacking, blocking and dodging
 
@@ -325,17 +329,18 @@ Watch your armour percentage below the health bar. Armour absorbs a hit that wou
 
 ### Enemies
 
-Sentries patrol the passages between rooms. Expect up to **two** on Explorer, **four** on Adventurer and **six** on Legend. From Level 4, each difficulty adds one more where space allows. Look for little drain openings along the base of the walls. A lone scarab can crawl out and follow you around bends. Its bite does little damage, and it gives no points or loot.
+Sentries patrol the passages between rooms. Expect up to **three** on Explorer, **six** on Adventurer and **nine** on Legend. From Level 4, each difficulty adds one more where space allows. Look for little drain openings along the base of the walls. A lone scarab can crawl out and follow you around bends. Its bite does little damage, and it gives no points or loot.
 
 If you hear a whisper and your steps suddenly slow, look behind you. A **daughter of the pharaoh** can slow you to about a quarter of your usual walking speed without taking any health. Full speed returns as soon as she leaves or you break the spell. Turn toward her, close the gap and land two jabs or one heavy punch with **Fists**. In co-op, either explorer can break the spell. You have at least ten minutes of play before the first visit and another ten or more after each visit. The clock carries over between floors.
 
-Only the trader sells the **Tyet necklace**. Save **750 coins**, then choose it on the supplies shelf or press **0**. You put it on immediately, even if the daughter is already near. Each explorer wears their own necklace until the expedition ends. Check **Gear** to see whether yours is on. The sisters can still visit, but you walk at full speed. In Peaceful mode they stay away.
+Only the trader sells the **Tyet necklace**. Save **750 copper**, then choose it on the supplies shelf or press **0**. You put it on immediately, even if the daughter is already near. Each explorer wears their own necklace until the expedition ends. Check **Gear** to see whether yours is on. The sisters can still visit, but you walk at full speed. In Peaceful mode they stay away.
 
 | Enemy | First appears | Notes |
 | --- | --- | --- |
 | Mummy | Level 1 | Grows stronger on each level. Burns well. |
 | Skeleton warrior | Level 1 | Shattered by the axe. |
 | Scarab swarm | Level 1 | A scarab bomb can clear a whole nest. |
+| Nile eel | Level 1 | Watch for its jaws to open. Move away as it lunges and strike on the next pass. |
 | Tomb guardian | Level 1 | Heavily armoured. One carries the vault key. |
 | Cobra | Level 2 | Sidestep its venom. Use a bow or pistol from a distance. |
 | Tomb bat | Level 3 | Flies and swoops. Use the bow or pistol. |
@@ -576,6 +581,18 @@ Choose **Update to** on the main menu to review an available version. Finish you
 | Stuck on a puzzle | Press H for a hint, read your journal (J), or see the Secrets and Cheats addendum. |
 
 ---
+
+## Two views from the expedition
+
+<figure>
+<img src="screenshots/nile-eel.webp" alt="An eel turns near a diver in the flooded grotto.">
+<figcaption><strong>The entry pool, Level 1.</strong> Watch the eel's jaw. When it opens, move out of its path. Rise for air between attacks.</figcaption>
+</figure>
+
+<figure>
+<img src="screenshots/golden-summit.webp" alt="A flock of ibises crosses the sky above palms, a tent and a campfire.">
+<figcaption><strong>The Golden Summit, Level 6.</strong> Step up to the central window. Look just below the palms for your campfire and tent.</figcaption>
+</figure>
 
 ## Credits and licence
 

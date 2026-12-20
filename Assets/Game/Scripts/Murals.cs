@@ -1,6 +1,5 @@
 // Raised wall scenes with the original painted papyri available as fallbacks.
-// Each room gets one mural on a stretch of solid north or south wall (the torches use
-// the east and west walls), chosen by level and room so it is the same every visit.
+// One of each scene per floor at most, on solid walls away from the torch mountings.
 
 using UnityEngine;
 
@@ -11,10 +10,28 @@ public static class Murals
 
     const float Width = 3.6f, Height = 1.8f, Bottom = 1.15f;
 
+    internal static void Plan(LevelData level)
+    {
+        // Divide the ordinary rooms into groups rather than placing the same
+        // offering every fifth chamber. The phase advances on the next floor.
+        int ordinal = 0;
+        foreach (var room in level.rooms)
+        {
+            room.mural = -1;
+            room.wallStyle = (ordinal * 5 + level.number) % 6;
+            if (WallTorch.Prelit(level,room)) continue;
+            int phase = (level.number - 1 + ordinal / 3) % 3;
+            if (ordinal / 3 < Names.Length && ordinal % 3 == phase)
+                room.mural = (level.number + ordinal / 3) % Names.Length;
+            ordinal++;
+        }
+    }
+
     public static void Hang(LevelData level, RoomData room, int roomIndex, Transform parent)
     {
         if (room.width < 6f && room.depth < 6f) return;            // Too small for a 3.6 m painting.
-        string name = Names[(level.number * 7 + roomIndex * 3) % Names.Length];
+        if (room.mural < 0) return;
+        string name = Names[room.mural];
         Vector3 centre = WorldBuilder.Center(room);
         string first = (level.number + roomIndex) % 2 == 0 ? "north" : "south";
         string second = first == "north" ? "south" : "north";

@@ -10,6 +10,23 @@ internal sealed class ExtraEncounters : MonoBehaviour
     float stalled, previousDistance, turn;
     internal float Pace { get; private set; }
     internal Route Passage => passage;
+    internal int Corner { get; private set; } = -1;
+
+    // Favour the far side of a turn. Both outgoing cells and the cell on
+    // approach must have walkable floor. A straight run retains its roamer.
+    static int Bend(Route route, int first, int last)
+    {
+        int best = -1, score = int.MaxValue;
+        for (int i=first; i<last; ++i)
+        {
+            var from = route.line[i] - route.line[i-1];
+            var to = route.line[i+1] - route.line[i];
+            if (from.sqrMagnitude != 1 || to.sqrMagnitude != 1 || from == to || from == -to) continue;
+            int cost = Mathf.Abs(2*i+1-first-last);
+            if (cost < score) { best = i; score = cost; }
+        }
+        return best;
+    }
 
     // Called last, while building IDs. Only the expedition layout and difficulty
     // select enemies. Local supplies, player position and live physics can differ
@@ -36,7 +53,8 @@ internal sealed class ExtraEncounters : MonoBehaviour
         int next = random.Next(foes.Count);
         int available = main.Count + side.Count;
         int original = Mathf.Min(Difficulty.MaxAttackers + 1, available);
-        int wanted = Mathf.Min(available * 2, Difficulty.MaxAttackers * 2 + (level.number >= 4 ? 1 : 0));
+        int existing = Difficulty.MaxAttackers * 2 + (level.number >= 4 ? 1 : 0);
+        int wanted = Mathf.Min(available * 2, existing + Difficulty.MaxAttackers);
         var routes = new List<Route>(wanted);
         // Draw the same first routes in the same order as earlier expeditions.
         // Exhaust the available halls before assigning a second, separate beat.
@@ -44,12 +62,29 @@ internal sealed class ExtraEncounters : MonoBehaviour
         {
             // Include the main journey and a side trip even on Explorer.
             var pool = main.Count == 0 || (i == 1 && side.Count > 0) ? side : main;
-            int pick = random.Next(pool.Count);
+            if (i>=existing)
+            {
+                int bend = main.FindIndex(r => Bend(r,2,r.line.Count-3)>=0);
+                if (bend>=0) pool = main;
+                else if (side.Exists(r => Bend(r,2,r.line.Count-3)>=0)) pool = side;
+            }
+            int pick = i>=existing ? pool.FindIndex(r => Bend(r,2,r.line.Count-3)>=0) : -1;
+            if (pick<0) pick = random.Next(pool.Count);
             Route route = pool[pick];
             pool.RemoveAt(pick);
             routes.Add(route);
         }
-        for (int i = 0; routes.Count < wanted; i++) routes.Add(routes[i]);
+        // Preserve the previous draw and the kinds of existing saves. Give
+        // additional posts to bends first, never a third sentry in one hall.
+        for (int i = 0; routes.Count < Mathf.Min(existing,wanted); i++) routes.Add(routes[i]);
+        for (int bends=1; bends>=0 && routes.Count<wanted; --bends)
+            for (int i=0; i<available && routes.Count<wanted; ++i)
+            {
+                var candidate = routes[i];
+                if (routes.LastIndexOf(candidate) != i) continue;
+                if (bends == 1 && Bend(candidate,candidate.line.Count/2+1,candidate.line.Count-3) < 0) continue;
+                routes.Add(candidate);
+            }
 
         bool peaceful = GameController.Instance.State.peaceful;
         // Mummy.Spawn varies its circling direction. Extra patrols must not
@@ -74,12 +109,20 @@ internal sealed class ExtraEncounters : MonoBehaviour
             if (i == original) saved = Random.state;
             int mid = route.line.Count / 2;
             int first = i >= available ? mid + 1 : 2;
-            int last = i + available < routes.Count ? mid - 2 : route.line.Count - 3;
-            int index = (first + last + 1) / 2;
+            int last = routes.LastIndexOf(route) > i ? mid - 2 : route.line.Count - 3;
+            int corner = Bend(route,first,last);
+            int index = corner < 0 ? (first + last + 1) / 2 : corner + 1;
+            if (corner >= 0)
+            {
+                // Cover both legs and pause on the blind side of the turn.
+                first = Mathf.Max(first,corner-3);
+                last = Mathf.Min(last,corner+4);
+            }
             var sentry = Mummy.Spawn(Station(route, index), root, area, level.mummyStrength, kind);
             sentry.transform.rotation = Quaternion.LookRotation(Heading(route, index));
             var patrol = sentry.gameObject.AddComponent<ExtraEncounters>();
             patrol.passage = route;
+            patrol.Corner = corner;
             patrol.first = first;
             patrol.last = last;
             patrol.target = index;
@@ -148,6 +191,10 @@ internal sealed class ExtraEncounters : MonoBehaviour
                 if (next != step) turn = .32f;
                 step = next;
             }
+            if (target == Corner + 1 && Corner >= 0 && stalled <= .8f)
+                turn = Mathf.Max(turn,.55f + .33f*Difficulty.MaxAttackers);
+            if (target < first) step = 1;
+            if (target > last) step = -1;
             target += step;
             previousDistance = stalled = 0;
             return Vector3.zero;

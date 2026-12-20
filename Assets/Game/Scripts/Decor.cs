@@ -47,7 +47,7 @@ public static class Decor
         };
     }
 
-    public static void Furnish(LevelData level, RoomData room, int roomIndex, Transform parent, List<Vector3> taken)
+    public static void Furnish(LevelData level, RoomData room, int roomIndex, Transform parent, List<Vector3> taken, Light fill)
     {
         Vector3 centre = WorldBuilder.Center(room);
         System.Random random = new System.Random(level.number * 1000 + roomIndex * 37 + 11);
@@ -132,11 +132,16 @@ public static class Decor
             Shapes.Jar(parent, spot, 0.75f + (float)random.NextDouble() * 0.4f);
         }
 
-        // Two wall torches on the side walls for a little flickering light.
-        // Version 2.4.1: each torch goes on a stretch of solid wall, never over a doorway
-        // or a hidden wall, so none hangs in the air.
-        PlaceTorch(room, centre, "east", parent);
-        PlaceTorch(room, centre, "west", parent);
+        // Preserve the old east/west keys. A blocked wall can borrow an unused
+        // north or south mounting, including rooms with very wide doorways.
+        bool cold = !WallTorch.Prelit(level,room);
+        bool east = PlaceTorch(room, centre, "east", parent, cold, fill);
+        bool west = PlaceTorch(room, centre, "west", parent, cold, fill);
+        if (cold && !(east && west))
+        {
+            bool north = PlaceTorch(room, centre, "north", parent, true, fill);
+            if (!north || !(east || west)) PlaceTorch(room, centre, "south", parent, true, fill);
+        }
     }
 
     static void Place(RoomData room, string model, Vector3 position, float yaw, Transform parent)
@@ -172,17 +177,19 @@ public static class Decor
 
     static readonly float[] TorchSlots = { -.3f, .3f, 0f, -.16f, .16f, -.23f, .23f, -.38f, .38f };
 
-    static void PlaceTorch(RoomData room, Vector3 centre, string side, Transform parent)
+    static bool PlaceTorch(RoomData room, Vector3 centre, string side, Transform parent, bool cold, Light fill)
     {
         Vector3 outward = Layout.Out(side);
         float half = side == "east" || side == "west" ? room.width / 2f : room.depth / 2f;
         float length = side == "east" || side == "west" ? room.depth : room.width;
-        bool cold = room.id is "study" or "x-store" or "x-levers" or "west-shrine";
+        var secret = Secrets.Find(WorldBuilder.SecretPlans, room.id, side);
         Physics.SyncTransforms();   // So the walls built a moment ago can be found.
         var rotation = Quaternion.LookRotation(-outward);
         foreach (float share in TorchSlots)
         {
             float along = share * length * (side == "east" ? 1 : -1);
+            if (Mathf.Abs(along) > length * .5f - .75f ||
+                secret != null && !secret.inCorridor && Mathf.Abs(secret.offset - along) < secret.Width * .5f + .65f) continue;
             bool clear = true;
             foreach (Door door in Layout.DoorsOn(room.id, side))
                 if (Mathf.Abs(door.offset - along) < 2.6f) clear = false;     // Half a doorway plus the torch.
@@ -201,8 +208,10 @@ public static class Decor
             GameObject root = Shapes.Root("Wall torch", parent, spot);
             TombDetails.Sconce(root.transform, rotation.eulerAngles.y,
                 cold ? WallTorch.Key(room.id, side) : null);
-            return;
+            if (cold) root.GetComponent<WallTorch>().Reflected = fill;
+            return true;
         }
+        return false;
     }
 
     // True when a spot is close to one of the room's doorways (keeps jars out of the way).

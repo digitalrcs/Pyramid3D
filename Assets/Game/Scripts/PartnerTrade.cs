@@ -167,7 +167,7 @@ public static class PartnerTrade
         if (key == "shield") return "Hide shield";
         string name = key switch
         {
-            "coins" => "Coins", "arrows" => "Arrows", "potion" => "Healing potions", "flask" => "Fire flasks",
+            "coins" => "Copper", "arrows" => "Arrows", "potion" => "Healing potions", "flask" => "Fire flasks",
             "dynamite" => "Dynamite", "ammo:pistol" => "Pistol rounds", "ammo:shotgun" => "Shotgun shells",
             _ => key
         };
@@ -183,8 +183,8 @@ public static class PartnerTrade
             string rounds = Label(key).ToLowerInvariant();
             return amount + " " + (amount == 1 ? rounds.TrimEnd('s') : rounds);
         }
-        string one = key == "coins" ? "coin" : key == "arrows" ? "arrow" : key == "potion" ? "healing potion" : key == "flask" ? "fire flask" : "stick of dynamite";
-        string many = key == "coins" ? "coins" : key == "arrows" ? "arrows" : key == "potion" ? "healing potions" : key == "flask" ? "fire flasks" : "sticks of dynamite";
+        string one = key == "coins" ? "copper" : key == "arrows" ? "arrow" : key == "potion" ? "healing potion" : key == "flask" ? "fire flask" : "stick of dynamite";
+        string many = key == "coins" ? "copper" : key == "arrows" ? "arrows" : key == "potion" ? "healing potions" : key == "flask" ? "fire flasks" : "sticks of dynamite";
         return amount + " " + (amount == 1 ? one : many);
     }
 

@@ -24,6 +24,9 @@ public class LevelView
     internal TempleCat cat;
     internal RoomCats roomCats;
     internal WallTorch[] torches;
+    internal Shallows shallows;
+    internal FloodTreasury treasury;
+    internal GoldenSummit summit;
     internal SunMirrorLight sun;
     public Transform root;
     public Vector3 playerStart;
@@ -59,10 +62,10 @@ public static class WorldBuilder
         Decor.BeginFloor(level.number);
         PassageSurface = level.number switch
         {
-            2 or 5 => "BlueFaience",
-            3 or 6 => "Aswan",
-            _ => "Registry"
+            1 => "RoughBlocks", 2 => "BlueFaience", 3 => "Aswan",
+            4 => "Ashlar", 5 => "Registry", _ => "RoughBlocks"
         };
+        Murals.Plan(level);
         NetIds.Reset();
         WorldKeys.Begin(level.number);
         NetIds.Building = true;          // Things made now get the same numbers on both PCs (co-op).
@@ -73,11 +76,12 @@ public static class WorldBuilder
         Underworld.Clear();
         LevelView view = new LevelView();
         view.root = new GameObject("Level " + level.number).transform;
+        var reflected = new Dictionary<string,Light>();
 
         foreach (RoomData room in level.rooms)
         {
             WorldKeys.Area = "room/" + room.id;
-            BuildRoom(level, room, view.root);
+            reflected[room.id] = BuildRoom(level, room, view.root);
         }
         foreach (ExitData exit in level.exits)
         {
@@ -90,7 +94,8 @@ public static class WorldBuilder
             WorldKeys.Area = "secret/" + secret.kind + "/" + secret.room + "/" + secret.side + "/" + secret.passageTo;
             RoomData room = LevelLoader.FindRoom(level, secret.room);
             if (secret.kind == "dungeon") Underworld.BuildDungeon(level, room, secret, view.root, WallThickness);
-            else if (secret.kind == "water") Underworld.BuildGrotto(level, room, secret, view.root, WallThickness);
+            else if (secret.kind == "summit") view.summit = GoldenSummit.Build(secret,view.root);
+            else if (secret.kind == "water") view.treasury = Underworld.BuildGrotto(level, room, secret, view.root, WallThickness);
             else Secrets.BuildChamber(room, secret, view.root, WallThickness, secret == tribute);
             if (!secret.inCorridor) Taken(room.id).Add(secret.origin - secret.outward * 1.5f);
         }
@@ -177,7 +182,7 @@ public static class WorldBuilder
             List<Vector3> occupied = Taken(room.id);
             if (i == 0) occupied.Add(Center(room) + new Vector3(0, 0, -room.depth / 2f + 2.5f)); // The player's starting spot.
             WorldKeys.Area = "decor/" + room.id;
-            Decor.Furnish(level, room, i, view.root, occupied);
+            Decor.Furnish(level, room, i, view.root, occupied, reflected[room.id]);
         }
 
         foreach (SecretPlan secret in secrets)
@@ -191,8 +196,11 @@ public static class WorldBuilder
         view.trick = TrickStone.Build(level, view.root, seed, Taken);
         view.supplies = new SurveySupplies(level, view.root, Taken);
         ExtraEncounters.Build(level, view.root, layoutSeed);
+        view.treasury?.Stock(view.root,level.number);
         NetIds.Building = false;
         ExpeditionCache.Build(level, view, layoutSeed, Taken);
+        if (reflected.TryGetValue("x-store",out var storeLight))
+            view.shallows = Shallows.Install(level,view.root,view.torches,storeLight,view.supplies);
         view.natron = new Natron(level, view.root);
         ScarabRoaming.Install(level, view.root);
         view.cat = TempleCat.Install(view.root, layoutSeed);
@@ -280,15 +288,18 @@ public static class WorldBuilder
 
     // ----- Rooms -----
 
-    static void BuildRoom(LevelData level, RoomData room, Transform parent)
+    static Light BuildRoom(LevelData level, RoomData room, Transform parent)
     {
         float w = room.width, d = room.depth, h = room.height;
         GameObject roomObject = Shapes.Root(room.name, parent, Center(room));
         Transform r = roomObject.transform;
         float span = Mathf.Min(w, d);
-        Atmosphere.Bounce(r, new Vector3(0, Mathf.Min(h - 0.7f, 4.4f), 0.07f * d),
-            room.lit ? new Color(0.58f, 0.78f, 1f) : new Color(0.46f, 0.7f, 0.9f),
-            Mathf.Clamp(span, 8, 17), room.lit ? 10f : 1.6f);
+        // Keep enough cool reflected light for silhouettes. A burning lamp is local.
+        // Lit sconces progressively warm this same fill without adding room lights.
+        bool prelit = WallTorch.Prelit(level, room);
+        var fill = Atmosphere.Bounce(r, new Vector3(0, Mathf.Min(h - .7f, 4.4f), .07f * d),
+            prelit ? new Color(.58f,.78f,1f) : WallTorch.Cold,
+            Mathf.Clamp(span, 8, 17), room.lit ? 10f : prelit ? 2.55f : WallTorch.Dark);
 
         // Floor and ceiling extend under and over the walls.
         Material floor = room.lit ? Art.Sand(new Vector2(w / 4f, d / 4f)) : Art.Floor(new Vector2(w / 4f, d / 4f));
@@ -341,7 +352,7 @@ public static class WorldBuilder
                     if (sideX * guardedSide.x + sideZ * guardedSide.z > 0) continue;
                     float length = d * 0.3f - 1.4f;
                     Vector3 middle = new Vector3(sideX * w * 0.3f, 1.4f, sideZ * (1.4f + length / 2f));
-                    CarvedStone.Block("Screen wall",r,middle,new Vector3(.6f,2.8f,length),"Registry",true);
+                    CarvedStone.Block("Screen wall",r,middle,new Vector3(.6f,2.8f,length),WallSurface(room,"west"),true);
                     Shapes.Part(PrimitiveType.Cube, "Screen cap", r, middle + Vector3.up * 1.45f, new Vector3(.75f, .1f, length + .1f), Art.Gold());
                     CarvedStone.Block("Painted dado",r,middle-Vector3.up*1.21f,new Vector3(.66f,.38f,length+.08f),"glyphs_frieze");
                 }
@@ -364,6 +375,7 @@ public static class WorldBuilder
         trigger.isTrigger = true;
         trigger.size = new Vector3(w, h, d);
         zone.AddComponent<RoomZone>().roomId = room.id;
+        return fill;
     }
 
     // Four angled reliefs give the shrine an octagonal footprint. Shorten
@@ -390,7 +402,7 @@ public static class WorldBuilder
             mount.localRotation = Quaternion.LookRotation(inward);
             float length = cut * Mathf.Sqrt(2) + .08f;
             CarvedStone.Block("Relief",mount,new Vector3(0,room.height*.5f,-.22f),
-                new Vector3(length,room.height,.44f),"Registry",true);
+                new Vector3(length,room.height,.44f),WallSurface(room,x>0 ? "east" : "west"),true);
             foreach (float y in new[] { .54f, room.height - 1.1f })
             {
                 CarvedStone.Block("Faience border",mount,new Vector3(0,y,.02f),
@@ -403,18 +415,23 @@ public static class WorldBuilder
 
     internal static string PassageSurface { get; private set; } = "Registry";
 
-    // A recurring material ties each level to its passages. The shrines,
-    // archives and gate halls keep their own recognizable accent walls.
+    // Plan whole chambers. A moving secret door and a trick stone always use the
+    // exact finish of their parent wall so a different material never gives them away.
     internal static string WallSurface(RoomData room, string side)
     {
         bool axial = side == "north" || side == "south";
-        if (room.id == "study" || room.id == "west-shrine" || room.id == "x-store")
-            return axial ? "BlueFaience" : "Registry";
-        if (room.id == "throne" || room.id == "gate" || room.id == "x-guard" || room.id == "x-vault")
-            return axial ? "Aswan" : "Registry";
-        if (axial) return PassageSurface;
-        if (room.lit || room.id == "gallery") return PassageSurface == "BlueFaience" ? "Registry" : "BlueFaience";
-        return PassageSurface == "Aswan" ? "Registry" : "Aswan";
+        if (room.id is "throne" or "gate") return axial ? "Aswan" : "Registry";
+        if (room.id == "camp") return axial ? "Registry" : "BlueFaience";
+        if (room.id == "x-store" && room.floor < -4) return "RoughBlocks";
+        return room.wallStyle switch
+        {
+            0 => "Ashlar",
+            1 => "RoughBlocks",
+            2 => axial ? "BlueFaience" : "Ashlar",
+            3 => axial ? "RoughBlocks" : "Aswan",
+            4 => axial ? "Registry" : "Ashlar",
+            _ => axial ? "BlueFaience" : "RoughBlocks"
+        };
     }
 
     // One wall, split around its doorways and any hidden opening, with the gold frieze on its inner face.
@@ -464,6 +481,10 @@ public static class WorldBuilder
 
         // The inside of a Unity Quad faces its local -Z. Orient each panel
         // into the room, with +Y up on all four walls. Never span the stair.
+        // Reserve full-width picture bands for ceremonial halls. Elsewhere a
+        // single accent wall is enough, and a framed scene has no competing band.
+        if (room.id is not ("gate" or "camp" or "throne") &&
+            (room.mural >= 0 || room.wallStyle < 3 || side != (room.wallStyle == 4 ? "north" : "east"))) return;
         bool marsh = room.lit || room.id == "study" || room.id == "west" || room.id == "west-shrine" ||
             room.id == "hub" || room.id == "x-store" || room.id == "x-chamber";
         void Band(float offset, float width)
@@ -563,7 +584,7 @@ public static class WorldBuilder
 
         if (string.IsNullOrEmpty(exit.requiresFlag))
         {
-            if (!chasm && length > 7f && !HasAnyCorridorTrap(level, exit)) Passages.LightWay(c, Vector3.zero, false);
+            if (!chasm && length > 7f && !HasAnyCorridorTrap(level, exit)) Passages.LightWay(c, Vector3.zero, false, exit, -1);
             return;
         }
 
@@ -1053,7 +1074,8 @@ public static class WorldBuilder
         bool starter = item == "lamp" || item == "bronze khopesh";
         if (plinth) TombDetails.Pedestal(root.transform, relic, starter);
         GameObject model = Shapes.ItemModel(item, root.transform);
-        model.transform.localPosition = new Vector3(0, plinth ? .63f : .15f, 0);
+        model.transform.localPosition = new Vector3(0, plinth ? .63f :
+            item=="coin chest" ? .002f : item=="golden idol" ? .03f : .15f, 0);
         if (plinth && (relic || item == "lamp")) model.transform.localScale *= 1.32f;
         model.AddComponent<Hover>().FaceExplorer = relic;
         if (relic)
@@ -1066,8 +1088,9 @@ public static class WorldBuilder
         pickup.itemName = item;
         pickup.label = Capitalise(item);
         BoxCollider collider = root.AddComponent<BoxCollider>();
-        collider.center = new Vector3(0, 0.6f, 0);
-        collider.size = new Vector3(0.7f, 1.2f, 0.7f);
+        bool chest=item=="coin chest";
+        collider.center = new Vector3(0, chest ? .32f : .6f, 0);
+        collider.size = chest ? new Vector3(.88f,.64f,.55f) : new Vector3(.7f,1.2f,.7f);
 
         // A faint golden glow helps the player spot relics in the dark.
         if (relic)

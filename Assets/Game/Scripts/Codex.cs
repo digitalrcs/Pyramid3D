@@ -63,6 +63,7 @@ public static class Codex
         { EnemyKind.Scarab, "Swarms of flesh-eating beetles bred in the dark. Natron smoke from a scarab bomb drives them out." },
         { EnemyKind.Boss, "Anubis, the jackal-headed guardian of the stair. He weighs every explorer who comes to the gate." },
         { EnemyKind.Skeleton, "The bones of the workers who sealed themselves in with the king, still holding their copper blades." },
+        { EnemyKind.Eel, "A pair patrol the flooded halls. Dodge the open jaws, then strike along the flanks. Their seal guards a vault beneath the ledge." },
         { EnemyKind.Cobra, "Desert cobras that nest in the warm stone. A spread hood is the only warning." },
         { EnemyKind.Bat, "Tomb bats that hang in the high shafts and dive at any light." },
         { EnemyKind.Scorpion, "Giant scorpions of Serqet, armoured and patient. Strike the joints, not the shell." },
@@ -133,6 +134,7 @@ public static class Codex
                 case "wraith": add(EnemyKind.Wraith); break;
                 case "priest": add(EnemyKind.Priest); break;
             }
+        if (Secrets.HasGrotto(level.number)) add(EnemyKind.Eel);
         return kinds;
     }
 

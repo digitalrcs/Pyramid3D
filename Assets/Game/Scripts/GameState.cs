@@ -33,6 +33,7 @@ public class GameState
     public bool won;
     public int layoutSeed;
     public bool expandedRooms = true;
+    public bool deepStore = true;   // Old level-one positions use the original west passage.
     public int coins, idols;      // Hidden treasure found.
     public int armorFound;     // Number of armour pickups found in the tomb.
     public bool hasArmour, necklace;

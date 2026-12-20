@@ -13,6 +13,7 @@ public static class Sound
     static readonly float[] gains = new float[sources.Length];
     static readonly bool[] interfaceSound = new bool[sources.Length];
     static readonly string[] sand = { "sand0", "sand1", "sand2", "sand3" };
+    static readonly string[] wade = { "wade0", "wade1", "wade2", "wade3" };
     static readonly string[] slab = { "slab0", "slab1", "slab2", "slab3" };
     static int next;
     static Transform holder;
@@ -155,8 +156,17 @@ public static class Sound
 
     internal static void Step(int variant, bool running, Vector3 position)
     {
+        var game = GameController.Instance;
+        var water = game?.View?.shallows;
+        bool wet = water && water.Step(position,running);
         if (Muted) return;
-        bool outside = TombAudio.InCamp(GameController.Instance, position);
+        if (wet)
+        {
+            Play(wade[variant%4],running ? .69f : .51f,.067f);
+            Play(slab[variant%4],running ? .16f : .105f,.06f);
+            return;
+        }
+        bool outside = TombAudio.InCamp(game, position);
         Play((outside ? sand : slab)[variant % 4], running ? .49f : .34f, .076f);
     }
 

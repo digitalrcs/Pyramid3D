@@ -28,6 +28,7 @@ public class Door
 
 public class Route
 {
+    public bool DeepStair => exit.to == "x-store" && b.face.y < -4f && a.face.y > b.face.y + 6;
     public ExitData exit;
     public Door a, b;
     public bool straight;                          // A special straight stretch exists.
@@ -312,7 +313,8 @@ public static class Layout
         // The 3x3 floor squares overlap at bends, so one physical step can
         // span several height increments. Keep the original landings unless
         // the resulting stairs need more run, as in the final gallery.
-        LayFloor(route, StubLength - 1, route.line.Count - StubLength);
+        if (route.DeepStair) LayDeepStair(route);
+        else LayFloor(route, StubLength - 1, route.line.Count - StubLength);
         if (a.face.y != b.face.y && SteepStep(route, out _))
         {
             route.floor.Clear();
@@ -339,6 +341,35 @@ public static class Layout
             for (int dx = -1; dx <= 1; dx++)
                 for (int dz = -1; dz <= 1; dz++)
                     taken.Add(pair.Key + new Vector2Int(dx, dz));
+    }
+
+    // A bend can otherwise place three overlapping advances in a single
+    // riser. Map each full tread to one westward column. Leave the door stubs
+    // and the full width of every north/south landing at one elevation.
+    static void LayDeepStair(Route route)
+    {
+        int near = route.line[0].x - 2, far = route.line[^1].x + 2;
+        var flats = new HashSet<int>();
+        for (int i=1; i<route.line.Count; ++i)
+            if (route.line[i-1].y != route.line[i].y)
+                for (int x=-2; x<=2; ++x) flats.Add(route.line[i].x+x);
+        int run = 0;
+        for (int x=near; x>far; --x) if (!flats.Contains(x)) run++;
+        if (run < 28) { flats.Clear(); run = near-far; }
+        var steps = new float[near-far+1];
+        int tread = 0;
+        for (int x=near; x>far; --x)
+        {
+            if (!flats.Contains(x)) tread++;
+            steps[near-x+1] = Mathf.Round(Mathf.Lerp(route.a.face.y, route.b.face.y, (float)tread/run)*100f)/100f;
+        }
+        foreach (var cell in route.line)
+            for (int x=-1; x<=1; x++)
+                for (int z=-1; z<=1; z++)
+                {
+                    var c = cell + new Vector2Int(x,z);
+                    route.floor[c] = steps[Mathf.Clamp(near-c.x,0,steps.Length-1)];
+                }
     }
 
     static void LayFloor(Route route, int first, int last)
