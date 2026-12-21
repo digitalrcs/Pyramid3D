@@ -1,6 +1,6 @@
 # Pyramid 3D | Secrets and Cheats
 
-**Player Guide addendum · Windows 2.17.14** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Player Guide addendum · Windows 2.17.15** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -151,6 +151,12 @@ Read the verse, then aim at each handle and press **E** to pull it in the room. 
 | 4 | East, Middle, West |
 | 5 | Middle, West, East |
 | 6 | West, East, Middle |
+
+### The obelisks, the pool and the judges
+
+- **Level 3, Light Well** — Turn the dial **east**. Wait for the two shadows to meet at the gold star. Open the chest there for **60 copper**.
+- **Level 4, Bell Chamber** — The correct bell sequence wakes a sand wraith in the pool. Have a fire flask ready.
+- **Level 5, Hall of Witnesses** — Approach the thrones. Only the centre judge rises. Back away as he stands. In peaceful mode, all three remain seated and the pool stays safe.
 
 ### Level 4 • The Halls of Echoes
 

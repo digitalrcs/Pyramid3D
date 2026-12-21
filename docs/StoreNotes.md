@@ -1,6 +1,6 @@
 # Pyramid 3D store notes
 
-Store submission draft for the standalone Windows 2.17.14 edition. Review the final store build, platform services and regional questionnaires before submitting.
+Store submission draft for the standalone Windows 2.17.15 edition. Review the final store build, platform services and regional questionnaires before submitting.
 
 ## Short description
 

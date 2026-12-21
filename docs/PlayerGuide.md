@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.14** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.15** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -40,7 +40,9 @@ Invoke the five gods in the right order and the pyramid lets you go: a short fil
 | 5 | The Hall of Judgment | Scales, a veil and a watchful cobra |
 | 6 | Chamber of the Gods | The scales of eternity and the five gods |
 
-Room positions, passages and where puzzle tools are hidden change with every new expedition, so no two games are laid out the same.
+Watch the shadows of the carved obelisks on Level 3. On Level 4, look for water that answers the bell. On Level 5, keep an eye on the three seated judges.
+
+Room positions, passages and hiding places for puzzle tools change with each expedition.
 
 ---
 
@@ -345,7 +347,8 @@ Only the trader sells the **Tyet necklace**. Save **750 copper**, then choose it
 | Cobra | Level 2 | Sidestep its venom. Use a bow or pistol from a distance. |
 | Tomb bat | Level 3 | Flies and swoops. Use the bow or pistol. |
 | Giant scorpion | Level 4 | Armoured. Use the war axe. |
-| Sand wraith | Level 5 | Vanishes and reappears beside you. Bullets pass through; use fire. |
+| Sand wraith | Level 4 pool, then Level 5 | Vanishes and reappears beside you. Bullets pass through. Use fire. |
+| Stone judge | Level 5 | The centre figure can rise. Step back as he stands and keep clear of his reach. |
 | Fire priest | Level 6 | Hurls fireballs. Close in with the khopesh. |
 | **Anubis** | Every gate | The level boss. Bring the offerings and read the tablet, or speak the final word at the throne on Level 6. Hide behind columns and stones to slow his pursuit. |
 
