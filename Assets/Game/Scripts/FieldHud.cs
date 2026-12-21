@@ -156,7 +156,8 @@ public partial class Hud
         int ammo = state.weapon switch
         {
             "bow" => state.arrows, "flask" => state.flasks, "dynamite" => state.dynamite,
-            "scarabbomb" => state.scarabBombs, _ => Settings.Current.limitedAmmo ? state.ammo.Count(state.weapon) : -1
+            "scarabbomb" => state.scarabBombs, "ibisfeed" => state.ibisFeed,
+            _ => Settings.Current.limitedAmmo ? state.ammo.Count(state.weapon) : -1
         };
         if (gearName == null || gear != (state.weapon, ammo))
         {

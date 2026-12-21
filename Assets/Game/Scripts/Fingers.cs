@@ -158,7 +158,7 @@ public sealed class Fingers
                 Curl(3,-.27f, 18, 45, 60);
                 Thumb(new(.78f,.50f,.36f), new(.64f,.58f,.51f), new(.2f,.80f,.55f));
                 break;
-            case "flask": case "scarabbomb":
+            case "flask": case "scarabbomb": case "ibisfeed":
                 Curl(0, .15f, 18, 41, 59);
                 Curl(1, .05f, 19, 44, 65);
                 Curl(2,-.07f, 24, 48, 69);

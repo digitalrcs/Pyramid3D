@@ -58,13 +58,13 @@ The pharaoh’s daughters wait at least ten minutes between visits. When one dra
 | **The Tyet necklace** | **A room cleared of scarabs** |
 | ![A gold and red Tyet pendant hangs around Oklahoma Smith’s neck](docs/screenshots/tyet-necklace.webp) | ![A trail of green mist skirts the walls of a dark chamber](docs/screenshots/scarab-perimeter.webp) |
 
-With developer tools unlocked, **F2** opens a command line at the bottom of the screen while play continues. Press **Enter** to run a command or **Esc** to cancel.
+After you enter the developer code on the pause screen, **F2** opens a command line during play. Press **Enter** to run a command or **Esc** to cancel.
 
 ### Companions in the tomb
 
 Pause at the first doorway beyond camp. Ghost cats gather in the mist, then scatter as you step inside. You can find groups in six rooms on each floor.
 
-Feed the sacred ibis on Level 1 and she’ll warn you about danger and hunt scarabs. After her sixth kill she returns to her shrine. Open **Gear** to check the remaining hunts. In co-op, you share the same six hunts.
+Feed the sacred ibis at the Level 1 arch. She warns you of danger and leaves after killing six scarabs. Buy **Ibis feed** for 50 copper, select it on the weapon wheel and throw it on dry ground to call her back. **Gear** shows how many hunts remain. In co-op, each pouch gives the team six hunts.
 
 Use your lantern to light wall torches. Turn a sun mirror until its beam hits the lotus on the ceiling to brighten the gallery.
 
@@ -179,11 +179,11 @@ if ($LASTEXITCODE) { throw 'Unity build failed' }
 - **RoomCats** walks the QA player through all 36 group encounters. It checks doorway timing, safe escape paths, fading, pause and reload. **Cats** checks the solitary cat in rooms and corridors.
 - **FieldGear** checks armour wear and repair prices, the live console, scarab protection, all six floors' equipment, sarcophagi, saves and the cobra's departure. **Haunt** measures movement with and without the necklace.
 - **Temple** checks the imported sculptures, wall and passage lighting, wading and climbing, eel combat and the three flooded treasuries, the summit windows and spending copper.
-- **Companions** tests the six-kill ibis limit, its save data, the Tyet necklace, lighting torches and the sun mirrors. **Coop** also verifies that the host and guest share the hunts after reconnecting.
+- **Companions** tests the ibis, Tyet necklace, torches and sun mirrors. **IbisFeed** covers the first feeding, trader prices, aiming, repeated visits, saves and the weapon wheel. **Coop** verifies shared hunts after reconnecting and checks that each call spends one pouch from the caller.
 - **All** requires the QA build and runs migration, recovery, co-op, input, audio, update, campaign, intro and frame timing checks. Supply `-SignedFixture` with a trusted existing signed game EXE to include the publisher check.
 - **Campaign**, **Intro** and **Bench** also work with a release player. **Intro** plays the full score and measures frame times without writing images. **Bench** samples levels 1, 4 and 6. Each invocation writes a fresh result folder under `Builds/Checks`.
 - To screen the film once, run `Pyramid3D.exe -force-d3d11 -playintro -showtest`. To save two stills per shot, replace `-playintro` with `-captureintro <new-folder>`. [The recorder](Tools/record-intro.ps1) renders fixed-rate frames and combines the score and location sound.
-- For manual inspection, start with `-dev` or type `khufu` in the pause menu. Press **F2** to enter a command without pausing or tilde to open the searchable catalogue. Select a command, review the arguments, then press **Run**. Assists mark the expedition and its score. `Pyramid3D.exe -showtest -run "fps; rooms"` starts an isolated test. Try `tp descent` or `tp spring` on Level 1, `tp pool` on Levels 1, 3 or 5, and `tp summit` on Level 6.
+- For manual inspection, type `khufu` at the main pause menu, resume play and press **F2** for a live command or tilde for the searchable catalogue. Starting with `-dev` enables the catalogue. F2 still requires the pause code. Select a command, review the arguments, then press **Run**. Assists mark the expedition and its score. For an interactive test, use `Pyramid3D.exe -savetest -testslot practice -noupdate -level 1 -run "fps; rooms"`. Leave `-showtest` for automation. Try `tp descent` or `tp spring` on Level 1, `tp pool` on Levels 1, 3 or 5, and `tp summit` on Level 6.
 
 ## Source map
 
@@ -194,7 +194,7 @@ The scene contains a game controller. The player builds rooms and passages from 
 | Progress | `ExpeditionPersistence.cs`, `WorldKeys.cs`, `GameFiles.cs`, `ExpeditionScore.cs` |
 | Shared progression and trades | `CoopProgress.cs`, `PartnerTrade.cs` |
 | Menus and field map | `StoneMenu.cs`, `ExpeditionMenus.cs`, `ExpeditionMap.cs`, `DevTools.cs` |
-| Temple animals | `IbisCompanion.cs`, `TempleCat.cs`, `RoomCats.cs`, `TempleCatArt.cs`, `FloorRoute.cs` |
+| Temple animals | `IbisCompanion.cs`, `IbisFeed.cs`, `IbisGrain.cs`, `TempleCat.cs`, `RoomCats.cs`, `TempleCatArt.cs`, `FloorRoute.cs` |
 | Cinematics | `IntroFilm.cs`, `FilmSet.cs`, `VistaSet.cs` |
 | Lighting and rooms | `Atmosphere.cs`, `Firelight.cs`, `PassageStone.cs`, `GrandHall.cs` |
 | Patrols and hauntings | `ExtraEncounters.cs`, `Mummy.cs`, `RoyalHaunting.cs`, `RoyalSpiritArt.cs` |

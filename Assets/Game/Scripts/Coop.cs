@@ -47,9 +47,8 @@ public enum CoopMode { Off, Host, Client }
 public class Coop : MonoBehaviour
 {
     public const int DefaultPort = 47515, DiscoveryPort = 47516;
-    // The sleeping guardian can now return to his dais mid-session. Older
-    // peers also use different weapon IDs, supplies and replicated poses.
-    public static readonly string Version = "8-" + WorldKeys.Revision.ToString(CultureInfo.InvariantCulture);
+    // Both explorers must support repeat ibis calls and which pouch to spend.
+    public static readonly string Version = "9-" + WorldKeys.Revision.ToString(CultureInfo.InvariantCulture);
     public static Coop Instance;
     public static CoopMode Mode = CoopMode.Off;
     public static bool Active => Mode != CoopMode.Off && Instance != null && Instance.connected && Instance.welcomed;
@@ -223,7 +222,7 @@ public class Coop : MonoBehaviour
     static bool LocalToLevel(string message) => message switch
     {
         "SYNC" or "EN" or "ACT" or "SPAWN" or "HIT" or "HURT" or "FLAG" or "CLAIM" or "GRANT" or "RECEIVED"
-            or "SPIRIT" or "BANISH" or "IBIS" or "IBISKILLS"
+            or "SPIRIT" or "BANISH" or "IBIS" or "IBISKILLS" or "FEED" or "FEEDKEPT" or "IBISRETURN"
             or "RETURN" or "TAKE" or "NICHE" or "DEFEATED" or "BANK" or "WALL" or "JAR" or "DROP" or "GATE" or "WIN" => true,
         _ => false
     };
@@ -432,6 +431,20 @@ public class Coop : MonoBehaviour
                     if (IsClient && f.Length == 4) game.DisplayPull(I(f[1]), I(f[2]), I(f[3]));
                     break;
                 case "FLAG": game.ApplyRemoteFlag(f[1]); break;
+                case "FEED":
+                    if (IsHost && f.Length == 5) IbisFeed.Request(game, new Vector3(F(f[1]), F(f[2]), F(f[3])));
+                    break;
+                case "IBISRETURN":
+                    if (IsClient && f.Length == 6 && f[1] is "0" or "1")
+                        IbisFeed.Accept(game, new Vector3(F(f[2]), F(f[3]), F(f[4])), f[1] == "1");
+                    break;
+                case "FEEDKEPT":
+                    if (IsClient && game.View.feedRequestedUntil > 0)
+                    {
+                        game.View.feedRequestedUntil = 0;
+                        game.Say("Your pouch was kept. Check the ground and your ibis before calling again.");
+                    }
+                    break;
                 case "IBISKILLS":
                     if (IsClient && f.Length == 3 && int.TryParse(f[1], out int total))
                         game.View?.ibis?.RecordHunt(game, total);

@@ -70,7 +70,7 @@ public static class PartnerTrade
         if (!key.StartsWith("weapon:", StringComparison.Ordinal)) return false;
         string id = key.Substring(7);
         return id != "fists" && id != "pistol" && id != "flask" && id != "dynamite" &&
-            id != "scarabbomb" && Weapons.Get(id).id == id;
+            id != "scarabbomb" && id != "ibisfeed" && Weapons.Get(id).id == id;
     }
 
     public static int Acceptable(GameState recipient, string key, int offered)
@@ -153,7 +153,7 @@ public static class PartnerTrade
     {
         List<string> list = new List<string>();
         foreach (string item in s.inventory) if (!list.Contains("item:" + item)) list.Add("item:" + item);
-        foreach (string weapon in s.weapons) if (weapon != "fists" && weapon != "pistol" && weapon != "flask" && weapon != "dynamite" && weapon != "scarabbomb") list.Add("weapon:" + weapon);   // Flasks and dynamite go by number.
+        foreach (string weapon in s.weapons) if (weapon is not ("fists" or "pistol" or "flask" or "dynamite" or "scarabbomb" or "ibisfeed")) list.Add("weapon:" + weapon);
         foreach (string key in new[] { "coins", "arrows", "potion", "flask", "dynamite", "shield", "ammo:pistol", "ammo:shotgun" })
             if (Have(s, key) > 0) list.Add(key);
         return list;

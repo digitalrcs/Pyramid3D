@@ -505,6 +505,21 @@ public partial class GameController : MonoBehaviour
         RefreshWorld();
     }
 
+    // Explicit solo scenario. Ordinary gear grants cannot change a puzzle flag.
+    internal void DevIbisFeed()
+    {
+        if (!State.ibisFriend)
+        {
+            State.ibisFriend = true;
+            State.ibisKills = GameState.IbisLimit;
+            if (State.level == 1) State.flags.Add("east-open");
+            RefreshWorld(true);
+        }
+        if (State.ibisFeed < int.MaxValue) State.ibisFeed++;
+        GiveWeapon("ibisfeed");
+        SaveSoon();
+    }
+
     // Developer console: stands at the foot of the great hall, looking up it toward the gate.
     public RoomData DevGoToHall()
     {
@@ -654,6 +669,7 @@ public partial class GameController : MonoBehaviour
                 if (keys[i == 9 ? Key.Digit0 : (Key)((int)Key.Digit1 + i)].wasPressedThisFrame)
                     Shop.Buy(this, Stock[i].id);
             if (!ShoppingForWeapons && keys.rKey.wasPressedThisFrame) Shop.Buy(this, "repair");
+            if (!ShoppingForWeapons && keys.fKey.wasPressedThisFrame) Shop.Buy(this, "ibisfeed");
             if ((Controls.Pressed("Use") || Controls.Pressed("Inventory")) && Time.frameCount > shopOpened) GetComponent<Hud>().ClosePage();
             return;
         }
@@ -1226,6 +1242,8 @@ public partial class GameController : MonoBehaviour
             State.weapon = kit.weapon;
             State.arrows = kit.arrows;
             State.scarabBombs = kit.scarabBombs;
+            State.ibisFeed = kit.ibisFeed;
+            IbisFeed.SyncSlot(State);
             State.dynamite = kit.dynamite;
             State.flasks = kit.flasks;
             State.hasShield = kit.hasShield;

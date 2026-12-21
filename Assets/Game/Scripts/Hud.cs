@@ -187,12 +187,14 @@ public partial class Hud : MonoBehaviour
         float radius = Mathf.Max(230f, state.weapons.Count * 30f) * scale;     // Wider for many weapons.
         Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, 0.35f));
         int count = state.weapons.Count;
+        // A last pouch can land between a wheel input and this redraw.
+        int choice = player.WheelChoice < count ? player.WheelChoice : -1;
         for (int i = 0; i < count; i++)
         {
             float angle = (90f - i * 360f / count) * Mathf.Deg2Rad;
             Vector2 at = centre + new Vector2(Mathf.Cos(angle) * radius * 1.3f, -Mathf.Sin(angle) * radius * 0.85f);   // An oval ring: the screen is wide.
             Rect box = new Rect(at.x - 85 * scale, at.y - 30 * scale, 170 * scale, 60 * scale);
-            bool lit = i == player.WheelChoice;
+            bool lit = i == choice;
             bool held = state.weapons[i] == state.weapon;
             Fill(box, lit ? new Color(0.86f, 0.6f, 0.2f, 0.95f) : new Color(0.05f, 0.035f, 0.02f, 0.85f));
             if (held && !lit) Fill(new Rect(box.x, box.yMax - 4, box.width, 4), Gold);
@@ -201,10 +203,12 @@ public partial class Hud : MonoBehaviour
             GUIStyle look = Tinted(text, TextAnchor.MiddleCenter, 0f, lit ? UiStyle.Ink : Pale);
             GUI.Label(box, (slot != "" ? "<size=" + Mathf.RoundToInt(14 * scale) + ">" + slot + "</size>  " : "") + weapon.display, look);
         }
-        string middle = player.WheelChoice >= 0 ? Weapons.Get(state.weapons[player.WheelChoice]).display : PadInput.Active ? "Point the right stick" : "Move the mouse to point";
-        if (player.WheelChoice >= 0 && Settings.Current.limitedAmmo)
+        string middle = choice >= 0 ? Weapons.Get(state.weapons[choice]).display : PadInput.Active ? "Point the right stick" : "Move the mouse to point";
+        if (choice >= 0 && state.weapons[choice] == "ibisfeed")
+            middle += "   × " + state.ibisFeed;
+        else if (choice >= 0 && Settings.Current.limitedAmmo)
         {
-            int left = state.ammo.Count(state.weapons[player.WheelChoice]);
+            int left = state.ammo.Count(state.weapons[choice]);
             if (left >= 0) middle += "   × " + left;
         }
         Outlined(new Rect(centre.x - 200 * scale, centre.y - 20 * scale, 400 * scale, 40 * scale), middle, Styled(title, TextAnchor.MiddleCenter, 22f, false));

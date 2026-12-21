@@ -229,9 +229,9 @@ Gameplay assists mark the expedition and its score **Assisted**. To keep a regul
 
 ### Opening the tools
 
-Open the pause menu with **Esc** and type **khufu**, or start the game with `Pyramid3D.exe -dev`. Family settings can lock the tools. Press the key left of **1** (tilde on a US keyboard) to open or close them.
+Press **Esc** and type **khufu** on the main pause screen. Resume play. The key left of **1** (tilde on a US keyboard) opens the full developer panel. Family settings can lock the tools.
 
-Press **F2** while playing to open a small command line at the bottom of the screen. The world keeps moving. Type a command and press **Enter** to run it and return to play, or **Esc** to cancel. Press **F2** from the full developer panel to switch to this view. The line shares command history, completion, family locks and Assisted scoring with the full panel.
+**F2** requires the pause code once per session, even with `-dev` or `-run`. Press **F2** during play or from the full panel for the live command line. The world keeps moving. **Enter** runs the command and **Esc** cancels it. Both views share command history, completion, family locks and Assisted scoring.
 
 - Choose **Full map & relics** to reveal the floor. Select a bright row to zoom to its marker. Dim rows tell you what you carry, have used or have placed on the altar. Press **M** to close and reopen the map.
 - Choose **Inspect**, **Assists**, **Travel**, **Puzzles**, **View**, **Co-op** or **Game**. Use the search box to narrow the list.
@@ -260,7 +260,8 @@ Press **F2** while playing to open a small command line at the bottom of the scr
 | `camp` | List what lies in the first room and where to find other items, marking any behind a seal |
 | `trade`, `offer KEY N`, `ask KEY N`, `reply yes`/`no` | Trade with your partner. Keys include `item:lamp`, `weapon:axe`, `coins`, `arrows`, `potion`, `flask`, `dynamite` and `shield`. |
 | `ammo:pistol`, `ammo:shotgun` | Trade ammunition with `offer ammo:shotgun 4` or `ask ammo:pistol 2`. Trades use the actual reserves even on Unlimited. |
-| `give all`, `give ITEM` | Give every weapon, arrows, fire flasks, dynamite, scarab bombs, potions, a shield and armour, or one item such as `give bow`. Gun ammo reserves stay unchanged. |
+| `give all`, `give ITEM` | Give weapons, arrows, throwables, potions, shield and armour, or one item such as `give bow`. Gun reserves stay unchanged. `give all` gives feed only after the first feeding. |
+| `ibistest` | Solo only. Equips one pouch and simulates the first feeding if needed. On Level 1 this opens the arch. Marks the run Assisted. Buy extras with `buy ibisfeed` for 50 copper each. |
 | `coins [N]`, `buy ID` | Add N coins (default 100) or buy from the stall. Supplies include `potion`, `arrows`, `flasks`, `scarabbombs`, `shield`, `armour`, `repair`, `rounds`, `shells` and `ward`. Weapons include `khopesh`, `axe`, `bow`, `shotgun` and `dynamite`. |
 | `shop [open]`, `economy` | Stand at the trader's stall (and open it); count the coins this level holds |
 | `wield ID`, `blast` | Hold any weapon; set off dynamite 6 m ahead |
@@ -300,11 +301,11 @@ Press **F2** while playing to open a small command line at the bottom of the scr
 
 | Option | Effect |
 | --- | --- |
-| `-dev` | Unlock the console |
+| `-dev` | Enable the full developer panel. F2 still requires the pause code. |
 | `-run "cmd; cmd; wait N; ..."` | Run console commands at start-up (also unlocks the console). Runs started this way do not overwrite the saved game. |
 | `-level N` | Select a starting level for an automated run |
 | `-playintro` | Play the intro once with an isolated profile |
-| `-showtest` | Bring an automated run to the foreground |
+| `-showtest` | Foreground automated tests. Leave this out for hands-on play. |
 | `-preset low/medium/high/ultra` | Start with a graphics preset |
 | `-nomic` | Never open the microphone (for voice chat tests) |
 | `-captureintro FOLDER` | Save two pictures from each shot of the intro and quit |
@@ -325,7 +326,7 @@ Viewing the command list does not mark an expedition. Changing gameplay with an 
 - The underwater **Crystal of Thoth** reveals the gate answer. Check **Next level** on the map before leaving that floor.
 - The **pharaoh’s daughters** slow you to a quarter of walking speed. Turn around, step close and land two jabs or one heavy punch. Either partner can help. The first visit takes at least ten minutes. Later visits take another 10 to 14 minutes of play, longer in safe areas.
 - **Tyet necklace.** Press **0** at the stall and spend **750 copper**. The knot goes around your neck and lifts the spell. It lasts through saves and all remaining floors. Each explorer needs their own.
-- **The ibis** hunts six scarabs across all floors, even when hidden. Only her kills count. The two of you share the remaining hunts shown in **Gear**.
+- **The ibis** hunts six scarabs per visit, even when hidden. **Gear** shows the shared hunts left. Once she leaves, either explorer can throw a pouch of ibis feed on dry ground to call her back. Only the caller pays.
 - **Ghost cats** scatter in groups of three to five in six rooms per floor. Lone cats follow at a distance.
 - **Light each shrine of Ra** to set your next waking place. Every fall costs more.
 - **Gold-sealed jars** hide healing ankhs. Save them until you need one.

@@ -123,6 +123,18 @@ public partial class GameController
         var console = GetComponent<DevConsole>();
         DevConsole.Unlocked = true;
         yield return TypeKey(Key.F2);
+        Require(!CommandLineOpen && !Paused, "Launch or script access alone cannot unlock F2");
+        MenuOpen = true;
+        foreach (char c in "khuf") InputSystem.QueueTextEvent(keys, c);
+        yield return null;
+        MenuOpen = false;
+        yield return TypeKey(Key.F2);
+        Require(!CommandLineOpen, "An incomplete pause code cannot open the live line");
+        MenuOpen = true;
+        foreach (char c in "khufu") InputSystem.QueueTextEvent(keys, c);
+        yield return null;
+        MenuOpen = false;
+        yield return TypeKey(Key.F2);
         Require(CommandLineOpen && !ConsoleOpen && !Paused && Time.timeScale > 0, "Live line does not pause");
         var before = Player.transform.position;
         var old = State.weapon;
@@ -270,7 +282,10 @@ public partial class GameController
             Require(count == 3 && loaded > 0 && (loaded == 1 || empty > 0), "Three finds, stocked single or mixed tombs on floor " + number);
             if (number == 4)
             {
-                foreach (var info in Weapons.All) Require(State.weapons.Contains(info.id), "Normal source for " + info.id);
+                foreach (var info in Weapons.All)
+                    if (info.id != "ibisfeed") Require(State.weapons.Contains(info.id), "Field source for " + info.id);
+                Require(Array.Exists(Shop.Goods, item => item.id == "ibisfeed" && item.price == 50),
+                    "Ibis feed comes from the trader");
                 Require(!State.cheated && SaveNow() && ContinueGame(), "Equipment acquired without developer grants");
                 yield return new WaitForSeconds(.38f);
                 Clear();

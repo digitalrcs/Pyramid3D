@@ -169,8 +169,11 @@ public partial class GameController
         State.weapons.Remove("bow");
         var arrowsBefore = State.arrows;
         yield return Press(Key.Tab);
-        Require(ShopOpen && ShoppingForWeapons && Stock.Length == 8 && Stock[2].id == "bow" &&
-            Stock[6].id == "dynamite" && Stock[7] == Shop.Goods[7], "Weapon shelf includes explosives and shells");
+        Require(ShopOpen && ShoppingForWeapons && Stock.Length == 9 && Stock[2].id == "bow" &&
+            Stock[6].id == "dynamite" && Stock[7] == Shop.Goods[7] && Stock[8] == Shop.Goods[^1] &&
+            Stock[8].id == "ibisfeed", "Weapon shelf includes explosives, shells and ibis feed");
+        yield return Press(Key.Digit9);
+        Require(State.purse == 200 && State.ibisFeed == 0, "Cannot order a recall before the first feeding");
         yield return Press(Key.Digit4);
         Require(State.purse == 200 && State.ammo.shotgun == 4, "No second charge for the same shotgun on the other shelf");
         yield return Press(Key.Digit3);

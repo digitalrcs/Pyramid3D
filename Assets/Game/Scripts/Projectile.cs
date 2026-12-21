@@ -8,7 +8,7 @@ using UnityEngine;
 
 public class Projectile : MonoBehaviour
 {
-    public enum Kind { Arrow, Flask, Dart, Venom, Fireball, Dynamite, ScarabBomb }   // Dynamite: version 2.8. ScarabBomb: 2.17.
+    public enum Kind { Arrow, Flask, Dart, Venom, Fireball, Dynamite, ScarabBomb, IbisFeed }   // Dynamite: version 2.8. ScarabBomb: 2.17.
 
     public Kind kind;
     public Vector3 velocity;
@@ -46,6 +46,7 @@ public class Projectile : MonoBehaviour
             }
         }
         if (kind == Kind.ScarabBomb) model = Shapes.ItemModel("scarab bomb", root.transform);
+        if (kind == Kind.IbisFeed) model = IbisGrain.Pouch(root.transform);
         if (model != null)
         {
             // Arrows are modelled pointing forward; the flask tumbles.
@@ -72,9 +73,15 @@ public class Projectile : MonoBehaviour
         GameController game = GameController.Instance;
         if (game != null && game.Paused) return;
         life -= Time.deltaTime;
-        if (life <= 0f) { Destroy(gameObject); return; }
+        if (life <= 0f)
+        {
+            if (kind == Kind.IbisFeed && game && game.View?.feedFlight == this)
+                game.Say("The feed missed the floor. You kept the pouch.");
+            Destroy(gameObject);
+            return;
+        }
 
-        float gravity = kind == Kind.Flask || kind == Kind.Dynamite || kind == Kind.ScarabBomb ? 9.8f : kind == Kind.Arrow ? 2f : kind == Kind.Venom ? 3f : 0f;
+        float gravity = kind is Kind.Flask or Kind.Dynamite or Kind.ScarabBomb or Kind.IbisFeed ? 9.8f : kind == Kind.Arrow ? 2f : kind == Kind.Venom ? 3f : 0f;
         velocity += Vector3.down * gravity * Time.deltaTime;
         Vector3 step = velocity * Time.deltaTime;
 
@@ -92,11 +99,18 @@ public class Projectile : MonoBehaviour
         }
         transform.position += step;
         if (velocity.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(velocity);
+        if (kind == Kind.IbisFeed) transform.Rotate((6f - life) * 375f, 0, 0);
     }
 
     void Impact(RaycastHit hit)
     {
         GameController game = GameController.Instance;
+        if (kind == Kind.IbisFeed)
+        {
+            if (game.View.feedFlight == this) IbisFeed.Land(game, hit.point, hit.normal);
+            Destroy(gameObject);
+            return;
+        }
         Mummy enemy = hit.collider.GetComponentInParent<Mummy>();
         PlayerController player = hit.collider.GetComponentInParent<PlayerController>();
 

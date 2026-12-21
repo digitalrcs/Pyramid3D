@@ -50,7 +50,7 @@ public partial class GameController
         yield return new WaitForSeconds(.8f);
         CheckShotRaycasts();
         Require(Settings.Current.limitedAmmo && View.supplies.Chests[0].target.isActiveAndEnabled, "Normal starts with finite ammunition");
-        Require(Weapons.All.Length == 9 && !Weapons.IsGun("rifle") && Weapons.FromItem("spear") == null &&
+        Require(Weapons.All.Length == 10 && !Weapons.IsGun("ibisfeed") && !Weapons.IsGun("rifle") && Weapons.FromItem("spear") == null &&
             PartnerTrade.Counted("ammo:rifle") == false, "Only current weapons can supply or trade rounds");
         Settings.Current.limitedAmmo = false;
         State.weapon = "rifle";

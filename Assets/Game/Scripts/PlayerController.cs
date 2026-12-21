@@ -7,7 +7,7 @@
 //   Bow: hold left click to draw, release to shoot.  Fire flask: click to throw.
 //   Right click (hold): aim guns or block.  Blocking just before a blow lands is a parry,
 //   which stuns the attacker.  Alt: dash. Space: jump or swim up. Ctrl: crouch or dive.
-//   1-9, mouse wheel, Q / Z: change weapon; hold G or the
+//   1-9 and 0, mouse wheel, Q / Z: change weapon; hold G or the
 //   middle mouse button for the weapon wheel.  R: drink a healing potion (works mid-fight;
 //   version 2.17: it heals over two seconds, and the belt holds three).
 //   V: switch between first person and third person (see Oklahoma Smith).
@@ -189,9 +189,10 @@ public partial class PlayerController : MonoBehaviour
         player.weaponPivot = Shapes.Root("Weapon pivot", cameraObject.transform, MeleeRest).transform;
         foreach (WeaponInfo weapon in Weapons.All)
         {
-            if (string.IsNullOrEmpty(weapon.model) && weapon.id != "shotgun" && weapon.id != "scarabbomb") continue;
+            if (weapon.id == "fists") continue;
             GameObject held = weapon.id == "shotgun" ? Shapes.ItemModel("shotgun", player.weaponPivot) : weapon.id == "khopesh" ? Shapes.ItemModel("bronze khopesh", player.weaponPivot)
-                : weapon.id == "scarabbomb" ? Shapes.ItemModel("scarab bomb", player.weaponPivot) : Models.Spawn(weapon.model, player.weaponPivot, Vector3.zero);
+                : weapon.id == "scarabbomb" ? Shapes.ItemModel("scarab bomb", player.weaponPivot)
+                : weapon.id == "ibisfeed" ? IbisGrain.Pouch(player.weaponPivot) : Models.Spawn(weapon.model, player.weaponPivot, Vector3.zero);
             if (held == null) held = Shapes.ItemModel("bronze khopesh", player.weaponPivot);
             held.transform.localEulerAngles = new Vector3(-15, -20, 0);
             // Keep the decorative crest and the curve of the blade inside the frame.
@@ -203,10 +204,10 @@ public partial class PlayerController : MonoBehaviour
             }
             if (weapon.id == "bow") { held.transform.localPosition = new Vector3(-0.21f, -0.21f, 0f); held.transform.localEulerAngles = BowModelAngles; held.transform.localScale = Vector3.one * 0.7f; }
             // Version 2.8: thrown weapons sit higher, inside the view (the flask was held below it).
-            if (weapon.id == "flask" || weapon.id == "dynamite" || weapon.id == "scarabbomb")
+            if (weapon.id is "flask" or "dynamite" or "scarabbomb" or "ibisfeed")
             {
                 held.transform.localScale = Vector3.one * (weapon.id == "scarabbomb" ? .5f : weapon.id == "flask" ? .82f : 1f);
-                held.transform.localPosition = new Vector3(-.036f, .054f, .062f);
+                held.transform.localPosition = weapon.id == "ibisfeed" ? new Vector3(-.046f, .075f, .087f) : new Vector3(-.036f, .054f, .062f);
                 held.transform.localEulerAngles = new Vector3(2, -12, -5);
             }
             // Version 2.17: guns sit level, barrel along the line of sight, so they point where
@@ -978,8 +979,8 @@ public partial class PlayerController : MonoBehaviour
     // ----- Fighting -----
 
     // The nine available weapon slots use the number row.
-    static readonly Key[] SlotKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9 };
-    static readonly string[] SlotNames = { "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+    static readonly Key[] SlotKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6, Key.Digit7, Key.Digit8, Key.Digit9, Key.Digit0 };
+    static readonly string[] SlotNames = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" };
 
     public static string SlotLabel(int slot) => slot >= 0 && slot < SlotNames.Length ? SlotNames[slot] : "";
 
@@ -1137,6 +1138,12 @@ public partial class PlayerController : MonoBehaviour
         if (!holding) return;
         holding = false;
         if (attackCooldown > 0f || Blocking || dodgeTimer > 0f) return;
+
+        if (weapon.id == "ibisfeed")
+        {
+            TryThrowFeed();
+            return;
+        }
 
         bool heavy = holdTime >= HeavyHoldTime && !weapon.ranged;
         float cost = weapon.stamina * (heavy ? 2f : 1f);
@@ -1382,6 +1389,20 @@ public partial class PlayerController : MonoBehaviour
         }
     }
 
+    internal bool TryThrowFeed()
+    {
+        var game = GameController.Instance;
+        if (game.State.weapon != "ibisfeed" || attackCooldown > 0 || Blocking || dodgeTimer > 0) return false;
+        if (!IbisFeed.CanThrow(game)) return false;
+        AimFrom(out var from, out var direction);
+        game.View.feedFlight = Projectile.Launch(Projectile.Kind.IbisFeed, from, direction * 7.8f + Vector3.up * 1.55f, 0, true);
+        Sound.Play("flask_throw", .42f, .12f);
+        Act("throw");
+        attackCooldown = Weapons.Get("ibisfeed").cooldown;
+        swingTimer = swingLength = .3f;
+        return true;
+    }
+
     void ShootArrow(GameState state, float draw)
     {
         if (state.arrows <= 0) return;
@@ -1449,14 +1470,15 @@ public partial class PlayerController : MonoBehaviour
     {
         bool cut = CinematicView;
         bool alive = GameController.Instance.DeathTimer <= 0;
+        bool holdingItem = alive && !(state.weapon == "ibisfeed" && GameController.Instance.View?.feedFlight);
         foreach (var pair in weaponModels)
         {
-            bool show = alive && pair.Key == state.weapon && !ThirdPerson && !cut;
+            bool show = holdingItem && pair.Key == state.weapon && !ThirdPerson && !cut;
             if (pair.Value.activeSelf != show) pair.Value.SetActive(show);
         }
         foreach (var pair in handWeapons)
         {
-            bool show = alive && pair.Key == state.weapon;  // Seen in the mirror too.
+            bool show = holdingItem && pair.Key == state.weapon;  // Seen in the mirror too.
             if (pair.Value.activeSelf != show) pair.Value.SetActive(show);
         }
         if (shieldModel)

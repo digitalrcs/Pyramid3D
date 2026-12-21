@@ -22,15 +22,60 @@ internal sealed class IbisCompanion : MonoBehaviour
     {
         var bird = root.AddComponent<IbisCompanion>();
         bird.guarding = guardian;
+        bird.MakeBird();
+        bird.enabled = false;
+        return bird;
+    }
+
+    void MakeBird()
+    {
+        var root = gameObject;
         var model = Models.Spawn("ibis_bird", root.transform, Vector3.zero, 1.2f);
         if (!model)
         {
             model = Shapes.Root("Ibis", root.transform, Vector3.zero);
             Shapes.Ibis(model.transform, 1.9f, Art.White());
         }
-        bird.life = model.AddComponent<IbisLife>();
-        bird.enabled = false;
-        return bird;
+        life = model.AddComponent<IbisLife>();
+    }
+
+    internal void Recall(GameController game, Vector3 grain)
+    {
+        // The farewell temporarily replaces every feather material. Restore
+        // the original model even if the next call lands during that fade.
+        if (sunDust)
+        {
+            life.gameObject.SetActive(false);
+            Destroy(life.gameObject);
+            Destroy(sunDust);
+            sunDust = null;
+            MakeBird();
+        }
+        retired = remoteReady = false;
+        farewell = peckAge = cooldown = nextRoute = warnUntil = eatingUntil = stuck = 0;
+        alerted = null;
+        beetle = null;
+        travelled = bow = 0;
+        Join(game, true);
+        var explorer = game.Player.transform;
+        var toward = Vector3.ProjectOnPlane(explorer.position - grain, Vector3.up).normalized;
+        if (toward.sqrMagnitude < .01f) toward = Vector3.back;
+        // First try the edge of the grain, then a free spot nearby. If
+        // surrounded by obstacles, keep the safe regroup position from Join.
+        for (int i = 0; i < 8; ++i)
+        {
+            var near = grain + Quaternion.AngleAxis(112 + 45 * i, Vector3.up) * toward * .65f;
+            if (!FloorRoute.Ground(near, out var feet) || !FloorRoute.Walkable(feet, grain) ||
+                Physics.CheckCapsule(feet + Vector3.up * .18f, feet + Vector3.up * .74f, .16f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+            transform.SetPositionAndRotation(feet, Quaternion.LookRotation(Vector3.ProjectOnPlane(grain - feet, Vector3.up)));
+            meal = grain;
+            goal = feet;
+            onFloor = true;
+            eatingUntil = Time.time + 1.25f;
+            Show();
+            break;
+        }
     }
 
     internal void Join(GameController game, bool restored)
@@ -220,7 +265,7 @@ internal sealed class IbisCompanion : MonoBehaviour
         retired = true;
         lastBow = bow;
         beetle = null;
-        game.Say("Your ibis has slain six scarabs. She returns to her shrine.", true);
+        game.Say("Six scarabs slain. Your ibis returns to her shrine. Throw ibis feed to call her back.", true);
         Sound.PlayAt("ibis_call", transform.position + Vector3.up, .44f, .03f);
         if (!Visible) enabled = false;
     }

@@ -42,6 +42,7 @@ public partial class DevConsole
         new Entry(1, "map", "Find every relic and puzzle tool. Use map off to reset."),
         new Entry(1, "heal", "Restore health, breath and stamina"),
         new Entry(1, "give ITEM", "Add supplies or gear, e.g. give potion"),
+        new Entry(1, "ibistest", "Simulate first feeding, open the level 1 arch and equip a pouch"),
         new Entry(1, "wield ID", "Equip a game item by ID"),
         new Entry(1, "coins [N]", "Add coins to the purse"),
         new Entry(1, "peaceful", "Toggle peaceful play"),
@@ -302,7 +303,11 @@ public partial class DevConsole
         if (string.IsNullOrEmpty(input))
             Text(At(22, 826, inner - 250, 65), "Type a command or search the list", 22 * s, Muted);
         if (Button(At(inner - 177, 826, 177, 65), "Run", true, 24)) Submit();
-        if (Button(At(0, 901, 266, 46), "F2   Live command line", false, 20)) OpenLine();
+        if (passwordEntered)
+        {
+            if (Button(At(0, 901, 266, 46), "F2   Live command line", false, 20)) OpenLine();
+        }
+        else Text(At(0, 901, 266, 46), "F2 locked · Enter code in Pause", 17 * s, Muted);
         Text(At(286, 901, inner - 286, 46), "Tab   Complete      ↑ ↓   History      Enter   Run      Gameplay assists mark your score.", 19 * s, Muted);
     }
 

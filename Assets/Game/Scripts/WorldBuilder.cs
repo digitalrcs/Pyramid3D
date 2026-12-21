@@ -21,6 +21,8 @@ public class LevelView
     internal ExpeditionCache[] caches;
     internal SerpentGuardian serpent;
     internal IbisCompanion ibis;
+    internal Projectile feedFlight;
+    internal float feedRequestedUntil;
     internal TempleCat cat;
     internal RoomCats roomCats;
     internal WallTorch[] torches;

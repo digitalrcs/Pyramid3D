@@ -33,7 +33,7 @@ public static class SaveGame
         public int lives = 3, nextLifeScore;   // Version 2.17 (lives mode).
         public List<string> codex, levelStars;  // Version 2.17: relic codex and star ratings.
         public bool hasHauntClock, ibisFriend;
-        public int ibisKills;
+        public int ibisKills, ibisFeed;
         public float hauntWait, catWait;
         // Floor wards were free pickups. Only the paid necklace carries forward.
         public bool necklace, hasArmour;
@@ -165,7 +165,7 @@ public static class SaveGame
             schema = Schema, contentRevision = WorldKeys.Revision,
             level = state.level, lampOn = state.lampOn,
             hasHauntClock = true, hauntWait = state.hauntWait, catWait = state.catWait, ibisFriend = state.ibisFriend,
-            ibisKills = state.ibisKills, fumigated = state.fumigated, searched = state.searched,
+            ibisKills = state.ibisKills, ibisFeed = state.ibisFeed, fumigated = state.fumigated, searched = state.searched,
             necklace = state.necklace, hasArmour = state.hasArmour, durability = state.durability,
             // Without a place the level starts fresh, so only the lamp may travel (tools stay behind).
             inventory = place != null ? new List<string>(state.inventory) : state.inventory.FindAll(item => item == "lamp"),
@@ -286,6 +286,7 @@ public static class SaveGame
                 // Prior expeditions had to feed the ibis to reach the second floor.
                 ibisFriend = data.ibisFriend || (!data.hasHauntClock && data.level > 1),
                 ibisKills = Mathf.Clamp(data.ibisKills, 0, GameState.IbisLimit),
+                ibisFeed = Mathf.Max(0, data.ibisFeed),
                 inventory = data.inventory ?? new List<string>(), journal = data.journal ?? new List<string>(),
                 weapons = data.weapons != null && data.weapons.Count > 0 ? data.weapons : new List<string> { "fists" },
                 weapon = data.weapon ?? "fists",
@@ -322,6 +323,7 @@ public static class SaveGame
             // A save from before 2.8 has no purse: fill it with the coins already found.
             if (!data.hasPurse) state.purse = Shop.CoinsFound(state);
             if (!state.weapons.Contains("pistol")) state.weapons.Insert(Mathf.Min(1, state.weapons.Count), "pistol");
+            IbisFeed.SyncSlot(state);
             if (data.gods != null && data.gods.Length == 5) state.gods = data.gods;
             return true;
         }

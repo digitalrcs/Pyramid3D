@@ -46,6 +46,7 @@ public static class Weapons
         new WeaponInfo { id = "dynamite", display = "Dynamite", model = "weapon_dynamite", damage = 500, heavyFactor = 1f, reach = 0f, radius = 8f, cooldown = 1.2f, stamina = 8, ranged = true },
         // Version 2.17: no Blender model yet; Shapes.ScarabBomb builds it from simple shapes.
         new WeaponInfo { id = "scarabbomb", display = "Scarab bomb", model = "", damage = 15, heavyFactor = 1f, reach = 0f, radius = 6f, cooldown = 1f, stamina = 6, ranged = true },
+        new WeaponInfo { id = "ibisfeed", display = "Ibis feed", model = "", cooldown = .7f, ranged = true },
     };
 
     // Version 2.17: firearms are held and fired differently from blades (grip, pose, sound).

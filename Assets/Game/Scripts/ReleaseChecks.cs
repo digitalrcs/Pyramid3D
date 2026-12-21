@@ -84,6 +84,7 @@ public partial class GameController
             case "halls": yield return CheckHalls(); break;
             case "arena": yield return CheckArena(); break;
             case "ibis": yield return CheckIbis(); break;
+            case "ibisfeed": yield return CheckIbisFeed(); break;
             case "companions": yield return CheckCompanions(); break;
             case "cats": yield return CheckTempleCats(); break;
             case "roomcats": yield return CheckRoomCats(); break;

@@ -165,6 +165,7 @@ internal sealed class ExplorerHands
             "khopesh" => Shapes.ItemModel("bronze khopesh", hand),
             "shotgun" => Shapes.ItemModel("shotgun", hand),
             "scarabbomb" => Shapes.ItemModel("scarab bomb", hand),
+            "ibisfeed" => IbisGrain.Pouch(hand),
             _ => string.IsNullOrEmpty(info.model) ? null : Models.Spawn(info.model, hand, Vector3.zero)
         };
         if (!held) return null;

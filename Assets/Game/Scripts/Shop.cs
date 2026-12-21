@@ -54,6 +54,7 @@ public static class Shop
         new ShopItem { id = "shotgun", display = "Shotgun", price = 48, about = "Two short barrels with a wide spread. Uses shells from your pouch. Shells sold separately." },
         new ShopItem { id = "ward", display = "Tyet necklace", price = NecklacePrice, about = "Wear this red jasper knot around your neck. The pharaoh’s daughters can visit, but they cannot slow you." },
         new ShopItem { id = "repair", display = "Repair armour", price = 60, about = "The trader replaces worn scales and mends broken straps. Pay only for the damage." },
+        new ShopItem { id = "ibisfeed", display = "Ibis feed", price = 50, about = "One pouch of grain. After your ibis leaves, equip it on the weapon wheel and throw it to call her back for six scarab kills." },
     };
 
     // Both shelves share the same gun and ammunition prices.
@@ -65,7 +66,7 @@ public static class Shop
         new ShopItem { id = "bow", display = "Bow and ten arrows", price = 90, about = "Hold to draw, release to shoot. More arrows are on the supplies shelf." },
         Supply("shotgun"), Supply("flasks"), Supply("scarabbombs"),
         new ShopItem { id = "dynamite", display = "Dynamite, three sticks", price = 480, about = "A bundle of three sticks. Each takes one space in your supply count." },
-        Supply("shells")
+        Supply("shells"), Supply("ibisfeed")
     };
 
     // Coins in the purse for a collected treasure (0 for amulets and the rest).
@@ -84,6 +85,9 @@ public static class Shop
     {
         switch (id)
         {
+            case "ibisfeed": return !game.State.ibisFriend ? "Feed grain to the ibis at the level 1 arch first." :
+                $"Pouches held   {game.State.ibisFeed}\n" + (game.State.IbisRemaining > 0 ?
+                    $"Hunts left   {game.State.IbisRemaining} / {GameState.IbisLimit}" : "Ready to call her back.");
             case "rounds": return game.State.ammo.pistol + " / " + GunAmmo.Capacity("pistol") + " in pouch";
             case "shells": return game.State.ammo.shotgun + " / " + GunAmmo.Capacity("shotgun") + " in pouch";
             case "ward": return "Worn automatically for the rest of this expedition.";
@@ -107,6 +111,8 @@ public static class Shop
     // Why an item cannot be bought just now ("" when it can).
     public static string Unavailable(GameState state, ShopItem item)
     {
+        if (item.id == "ibisfeed" && !state.ibisFriend) return "feed ibis first";
+        if (item.id == "ibisfeed" && state.ibisFeed == int.MaxValue) return "pouches full";
         if (item.id is "rounds" or "shells")
         {
             string id = item.id == "rounds" ? "pistol" : "shotgun";
@@ -121,7 +127,7 @@ public static class Shop
         if (item.id == "arrows" && !state.weapons.Contains("bow")) return "needs a bow";
         if (item.id == "shield" && state.hasShield) return "owned";
         if (item.id == "potion" && PartnerTrade.BeltSpace(state) == 0) return "belt full (" + GameController.MaxPotions + ")";
-        if (item.id != "dynamite" && state.weapons.Contains(item.id)) return "owned";
+        if (item.id is not ("dynamite" or "ibisfeed") && state.weapons.Contains(item.id)) return "owned";
         int price = Price(state, item);
         if (state.purse < price) return "need " + (price - state.purse) + " more";
         return "";
@@ -154,6 +160,7 @@ public static class Shop
             case "armour": case "repair": state.FitArmour(); break;
             case "dynamite": state.dynamite += 3; game.GiveWeapon("dynamite"); break;
             case "scarabbombs": state.scarabBombs += 2; if (!state.weapons.Contains("scarabbomb")) state.weapons.Add("scarabbomb"); break;
+            case "ibisfeed": state.ibisFeed++; IbisFeed.SyncSlot(state); break;
             case "bow": state.arrows += 10; game.GiveWeapon(id); break;
             default: game.GiveWeapon(id); break;
         }

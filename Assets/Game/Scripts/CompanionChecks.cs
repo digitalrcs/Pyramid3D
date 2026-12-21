@@ -147,9 +147,38 @@ public partial class GameController
             Coop.Instance.Join("127.0.0.1", port);
         }
         yield return Await(() => Coop.Active, "Rejoin after sixth hunt");
-        Require(State.level == 2 && State.ibisFriend && State.ibisKills == 6 && (!View.ibis || !View.ibis.Joined), "A guest cannot bring the ibis back");
+        Require(State.level == 2 && State.ibisFriend && State.ibisKills == 6 && (!View.ibis || !View.ibis.Joined), "Reconnecting cannot bring the ibis back for free");
         Signal("ibisRejoin");
         yield return SignalFromPeer("ibisRejoin");
+        State.purse+=50;
+        Shop.Buy(this,"ibisfeed");
+        State.weapon="ibisfeed";
+        var camp=WorldBuilder.Center(Level.rooms[0]);
+        var position=camp+new Vector3(host?-2:2,0,-2);
+        WatchFrom(position,position+Vector3.forward*1.7f);
+        yield return new WaitForSeconds(.7f);
+        Signal("feed-ready");
+        yield return SignalFromPeer("feed-ready");
+        if (!host) Require(Player.TryThrowFeed(),"Guest throws a pouch");
+        yield return Await(() => State.IbisRemaining==6 && View.ibis && View.ibis.Joined, "Guest recall reaches both players",6);
+        Require(State.ibisFeed==(host?1:0), "Only the guest paid for the first visit");
+        Signal("feed-guest");
+        yield return SignalFromPeer("feed-guest");
+        if(host)
+        {
+            IbisFeed.Request(this, camp);
+            Require(State.ibisFeed==1 && State.IbisRemaining==6, "Duplicate request keeps both the pouch and the active visit");
+            View.ibis.RecordHunt(this,6);
+            Coop.Send("IBISKILLS",6);
+        }
+        yield return Await(() => State.IbisRemaining==0, "Both see the second departure");
+        Signal("feed-next");
+        yield return SignalFromPeer("feed-next");
+        if (host) Require(Player.TryThrowFeed(),"Host throws the remaining pouch");
+        yield return Await(() => State.IbisRemaining==6 && View.ibis.Joined, "Host recall reaches both players",6);
+        Require(State.ibisFeed==0 && !State.weapons.Contains("ibisfeed"), "Both accounts spent exactly one pouch");
+        Signal("feed-host");
+        yield return SignalFromPeer("feed-host");
     }
 
     IEnumerator CheckCompanions()

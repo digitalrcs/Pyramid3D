@@ -132,7 +132,7 @@ public partial class Hud
                 string id = weapon.id;
                 int slot = s.weapons.IndexOf(id);
                 bool owned = slot >= 0;
-                string icon = id switch { "shotgun" => "weapon_shotgun", "fists" or "scarabbomb" => id, _ => weapon.model };
+                string icon = id switch { "shotgun" => "weapon_shotgun", "ibisfeed" => "grain", "fists" or "scarabbomb" => id, _ => weapon.model };
                 string body = id switch {
                     "fists" => "The daughters of the pharaoh can only be banished by a punch.",
                     "pistol" => "Aim for the head. Look for more rounds in chests, tombs and abandoned gear.",
@@ -142,13 +142,18 @@ public partial class Hud
                     "bow" => "Aim ahead of a moving target. Recover arrows or restock at the trader.",
                     "flask" => "Ignites a patch of floor. Keep your distance from the flames.",
                     "scarabbomb" => "Cleanses a room or passage of scarabs for the rest of this floor.",
+                    "ibisfeed" => "Throw one pouch on dry ground after your ibis leaves. She returns to hunt six more scarabs.",
                     _ => "An explosive charge with a short fuse. Get away from the blast."
                 };
                 string stock = id switch {
                     "pistol" or "shotgun" => Settings.Current.limitedAmmo ? s.ammo.Count(id) + (id == "pistol" ? " rounds" : " shells") : "Unlimited",
                     "bow" => s.arrows + " arrows", "flask" => s.flasks + " flasks", "dynamite" => s.dynamite + " sticks",
+                    "ibisfeed" => s.ibisFeed == 1 ? "1 pouch" : s.ibisFeed + " pouches",
                     "scarabbomb" => s.scarabBombs + " bombs", _ => id == s.weapon ? "In hand" : "Carried" };
-                if (!owned) body = ExpeditionCache.Hint(game,id);
+                if (!owned)
+                    body = id != "ibisfeed" ? ExpeditionCache.Hint(game,id) :
+                        s.ibisFriend ? "Buy another pouch for 50 copper at the trader. Throw it after your ibis leaves." :
+                        "Feed the ibis at the level 1 arch to unlock feed at the trader for 50 copper per pouch.";
                 else
                 {
                     body += "\n\n" + (PadInput.Active ? "" : PlayerController.SlotLabel(slot) + "   /   ") +
@@ -156,7 +161,7 @@ public partial class Hud
                     if (Weapons.IsGun(id) && !Settings.Current.limitedAmmo)
                         body += "  Reserve kept   " + s.ammo.Count(id);
                 }
-                Add(icon,weapon.display,id == s.weapon ? "Equipped" : "Weapon",body,owned ? stock : "To find",!owned);
+                Add(icon,weapon.display,id == s.weapon ? "Equipped" : id == "ibisfeed" ? "Throwable" : "Weapon",body,owned ? stock : id == "ibisfeed" ? "At trader" : "To find",!owned);
             }
             Add("pickup_potion","Healing potion","Medicine","Press " + Controls.Name("Potion") + " to restore " +
                 GameController.PotionHealing + " health over " + GameController.PotionSeconds + " seconds.",
@@ -168,7 +173,7 @@ public partial class Hud
             if (!s.peaceful) Add("tyet_necklace","Tyet necklace","Protection",s.Warded ? "You are protected from the daughters’ curse on every floor."
                 : "Buy it from the trader for " + Shop.NecklacePrice + " copper to resist the curse.",s.Warded ? "Worn" : "At trader",!s.Warded);
             if (s.ibisFriend) Add("ivory ibis","Sacred ibis","Companion",s.IbisRemaining > 0 ? "Warns of danger and pecks nearby scarabs."
-                : "She has slain six scarabs and returned to her shrine.", s.IbisRemaining + " strikes left", s.IbisRemaining == 0);
+                : "She has returned to her shrine. Throw ibis feed to call her back for another six scarab kills.", s.IbisRemaining + " hunts left", s.IbisRemaining == 0);
         }
         else
         {

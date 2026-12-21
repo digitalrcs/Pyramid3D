@@ -24,6 +24,9 @@ public partial class DevConsole : MonoBehaviour
     public static bool FullMap;      // The map shows everything, including secrets, treasure and enemies.
 
     const string SecretWord = "khufu";
+    // Startup scripts can run without granting the live keyboard shortcut.
+    // This is a session unlock, never a saved preference or a command-line flag.
+    bool passwordEntered;
 
     public static void ResetAssists()
     {
@@ -82,17 +85,29 @@ public partial class DevConsole : MonoBehaviour
     // Parental-controls tests ("-parentaltest") may still be driven by "-run".
     static bool Testing => RunOptions.Has("-parentaltest");
 
-    void OnEnable() { if (Keyboard.current != null) Keyboard.current.onTextInput += OnText; }
-    void OnDisable() { if (Keyboard.current != null) Keyboard.current.onTextInput -= OnText; }
+    Keyboard inputKeyboard;
+    void OnEnable() => WatchKeyboard(Keyboard.current);
+    void OnDisable() => WatchKeyboard(null);
+
+    void WatchKeyboard(Keyboard current)
+    {
+        if (inputKeyboard == current) return;
+        if (inputKeyboard != null) inputKeyboard.onTextInput -= OnText;
+        inputKeyboard = current;
+        typed = "";
+        if (current != null) current.onTextInput += OnText;
+    }
 
     // Watches for the secret word while the pause menu is open.
     void OnText(char letter)
     {
-        if (Unlocked || game == null || !game.MenuOpen || SettingsScreen.Open || CoopScreen.Open || ProfileScreen.Open || Parental.Blocks(Parental.Lock.Cheats)) { typed = ""; return; }
+        if (passwordEntered || game == null || !game.MenuOpen || SettingsScreen.Open || CoopScreen.Open || ProfileScreen.Open || Parental.Blocks(Parental.Lock.Cheats)) { typed = ""; return; }
         typed = (typed + char.ToLowerInvariant(letter));
         if (typed.Length > 12) typed = typed.Substring(typed.Length - 12);
         if (typed.EndsWith(SecretWord))
         {
+            typed = "";
+            passwordEntered = true;
             Unlocked = true;
             Sound.Play("relic", 0.8f, 0f);
             game.Say("Developer tools unlocked. F2 opens a command line during play. Use ~ for the full menu.", true);
@@ -104,14 +119,18 @@ public partial class DevConsole : MonoBehaviour
     void Update()
     {
         frameTime = Mathf.Lerp(frameTime, Time.unscaledDeltaTime, 0.05f);
+        WatchKeyboard(Keyboard.current);
+        if (!Unlocked) passwordEntered = false;
+        if (!game.MenuOpen) typed = "";
         if (Parental.Blocks(Parental.Lock.Cheats) && !Testing && Unlocked)
         {
+            passwordEntered = false;
             Unlocked = false;
             ResetAssists();
             Hud.Hidden = PlayerController.ForceWheel = PadInput.Forced = false;
             Close();
         }
-        if (game.CommandLineOpen && (!Unlocked || game.Paused || game.LevelFinished || !game.Player))
+        if (game.CommandLineOpen && (!passwordEntered || !Unlocked || game.Paused || game.LevelFinished || !game.Player))
         {
             Close();
             return;
@@ -119,7 +138,7 @@ public partial class DevConsole : MonoBehaviour
         var keyboard = Keyboard.current;
         if (!Unlocked || keyboard == null || game.TitleOpen || Chat.Typing || game.WordPromptOpen ||
             SettingsScreen.Open || CoopScreen.Open || ProfileScreen.Open || IntroFilm.Playing) return;
-        if (keyboard.f2Key.wasPressedThisFrame)
+        if (passwordEntered && keyboard.f2Key.wasPressedThisFrame)
         {
             if (game.CommandLineOpen) Close();
             else OpenLine();
@@ -131,7 +150,7 @@ public partial class DevConsole : MonoBehaviour
 
     void OpenLine()
     {
-        if (!Unlocked || !game.Player || game.LevelFinished || (Parental.Blocks(Parental.Lock.Cheats) && !Testing)) return;
+        if (!passwordEntered || !Unlocked || !game.Player || game.LevelFinished || Parental.Blocks(Parental.Lock.Cheats)) return;
         bool fromMenu = game.ConsoleOpen;
         game.ConsoleOpen = false;
         if (game.Paused) { game.ConsoleOpen = fromMenu; return; }
@@ -234,6 +253,7 @@ public partial class DevConsole : MonoBehaviour
                 Print(PartnerTrade.Status);
                 break;
             case "give": Give(rest.ToLowerInvariant()); break;
+            case "ibistest": PracticeIbis(); break;
             case "heal": MarkAssisted(); Heal(); break;
             case "kill": KillAll(); break;
             case "answer": case "word": MarkAssisted(); Print("The gate answer for " + game.Level.name + " is " + game.Level.word.ToUpperInvariant() + "."); break;
@@ -392,6 +412,7 @@ public partial class DevConsole : MonoBehaviour
             case "face": GoToFace(rest); break;
             case "wield":
                 if (!System.Array.Exists(Weapons.All, item => item.id == rest)) { Print("Unknown item. Use an equipment ID."); break; }
+                if (rest == "ibisfeed" && game.State.ibisFeed == 0) { Print("Buy ibis feed or use ibistest to simulate the first feeding."); break; }
                 MarkAssisted();
                 if (!game.State.weapons.Contains(rest)) game.GiveWeapon(rest);
                 game.State.weapon = rest;
@@ -547,13 +568,27 @@ public partial class DevConsole : MonoBehaviour
         Print("Items left: " + personal + " basic gear, " + shared + " shared. Lamp " + (game.State.Has("lamp") ? "carried" : "not carried") + ", weapon " + game.State.weapon + ", purse " + game.State.purse + ", arrows " + game.State.arrows + ", potions " + game.State.potions + ", flasks " + game.State.flasks + ", dynamite " + game.State.dynamite + ", satchel: " + string.Join(", ", game.State.inventory) + ".");
     }
 
+    void PracticeIbis()
+    {
+        if (Coop.Mode != CoopMode.Off) { Print("Use ibistest in solo play. Feed the ibis together in co-op."); return; }
+        MarkAssisted();
+        game.DevIbisFeed();
+        Print("Ibis feed equipped. Throw it on dry ground after the ibis leaves.");
+    }
+
     void Give(string item)
     {
+        if (item is "ibisfeed" or "ibis feed") { PracticeIbis(); return; }
         if (item == "" ) { Print("Give what? Try: give all"); return; }
         if (item == "all" || item == "weapons")
         {
             MarkAssisted();
-            foreach (WeaponInfo weapon in Weapons.All) if (weapon.id != "fists") game.GiveWeapon(weapon.id);
+            foreach (WeaponInfo weapon in Weapons.All) if (weapon.id is not ("fists" or "ibisfeed")) game.GiveWeapon(weapon.id);
+            if (game.State.ibisFriend && game.State.ibisFeed < int.MaxValue)
+            {
+                game.State.ibisFeed++;
+                IbisFeed.SyncSlot(game.State);
+            }
             game.State.arrows += 30;
             game.State.flasks += 10;
             game.State.dynamite += 6;

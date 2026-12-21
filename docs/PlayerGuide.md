@@ -114,7 +114,7 @@ The table shows the default keys. Choose **Settings > Controls** to change the l
 | Crouch | Hold Left Ctrl | Hold right stick in |
 | Dash | Left Alt | B |
 | Swim up / swim down (in water) | Space / C or Ctrl | A / B |
-| Change weapon | 1–9, mouse wheel, Q for next or Z for previous | LB / RB |
+| Change weapon | 1–9, then 0, mouse wheel, Q for next or Z for previous | LB / RB |
 | Weapon wheel: every weapon in a ring | Hold G or the middle mouse button, point with the mouse, let go | Hold D-pad up, point with the right stick, let go |
 | Drink a healing potion (works mid-fight; heals over 2 seconds) | R | X |
 | Hurricane lantern on or off | L | Y |
@@ -203,7 +203,7 @@ For the complete floor, choose **Full map & relics** in the developer tools. Sel
 ## 5. Exploring
 
 - **Lighting the tomb.** The camp and the hall of Anubis start lit. Hidden chambers have their own lights. Elsewhere, press **L** to light your hurricane lantern. Aim at a cold wall torch or hanging bowl and press **E**. Each flame brightens the surrounding stone and stays lit when you return. The lantern rides on your left hip when both hands are busy.
-- **The sacred ibis.** Give her grain on Level 1. She warns you of danger and pecks nearby scarabs. After her sixth kill she returns to her shrine. Check **Gear** for the number of hunts left. The count carries across floors and saves. Choose **Settings > Gameplay > Ibis companion > Hidden** to hide her while she helps.
+- **The sacred ibis.** Give her grain at the Level 1 arch. She warns you of danger and leaves after killing six scarabs. **Gear** shows how many hunts remain across floors and saves. Choose **Settings > Gameplay > Ibis companion > Hidden** to hide her while she helps.
 - **The pharaoh’s cats.** Pause in a doorway and look for eyes in the mist. Groups of ghost cats scatter and fade when you step inside. A lone cat may meow or follow you at a distance in the halls. All of them are harmless, even in Peaceful mode.
 - **Your camp** has a relic altar and a trader. On Level 1, take the lantern and bronze khopesh before you leave. Return to the altar with each relic.
 - **Puzzle tools** are spread across rooms and passage alcoves. Aim at a mechanism and press **E**. If you see a choice, read the clue and select the actions in order. A wrong step lets you retry without losing the item. Watch the tool move into place when you succeed. Installed parts free up satchel space. Keep reusable tools like the mirror for later puzzles.
@@ -307,6 +307,7 @@ Breaking jars can add about **200 copper** per floor. Look for extra treasure be
 | --- | --- | --- |
 | Healing potion (the belt holds 6) | Heals 50 over 2 seconds | 25 |
 | Two scarab bombs | Keep scarabs out of two separate areas | 30 |
+| Ibis feed (**F** on Supplies, **9** on Weapons) | Calls your ibis back for six more scarab kills | 50 |
 | Ten arrows (needs the bow) | 45 each, fully drawn | 20 |
 | Three fire flasks | Burst of 70 across 3 m | 45 |
 | Hide shield | Blocks almost every blow | 60 |
@@ -318,7 +319,9 @@ Breaking jars can add about **200 copper** per floor. Look for extra treasure be
 | **Dynamite**, three sticks | Blast of 500 across 8 m; clears a whole room. Throw it well away: it hurts you within 4 m | 480 |
 | Tyet necklace (**0**) | Worn automatically. Prevents ghost slowdown on every floor. | 750 |
 
-Select an item or press the key beside it to buy. On **Supplies**, press **9** for the shotgun and **8** for four shells. One 60-copper chest covers both. Choose **Weapons** or press **Tab** for the second shelf. It carries a khopesh (45 copper), war axe (110), bow with ten arrows (90), the same shotgun and shells, flasks, scarab bombs and dynamite.
+Select an item or press its key to buy. On **Supplies**, **9** buys the shotgun and **8** buys four shells. One 60-copper chest covers both. Press **Tab** for **Weapons**, including the khopesh (45 copper), war axe (110) and bow with ten arrows (90).
+
+**Ibis feed** unlocks after you give her grain on Level 1. Once she leaves, hold **G** to select the pouch on the weapon wheel, aim at dry ground and release the attack button. In co-op you share the six hunts. Only the caller spends a pouch.
 
 Watch your armour percentage below the health bar. Armour absorbs a hit that would cost health. Small bites take 1 percentage point, ordinary hits 5 and heavy blows 10. At zero, the next hit reaches you. Press **R** at the stall to repair it. Half a suit costs 30 copper to mend. You can still drown while wearing it.
 

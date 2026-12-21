@@ -300,7 +300,8 @@ public partial class Hud
             Fill(row, hot ? new Color32(41, 63, 61, 250) : new Color32(21, 35, 38, 220));
             if (selection == i) Fill(new Rect(row.x, row.y, 4 * s, row.height), amber);
             float y = 143 + step * i;
-            Label(R(53, y, 42, step - 5), item.id == "repair" ? "R" : Number((i + 1) % 10), 21 * s, MenuView.Muted, false, MiddleCenter);
+            string key = item.id == "repair" ? "R" : item.id == "ibisfeed" && !game.ShoppingForWeapons ? "F" : Number((i + 1) % 10);
+            Label(R(53, y, 42, step - 5), key, 21 * s, MenuView.Muted, false, MiddleCenter);
             Label(R(109, y, 293, step - 5), item.display, 23 * s, ivory, true);
             Label(R(401, y, 153, step - 5), Price(Shop.Price(state, item)), 22 * s, amber, false, MiddleRight);
             Label(R(585, y, 202, step - 5), reason == "" ? item.id == "repair" ? "Repair" : "Buy" : WorldBuilder.Capitalise(reason), 20 * s,
@@ -320,7 +321,7 @@ public partial class Hud
         MenuView.Line(frame.x + 40 * s, frame.y + 846 * s, 1210 * s, MenuView.Rule);
         string hint = PadInput.Active ? "Choose an item and press " + PadInput.Label("Use") + " to buy."
             : game.ShoppingForWeapons ? "Click an item or press its key to buy. Tab returns to supplies."
-            : "Click an item or press its key to buy. Press R to repair armour.";
+            : "Click or press a key to buy. F buys ibis feed. R repairs armour.";
         Label(R(46, 861, 916, 59), hint, 20 * s, MenuView.Muted);
         if (MenuView.Button(R(998, 859, 248, 59), "Leave stall")) ClosePage();
     }

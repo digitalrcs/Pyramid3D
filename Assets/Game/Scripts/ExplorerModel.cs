@@ -72,6 +72,7 @@ public static class ExplorerModel
         { "axe", InHand(Fingers.Handle) },
         { "bow", InHand(Fingers.Handle) },
         { "flask", InHand(new Vector3(.056f,.092f,.054f)) },
+        { "ibisfeed", InHand(new Vector3(.056f,.092f,.054f)) },
         { "dynamite", InHand(Fingers.Handle) },
         { "scarabbomb", InHand(new Vector3(.056f,.092f,.054f) - Fingers.HandleTurn * PotCentre) },
         { "pistol",  Offset(new Vector3(0, .008f, .0025f), -17.5f) },
@@ -239,6 +240,7 @@ public static class ExplorerModel
         if (modelName.EndsWith("bronze khopesh")) return "khopesh";
         if (modelName.EndsWith("Model shotgun")) return "shotgun";
         if (modelName.EndsWith("scarab bomb")) return "scarabbomb";
+        if (modelName.EndsWith("Ibis feed")) return "ibisfeed";
         foreach (WeaponInfo weapon in Weapons.All)
             if (!string.IsNullOrEmpty(weapon.model) && modelName.EndsWith(weapon.model)) return weapon.id;
         return "";
