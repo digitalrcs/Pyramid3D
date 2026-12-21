@@ -4,7 +4,7 @@ Shader "Pyramid/BurstCloud"
     {
         _Eddies("Flow field", 3D) = "white" {}
         _Size("World dimensions", Vector) = (6,3,6,0)
-        _Burst("Progress, elapsed, natron, phase", Vector) = (0,0,0,0)
+        _Burst("Progress, elapsed, effect, phase", Vector) = (0,0,0,0)
     }
     SubShader
     {
@@ -102,6 +102,22 @@ Shader "Pyramid/BurstCloud"
                 return float4(emitted / max(.001, density), density);
             }
 
+            float4 Dust(float3 p)
+            {
+                float t = _Burst.x;
+                float extent = .12 + .78 * (1 - exp2(-8 * t));
+                p.y = (p.y - .35 - .11 * t) * 1.78;
+                float4 roll = Eddies(p * 3.7 + _Burst.w - float3(0,1.3,0)*t);
+                float4 grain = Eddies(p * 9 + roll.xyz + _Burst.w);
+                float r = length(p + .18*roll.xyz) + .11*grain.x;
+                float edge = 1 - smoothstep(extent*.36,extent,r);
+                float density = edge * saturate(.58 + .72*roll.x + .46*grain.y)
+                    * (1-smoothstep(.05,1,t));
+                float3 light = lerp(float3(.48,.29,.15),float3(2.3,1.61,.91),
+                                    saturate(.26 + roll.w + grain.z*.31 + p.y*.5));
+                return float4(light, density * 4.8);
+            }
+
             float4 Fragment(Varyings i) : SV_TARGET
             {
                 float3 origin = TransformWorldToObject(GetPrimaryCameraPosition());
@@ -125,7 +141,9 @@ Shader "Pyramid/BurstCloud"
                 [loop] for (int n = 0; n < steps; n++, p += delta)
                 {
                     float3 local = float3(p.x * 2, p.y * 1.3 + .35, p.z * 2);
-                    float4 volume = _Burst.z > .5 ? Incense(local) : Burning(local);
+                    float4 volume;
+                    [branch] if (_Burst.z > 1.5) volume = Dust(local);
+                    else volume = _Burst.z > .5 ? Incense(local) : Burning(local);
                     float alpha = 1 - exp2(-volume.w * ds * 1.443);
                     colour += transmission * alpha * volume.rgb;
                     transmission *= 1 - alpha;

@@ -127,7 +127,7 @@ public partial class GameController
         foreach (int id in place.defeated)
         {
             Mummy enemy = Mummy.FindNet(id);
-            if (enemy != null) Remove(enemy.gameObject);
+            if (enemy != null) enemy.RestoreDefeat();
             SaveGame.NoteDefeated(id);
         }
         for (int i = 0; i < place.looseItems.Count && i < place.loosePlaces.Count; i++) Drop(place.looseItems[i], place.loosePlaces[i]);

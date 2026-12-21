@@ -162,7 +162,19 @@ public static class WorldBuilder
         // Shrines of Ra: a checkpoint in the central hall and the gallery.
         WorldKeys.Area = "shrines";
         foreach (RoomData room in level.rooms)
-            if (room.id == "hub" || room.id == "gallery") Shrine.Build(NextSpot(room), view.root);
+        {
+            if (room.id != "hub" && room.id != "gallery") continue;
+            if (level.number == 5 && room.id == "hub")
+            {
+                // Reserve both the pedestal and the revival point, well across the
+                // aisle from the thrones. Keep the normal placement sequence intact.
+                var spot = WitnessHall.ShrineSpot(Center(room));
+                var shrine = Shrine.Build(NextSpot(room, spot), view.root);
+                shrine.transform.localRotation = Quaternion.Euler(0, 67, 0);
+                Taken(room.id).Add(shrine.RevivalPoint);
+            }
+            else Shrine.Build(NextSpot(room), view.root);
+        }
 
         foreach (TrapData trap in level.traps)
         {
@@ -267,13 +279,13 @@ public static class WorldBuilder
     }
 
     // Free floor positions on a ring around the room centre, handed out in turn.
-    static Vector3 NextSpot(RoomData room)
+    static Vector3 NextSpot(RoomData room, Vector3? reserved = null)
     {
         spotsUsed.TryGetValue(room.id, out int index);
         spotsUsed[room.id] = index + 1;
         float angle = (45f + index * 97f) * Mathf.Deg2Rad;
         float radius = 0.27f * Mathf.Min(room.width, room.depth);
-        Vector3 spot = Center(room) + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * radius;
+        Vector3 spot = reserved ?? (Center(room) + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * radius);
         Taken(room.id).Add(spot);
         return spot;
     }

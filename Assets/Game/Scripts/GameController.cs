@@ -531,15 +531,15 @@ public partial class GameController : MonoBehaviour
     public void OnAnubisYields(Mummy boss)
     {
         State.score += 100;
-        Banner("Anubis bows", "The guardian lets the explorers pass");
-        Say("ANUBIS sees the relics on the altar and the answer in your heart. He bows his head and sinks back into the dais. The way is open.", true);
+        Banner("Anubis yields", "The guardian grants you passage");
+        Say("ANUBIS bows his head. Red and black mist carries him back to the afterlife. The way is open.", true);
+        SaveSoon();
     }
 
     // Called by Mummy.Emerge on both PCs: the ground shakes and the hall announces him.
     public void OnAnubisEmerges(Mummy boss)
     {
         Shake(0.8f);
-        Sound.Play("arrival_air", .87f, 0f);
         if (View.arena && View.arena.Guardian == boss) View.arena.Close(this);
         bool sealedHall = View.arena && View.arena.Shut;
         bool outside = sealedHall && !View.arena.Contains(Player.transform.position);
@@ -1957,13 +1957,14 @@ public partial class GameController : MonoBehaviour
         {
             case EnemyKind.Boss:
                 State.score += 200;
-                Say("ANUBIS FALLS. The way to the stair is open.", true);
+                Say(State.level == 6 ? "ANUBIS returns to the afterlife. The throne awaits you." :
+                    "ANUBIS returns to the afterlife. The way to the stair is open.", true);
                 Drop("healing potion", mummy.transform.position + Vector3.left);
                 Drop("arrows", mummy.transform.position + Vector3.right);
                 break;
             case EnemyKind.Guardian:
                 State.score += 40;
-                Say("The guardian crashes to the floor.", true);
+                Say(mummy.IsJudge ? "The Stone Judge bows. “You have proved worthy.”" : "The guardian crashes to the floor.", true);
                 Drop(Random.value < 0.5f ? "arrows" : "fire flasks", mummy.transform.position);
                 break;
             case EnemyKind.Scarab:

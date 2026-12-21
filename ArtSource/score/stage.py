@@ -11,6 +11,7 @@ SYNC = {"shadow", "cistern", "starlight", "pursuit", "guardian"}
 CUES = SYNC | {"court", "return", "threshold"}
 EFFECTS = {"arrival_air", "departure_air", "dune", "hearth", "vault", "reservoir", "find", "exchange", "turn", "folio", "seal", "inlay"}
 EFFECTS.update("gates counterweight awaken breath1 breath2 breath3 lastbreath".split())
+EFFECTS.update(("anubis_arrive", "anubis_return"))
 EFFECTS.update("satchel wick impact offering renew resolve charm".split())
 EFFECTS.update(f"{surface}{n}" for surface in ("slab", "sand") for n in range(4))
 

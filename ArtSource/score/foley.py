@@ -264,11 +264,40 @@ def equipment():
         s.write(OUT/(key+".ogg"), -22.5 if brief else -20.5, .47, 2.15, 12100, .27)
 
 
+def anubis():
+    """A short sand vortex closing over a bronze resonance at peak opacity."""
+    for returning in (False, True):
+        duration, peak = (3.218, 2.288) if returning else (3.806, 1.1)
+        s = Score(duration, 35022 if returning else 35021, False)
+        t = np.arange(len(s.x))/HZ
+        # Wide low draught, then progressively finer bands passing across
+        # the listener. Let the tail settle before the last wisps vanish.
+        for i, (lo, hi, gain) in enumerate(((44,126,.86),(108,304,.57),
+                                            (285,745,.32),(662,1800,.16),(1320,3540,.049))):
+            centre = peak + (.20-.09*i)*(1 if returning else -1)
+            q = (t-centre) / np.where(t < centre, centre, duration-centre)
+            arc = np.exp(-(q*(1.46+.18*i))**2)
+            for side in (-1,1):
+                draught = noise(s, duration, lo, hi, .26, .34)
+                wave = .75+.25*side*np.sin(5.6*t+.5*t*t+.71*i)
+                s.put(0, draught*arc*wave, gain*.78, side*.69)
+        # A falling pulse under the voice, followed by the rim of a bowl.
+        dt = t-peak
+        impulse = np.clip(dt+.07,0,None)
+        s.put(0, np.cos(2*np.pi*(48*impulse-4.8*np.exp(-impulse*13))) *
+              np.exp(-impulse*5)*np.clip(impulse*18,0,1), .24)
+        modal(s,peak,146.83 if returning else 110,.88 if returning else 2.4,.21,-.06,False)
+        modal(s,peak+.046,293.66 if returning else 220,.74 if returning else 1.5,.064,.12,False)
+        s.write(OUT/("anubis_return.ogg" if returning else "anubis_arrive.ogg"),
+                -21.5, wet=.29, tail=1.3, cutoff=6200, fade=.28)
+
+
 if __name__ == "__main__":
     check()
     interface()
     steps()
     surroundings()
+    anubis()
     stones()
     breaths()
     equipment()

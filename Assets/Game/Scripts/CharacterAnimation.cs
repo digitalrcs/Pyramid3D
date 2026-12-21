@@ -79,6 +79,16 @@ public class CharacterAnimation : MonoBehaviour
         loop = "";
     }
 
+    // A defeated witness becomes a permanent, motionless piece of scenery.
+    public void FreezePose(string name)
+    {
+        if (!clips.TryGetValue(name, out string clip)) return;
+        player.Stop();
+        player.enabled = false;
+        player.GetClip(clip).SampleAnimation(player.gameObject, 0f);
+        enabled = false;
+    }
+
     // Ends a held pose (for example, lowering the guard).
     public void Release(string name)
     {

@@ -196,7 +196,24 @@ public static class Art
             case "bone": return CreatureSurface(name, "bone", new Color(0.8f, 0.74f, 0.64f), 0.45f);                 // Version 2.8: pores and hairline cracks.
             case "skin": return Plain("skin", new Color(0.72f, 0.52f, 0.38f), 0f, 0.35f);
             case "mummy_skin": return CreatureSurface(name, "mummy_skin", new Color(0.3f, 0.21f, 0.14f), 0.4f);     // Version 2.8: wrinkled, split, dried.
-            case "jackal": return CreatureSurface(name, "jackal", new Color(0.36f, 0.34f, 0.33f), 0.5f);              // Version 2.8: Anubis's short black fur.
+            // Individual strands break the silhouette. The tiled normal supplies
+            // the finer coat and short velvet hair inside the ears.
+            case "jackal": return CreatureSurface(name, "jackal", new Color(.37f,.39f,.43f), .54f);
+            case "jackal_guard": return CreatureSurface(name, "jackal", new Color(.42f,.405f,.37f), .38f);
+            case "jackal_inner": return CreatureSurface(name, "jackal", new Color(.54f,.3f,.25f), .28f);
+            case "jackal_nose":
+                // The close lantern catches even shallow pores on the muzzle.
+                var nose = CreatureSurface(name, "leather", new Color(.071f,.069f,.08f), .64f);
+                nose.SetFloat("_NormalScale", .21f);
+                nose.SetTextureScale("_BaseColorMap", new Vector2(2.2f,2.2f));
+                return nose;
+            case "jackal_lip": return CreatureSurface(name, "leather", new Color(.088f,.067f,.069f), .46f);
+            case "jackal_dark": return Plain(name, new Color(.006f,.004f,.005f), .48f, .2f);
+            case "jackal_amber": return Glow(new Color(1,.24f,.015f), .66f);
+            case "jackal_sun": return Glow(new Color(1,.6f,.082f), 1.14f);
+            case "jackal_gold": return WeaponSurface(name, "metal", new Color(.93f,.628f,.255f), .73f,.75f);
+            case "jackal_inlay": return WeaponSurface(name, "rock", new Color(.085f,.48f,.56f), .11f,.84f);
+            case "jackal_garnet": return WeaponSurface(name, "rock", new Color(.72f,.073f,.024f), .07f,.87f);
             case "hair": return Plain("hair", new Color(0.09f, 0.06f, 0.04f), 0f, 0.3f);
             case "khaki": return Plain("khaki", new Color(0.71f, 0.64f, 0.47f), 0f, 0.1f);
             case "olive": return Plain("olive", new Color(0.33f, 0.36f, 0.20f), 0f, 0.1f);

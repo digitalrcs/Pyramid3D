@@ -17,6 +17,8 @@ The sample sources are Versilian Studios and the contributing performers of the 
 
 The gate and counterweight layer a latch, rolling rock, low drum, dust and resonant stone. Creature breath treatments use the existing AntumDeluge and Darsycho recordings listed in the [creature credits](../LICENSES-music.md). Cloth and impact recordings reinforce the satchel and impact cues. The effects renderer layers Kenney [concrete footfalls](../LICENSES-sounds.md) with granular sand or resonant stone. Other effects include a sliding folio, a small stone key and a bronze confirmation sound, harp, frame drum and bell cues for discoveries and trades, room tone, wind and water. The [Classic option](../LICENSES-music.md) retains the original playlist and film cue.
 
+`anubis_arrive` and `anubis_return` are short synthesized wind and bronze effects. Each peaks when the red and black storm is thickest.
+
 `arrival_air` and `departure_air` are separate stereo location tracks for the opening and closing films. They combine the effects above with timed footsteps, cloth, wind and a synthesized radial engine. The ambience control sets their level independently of the score. Scenery, lamps and fire vents stay silent in both gameplay and films. Fire flasks and enemy fireballs use the sound effects volume. `Tools/record-intro.ps1` mixes `threshold` and `arrival_air` over all 63 seconds of picture.
 
 ## Rebuild
@@ -34,6 +36,6 @@ python -B ArtSource/score/stage.py --install
 python -B ArtSource/score/stage.py
 ```
 
-Only the fetch step needs the network. It verifies all 186 files under `Builds/AudioSources`. Rendering writes to `Builds/Score`. Pass cue names to compose.py for a partial render. The install step requires all 42 outputs (8 pieces of music and 34 effects) and replaces just their corresponding audio files after validating the format and bar lengths. It preserves Unity import settings and IDs. Run the last line by itself to check the committed game audio with no downloads.
+Only the fetch step needs the network. It verifies all 186 files under `Builds/AudioSources`. Rendering writes to `Builds/Score`. Pass cue names to compose.py for a partial render. The install step requires all 44 outputs (8 pieces of music and 36 effects) and replaces just their corresponding audio files after validating the format and bar lengths. It preserves Unity import settings and IDs. Run the last line by itself to check the committed game audio with no downloads.
 
 With a QA player, run `Tools/test-player.ps1 -Player <path-to-Pyramid3D.exe> -Suite Audio`. The test opens a visible player, keeps microphones disabled and writes the listener mix, the settings screenshot and the log into a fresh checks folder. Review the mix at your normal listening level. Per-asset LUFS and peak values measured by the audit tool do not include mixer gains.

@@ -7,6 +7,10 @@ public partial class GameController
     IEnumerator CheckArena()
     {
         Require(Profiles.Create("Keeper") && StartExpedition(1), "Start keeper's expedition");
+        var arrival = Sound.Clip("anubis_arrive");
+        var departure = Sound.Clip("anubis_return");
+        Require(arrival && departure && Mathf.Abs(arrival.length-3.806f)<.03f &&
+            Mathf.Abs(departure.length-3.218f)<.03f, "Short storm effects fit both smoke envelopes");
         PlayerController.LookEnabled = false;
         DevConsole.God = true;
         Settings.Current.lives = false;
@@ -108,9 +112,29 @@ public partial class GameController
                 Require(gate.Shut && !boss.Sealed && Blocked(),"Retry seals the chamber again");
             }
             if (floor is 1 or 6) yield return CheckGuardianCover(gate);
-            boss.TakeHit(100000,boss.transform.position+forward,true);
+            var end = boss.transform.position;
+            var actor = boss.GetComponentInChildren<CharacterAnimation>();
+            Require(actor && actor.Has("depart") && !actor.Has("death"), "Anubis has a standing farewell");
+            int kills = State.levelKills;
+            boss.TakeHit(100000,end+forward,true,"shotgun");
+            int award = State.score;
+            boss.TakeHit(100000,end+forward,true,"shotgun");
+            Require(boss.IsDead && !boss.GetComponent<CharacterController>().enabled &&
+                State.levelKills == kills+1 && State.score == award, "One victory and no more attacks");
+            var shroud = ReturningStorm();
+            Require(shroud && shroud.GetComponentInChildren<MeshRenderer>() &&
+                (shroud.transform.position-end-Vector3.up*(boss.Height*.51f)).sqrMagnitude < .001f,
+                "Returning storm centred at final combat position");
             yield return new WaitForSeconds(1.1f);
             Require(!gate.Shut && !gate.Blocked && !Blocked() && !BossAlive(), "Victory reopens the door");
+            yield return new WaitForSeconds(.75f);
+            Require(actor && actor.Current=="depart" && boss.transform.position==end &&
+                actor.Bone("head").position.y > end.y + .68f*boss.Height,
+                "Anubis remains upright as the smoke closes on floor "+floor);
+            yield return new WaitForSeconds(.68f);
+            Require(!boss && shroud, "The mist outlasts the guardian");
+            yield return new WaitForSeconds(.95f);
+            Require(!shroud,"Smoke and light dissipate on floor "+floor);
             WatchFrom(gate.Landing,shoulder);
             yield return new WaitForSeconds(.3f);
             if (floor==1) ReviewFrame("review-gate-open");
@@ -125,10 +149,30 @@ public partial class GameController
             }
             Debug.Log($"[Arena] Floor {floor} crossed, sealed, blocked and reopened");
         }
+        Require(StartExpedition(1,true), "Begin a peaceful visit");
+        LoadLevel(6);
+        DevReadyForAnubis();
+        DevGoToHall();
+        var final = View.arena.Guardian;
+        yield return Await(() => ReturningStorm(), "Peaceful Anubis yields in a storm", 9);
+        int peacefulKills = State.levelKills;
+        final.TakeHit(100000,Player.transform.position,true);
+        Require(!final.IsDead && !View.arena.Shut, "No combat during the peaceful farewell");
+        yield return Await(() => !final, "Peaceful guardian departs", 4);
+        Require(State.levelKills == peacefulKills && !BossAlive(), "Peaceful passage without a kill");
+        var remaining = ReturningStorm();
+        int points = State.score;
+        Require(SaveNow() && ContinueGame(),"Reload while the mist is still visible");
+        yield return new WaitForSeconds(.8f);
+        Require(!remaining && !ReturningStorm() && !BossAlive() && State.score == points,
+            "No second award, boss, or lingering storm after load");
         Mummy.Frozen = false;
         DevConsole.God = false;
         PlayerController.LookEnabled = true;
     }
+
+    AnubisStorm ReturningStorm() => System.Array.Find(
+        View.root.GetComponentsInChildren<AnubisStorm>(), storm => storm.Returning);
 
     IEnumerator CheckGuardianCover(AnubisGate gate)
     {
@@ -227,6 +271,16 @@ public partial class GameController
         yield return Await(() => !gate.Blocked && !gate.Shut && boss.Sealed && DeathTimer <= 0,
             "Both see the open entrance and sleeping guardian",9);
         Require(!gate.Contains(Player.transform.position),"Both can retry from outside");
+        Signal("depart-ready");
+        yield return SignalFromPeer("depart-ready");
+        if (host) Player.TeleportTo(gate.Landing);
+        yield return Await(() => gate.Shut && !boss.Sealed, "Retry for shared victory", 7);
+        yield return new WaitForSeconds(2.6f);
+        if (host) boss.TakeHit(100000,Player.transform.position,true,"shotgun");
+        yield return Await(() => boss && boss.IsDead && ReturningStorm(), "Shared farewell", 5);
+        Require(boss.GetComponentInChildren<CharacterAnimation>().Current=="depart" && !gate.Shut,
+            "Both see the upright guardian and the open door");
+        yield return Await(() => !boss && !ReturningStorm(), "Shared storm dissipates", 5);
         Player.TeleportTo(View.playerStart);
         Signal("over");
         yield return SignalFromPeer("over");

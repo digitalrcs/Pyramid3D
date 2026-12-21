@@ -32,15 +32,49 @@ def witness(feathers):
         (1.16,.323,.205,.409),(1.245,.338,.193,.42),(1.31,.323,.172,.42),
         (1.365,.255,.148,.42),(1.408,.125,.106,.42),(1.436,.097,.086,.42),
         (1.55,.093,.085,.415),(1.65,.107,.098,.418)])
-    # Joined shroud curves from ankle to knee and continues back over the lap.
-    profile("Lap",[(.054,.162,.074,.012),(.077,.19,.085,.015),(.18,.203,.089,.018),
-        (.38,.222,.115,.03),(.49,.243,.179,.079),(.549,.252,.304,.2),
-        (.611,.248,.287,.201),(.659,.225,.231,.213),(.676,.206,.133,.303),
-        (.69,.198,.09,.383)],1)
+    # A continuous sweep round each knee. Sections are centre (y,z),
+    # transverse and sagittal radii, and the changing plane of the ring.
+    bends=[(.011,.057,.045,.049,0),(.007,.096,.063,.071,0),
+           (.009,.149,.06,.063,0),(.014,.218,.065,.074,0),
+           (.023,.302,.084,.096,0),(.026,.363,.098,.111,0),
+           (.02,.407,.096,.104,0),(.009,.45,.088,.091,3),
+           (-.003,.483,.09,.091,9),(-.004,.501,.096,.096,16),
+           (.005,.519,.099,.103,28),(.022,.535,.103,.11,42),
+           (.048,.547,.105,.114,58),(.081,.552,.109,.116,72),
+           (.123,.554,.114,.12,83),(.19,.557,.121,.132,88),
+           (.27,.562,.129,.139,90),(.385,.572,.135,.14,90),
+           (.481,.576,.116,.127,90),(.516,.579,.061,.079,90)]
     for s in (-1,1):
-        oval("Sandal",(.094*s,-.057,.051),(.094,.157,.048))
-        for i in range(5):
-            oval("Toe",(s*(.032+i*.032),-.183+.006*i,.047),(.018,.056-i*.005,.029))
+        def limb(i,j):
+            y,z,w,d,angle=bends[j]
+            a=i*2*pi/48
+            b=math.radians(angle)
+            # Low relief over the patella and the crest of the tibia.
+            ridge=.015*math.exp(-((j-10)/1.8)**2)*max(0,cos(a))**6
+            ridge+=.008*math.exp(-((j-4)/2.3)**2)*max(0,cos(a-.15))**12
+            r=d*cos(a)+ridge
+            return (s*(.15-.013*z+w*sin(a)),y-r*cos(b),z+r*sin(b))
+        parts.append(royal.grid_object("Bent knee",48,len(bends)-1,limb,["basalt"],lambda i,j:0))
+        parts.extend(judge.foot(s))
+        for z in (.15,.18):
+            band((.147*s,.012,z),.065,1.09,"bronze",.007)
+    # The pleats run across the two thighs then tuck under the hem.
+    # The front edge returns into the stone, with no open lip at eye height.
+    lap=[(.08,.578,.24,.078),(.058,.586,.251,.09),(.058,.6,.254,.094),
+         (.066,.629,.26,.098),(.082,.657,.264,.108),(.114,.68,.27,.134),
+         (.181,.697,.282,.142),(.285,.716,.289,.15),(.41,.719,.286,.151),
+         (.494,.687,.261,.125)]
+    def linen(i,j):
+        a=2*pi*i/144
+        y,z,w,d=lap[j]
+        x=w*sin(a)
+        relief=.0035*cos(36*pi*x/.286) if cos(a)>0 else 0
+        return (x,y+.022*(x/w)**2,z+(d+relief)*cos(a)-d+.024*sin(2*a)**2)
+    parts.append(royal.grid_object("Pleated lap",144,len(lap)-1,linen,
+                 ["basalt","bronze"],lambda i,j:1 if 2<j<3 else 0))
+    for s in (-1,1):
+        reed([(s*.064,.211,.762),(s*.066,.178,.713),(s*.067,.119,.698),
+              (s*.07,.075,.676),(s*.073,.057,.638),(s*.075,.053,.604)],.006,"bronze")
     # Reuse the detailed carved facial surface, extending the neck.
     face=judge.portrait()
     for v in face.data.vertices:

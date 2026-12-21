@@ -257,10 +257,10 @@ public partial class GameController
         State.purse = 100;
         Shop.Buy(this, "rounds");
         Shop.Buy(this, "shells");
-        Require(State.ammo.pistol == 30 && State.ammo.shotgun == 24 && State.purse == 58, "Trader delivers both ammunition packs");
+        Require(State.ammo.pistol == 30 && State.ammo.shotgun == 24 && State.purse == 70, "Trader delivers both ammunition packs");
         State.ammo.pistol = 119;
         Shop.Buy(this, "rounds");
-        Require(State.purse == 58 && State.ammo.pistol == 119, "No charge for a partial pack");
+        Require(State.purse == 70 && State.ammo.pistol == 119, "No charge for a partial pack");
     }
 
     void CheckCreatureModels()

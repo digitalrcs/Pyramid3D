@@ -158,11 +158,21 @@ public partial class GameController
         Require(ShopOpen && State.Warded && State.purse == 10, "Buy the tenth item with 0");
         yield return Press(Key.Digit0);
         Require(State.Warded && State.purse == 10, "No charge for an active ward");
+        State.purse = Shop.ChestCoins;
+        State.weapons.Remove("shotgun");
+        State.ammo.shotgun = 0;
+        yield return Press(Key.Digit9);
+        Require(State.weapons.Contains("shotgun") && State.purse == 12, "Buy a shotgun from supplies with one chest");
+        yield return Press(Key.Digit8);
+        Require(State.ammo.shotgun == 4 && State.purse == 0, "The same chest covers four shells");
         State.purse = 200;
         State.weapons.Remove("bow");
         var arrowsBefore = State.arrows;
         yield return Press(Key.Tab);
-        Require(ShopOpen && ShoppingForWeapons && Stock.Length == 7 && Stock[2].id == "bow", "Weapon shelf open");
+        Require(ShopOpen && ShoppingForWeapons && Stock.Length == 8 && Stock[2].id == "bow" &&
+            Stock[6].id == "dynamite" && Stock[7] == Shop.Goods[7], "Weapon shelf includes explosives and shells");
+        yield return Press(Key.Digit4);
+        Require(State.purse == 200 && State.ammo.shotgun == 4, "No second charge for the same shotgun on the other shelf");
         yield return Press(Key.Digit3);
         Require(State.weapons.Contains("bow") && State.arrows == arrowsBefore + 10 && State.purse == 110, "Buy a missed bow with arrows");
         yield return Press(Key.Digit3);

@@ -210,7 +210,9 @@ public class Shrine : MonoBehaviour
     GameObject flame;
     Light glow;
 
-    public static void Build(Vector3 position, Transform parent)
+    internal Vector3 RevivalPoint => transform.position + transform.forward * 1.8f + Vector3.up * 0.2f;
+
+    public static Shrine Build(Vector3 position, Transform parent)
     {
         GameObject root = Shapes.Root("Shrine of Ra", parent, position);
         Shapes.Part(PrimitiveType.Cube, "Base", root.transform, new Vector3(0, 0.25f, 0), new Vector3(1.2f, 0.5f, 1.2f), Art.Basalt(), true);
@@ -225,6 +227,7 @@ public class Shrine : MonoBehaviour
         Interactable use = root.AddComponent<Interactable>();
         use.kind = InteractKind.Shrine;
         use.label = "Shrine of Ra";
+        return shrine;
     }
 
     public void Light()
@@ -232,7 +235,7 @@ public class Shrine : MonoBehaviour
         GameController game = GameController.Instance;
         game.State.health = game.State.maxHealth;
         game.State.stamina = game.State.maxStamina;
-        game.Checkpoint = transform.position + transform.forward * 1.8f + Vector3.up * 0.2f;
+        game.Checkpoint = RevivalPoint;
         Sound.PlayAt("shrine_activate", transform.position + Vector3.up, 1f, 0f);
         if (!game.State.heardRa)
         {

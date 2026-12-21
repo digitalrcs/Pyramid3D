@@ -43,15 +43,19 @@ internal sealed class WitnessHall : MonoBehaviour
 
     // Preserve the central east-west aisle and keep the three seats off the door centreline.
     internal static Vector3 Seat(int index) => new(4.84f,.01f,-3.97f+index*1.92f);
+    // Keep the pedestal south of the ring of sarcophagi and supplies.
+    internal static Vector3 ShrineSpot(Vector3 centre) => centre + new Vector3(-3.1f, 0, -5.9f);
+
     void Throne(Transform parent,Vector3 centre,int side,LevelData level)
     {
         var spot=Seat(side);
         var seat=Shapes.Root("Seat of judgment",transform,spot).transform;
         seat.localRotation=Quaternion.Euler(0,-90,0);
-        Block(seat,new(0,.32f,-.91f),new(1.83f,.64f,1.24f),Art.DarkStone(),true);
+        Block(seat,new(0,.32f,-.98f),new(1.83f,.64f,1.10f),Art.DarkStone(),true);
         CarvedStone.Block("Witness tablet",seat,new(0,1.62f,-1.37f),new(1.79f,3.24f,.36f),"glyphs_column",true);
         Block(seat,new(0,3.27f,-1.37f),new(1.91f,.14f,.48f),Art.DarkStone());
-        Block(seat,new(0,.655f,-.91f),new(1.85f,.045f,1.28f),Art.Bronze());
+        // Recess the seat under the thighs. The bronze lip used to bisect the knees.
+        Block(seat,new(0,.649f,-.98f),new(1.85f,.028f,1.12f),Art.Bronze());
         for(int i=-1;i<=1;i+=2)
         {
             Block(seat,new(.79f*i,1.68f,-1.16f),new(.082f,2.98f,.06f),Art.Gold());
@@ -64,10 +68,10 @@ internal sealed class WitnessHall : MonoBehaviour
         key.transform.localRotation=Quaternion.LookRotation(new Vector3(1.83f,-2.2f,-2.2f));
         var beam=Atmosphere.SpotLight(key,new Color(1,.86f,.64f),6.2f,45,side==0?6.8f:5.8f,true);
         Atmosphere.NoHaze(beam);
-        Atmosphere.Bounce(seat,new(1.08f,2.49f,1.36f),new Color(.62f,.79f,1),3,.64f);
+        Atmosphere.Bounce(seat,new(1.08f,2.49f,1.36f),new Color(.76f,.83f,1),3.6f,1.05f);
         if(side==0 && !GameController.Instance.State.peaceful)
         {
-            var judge=Mummy.Spawn(centre+spot,parent,"hub",level.mummyStrength,EnemyKind.Guardian,judge:true);
+            var judge=Mummy.Spawn(centre+spot,parent,"hub",level.mummyStrength,EnemyKind.Guardian,throne:seat);
             judge.transform.rotation=seat.rotation;
         }
         else
@@ -76,10 +80,34 @@ internal sealed class WitnessHall : MonoBehaviour
             var stone=Models.Spawn(model,seat,Vector3.zero,Size);
             if(!stone)return;
             Finish(stone);
-            if(side==0)CharacterAnimation.Attach(stone)?.Loop("seated",0);
-            var box=stone.AddComponent<BoxCollider>();
-            box.center=new(0,1.05f,-.24f);box.size=new(.84f,2.10f,.65f);
+            Effigy(seat, stone, side == 0 ? CharacterAnimation.Attach(stone) : null);
         }
+    }
+
+    internal static void Effigy(Transform seat, GameObject model, CharacterAnimation actor)
+    {
+        model.transform.SetParent(seat, false);
+        model.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+        if (actor)
+        {
+            actor.FreezePose("seated");
+            // The moving judge's gilding loses its shine as the stone sets.
+            foreach (var r in model.GetComponentsInChildren<Renderer>())
+            {
+                var materials = r.sharedMaterials;
+                for (int i = 0; i < materials.Length; i++)
+                {
+                    if (materials[i] == Art.Gold()) materials[i] = Art.Basalt();
+                    r.SetPropertyBlock(null, i);
+                }
+                r.sharedMaterials = materials;
+                if (r is SkinnedMeshRenderer skin) skin.updateWhenOffscreen = false;
+            }
+        }
+        // Collider dimensions are in room units, independent of the FBX scale.
+        var box = model.AddComponent<BoxCollider>();
+        box.center = new Vector3(0,1.27f,-.4f) / Size;
+        box.size = new Vector3(1.23f,2.54f,1.22f) / Size;
     }
 
     static Material relief;
@@ -91,8 +119,8 @@ internal sealed class WitnessHall : MonoBehaviour
         relief.SetTexture("_BaseColorMap",Resources.Load<Texture2D>("Textures/rock_diff"));
         relief.SetTexture("_NormalMap",Resources.Load<Texture2D>("Textures/rock_nor"));
         relief.SetTexture("_MaskMap",Resources.Load<Texture2D>("Textures/rock_mask"));
-        relief.SetTextureScale("_BaseColorMap",new Vector2(1.4f,1.4f));
-        relief.SetFloat("_NormalScale",.51f);
+        relief.SetTextureScale("_BaseColorMap",new Vector2(2.6f,2.6f));
+        relief.SetFloat("_NormalScale",.33f);
         relief.EnableKeyword("_NORMALMAP");
         relief.EnableKeyword("_NORMALMAP_TANGENT_SPACE");
         return relief;
@@ -118,6 +146,8 @@ internal sealed class WitnessHall : MonoBehaviour
     {
         var go=new GameObject("Falling grit");
         go.transform.position=t.position+t.forward*.3f+Vector3.up*1.96f;
+        go.transform.SetParent(t.root, true);
+        BurstCloud.Dust(go.transform, .76f);
         var ps=go.AddComponent<ParticleSystem>();
         ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
         var main=ps.main;

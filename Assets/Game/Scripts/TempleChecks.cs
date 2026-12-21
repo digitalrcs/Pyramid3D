@@ -48,6 +48,27 @@ public partial class GameController
             "Three thrones and a single living witness");
         Require(seats.GetChild(0).Find("Model witness_blue") && seats.GetChild(2).Find("Model witness_atef"),
             "Crowned stone witnesses flank the judge");
+        var seat=seats.GetChild(1);
+        var shrine=Array.Find(View.root.GetComponentsInChildren<Shrine>(),
+            a=>(a.transform.position-seats.position).sqrMagnitude<100);
+        Require(shrine && shrine.transform.position.x < seats.position.x - 2 &&
+            Vector3.Distance(shrine.transform.position,seat.position)>7, "Shrine is across the aisle from the court");
+        Physics.SyncTransforms();
+        var pedestal = Physics.OverlapBox(shrine.transform.position+Vector3.up*.36f, new Vector3(.625f,.325f,.625f),
+            Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        Require(Array.TrueForAll(pedestal, c => c.transform.IsChildOf(shrine.transform) || c is CharacterController),
+            "Checkpoint base clears coffins and supplies");
+        var arrival = shrine.RevivalPoint;
+        Require(!Physics.CheckCapsule(arrival+Vector3.up*.2f,arrival+Vector3.up*1.45f,.39f,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore), "Full standing room after revival");
+        var body=judge.GetComponentInChildren<CharacterAnimation>();
+        Require(body && body.Has("concede") && body.Has("withdraw") && body.Has("sit"),"Judge has a bow and a return pose");
+        bool StoneAt(Transform chair)
+        {
+            var statue=chair.Find("Model anim_judge");
+            return statue && statue.gameObject.activeInHierarchy && statue.GetComponent<BoxCollider>() &&
+                !statue.GetComponentInChildren<Animation>().enabled && !statue.GetComponentInParent<Mummy>();
+        }
         if(RunOptions.Has("-filmjudge"))
         {
             int rate=Time.captureFramerate;
@@ -62,18 +83,39 @@ public partial class GameController
                 Mummy.Frozen=true;
                 State.lampOn=true;
                 DevConsole.God=true;
-                Player.TeleportTo(start+forward*4.36f-right*.17f+Vector3.up*.08f);
-                for(int i=-24;i<174;i++)
+                // Keep this inspection clear of passing enemies and a full-screen codex tip.
+                foreach (var other in Mummy.All.ToArray())
+                    if (other && other != judge) other.gameObject.SetActive(false);
+                Player.TeleportTo(start+forward*5.1f-right*.17f+Vector3.up*.08f);
+                State.purse=Shop.ChestCoins;
+                int reserve=State.ammo.shotgun;
+                Shop.Buy(this,"shotgun");
+                Shop.Buy(this,"shells");
+                Require(State.weapon=="shotgun" && State.ammo.shotgun==reserve+4 && State.purse==0, "One chest buys the loadout");
+                int wonAt=0;
+                bool bowed=false, withdrew=false;
+                for(int i=-24;i<720;i++)
                 {
                     if(i==48)Mummy.Frozen=false;
+                    if(i==168) Require(!judge.OnSeat && judge.IsHunting,"Judge film includes the completed rise");
+                    if(i>=190 && wonAt==0 && (i-190)%32==0)
+                    {
+                        Require(Player.TryFireGun(State),"Fire the purchased weapon");
+                        if(judge.IsDead) wonAt=i;
+                    }
+                    withdrew |= body && body.Current=="withdraw";
+                    bowed |= body && body.Current=="concede";
                     float t=Mathf.SmoothStep(0,1,Mathf.InverseLerp(84,143,i));
-                    var aim=start+Vector3.up*(1.57f+.35f*t)-Player.transform.position-Vector3.up*1.65f;
+                    if (wonAt>0) t*=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(wonAt+86,wonAt+159,i));
+                    var aim=start+Vector3.up*(1.54f+.34f*t)-Player.transform.position-Vector3.up*1.65f;
                     Player.transform.rotation=Quaternion.LookRotation(Vector3.ProjectOnPlane(aim,Vector3.up));
                     Player.Pitch=-Mathf.Asin(aim.normalized.y)*Mathf.Rad2Deg;
                     if(i>=0)ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(RunOptions.DataRoot,$"judge-{i:000}.png"));
                     yield return null;
+                    if(wonAt>0 && i>wonAt+292)break;
                 }
-                Require(!judge.OnSeat && judge.IsHunting,"Judge film includes the completed rise");
+                Debug.Log($"[Witness] Defeat frame {wonAt}. Stepped back {withdrew}. Bowed {bowed}.");
+                Require(wonAt>0 && bowed && !Judge() && StoneAt(seat),"Judge film ends with a seated statue");
             }
             finally
             {
@@ -91,11 +133,47 @@ public partial class GameController
         Require(!judge.OnSeat,"Stands before attacking");
         Require(seats.GetChild(0).Find("Model witness_blue").gameObject.activeInHierarchy &&
             seats.GetChild(2).Find("Model witness_atef").gameObject.activeInHierarchy,"Flanking judges remain seated");
-        judge.TakeHit(100000,Player.transform.position,true);
-        Require(judge.IsDead,"Judge defeated");
-        Require(SaveNow() && ContinueGame(),"Save judge defeat");
+        int score=State.score;
+        judge.TakeHit(100000,Player.transform.position,true,"shotgun");
+        float deadline=Time.time+2.5f;
+        while (body.Current!="concede" && Time.time<deadline) yield return null;
+        yield return new WaitForSeconds(.22f);
+        Require(judge.IsDead && !judge.GetComponent<CharacterController>().enabled &&
+            body.Current=="concede","Judge stops fighting and bows");
+        judge.TakeHit(100000,Player.transform.position,true,"shotgun");
+        Require(State.score==score+40,"Judge awards credit exactly once");
+        Require(SaveNow() && ContinueGame(),"Save mid-bow and reload");
         yield return new WaitForSeconds(.8f);
-        Require(!Judge(),"Judge remains gone");
+        Require(!Judge() && StoneAt(Site().transform.GetChild(1)) && State.score==score+40,
+            "Interrupted return restores a harmless statue without awarding credit again");
+        LoadLevel(5);
+        yield return new WaitForSeconds(.8f);
+        judge=Judge();
+        Require(judge && judge.OnSeat,"Fresh court for uninterrupted return");
+        seat=Site().transform.GetChild(1);
+        body=judge.GetComponentInChildren<CharacterAnimation>();
+        DevConsole.God=true;
+        Player.TeleportTo(seat.position+seat.forward*4.8f);
+        yield return new WaitForSeconds(5.1f);
+        Require(!judge.OnSeat && Vector3.Distance(seat.position,judge.transform.position)>.5f,"Judge gives chase");
+        judge.TakeHit(100000,Player.transform.position,true,"shotgun");
+        bool walking=false,sitting=false;
+        float end=Time.time+12;
+        while(judge && Time.time<end)
+        {
+            walking |= body.Current=="walk";
+            sitting |= body.Current=="sit";
+            yield return null;
+        }
+        Require(walking && sitting && !Judge() && StoneAt(seat),"Judge walks home, sits and returns to stone");
+        Require(SaveNow() && ContinueGame(),"Save and reload the quiet court");
+        yield return new WaitForSeconds(.8f);
+        Require(!Judge() && StoneAt(Site().transform.GetChild(1)), "The statue stays seated");
+        DevConsole.God=false;
+        Require(StartExpedition(1,true),"Peaceful court");
+        LoadLevel(5);
+        yield return new WaitForSeconds(.8f);
+        Require(!Judge() && StoneAt(Site().transform.GetChild(1)), "Peaceful mode has three inert judges");
     }
 
 
@@ -105,14 +183,17 @@ public partial class GameController
         PlayerController.LookEnabled = false;
         yield return new WaitForSeconds(.65f);
         string chapter = RunOptions.Value("-section");
-        Require(chapter is "" or "art" or "lighting" or "water" or "grotto" or "summit" or "witnesses" or "shop","Temple inspection section");
-        if (chapter=="witnesses") yield return CheckWitnesses();
+        Require(chapter is "" or "art" or "lighting" or "water" or "grotto" or "summit" or "witnesses" or "combat" or "shop","Temple inspection section");
         if (chapter is "" or "art") yield return CheckWorks();
         if (chapter is "" or "lighting") { CheckStoreLayout(); yield return CheckLighting(); }
         if (chapter is "" or "water") yield return CheckShallows();
         if (chapter is "" or "grotto") yield return CheckGrotto();
         if (chapter is "" or "summit") yield return CheckSummit();
         if (chapter is "" or "shop") yield return CheckCopper();
+        // These scenarios travel between floors. The layout checks above
+        // require the original, untouched Level 1 expedition.
+        if (chapter is "" or "combat") yield return CheckCombatArt();
+        if (chapter is "" or "witnesses") yield return CheckWitnesses();
     }
 
     IEnumerator Observe(string shot, float settle=.65f)

@@ -25,7 +25,7 @@ On Level 6, the Chamber of the Gods, lay the three relics on the altar and speak
 
 Each gate stands at the head of a great columned hall with colossal jackal shrines, carved walls and fallen stones. **Anubis sleeps beneath the dais** until you are ready. On Levels 1–5, read the study tablet even if you already know the answer. Enter the hall with all three relics on the altar and the tablet in your journal. Red and black smoke gathers above the dais. Wait for Anubis to take shape before spending ammunition. If he is still asleep, the hall tells you what remains to do.
 
-**The stone door closes when the fight starts.** Dodge between columns and fallen stones. Break his line of sight to slow him down. Victory opens the door. If you fall, you wake just outside. The last explorer to fall resets Anubis. A partner can use the outer face of the door to join a fight in progress.
+**The stone door closes when the fight starts.** Use columns and fallen stones for cover. When Anubis yields, the door opens and red and black mist carries him back to the afterlife. If you fall, you wake outside. The last explorer to fall resets the fight. A partner can join from the outer face of the door.
 
 ### The ending
 
@@ -313,11 +313,12 @@ Breaking jars can add about **200 copper** per floor. Look for extra treasure be
 | Royal armour | Starts at 100% and stops 20 ordinary hits | 120 |
 | Repair armour (**R**) | Restores missing condition, even after breakage | 1 to 60 |
 | Ten pistol rounds | Pistol ammunition | 18 |
-| Four shotgun shells | You can buy these before finding the shotgun. | 24 |
+| Four shotgun shells | You can carry shells before you own the gun. | 12 |
+| Shotgun | Wide spread at close range. Uses shells from your pouch. | 48 |
 | **Dynamite**, three sticks | Blast of 500 across 8 m; clears a whole room. Throw it well away: it hurts you within 4 m | 480 |
 | Tyet necklace (**0**) | Worn automatically. Prevents ghost slowdown on every floor. | 750 |
 
-Select an item or press the key beside it to buy. Choose **Weapons** or press **Tab** for the second shelf. It carries a khopesh (45 copper), war axe (110), bow with ten arrows (90), shotgun (220), flasks, scarab bombs and dynamite.
+Select an item or press the key beside it to buy. On **Supplies**, press **9** for the shotgun and **8** for four shells. One 60-copper chest covers both. Choose **Weapons** or press **Tab** for the second shelf. It carries a khopesh (45 copper), war axe (110), bow with ten arrows (90), the same shotgun and shells, flasks, scarab bombs and dynamite.
 
 Watch your armour percentage below the health bar. Armour absorbs a hit that would cost health. Small bites take 1 percentage point, ordinary hits 5 and heavy blows 10. At zero, the next hit reaches you. Press **R** at the stall to repair it. Half a suit costs 30 copper to mend. You can still drown while wearing it.
 
@@ -343,12 +344,12 @@ Only the trader sells the **Tyet necklace**. Save **750 copper**, then choose it
 | Skeleton warrior | Level 1 | Shattered by the axe. |
 | Scarab swarm | Level 1 | A scarab bomb can clear a whole nest. |
 | Nile eel | Level 1 | Watch for its jaws to open. Move away as it lunges and strike on the next pass. |
-| Tomb guardian | Level 1 | Heavily armoured. One carries the vault key. |
+| Tomb guardian | Level 1 | One carries the vault key. Take cover behind a wall to block a swing. |
 | Cobra | Level 2 | Sidestep its venom. Use a bow or pistol from a distance. |
-| Tomb bat | Level 3 | Flies and swoops. Use the bow or pistol. |
+| Tomb bat | Level 3 | Aim as it swoops. A killing blow bursts it in midair. |
 | Giant scorpion | Level 4 | Armoured. Use the war axe. |
 | Sand wraith | Level 4 pool, then Level 5 | Vanishes and reappears beside you. Bullets pass through. Use fire. |
-| Stone judge | Level 5 | The centre figure can rise. Step back as he stands and keep clear of his reach. |
+| Stone judge | Level 5 | Only the centre judge rises. Keep clear of his blade. When he bows, the fight is over. |
 | Fire priest | Level 6 | Hurls fireballs. Close in with the khopesh. |
 | **Anubis** | Every gate | The level boss. Bring the offerings and read the tablet, or speak the final word at the throne on Level 6. Hide behind columns and stones to slow his pursuit. |
 

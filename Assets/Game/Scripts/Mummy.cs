@@ -136,7 +136,7 @@ public class Mummy : MonoBehaviour
     float riseTimer;
     bool revealed;
     const float RiseTime = 2.2f;
-    float RiseDepth => stats.height + 1.5f;
+    bool departing;
 
     Vector3 dais;
     Quaternion waitingRotation;
@@ -201,7 +201,7 @@ public class Mummy : MonoBehaviour
 
     // ----- Version 2.14: Peaceful expeditions (chosen, or locked by parental controls) -----
     // No enemy stays in the pyramid (a key-carrying guardian leaves its key behind), and
-    // Anubis, once risen, bows to the explorers and sinks back into the dais.
+    // Anubis, once revealed, salutes the explorers and returns to the afterlife.
     static bool IsPeaceful => GameController.Instance != null && GameController.Instance.State != null && GameController.Instance.State.peaceful;
     float peaceTimer;
 
@@ -223,16 +223,26 @@ public class Mummy : MonoBehaviour
             Vector3 look = me.position - transform.position; look.y = 0f;
             if (look.sqrMagnitude > 0.01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(look), Time.deltaTime * 2f);
         }
-        if (peaceTimer > 3f)
+        if (peaceTimer > 3f) StartCoroutine(Depart(true));
+    }
+
+    // Defeat and peaceful passage share the same standing farewell. The
+    // boss can be far from his dais, so use his feet at the end of combat.
+    System.Collections.IEnumerator Depart(bool peaceful)
+    {
+        departing = true;
+        if (body) body.enabled = false;
+        if (acting) acting.Play("depart", .2f, 1f, true);
+        float veil = AnubisStorm.Depart(transform.parent, transform.position, stats.height);
+        yield return new WaitForSeconds(veil);
+        if (peaceful)
         {
-            if (body != null) body.enabled = false;
-            transform.position -= Vector3.up * Time.deltaTime * (RiseDepth / RiseTime);
-            if (peaceTimer > 3f + RiseTime)
-            {
-                game.OnAnubisYields(this);
-                Destroy(gameObject);
-            }
+            SaveGame.NoteDefeated(netId);
+            GameController.Instance.OnAnubisYields(this);
         }
+        // Only the freestanding storm remains for its last curl of smoke.
+        gameObject.SetActive(false);
+        Destroy(gameObject);
     }
 
     // ----- Co-op (see Coop.cs) -----
@@ -256,6 +266,7 @@ public class Mummy : MonoBehaviour
     // The host's view of this enemy, applied on the joining PC.
     public void ApplyNetState(Vector3 position, float yaw, float hp, int netState, bool walking, bool cleansed = false, float pitch = 0)
     {
+        if (departing) return;
         if (netState == WaitingOnDais)
         {
             if (IsBoss && !Sealed && !IsDead)
@@ -272,6 +283,8 @@ public class Mummy : MonoBehaviour
         if (Sealed && wanted != State.Dormant && wanted != State.Dead) Emerge();       // The host's Anubis has risen.
         if (wanted == State.Dead && state != State.Dead)
         {
+            // Use the host's final position, not the last interpolated pose.
+            if (IsBoss) transform.SetPositionAndRotation(position, Quaternion.Euler(0, yaw, 0));
             Cleansed = cleansed && kind == EnemyKind.Scarab;
             Die();
             return;
@@ -298,7 +311,7 @@ public class Mummy : MonoBehaviour
     }
     public bool IsHunting => state != State.Dormant && !IsDead;
     public bool IsBoss => kind == EnemyKind.Boss;
-    public string DisplayName => stoneJudge?"Stone Judge":NameOf(kind);
+    public string DisplayName => IsJudge?"Stone Judge":NameOf(kind);
 
     public static string NameOf(EnemyKind kind)
     {
@@ -321,13 +334,14 @@ public class Mummy : MonoBehaviour
     }
 
     // Builds an enemy and places it in the level.
-    public static Mummy Spawn(Vector3 position, Transform parent, string roomId, float strength = 1f, EnemyKind kind = EnemyKind.Mummy, bool roaming = false, int replicatedId = 0, bool judge = false)
+    public static Mummy Spawn(Vector3 position, Transform parent, string roomId, float strength = 1f, EnemyKind kind = EnemyKind.Mummy, bool roaming = false, int replicatedId = 0, Transform throne = null)
     {
         // Fixed nests reserve their existing save/network IDs during construction.
         // Restore removes them before a rendered frame. Runtime swarms never spawn.
         if (kind == EnemyKind.Scarab && !NetIds.Building && GameController.Instance?.View?.natron?.Repels(position) == true)
             return null;
         Stats stats = StatsFor(kind);
+        bool judge = throne != null;
         if(judge)
         {
             stats.scale=1.54f;stats.radius=.57f;stats.height=3.45f;
@@ -426,7 +440,7 @@ public class Mummy : MonoBehaviour
         enemy.circleSide = Random.value < 0.5f ? -1 : 1;
         if(judge && acting && acting.Has("awaken"))
         {
-            enemy.stoneJudge=true;
+            enemy.judgment = new JudgeMotion(throne, root.transform, acting);
             enemy.seated=true;
             WitnessHall.Finish(blender);
             enemy.JudgeHeight(2.66f);
@@ -457,6 +471,8 @@ public class Mummy : MonoBehaviour
         enemy.armLeft = armLeft;
         enemy.armRight = armRight;
         enemy.acting = acting;
+        if (acting && !judge && kind is EnemyKind.Mummy or EnemyKind.Guardian)
+            enemy.clearance = new ArmClearance(acting, kind == EnemyKind.Guardian);
         enemy.hunted = GameController.Instance != null && GameController.Instance.Player != null ? GameController.Instance.Player.transform : null;
         if (NetIds.Building)
         {
@@ -503,6 +519,16 @@ public class Mummy : MonoBehaviour
         if (clip != null) acting.Play(clip, 0.12f, 1f, hold);
     }
 
+    ArmClearance clearance;
+
+    void LateUpdate()
+    {
+        if (clearance == null || IsDead || !model.gameObject.activeInHierarchy) return;
+        var player = GameController.Instance?.Player;
+        if (player && (player.transform.position - transform.position).sqrMagnitude < 24f * 24f)
+            clearance.Pose();
+    }
+
     void Update()
     {
         if (Burrowing)
@@ -511,6 +537,7 @@ public class Mummy : MonoBehaviour
             if (model.localPosition.y <= -.5f) Destroy(gameObject);
             return;
         }
+        if (departing) return;
         if (state == State.Dead) { UpdateDeath(); return; }
         if (Sealed) return;
         if (riseTimer > 0f) { UpdateRise(); return; }
@@ -519,6 +546,7 @@ public class Mummy : MonoBehaviour
         GameController game = GameController.Instance;
         if (game == null || game.Player == null || (game.Paused && !Coop.Active)) return;
         if(seated && OnThrone())return;
+        judgment?.RecordStep();
         if (emerging > 0)
         {
             // Sanctuary and natron apply during the first crawl, too.
@@ -601,7 +629,7 @@ public class Mummy : MonoBehaviour
         FaceToward(toPlayer, kind == EnemyKind.Scarab || kind == EnemyKind.Bat ? 10f : 4f);
         Vector3 move = knockback;
         float pace = stats.speed * (1f + (strength - 1f) * 0.4f);
-        bool screened = IsBoss && distance < stats.range && CoverBetween(false);
+        bool screened = ChecksCover && distance < stats.range && CoverBetween(false);
         if (IsBoss && (screened || !SeesHunted())) pace *= .6f;
         // At arm's length the guardian would normally stand and attack.
         // A carved wall between the two feet means he must circle instead.
@@ -884,7 +912,7 @@ public class Mummy : MonoBehaviour
     // Wounds show: the enemy darkens and reddens as its health falls.
     void ShowWear()
     {
-        if (toy != null || Eel != null) return;
+        if (IsJudge || toy != null || Eel != null) return;
         float wear = 1f - Mathf.Clamp01(health / maxHealth);
         if (Mathf.Abs(wear - shownWear) < 0.02f || skin == null) return;
         shownWear = wear;
@@ -924,8 +952,9 @@ public class Mummy : MonoBehaviour
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), speed * Time.deltaTime);
     }
 
-    // His eyes are several metres above his reach. Seeing an explorer
-    // over a wall does not let a hand or a ground shock pass through it.
+    bool ChecksCover => kind is EnemyKind.Mummy or EnemyKind.Guardian or EnemyKind.Boss;
+
+    // Seeing an explorer over a wall does not let a hand or a ground shock pass through it.
     // Recheck at impact so it is possible to dodge behind cover mid-swing.
     bool CoverBetween(bool shock)
     {
@@ -979,7 +1008,7 @@ public class Mummy : MonoBehaviour
         Vector3 impact = transform.position + transform.forward * stats.range * 0.65f;
         Vector3 offset = hunted.position - impact;
         offset.y = 0;
-        if (IsBoss && CoverBetween(false)) return;
+        if (ChecksCover && CoverBetween(false)) return;
         if ((Roaming || patrol) && (Mathf.Abs(hunted.position.y - transform.position.y) > .65f || !CanSee(hunted))) return;
         if (kind == EnemyKind.Scarab) knockback = transform.forward * 4f;   // The scarab pounces.
         if (distance < stats.range && Vector3.Angle(transform.forward, toPlayer) < 45f && offset.magnitude < stats.range * 0.55f + 0.35f)
@@ -1037,7 +1066,9 @@ public class Mummy : MonoBehaviour
         }
     }
 
-    bool stoneJudge,seated;
+    JudgeMotion judgment;
+    internal bool IsJudge => judgment != null;
+    bool seated;
     float standing;
 #if PYRAMID_QA
     internal bool OnSeat=>seated;
@@ -1203,7 +1234,7 @@ public class Mummy : MonoBehaviour
     // "weapon" is the weapon's id, for how well it works against this enemy.
     public void TakeHit(float damage, Vector3 attackerPosition, bool heavy, string weapon = null, bool fromNetwork = false)
     {
-        if (IsDead || hiddenTimer > 0f || Sealed || riseTimer > 0f) return;
+        if (IsDead || hiddenTimer > 0f || Sealed || riseTimer > 0f || (IsBoss && IsPeaceful)) return;
         if(seated && !(Coop.IsClient && Coop.Active))
         {
             state=State.Chasing;
@@ -1223,7 +1254,7 @@ public class Mummy : MonoBehaviour
             Sound.PlayAt("enemy_hit", transform.position + Vector3.up, 0.6f, 0.15f);
             if (!Roaming) GameController.Instance.ComboHit();
             if (weapon != null) Feel.Hit(false);
-            if (!stoneJudge && toy == null && Eel == null) Carnage.Hit(this, attackerPosition, shown);
+            if (!IsBoss && !IsJudge && toy == null && Eel == null && kind != EnemyKind.Bat) Carnage.Hit(this, attackerPosition, shown);
             hurtTimer = 0.2f;
             return;
         }
@@ -1245,7 +1276,7 @@ public class Mummy : MonoBehaviour
         Sound.PlayAt("enemy_hit", transform.position + Vector3.up, 0.6f, 0.15f);
         if (!Roaming) GameController.Instance.ComboHit();
         if (weapon != null && !fromNetwork) Feel.Hit(health <= 0f);      // Version 2.17: hit marker and kill tick.
-        if (!stoneJudge && toy == null && Eel == null) Carnage.Hit(this, attackerPosition, damage);
+        if (!IsBoss && !IsJudge && toy == null && Eel == null && (kind != EnemyKind.Bat || health > 0)) Carnage.Hit(this, attackerPosition, damage);
         ShowWear();
         hurtTimer = 0.2f;
         if (state != State.WindUp && health > 0f) Act("hit");
@@ -1255,10 +1286,10 @@ public class Mummy : MonoBehaviour
         knockback = away.normalized * (heavy ? push * 1.6f : push);
         if (heavy && kind != EnemyKind.Boss && state == State.WindUp) Stun(0.9f); // A heavy blow breaks the wind-up.
         attackTimer = Mathf.Max(attackTimer, 0.5f);
-        if (state == State.Dormant) Wake();
+        if (state == State.Dormant && (kind != EnemyKind.Bat || health > 0)) Wake();
         if (health <= 0f)
         {
-            if (toy != null || Eel != null) { Die(); return; }
+            if (IsBoss || IsJudge || kind == EnemyKind.Bat || toy != null || Eel != null) { Die(); return; }
             if (weapon != null && !fromNetwork) GameController.Instance.FinishingBlow(this);   // Version 2.17: the finishing-move camera.
             // A finishing blow on a big foe, or any heavy kill, plays in slow motion.
             if (maxHealth >= 150f || heavy || state == State.Stunned)
@@ -1302,14 +1333,49 @@ public class Mummy : MonoBehaviour
             game.SaveSoon();
             return;
         }
-        if(stoneJudge)WitnessHall.Dust(transform);
-        else if (!Cleansed) Carnage.Death(this);
-        if (IsBoss) global::Voice.Speak("anubis_fall");
+        if (IsBoss)
+        {
+            global::Voice.Speak("anubis_fall");
+            GameController.Instance.OnMummyDefeated(this);
+            StartCoroutine(Depart(false));
+            return;
+        }
+        if (IsJudge || kind == EnemyKind.Bat)
+        {
+            // Award the kill once, at the impact site. A returning witness is
+            // already defeated even if the player saves mid-bow.
+            GameController.Instance.OnMummyDefeated(this);
+            if (IsJudge) StartCoroutine(ReturnToStone());
+            else
+            {
+                Carnage.BatBurst(model.position);
+                model.gameObject.SetActive(false);
+                // Keep the network ID briefly so the next host snapshot carries the kill.
+                Destroy(gameObject, 1f);
+            }
+            return;
+        }
+        if (!Cleansed) Carnage.Death(this);
         Act("death", true);
         Vector3 mouth = transform.position + Vector3.up * stats.height * 0.6f;
-        Sound.PlayAt(kind == EnemyKind.Scarab ? "scarab_die" : kind == EnemyKind.Boss ? "boss_roar" : kind == EnemyKind.Skeleton ? "skeleton_die" : "mummy_death", mouth, 1f, 0.05f);
+        Sound.PlayAt(kind == EnemyKind.Scarab ? "scarab_die" : kind == EnemyKind.Skeleton ? "skeleton_die" : "mummy_death", mouth, 1f, 0.05f);
         if (Roaming) Codex.FoeDefeated(GameController.Instance.State, kind); // Repeat encounters give no loot or points.
         else GameController.Instance.OnMummyDefeated(this);
+    }
+
+    System.Collections.IEnumerator ReturnToStone()
+    {
+        yield return judgment.Return();
+        RestoreDefeat();
+    }
+
+    // Shared by the live return, save restoration and a late-joining partner.
+    // Never replay combat rewards when reconstructing a cleared room.
+    internal void RestoreDefeat()
+    {
+        judgment?.Petrify();
+        gameObject.SetActive(false);
+        Destroy(gameObject);
     }
 
     // A rig may fall forward or backward. Wait for its chest to settle instead of
@@ -1332,6 +1398,7 @@ public class Mummy : MonoBehaviour
     // Topples backward (scarabs flip over), then sinks into the floor and disappears.
     void UpdateDeath()
     {
+        if (IsJudge || kind == EnemyKind.Bat) return;
         deathTimer += Time.deltaTime;
         if (Eel != null)
         {

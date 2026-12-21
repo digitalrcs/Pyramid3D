@@ -461,7 +461,7 @@ public class Coop : MonoBehaviour
                         {
                             Mummy fallen = Mummy.FindNet(I(token));
                             if (fallen != null && fallen.Roaming) fallen.Burrow();
-                            else if (fallen != null) { fallen.gameObject.SetActive(false); Destroy(fallen.gameObject); }
+                            else if (fallen != null) fallen.RestoreDefeat();
                         }
                     break;
                 case "BANK": game.ApplyRemoteBank(f[1]); break;

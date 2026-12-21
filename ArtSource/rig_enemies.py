@@ -760,8 +760,8 @@ def anubis_idle(t):
         "hips": (4, 0, 3 * sin(w)),
         "spine": (4 + 1.5 * sin(2 * w), 0, -2 * sin(w)),
         "chest": (2 - 3 * sin(2 * w + 0.3), 0, -2 * sin(w + 0.2)),
-        "neck": (8, 0, 0),
-        "head": (4 + 3 * sin(2 * w + 1), 4 * sin(w), 15 * sin(w + 0.3)),
+        "neck": (4, 0, 0),
+        "head": (-1 + 1.5 * sin(2 * w + 1), 2 * sin(w), 9 * sin(w + 0.3)),
         "upperarm.L": (-8 + 2 * sin(2 * w + 0.5), 12 + 2 * sin(2 * w), 0), "forearm.L": (-25 + 3 * sin(2 * w + 0.9), 0, 0),
         "hand.L": (10, 0, 0),
         "upperarm.R": (-8 + 2 * sin(2 * w + 0.7), -5, 0), "forearm.R": (-7, 0, 0),
@@ -845,6 +845,23 @@ def anubis_roar():
         env = smooth((t - 0.45) / 0.08) * (1 - smooth((t - 1.05) / 0.15))
         return add(p, tremble(t, 1.6, ["chest", "neck", "head", "upperarm.L", "upperarm.R"]), env)
     return f
+
+
+def anubis_depart():
+    # Acknowledge the victor, draw up to full height and call in the veil.
+    # Planted feet and a vertical sceptre keep a firm silhouette in the smoke.
+    salute = staff_upright(P(AB, {
+        "off": (0,0,-.018), "hips": (2,0,0), "spine": (5,0,0), "chest": (5,0,0),
+        "neck": (8,0,0), "head": (18,0,0), "upperarm.L": (-16,26,0),
+        "forearm.L": (-53,0,0), "hand.L": (-14,0,0),
+        "upperarm.R": (-5,-9,0), "forearm.R": (1,0,0)}))
+    unfurl = staff_upright(P(salute, {
+        "off": (0,.01,-.006), "hips": (0,0,0), "spine": (-3,0,0), "chest": (-5,0,0),
+        "neck": (-6,0,0), "head": (-9,0,0), "upperarm.L": (-24,56,0),
+        "forearm.L": (-31,0,0), "hand.L": (-20,0,0),
+        "upperarm.R": (-12,-14,0), "forearm.R": (4,0,0)}))
+    return lambda t: keyed(t, [(0, AB, "io"), (.63, salute, "io"), (.86, salute, "io"),
+                               (1.91, unfurl, "io"), (2.5, unfurl, "io")])
 
 
 def anubis_hit():
@@ -1014,6 +1031,12 @@ def mummy_rules(info):
 
 def anubis_rules(info):
     def rules(co, pieces, part):
+        if part == "Head":
+            return {"head": 1.0}
+        if part == "Torso" and any(p.startswith(("Broad", "Collar", "Faience", "Feather", "Scarab", "Pectoral", "Sun", "Elytron")) for p in pieces):
+            return {"chest": 1.0}
+        if part == "ArmR" and any(p.startswith("Inlay") for p in pieces):
+            return {"hand.R": 1.0}
         if part == "ArmR" and any(re.fullmatch(r"Shaft|ForkA|ForkB|Beast|BeastEarA|BeastEarB|StaffRing\d+", p) for p in pieces):
             return {"hand.R": 1.0}
         if any(re.fullmatch(r"Belt|BeltInlay\d+", p) for p in pieces):
@@ -1173,7 +1196,7 @@ def mummy_actions(C):
 def anubis_actions(C):
     return [("idle", 3.0, anubis_idle), ("walk", 1.4, anubis_walk), ("attack", 1.2, anubis_attack()), ("slam", 1.6, anubis_slam()),
             ("roar", 1.5, anubis_roar()), ("hit", 0.5, anubis_hit()), ("stun", 1.5, anubis_stun),
-            ("death", 2.5, kneel_and_fall(C, AB, 2.5, staff=True))]
+            ("depart", 2.5, anubis_depart())]
 
 
 def guardian_actions(C):

@@ -50,22 +50,22 @@ public static class Shop
         new ShopItem { id = "shield", display = "Hide shield", price = 60, about = "Ox-hide on a wooden frame. Blocking stops almost every blow." },
         new ShopItem { id = "armour", display = "Royal armour", price = 120, about = "Bronze scales protect your health. Heavy blows wear them down faster. Repair them here." },
         new ShopItem { id = "rounds", display = "Ten pistol rounds", price = 18, about = "A packet of ten brass cartridges for your pistol." },
-        new ShopItem { id = "shells", display = "Four shotgun shells", price = 24, about = "Four shells for the shotgun. You can carry them before finding the gun." },
-        new ShopItem { id = "dynamite", display = "Dynamite, three sticks", price = 480, about = "A bundle of three sticks. Each takes one space in your supply count." },
+        new ShopItem { id = "shells", display = "Four shotgun shells", price = 12, about = "Four shells for the shotgun. You can carry them before buying the gun." },
+        new ShopItem { id = "shotgun", display = "Shotgun", price = 48, about = "Two short barrels with a wide spread. Uses shells from your pouch. Shells sold separately." },
         new ShopItem { id = "ward", display = "Tyet necklace", price = NecklacePrice, about = "Wear this red jasper knot around your neck. The pharaoh’s daughters can visit, but they cannot slow you." },
         new ShopItem { id = "repair", display = "Repair armour", price = 60, about = "The trader replaces worn scales and mends broken straps. Pay only for the damage." },
     };
 
-    // Keep the familiar supply shortcuts intact. A second shelf also
-    // offers replacements for gear that an explorer may have left behind.
+    // Both shelves share the same gun and ammunition prices.
     static ShopItem Supply(string id) => System.Array.Find(Goods, item => item.id == id);
     public static readonly ShopItem[] Armoury =
     {
         new ShopItem { id = "khopesh", display = "Khopesh", price = 45, about = "A quick curved blade. Especially effective against mummies and priests." },
         new ShopItem { id = "axe", display = "War axe", price = 110, about = "A slow, powerful swing. Allow time to recover." },
         new ShopItem { id = "bow", display = "Bow and ten arrows", price = 90, about = "Hold to draw, release to shoot. More arrows are on the supplies shelf." },
-        new ShopItem { id = "shotgun", display = "Shotgun", price = 220, about = "Two short barrels, a wide spread. Find shells in supply chests and sarcophagi." },
-        Supply("flasks"), Supply("scarabbombs"), Supply("dynamite")
+        Supply("shotgun"), Supply("flasks"), Supply("scarabbombs"),
+        new ShopItem { id = "dynamite", display = "Dynamite, three sticks", price = 480, about = "A bundle of three sticks. Each takes one space in your supply count." },
+        Supply("shells")
     };
 
     // Coins in the purse for a collected treasure (0 for amulets and the rest).

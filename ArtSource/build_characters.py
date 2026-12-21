@@ -1098,6 +1098,8 @@ def build_skeleton(remains=False):
 # ----- Anubis -----
 
 def build_anubis():
+    import anubis_sculpt as jackal
+    jackal.palette()
     random.seed(51)
     waist, neck = (0, 0, 1.25), (0, 0, 2.2)
 
@@ -1105,7 +1107,7 @@ def build_anubis():
     z0, z1 = 1.10, 2.28
     rows = by_height([(1.10, 0.15, 0.12), (1.18, 0.235, 0.16), (1.28, 0.235, 0.155), (1.40, 0.215, 0.145),
                       (1.52, 0.235, 0.152), (1.65, 0.285, 0.172), (1.78, 0.33, 0.185), (1.90, 0.36, 0.182),
-                      (1.97, 0.38, 0.165), (2.04, 0.33, 0.15), (2.10, 0.2, 0.135), (2.15, 0.13, 0.12), (2.28, 0.095, 0.095)], z0, z1)
+                      (1.97, 0.38, 0.165), (2.04, 0.33, 0.15), (2.10, 0.2, 0.135), (2.15, 0.145, 0.126), (2.28, 0.127, 0.12)], z0, z1)
     torso_sp = spine([(0, 0, z0), (0, 0, 1.4), (0, 0.005, 1.7), (0, 0, 2.0), (0, -0.02, z1)], ref=(-1, 0, 0))
 
     def torso_r(u, a):
@@ -1135,7 +1137,7 @@ def build_anubis():
 
     # Usekh: the broad collar, rings of gold, lapis and jade lying on the chest and shoulders.
     uz = lambda z: (z - z0) / (z1 - z0)
-    t += usekh("Usekh", torso_surf, lambda a: uz(1.885 + 0.1 * abs(math.cos(a)) ** 2), uz(2.13), beads=32)
+    t += jackal.collar(torso_surf, uz)
 
     # Shendyt: a pleated white kilt flaring from a gold belt, with a gold and lapis front panel.
     pleats = 52
@@ -1166,91 +1168,9 @@ def build_anubis():
         t.append(shell("ApronStripe%d" % k, "lapis", kilt, 0.16 + k * 0.15, 0.22 + k * 0.15, FRONT - 0.22, FRONT + 0.22, offset=0.02, thick=0.004, nu=1, na=4))
     torso = join("Torso", t, waist)
 
-    # Head: a jackal's skull, long snout, tall ears, gold-lined glowing eyes and a striped lapis wig.
-    hc = Vector((0, 0.02, 2.37))
-
-    def skull_shape(z, da, cp):
-        s = 0.018 * bump(z, 0.045, 0.025) * bump(abs(da), 0.45, 0.25)            # brow over the eyes
-        s -= 0.015 * bump(z, -0.03, 0.03) * bump(abs(da), 0.9, 0.35)               # cheeks taper to the snout
-        s += 0.02 * bump(abs(da), math.pi, 0.9) * bump(z, 0.02, 0.06)              # back of the skull
-        return s * min(1.0, cp * 3)
-    skull = head_surface(hc, 0.115, 0.15, 0.125, skull_shape)
-    h = [loft("Skull", "jackal", skull, 30, 36, rough=0.0015, rough_scale=15)]
-    snout_sp = spine([(0, -0.05, 2.38), (0, -0.2, 2.345), (0, -0.33, 2.3), (0, -0.42, 2.265)], ref=(1, 0, 0))
-
-    def snout_r(u, a):
-        rx, ry = table([(0, 0.092, 0.105), (0.3, 0.072, 0.082), (0.7, 0.052, 0.058), (0.95, 0.04, 0.042), (1, 0.02, 0.02)], u)
-        r = ellipse(rx, ry, a, 2.5)
-        down = max(0.0, -math.sin(a))
-        r -= 0.007 * bump(abs(angle_diff(a, -FRONT)), 0.95, 0.07) * (u < 0.97)   # mouth line
-        r -= 0.01 * down * bump(u, 0.15, 0.2)                                      # throat under the jaw
-        r += 0.008 * max(0.0, math.sin(a)) * bump(u, 0.12, 0.12)                  # brow-to-snout step
-        return r
-
-    snout = tube_surface(snout_sp, snout_r)
-    mouth = lambda u, a: 1 if abs(abs(angle_diff(a, -FRONT)) - 0.95) < 0.07 and u > 0.25 else 0
-    h.append(loft("Snout", "jackal", snout, 28, 24, mats=["black"], mat_fn=mouth, rough=0.001, rough_scale=20))
-    h.append(sphere("Nose", "black", (0, -0.43, 2.29), (0.03, 0.03, 0.024), 14, 8))
-    # Version 2.8: teeth along the lip line, long fangs near the front, and the lower jaw's
-    # fangs rising past the lip. The head is covered in short black fur (the jackal texture).
-    for sx in (-1, 1):
-        a_m = -FRONT + sx * 0.95
-        for k in range(9):
-            u = 0.34 + k * 0.07
-            p, c = snout(u, a_m)
-            out = (p - c).normalized()
-            fang = k == 7
-            size = (0.008, 0.008, 0.026) if fang else (0.006, 0.0065, 0.013)
-            h.append(rounded_box("Tooth%d_%d" % (sx, k), "ivory", p - out * 0.004 + Vector((0, 0, -size[2] * 0.4)), size, 0.0025))
-        p, c = snout(0.8, a_m)  # The lower fang.
-        out = (p - c).normalized()
-        h.append(rounded_box("LowFang%d" % sx, "ivory", p - out * 0.004 + Vector((0, 0, -0.004)), (0.007, 0.007, 0.022), 0.0025, (8, 0, 0)))
-    # Ears: tall cupped points with gold inside.
-    for k, sx in enumerate((-1, 1)):
-        ear_sp = spine([(0.07 * sx, 0.07, 2.44), (0.085 * sx, 0.075, 2.55), (0.1 * sx, 0.085, 2.67), (0.11 * sx, 0.09, 2.75)], ref=(-1, 0, 0), samples=40)
-
-        def ear_r(u, a):
-            w = 0.058 * (1 - u) ** 0.8 + 0.003
-            d = 0.028 * (1 - u) ** 0.8 + 0.003
-            r = ellipse(w, d, a, 2.2)
-            return r * (1 - 0.6 * bump(angle_diff(a, FRONT), 0, 0.7) * (1 - u * 0.5))
-        ear = tube_surface(ear_sp, ear_r)
-        h.append(loft("Ear%d" % k, "jackal", ear, 16, 18, rough=0.001, rough_scale=20))
-        h.append(shell("EarIn%d" % k, "gold", ear, 0.05, 0.88, FRONT - 0.7, FRONT + 0.7, offset=0.001, thick=0.002, nu=8, na=6))
-    # Eyes: glowing almonds outlined in gold, with the kohl line sweeping back.
-    for k, sx in enumerate((-1, 1)):
-        p, n = surface_normal(skull, skull.u_of_z(0.03), FRONT + sx * 0.62)
-        eye = sphere("Eye%d" % k, "eye_glow", p + n * 0.004, (0.026, 0.014, 0.011), 14, 8)
-        eye.rotation_euler = (0, 0, sx * math.radians(35))
-        ring = torus("EyeLine%d" % k, "gold", p + n * 0.005, 0.027, 0.0045, segments=16)
-        ring.scale = (1, 0.5, 0.42)
-        ring.rotation_mode = "QUATERNION"
-        ring.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(n)
-        h += [eye, ring]
-        h.append(strip_on("Kohl%d" % k, "gold", skull, skull.u_of_z(0.026), skull.u_of_z(0.02), FRONT + sx * 0.82, FRONT + sx * 1.15, 0.008, 0.003, 0.003, wobble=0.0))
-    # Wig: lapis with gold stripes over the back of the skull, and two striped lappets.
-    for i in range(7):
-        mat = "lapis" if i % 2 == 0 else "gold"
-        z_lo, z_hi = -0.11 + i * 0.03, -0.11 + (i + 1) * 0.03
-        h.append(shell("Wig%d" % i, mat, skull, skull.u_of_z(z_lo), skull.u_of_z(z_hi), FRONT + 1.25, FRONT + TAU - 1.25, offset=0.006, thick=0.012, nu=1, na=24))
-    h.append(shell("WigTop", "lapis", skull, skull.u_of_z(0.1), 0.99, FRONT + 1.0, FRONT + TAU - 1.0, offset=0.006, thick=0.012, nu=3, na=20))
-    for sx in (-1, 1):
-        for i in range(8):
-            mat = "lapis" if i % 2 == 0 else "gold"
-            ts = [i / 8, (i + 1) / 8]
-            inner, outer = [], []
-            for t_ in ts:
-                cx = sx * (0.13 + 0.03 * t_)
-                cy = 0.03 - 0.12 * t_
-                cz = 2.33 - 0.3 * t_
-                n = Vector((sx * 0.25, -1, 0.2)).normalized()
-                across = Vector((1, 0.25 * sx, 0)).normalized()
-                w = 0.055 - 0.01 * t_
-                row_i = [Vector((cx, cy, cz)) + across * (w * s) for s in (-1, 0, 1)]
-                inner.append(row_i)
-                outer.append([p + n * (0.018 if s == 0 else 0.012) for p, s in zip(row_i, (-1, 0, 1))])
-            h.append(thick_patch("Lappet%d_%d" % (sx, i), mat, inner, outer))
+    h = jackal.head()
     head = join("Head", h, neck)
+    jackal.coat_uv(head)
 
     limbs, grips = [], {}
     for side, x in (("L", -1), ("R", 1)):
@@ -1300,7 +1220,7 @@ def build_anubis():
                      cylinder("BeastEarB", "gold", top + Vector((0.012, 0.0, 0.07)), top + Vector((0.016, 0.03, 0.15)), 0.012, 0.004, segments=8)]
             for k, zz in enumerate((0.3, 1.2, 1.75, 2.45, 2.55)):
                 staff.append(torus("StaffRing%d" % k, "lapis" if k % 2 == 0 else "gold", (g.x, g.y, zz), 0.023, 0.007, segments=16))
-            arm += staff
+            arm += staff + jackal.sceptre(g)
         else:
             M = hand_matrix(elbow - wrist, (-1, 0, 0), mirror=True)
             hp, palm, grip = hand("HL", "jackal", wrist, M, size=1.45, curl=(0.35, 0.5, 0.35), thumb_curl=0.25)
@@ -1311,8 +1231,11 @@ def build_anubis():
         knee = (0.18 * x, -0.025, 0.69)
         ankle = (0.18 * x, 0.01, 0.1)
         leg_sp = spine([(0.15 * x, 0.0, 1.29), hip, knee, ankle], ref=(1, 0, 0))
-        leg_rows = [(0.0, 0.1, 0.1), (0.15, 0.128, 0.135), (0.4, 0.105, 0.11), (0.53, 0.08, 0.085), (0.6, 0.085, 0.09),
-                    (0.72, 0.085, 0.095), (0.93, 0.05, 0.05), (1.0, 0.048, 0.048)]
+        # Taper the hidden top of the thigh under the close-fitting shendyt.
+        # Recover its full volume before the knee emerges below the hem.
+        leg_rows = [(0, .044, .053), (.12, .076, .084), (.24, .093, .103), (.36, .112, .115),
+                    (.44, .102, .11), (.53, .08, .085), (.6, .085, .09), (.72, .085, .095),
+                    (.93, .05, .05), (1.0, .048, .048)]
 
         def leg_r(u, a, rows=leg_rows):
             rx, ry = table(rows, u)

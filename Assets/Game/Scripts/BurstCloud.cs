@@ -11,7 +11,30 @@ internal sealed class BurstCloud : MonoBehaviour
     MeshRenderer surface;
     Vector3 bounds;
     float phase;
-    bool green;
+    bool green, dust;
+
+    // A brief, depth-clipped pressure puff. It is purely visual and can be
+    // used with blood disabled. The owner retires the whole effect.
+    internal static void Dust(Transform parent, float radius)
+    {
+        var puff = Attach(parent, radius, radius);
+        if (!puff) return;
+        puff.name = "Suspended dust";
+        puff.dust = true;
+        puff.transform.localPosition = Vector3.zero;
+        puff.StartCoroutine(puff.Disperse());
+    }
+
+    System.Collections.IEnumerator Disperse()
+    {
+        const float duration = .54f;
+        for (float age = 0; age < duration; age += Time.deltaTime)
+        {
+            Step(age, age/duration);
+            yield return null;
+        }
+        gameObject.SetActive(false);
+    }
 
     internal static BurstCloud Attach(Transform parent, float radius, float height, bool incense = false)
     {
@@ -45,7 +68,7 @@ internal sealed class BurstCloud : MonoBehaviour
     internal void Step(float age, float fraction)
     {
         properties.SetVector(Size, bounds);
-        properties.SetVector(Burst, new Vector4(fraction, age, green ? 1 : 0, phase));
+        properties.SetVector(Burst, new Vector4(fraction, age, dust ? 2 : green ? 1 : 0, phase));
         surface.SetPropertyBlock(properties);
     }
 }

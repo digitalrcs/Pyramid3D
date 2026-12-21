@@ -83,6 +83,62 @@ public static class Carnage
         }
     }
 
+    // One folded, double-sided fleck of wing membrane. A single particle
+    // system throws the fragments out from the bat's actual flight height.
+    static Mesh wing;
+    internal static void BatBurst(Vector3 at)
+    {
+        if (!wing)
+        {
+            wing = new Mesh { name = "Torn wing" };
+            Vector3[] face = {
+                new(-.56f,0,-.12f), new(-.19f,.13f,.32f), new(.55f,-.08f,.19f),
+                new(.09f,.05f,-.04f), new(-.15f,-.05f,-.34f) };
+            // Separate back-face vertices so opposing normals do not cancel.
+            wing.vertices = new[] { face[0],face[1],face[2],face[3],face[4],
+                face[0],face[1],face[2],face[3],face[4] };
+            wing.triangles = new[] { 0,1,3, 3,1,2, 0,3,4, 8,7,6, 8,6,5, 9,8,5 };
+            wing.RecalculateNormals();
+        }
+        var cloud = new GameObject("Bat burst");
+        cloud.transform.SetParent(GameController.Instance?.View?.root, false);
+        cloud.transform.position = at;
+        BurstCloud.Dust(cloud.transform, .8f);
+        var ps = cloud.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main;
+        main.loop = false;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(.31f,.74f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(1.9f,5.2f);
+        main.startSize = new ParticleSystem.MinMaxCurve(.044f,.22f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0, 2*Mathf.PI);
+        main.gravityModifier = 1.15f;
+        var emission = ps.emission;
+        emission.enabled = false;
+        var shape = ps.shape;
+        shape.shapeType = ParticleSystemShapeType.Sphere;
+        shape.radius = .13f;
+        var spin = ps.rotationOverLifetime;
+        spin.enabled = spin.separateAxes = true;
+        spin.x = new ParticleSystem.MinMaxCurve(-15,15);
+        spin.y = new ParticleSystem.MinMaxCurve(-12,12);
+        spin.z = new ParticleSystem.MinMaxCurve(-8,8);
+        var size = ps.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(.15f,1,1,0));
+        var renderer = ps.GetComponent<ParticleSystemRenderer>();
+        renderer.renderMode = ParticleSystemRenderMode.Mesh;
+        renderer.mesh = wing;
+        renderer.sharedMaterial = Paint(LookFor(EnemyKind.Bat).chunk, false);
+        ps.Play();
+        ps.Emit(46);
+        Object.Destroy(cloud, 1.1f);
+        Sound.PlayAt("bat_screech", at, .53f, .16f);
+        Sound.PlayAt("impact", at, .7f, .09f);
+        if (Level > 0)
+            Blood.Spray(at, Vector3.up, FluidFor(EnemyKind.Bat), Level == 2 ? 44 : 22, 1.32f);
+    }
+
     // The end: on High the body breaks into pieces; on Normal a larger burst and pool.
     public static void Death(Mummy enemy)
     {
