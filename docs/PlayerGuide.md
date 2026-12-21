@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.15** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.16** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 

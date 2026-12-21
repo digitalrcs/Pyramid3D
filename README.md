@@ -4,9 +4,19 @@
 
 Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the scribe's clues, bring three relics back to the altar and open the gate on each floor. At the summit, five names decide whether the chamber lets you leave.
 
-[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.15/Pyramid3D-Setup-2.17.15.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.15/pyramid-intro-2.17.15.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.15)
+[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.16/Pyramid3D-Setup-2.17.16.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.16/pyramid-intro-2.17.16.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.16)
 
-## Windows 2.17.15
+## Windows 2.17.16
+
+After her sixth scarab kill, the sacred ibis returns to her shrine. **Call her back** with a pouch of ibis feed. Befriend her at the Level 1 arch, buy a pouch for 50 copper and throw it on dry ground when you need her again.
+
+| The sacred ibis in the Grain Store | Anubis on the lotus dais |
+| --- | --- |
+| ![The ibis eats scattered grain while the explorer holds another pouch](docs/screenshots/ibis-feed.png) | ![Anubis stands between two colossal jackals on the round lotus mosaic](docs/screenshots/anubis-lotus.png) |
+
+A shotgun and four shells now cost 60 copper together. When you defeat Anubis on any floor, he walks back to the dais and disappears into the mist. In the Hall of Witnesses, the centre judge bows, returns to his throne and turns to stone.
+
+### The Hall of Witnesses
 
 Three stone judges sit in the **Hall of Witnesses** on Level 5. Approach the thrones and watch the centre judge lean forward, brace himself and rise. The two crowned figures beside him stay seated.
 
@@ -26,7 +36,7 @@ From the new Sunken Store on the first floor, climb through six levels to the wi
 
 The trader prices both shelves in copper. **One gold coin is worth 10 copper** and a silver deben is worth 3. Spending your purse preserves your hidden gold count.
 
-Both players need **2.17.15** for co-op. Read the [release notes](docs/Release-2.17.15.md) or see [the new temple artwork](ArtSource/Art-2.17.12.md).
+Both players need **2.17.16** for co-op. Read the [release notes](docs/Release-2.17.16.md) or see [the new temple artwork](ArtSource/Art-2.17.12.md).
 
 ## The door of Anubis
 
@@ -110,13 +120,13 @@ Bring the three relics to the altar and read the scribe’s tablet. When you ent
 | --- | --- |
 | ![The low sun casts long shadows from palms and columns beside the stepped pyramid](docs/screenshots/opening-desert.webp) | ![A jackal statue overlooks two open chests and a mound of gold beneath a painted mural](docs/screenshots/opening-treasure.webp) |
 
-[Watch the 63-second opening film in 1080p at 60 fps](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.15/pyramid-intro-2.17.15.mp4)
+[Watch the 63-second opening film in 1080p at 60 fps](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.16/pyramid-intro-2.17.16.mp4)
 
 </details>
 
 ### Getting started
 
-1. Run **Pyramid3D-Setup-2.17.15.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
+1. Run **Pyramid3D-Setup-2.17.16.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
 2. Open **Pyramid 3D** from Start. The standard shortcut uses DirectX 11. **Pyramid 3D (DirectX 12)** supports ray tracing on compatible cards and can take longer to start. **Pyramid 3D (safe mode)** uses the Low preset.
 3. Select **Play solo** or **Play co-op**. For exploration without enemies, choose **Peaceful**. There are still traps.
 
@@ -126,7 +136,7 @@ Each level has sixteen rooms. Their connections, stairs and supply locations can
 
 - [Player guide](docs/PlayerGuide.md) · [Printable PDF](docs/Pyramid3D-PlayerGuide.pdf). Also installed with the game.
 - [Secrets and Cheats](docs/SecretsAndCheats.md) · [Printable PDF](docs/Pyramid3D-SecretsAndCheats.pdf). Contains spoilers and developer commands.
-- [Release changes](docs/Release-2.17.15.md) · [New temple art](ArtSource/Art-2.17.12.md) · [Earlier art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
+- [Release changes](docs/Release-2.17.16.md) · [New temple art](ArtSource/Art-2.17.12.md) · [Earlier art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
 
 ### Entering the first chamber
 
