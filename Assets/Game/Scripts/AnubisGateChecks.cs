@@ -20,6 +20,9 @@ public partial class GameController
         for (int floor=1; floor<=6; floor++)
         {
             if (floor > 1) AdvanceLevel();
+            // ContinueGame clears assists, including the freeze used to stage a pursuit.
+            Mummy.Frozen = true;
+            DevConsole.God = true;
             yield return new WaitForSeconds(.4f);
             var gate = View.arena;
             Require(gate && gate.Guardian && gate.Guardian.Sealed && !gate.Blocked,
@@ -87,6 +90,8 @@ public partial class GameController
                 else if (floor==2)
                 {
                     Require(SaveNow() && ContinueGame(), "Save an unfinished trial");
+                    Mummy.Frozen = true;
+                    DevConsole.God = true;
                     yield return new WaitForSeconds(.4f);
                     gate = View.arena;
                     boss = gate.Guardian;
@@ -112,7 +117,27 @@ public partial class GameController
                 Require(gate.Shut && !boss.Sealed && Blocked(),"Retry seals the chamber again");
             }
             if (floor is 1 or 6) yield return CheckGuardianCover(gate);
+            // The endpoint is the original lotus, even after a retry or reload.
+            Require((GrandHall.BossSpot(Level,gate.Hall)-dais).sqrMagnitude < .0001f,
+                "The waiting point is on the centre of the dais");
+            WatchFrom(dais + new Vector3(-1.45f,-.4f,-10.4f),dais + Vector3.up * 1.9f);
+            CapsuleCollider bowl = null;
+            if (floor == 6)
+            {
+                // Walk around a real brazier to a point with no straight path home.
+                bowl = System.Array.Find(View.root.GetComponentsInChildren<CapsuleCollider>(),
+                    c => c.name == "Fire bowl" &&
+                    Vector3.Distance(c.transform.position,dais+new Vector3(5.6f,-.5f,-4.4f)) < .1f);
+                Require(bowl,"Locate the brazier beside the throne");
+                var inward = Vector3.ProjectOnPlane(dais-bowl.transform.position,Vector3.up).normalized;
+                for (int i=0; i<=8; ++i)
+                    yield return LeadGuardian(boss,bowl.transform.position +
+                        Quaternion.AngleAxis(-22.5f*i,Vector3.up)*inward*2.13f);
+            }
+            else if (floor != 2) // Include a defeat on the spot, plus one on the rim.
+                yield return LeadGuardian(boss,dais + (floor==3 ? Vector3.right : Vector3.back*(4+floor)));
             var end = boss.transform.position;
+            if (floor == 2) Require(end == dais,$"Centred defeat starts on the lotus, found {end:F3} expected {dais:F3}");
             var actor = boss.GetComponentInChildren<CharacterAnimation>();
             Require(actor && actor.Has("depart") && !actor.Has("death"), "Anubis has a standing farewell");
             int kills = State.levelKills;
@@ -121,15 +146,40 @@ public partial class GameController
             boss.TakeHit(100000,end+forward,true,"shotgun");
             Require(boss.IsDead && !boss.GetComponent<CharacterController>().enabled &&
                 State.levelKills == kills+1 && State.score == award, "One victory and no more attacks");
-            var shroud = ReturningStorm();
+            float began = Time.time;
+            bool walked = false, continuous = true;
+            float nearest = float.PositiveInfinity, priorStep = Time.deltaTime;
+            var before = end;
+            AnubisStorm shroud = null;
+            while (boss && Time.time < began+18f)
+            {
+                var at = boss.transform.position;
+                continuous &= Vector3.Distance(before,at) <= 5f*Mathf.Max(priorStep,Time.deltaTime)+.04f;
+                priorStep = Time.deltaTime;
+                walked |= actor.Current=="walk";
+                if (bowl) nearest = Mathf.Min(nearest,
+                    Vector3.ProjectOnPlane(at-bowl.transform.position,Vector3.up).magnitude);
+                before = at;
+                shroud = ReturningStorm();
+                if (shroud) break;
+                yield return null;
+            }
+            Require(continuous, "No jump to the dais on floor "+floor);
+            Require(floor==2 ? !walked : walked, $"Walk only when away from the lotus on floor {floor}, start {end:F2}, walked {walked}");
+            Require(!bowl || nearest > 1.63f,"Full body clears the brazier on the way back");
+            Require(boss && (boss.transform.position-dais).sqrMagnitude<.0001f &&
+                Vector3.Dot(boss.transform.forward,Vector3.back)>.995f,
+                "Anubis faces down the hall from the centre before the fog");
             Require(shroud && shroud.GetComponentInChildren<MeshRenderer>() &&
-                (shroud.transform.position-end-Vector3.up*(boss.Height*.51f)).sqrMagnitude < .001f,
-                "Returning storm centred at final combat position");
+                (shroud.transform.position-dais-Vector3.up*(boss.Height*.51f)).sqrMagnitude < .001f,
+                "Returning storm anchored to the original medallion");
+            Debug.Log($"[Procession] Floor {floor} from {end:F2} to {dais:F2} in {Time.time-began:F2}s, walked {walked}" +
+                (bowl ? $", closest brazier {nearest:F2}m" : ""));
             yield return new WaitForSeconds(1.1f);
             Require(!gate.Shut && !gate.Blocked && !Blocked() && !BossAlive(), "Victory reopens the door");
             yield return new WaitForSeconds(.75f);
-            Require(actor && actor.Current=="depart" && boss.transform.position==end &&
-                actor.Bone("head").position.y > end.y + .68f*boss.Height,
+            Require(actor && actor.Current=="depart" && boss.transform.position==dais &&
+                actor.Bone("head").position.y > dais.y + .68f*boss.Height,
                 "Anubis remains upright as the smoke closes on floor "+floor);
             yield return new WaitForSeconds(.68f);
             Require(!boss && shroud, "The mist outlasts the guardian");
@@ -149,6 +199,30 @@ public partial class GameController
             }
             Debug.Log($"[Arena] Floor {floor} crossed, sealed, blocked and reopened");
         }
+        // Reload during the walk, before the farewell has begun. The
+        // victory must already be durable and the old procession must end.
+        Require(StartExpedition(1), "Begin a trial for the mid-return save");
+        LoadLevel(5);
+        Mummy.Frozen = true;
+        DevConsole.God = true;
+        DevReadyForAnubis();
+        DevGoToHall();
+        var returning = View.arena.Guardian;
+        yield return Await(() => !returning.Sealed && returning.GetComponent<CharacterController>().enabled,
+            "Active guardian for the mid-return save", 5);
+        var home = returning.transform.position;
+        yield return LeadGuardian(returning, home + Vector3.back*6);
+        returning.TakeHit(100000,Player.transform.position,true,"shotgun");
+        int victoryScore = State.score, victoryKills = State.levelKills;
+        yield return new WaitForSeconds(.75f);
+        Require(returning.IsDead && returning.NetWalking && Vector3.Distance(returning.transform.position,home)>2 &&
+            !ReturningStorm() && !View.arena.Shut, "Save before reaching the dais with the door open");
+        Require(SaveNow() && ContinueGame(), "Reload during the walk to the lotus");
+        yield return new WaitForSeconds(.8f);
+        Require(!returning && !BossAlive() && !ReturningStorm() && !View.arena.Blocked &&
+            State.score == victoryScore && State.levelKills == victoryKills,
+            "Victory survives a mid-return reload with no duplicate rewards or guardian");
+
         Require(StartExpedition(1,true), "Begin a peaceful visit");
         LoadLevel(6);
         DevReadyForAnubis();
@@ -174,9 +248,28 @@ public partial class GameController
     AnubisStorm ReturningStorm() => System.Array.Find(
         View.root.GetComponentsInChildren<AnubisStorm>(), storm => storm.Returning);
 
+    IEnumerator LeadGuardian(Mummy boss, Vector3 goal)
+    {
+        float deadline = Time.time+6;
+        while (true)
+        {
+            var leg = Vector3.ProjectOnPlane(goal-boss.transform.position,Vector3.up);
+            if (leg.sqrMagnitude < .01f) yield break;
+            if (Time.time > deadline)
+            {
+                Require(false,$"Approach blocked at {boss.transform.position:F2}, goal {goal:F2}");
+                yield break;
+            }
+            boss.TestGuardianStep(Vector3.ClampMagnitude(leg/Mathf.Max(.001f,Time.deltaTime),3.7f));
+            yield return null;
+        }
+    }
+
     IEnumerator CheckGuardianCover(AnubisGate gate)
     {
         var boss = gate.Guardian;
+        var start = boss.transform.position;
+        var rotation = boss.transform.rotation;
         var wall = System.Array.Find(View.root.GetComponentsInChildren<BoxCollider>(),
             shape => shape.name == "Wall" && shape.transform.parent &&
                 shape.transform.parent.name == "Low wall" && gate.Contains(shape.bounds.center));
@@ -211,6 +304,8 @@ public partial class GameController
             DevConsole.God = true;
             State.health = saved;
             wall.enabled = true;
+            boss.transform.SetPositionAndRotation(start,rotation);
+            Physics.SyncTransforms();
         }
     }
 
@@ -276,8 +371,17 @@ public partial class GameController
         if (host) Player.TeleportTo(gate.Landing);
         yield return Await(() => gate.Shut && !boss.Sealed, "Retry for shared victory", 7);
         yield return new WaitForSeconds(2.6f);
-        if (host) boss.TakeHit(100000,Player.transform.position,true,"shotgun");
-        yield return Await(() => boss && boss.IsDead && ReturningStorm(), "Shared farewell", 5);
+        var centre = GrandHall.BossSpot(Level,gate.Hall);
+        if (host)
+        {
+            yield return LeadGuardian(boss,centre+Vector3.back*6);
+            boss.TakeHit(100000,Player.transform.position,true,"shotgun");
+        }
+        yield return Await(() => boss && boss.IsDead && Vector3.Distance(boss.transform.position,centre)>3,
+            "Shared defeat away from the dais",5);
+        Require(!ReturningStorm(),"Neither player sees a cloud at the point of defeat");
+        yield return Await(() => boss && ReturningStorm(), "Shared farewell", 8);
+        Require(Vector3.Distance(boss.transform.position,centre)<.01f, "Both see the return to the dais");
         Require(boss.GetComponentInChildren<CharacterAnimation>().Current=="depart" && !gate.Shut,
             "Both see the upright guardian and the open door");
         yield return Await(() => !boss && !ReturningStorm(), "Shared storm dissipates", 5);

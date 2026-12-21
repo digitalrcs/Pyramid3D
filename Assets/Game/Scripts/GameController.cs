@@ -1957,8 +1957,8 @@ public partial class GameController : MonoBehaviour
         {
             case EnemyKind.Boss:
                 State.score += 200;
-                Say(State.level == 6 ? "ANUBIS returns to the afterlife. The throne awaits you." :
-                    "ANUBIS returns to the afterlife. The way to the stair is open.", true);
+                Say(State.level == 6 ? "ANUBIS yields and returns to the dais. The throne awaits you." :
+                    "ANUBIS yields and returns to the dais. The way to the stair is open.", true);
                 Drop("healing potion", mummy.transform.position + Vector3.left);
                 Drop("arrows", mummy.transform.position + Vector3.right);
                 break;

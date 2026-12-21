@@ -140,6 +140,8 @@ public class Mummy : MonoBehaviour
 
     Vector3 dais;
     Quaternion waitingRotation;
+    AnubisReturn procession;
+    float lastReturnSample;
 
     internal void ReturnToDais()
     {
@@ -167,6 +169,7 @@ public class Mummy : MonoBehaviour
     {
         dais = transform.position;
         waitingRotation = transform.rotation;
+        procession = new AnubisReturn(transform, acting, body, stats.scale);
         Sealed = true;
         foreach (Renderer part in GetComponentsInChildren<Renderer>(true)) part.enabled = false;
         if (body != null) body.enabled = false;
@@ -226,14 +229,33 @@ public class Mummy : MonoBehaviour
         if (peaceTimer > 3f) StartCoroutine(Depart(true));
     }
 
-    // Defeat and peaceful passage share the same standing farewell. The
-    // boss can be far from his dais, so use his feet at the end of combat.
+    // Combat is already over. The door, drops and save state must never
+    // depend on how long it takes to walk back to the medallion.
     System.Collections.IEnumerator Depart(bool peaceful)
     {
         departing = true;
         if (body) body.enabled = false;
+        lastWalking = false;
+        if (!peaceful && procession != null)
+        {
+            procession.Begin();
+            // In a dead guardian's snapshots the walking bit stays set
+            // through the final turn. The host chooses the route for both.
+            lastWalking = true;
+            lastReturnSample = Time.time;
+            // If the final snapshots go missing, finish on our own trail
+            // instead of keeping a defeated guardian in the hall forever.
+            while (Coop.IsClient && Coop.Active && netWalking && Time.time - lastReturnSample < 1.5f)
+            {
+                procession.Follow(netPosition, netYaw);
+                procession.Record();
+                yield return null;
+            }
+            yield return procession.Walk();
+            lastWalking = false;
+        }
         if (acting) acting.Play("depart", .2f, 1f, true);
-        float veil = AnubisStorm.Depart(transform.parent, transform.position, stats.height);
+        float veil = AnubisStorm.Depart(transform.parent, procession != null ? dais : transform.position, stats.height);
         yield return new WaitForSeconds(veil);
         if (peaceful)
         {
@@ -266,7 +288,17 @@ public class Mummy : MonoBehaviour
     // The host's view of this enemy, applied on the joining PC.
     public void ApplyNetState(Vector3 position, float yaw, float hp, int netState, bool walking, bool cleansed = false, float pitch = 0)
     {
-        if (departing) return;
+        if (departing)
+        {
+            if (lastWalking && netState == (int)State.Dead)
+            {
+                netPosition = position;
+                netYaw = yaw;
+                netWalking = walking;
+                lastReturnSample = Time.time;
+            }
+            return;
+        }
         if (netState == WaitingOnDais)
         {
             if (IsBoss && !Sealed && !IsDead)
@@ -305,6 +337,7 @@ public class Mummy : MonoBehaviour
         if (body && !body.enabled) body.enabled = true;
         transform.position = Vector3.Lerp(transform.position, netPosition, Mathf.Clamp01(Time.deltaTime * 10f));
         transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(netPitch, netYaw, 0), Mathf.Clamp01(Time.deltaTime * 10f));
+        procession?.Record();
         hurtTimer -= Time.deltaTime;
         if (Eel != null) { Eel.Pose(state == State.WindUp); return; }
         Animate(netWalking, state == State.WindUp ? 0.8f : state == State.Stunned ? -0.6f : 0f);
@@ -848,7 +881,12 @@ public class Mummy : MonoBehaviour
             if (repellent.Repels(transform.position)) body.Move(before - transform.position);
             return;
         }
-        if (!Flying) { body.SimpleMove(move); return; }
+        if (!Flying)
+        {
+            body.SimpleMove(move);
+            procession?.Record();
+            return;
+        }
         move.y = (floorY - transform.position.y) * 4f;
         body.Move(move * Time.deltaTime);
     }
@@ -969,6 +1007,14 @@ public class Mummy : MonoBehaviour
     }
 
 #if PYRAMID_QA
+    // Drive a repeatable pursuit through the same controller and pose as combat.
+    internal void TestGuardianStep(Vector3 velocity)
+    {
+        FaceToward(velocity, 8f);
+        Animate(true, 0);
+        Walk(velocity);
+    }
+
     internal void TestGuardianBlow(GameController game, bool shock)
     {
         hunted = game.Player.transform;

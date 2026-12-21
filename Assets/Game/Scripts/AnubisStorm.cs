@@ -1,8 +1,7 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// Anchor the smoke to the room. It can linger after Anubis steps away
-// from the dais or vanishes in the middle of the hall.
+// Anchor the smoke to the dais so the last wisps can outlive the guardian.
 internal sealed class AnubisStorm : MonoBehaviour
 {
     Material smoke;

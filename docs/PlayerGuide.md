@@ -19,13 +19,13 @@ When the gate opens, climb the stairs and step into the **swirling blue mist**. 
 
 For a steadier view, open **Settings** and choose **Gameplay**. Turn off **Finishing camera** to stay in your current view, or turn off **Camera shake** to reduce motion as well.
 
-On Level 6, the Chamber of the Gods, lay the three relics on the altar and speak the final word at the throne. Once Anubis has fallen or bowed, place five gods in the order the five tablets describe and invoke them at the throne.
+On Level 6, the Chamber of the Gods, lay the three relics on the altar and speak the final word at the throne. Once Anubis yields, place five gods in the order the five tablets describe and invoke them at the throne.
 
 ### The hall of Anubis
 
 Each gate stands at the head of a great columned hall with colossal jackal shrines, carved walls and fallen stones. **Anubis sleeps beneath the dais** until you are ready. On Levels 1–5, read the study tablet even if you already know the answer. Enter the hall with all three relics on the altar and the tablet in your journal. Red and black smoke gathers above the dais. Wait for Anubis to take shape before spending ammunition. If he is still asleep, the hall tells you what remains to do.
 
-**The stone door closes when the fight starts.** Use columns and fallen stones for cover. When Anubis yields, the door opens and red and black mist carries him back to the afterlife. If you fall, you wake outside. The last explorer to fall resets the fight. A partner can join from the outer face of the door.
+**The stone door closes when the fight starts.** Use columns and fallen stones for cover. When Anubis yields, the door opens. He walks back to the round lotus mosaic on the dais, turns to face the hall and vanishes in red and black mist. If you fall, you wake outside. The last explorer to fall resets the fight. A partner can join from the outer face of the door.
 
 ### The ending
 
@@ -284,7 +284,7 @@ Hold the right mouse button with a gun to line up its sights. The reticle follow
 
 Listen for a hard knock on stone, a hollow thump on wood, a metallic ring or the sharp tap of clay. Strike a jar again if it only shakes.
 
-**Finishing-move camera.** Felling Anubis, a tomb guardian, a giant scorpion or the last enemy in a room cuts to a side view for a moment of slow motion (at most once every few seconds). Turn it off in **Settings > Gameplay**.
+**Finishing-move camera.** Defeating a tomb guardian, a giant scorpion or the last enemy in a room can trigger a brief slow-motion side view. You keep control of the camera as Anubis and the stone judge withdraw. Turn off finishing moves in **Settings > Gameplay**.
 
 Scarab bombs come in pairs: one pair lies in the room of each level's first scarab swarm, jars sometimes hold them, and the trader sells them.
 
