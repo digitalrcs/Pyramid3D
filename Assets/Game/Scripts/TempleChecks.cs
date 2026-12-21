@@ -8,13 +8,105 @@ using UnityEngine.InputSystem.LowLevel;
 
 public partial class GameController
 {
+    IEnumerator CheckWitnesses()
+    {
+        Require(StartExpedition(1),"Witness expedition");
+        LoadLevel(3);
+        yield return new WaitForSeconds(.65f);
+        WitnessHall Site()=>View.root.GetComponentInChildren<WitnessHall>();
+        Require(Site() && !Site().Cache.activeSelf,"Cache concealed before alignment");
+        ApplyRemoteFlag("north-open");
+        yield return new WaitForSeconds(1.5f);
+        Require(Site().Cache.activeInHierarchy,"Cache appears on alignment");
+        int coins=State.purse;
+        PickUp(Site().Cache.GetComponent<Interactable>());
+        yield return null;
+        Require(State.purse==coins+Shop.ChestCoins,"One chest award");
+        Require(SaveNow() && ContinueGame(),"Save opened cache");
+        yield return new WaitForSeconds(1.6f);
+        Require(!Site().Cache && State.purse==coins+Shop.ChestCoins,"No duplicate cache after reload");
+        LoadLevel(4);
+        yield return new WaitForSeconds(.65f);
+        Require(Site().Echo && !Site().Echo.gameObject.activeSelf,"Echo dormant");
+        ApplyRemoteFlag("west-open");
+        yield return null;
+        yield return null;
+        var echo=Site().Echo;
+        Require(echo && echo.gameObject.activeInHierarchy,"Bell releases echo");
+        echo.TakeHit(100000,echo.transform.position+Vector3.forward,true);
+        Require(echo.IsDead,"Echo can be defeated");
+        Require(SaveNow() && ContinueGame(),"Save echo defeat");
+        yield return new WaitForSeconds(.85f);
+        Require(!Site().Echo || !Site().Echo.gameObject.activeSelf,"Echo remains gone");
+        LoadLevel(5);
+        yield return new WaitForSeconds(.75f);
+        Mummy Judge()=>Mummy.All.Find(e=>e && e.DisplayName=="Stone Judge");
+        var judge=Judge();
+        Require(judge && !judge.IsHunting,"Seated judge");
+        var seats=Site().transform;
+        Require(seats.childCount==3 && Mummy.All.FindAll(e=>e && e.DisplayName=="Stone Judge").Count==1,
+            "Three thrones and a single living witness");
+        Require(seats.GetChild(0).Find("Model witness_blue") && seats.GetChild(2).Find("Model witness_atef"),
+            "Crowned stone witnesses flank the judge");
+        if(RunOptions.Has("-filmjudge"))
+        {
+            int rate=Time.captureFramerate;
+            var start=judge.transform.position;
+            var forward=judge.transform.forward;
+            var right=judge.transform.right;
+            try
+            {
+                Time.captureFramerate=30;
+                Hud.Hidden=true;
+                PlayerController.LookEnabled=false;
+                Mummy.Frozen=true;
+                State.lampOn=true;
+                DevConsole.God=true;
+                Player.TeleportTo(start+forward*4.36f-right*.17f+Vector3.up*.08f);
+                for(int i=-24;i<174;i++)
+                {
+                    if(i==48)Mummy.Frozen=false;
+                    float t=Mathf.SmoothStep(0,1,Mathf.InverseLerp(84,143,i));
+                    var aim=start+Vector3.up*(1.57f+.35f*t)-Player.transform.position-Vector3.up*1.65f;
+                    Player.transform.rotation=Quaternion.LookRotation(Vector3.ProjectOnPlane(aim,Vector3.up));
+                    Player.Pitch=-Mathf.Asin(aim.normalized.y)*Mathf.Rad2Deg;
+                    if(i>=0)ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(RunOptions.DataRoot,$"judge-{i:000}.png"));
+                    yield return null;
+                }
+                Require(!judge.OnSeat && judge.IsHunting,"Judge film includes the completed rise");
+            }
+            finally
+            {
+                Time.captureFramerate=rate;
+                Hud.Hidden=false;
+                Mummy.Frozen=false;
+                DevConsole.God=false;
+            }
+            yield break;
+        }
+        Player.TeleportTo(judge.transform.position+judge.transform.forward*3.4f);
+        yield return new WaitForSeconds(.7f);
+        Require(judge.IsHunting && judge.OnSeat,"Warning before pursuit");
+        yield return new WaitForSeconds(3.2f);
+        Require(!judge.OnSeat,"Stands before attacking");
+        Require(seats.GetChild(0).Find("Model witness_blue").gameObject.activeInHierarchy &&
+            seats.GetChild(2).Find("Model witness_atef").gameObject.activeInHierarchy,"Flanking judges remain seated");
+        judge.TakeHit(100000,Player.transform.position,true);
+        Require(judge.IsDead,"Judge defeated");
+        Require(SaveNow() && ContinueGame(),"Save judge defeat");
+        yield return new WaitForSeconds(.8f);
+        Require(!Judge(),"Judge remains gone");
+    }
+
+
     IEnumerator CheckTemple()
     {
         Require(Profiles.Create("Malachite") && StartExpedition(1,true),"Start a temple inspection");
         PlayerController.LookEnabled = false;
         yield return new WaitForSeconds(.65f);
         string chapter = RunOptions.Value("-section");
-        Require(chapter is "" or "art" or "lighting" or "water" or "grotto" or "summit" or "shop","Temple inspection section");
+        Require(chapter is "" or "art" or "lighting" or "water" or "grotto" or "summit" or "witnesses" or "shop","Temple inspection section");
+        if (chapter=="witnesses") yield return CheckWitnesses();
         if (chapter is "" or "art") yield return CheckWorks();
         if (chapter is "" or "lighting") { CheckStoreLayout(); yield return CheckLighting(); }
         if (chapter is "" or "water") yield return CheckShallows();

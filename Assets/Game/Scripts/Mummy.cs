@@ -298,7 +298,7 @@ public class Mummy : MonoBehaviour
     }
     public bool IsHunting => state != State.Dormant && !IsDead;
     public bool IsBoss => kind == EnemyKind.Boss;
-    public string DisplayName => NameOf(kind);
+    public string DisplayName => stoneJudge?"Stone Judge":NameOf(kind);
 
     public static string NameOf(EnemyKind kind)
     {
@@ -321,13 +321,18 @@ public class Mummy : MonoBehaviour
     }
 
     // Builds an enemy and places it in the level.
-    public static Mummy Spawn(Vector3 position, Transform parent, string roomId, float strength = 1f, EnemyKind kind = EnemyKind.Mummy, bool roaming = false, int replicatedId = 0)
+    public static Mummy Spawn(Vector3 position, Transform parent, string roomId, float strength = 1f, EnemyKind kind = EnemyKind.Mummy, bool roaming = false, int replicatedId = 0, bool judge = false)
     {
         // Fixed nests reserve their existing save/network IDs during construction.
         // Restore removes them before a rendered frame. Runtime swarms never spawn.
         if (kind == EnemyKind.Scarab && !NetIds.Building && GameController.Instance?.View?.natron?.Repels(position) == true)
             return null;
         Stats stats = StatsFor(kind);
+        if(judge)
+        {
+            stats.scale=1.54f;stats.radius=.57f;stats.height=3.45f;
+            stats.speed=1.18f;stats.range=2.62f;stats.windUp=1.14f;
+        }
         if (kind == EnemyKind.Boss)
         {
             float scale = GameController.Instance.Level.number == 6 ? 2.5f : 2f;
@@ -368,7 +373,7 @@ public class Mummy : MonoBehaviour
             EnemyKind.RubberDuck => RubberDuckArt.Build(root.transform).gameObject,
             EnemyKind.Eel => Shapes.Root("Nile eel", root.transform, Vector3.zero),
             EnemyKind.HotDog => HotDogArt.Build(root.transform).gameObject,
-            _ => Models.Spawn(RiggedModel(kind), root.transform, Vector3.zero, stats.scale, 0f)
+            _ => Models.Spawn(judge ? "anim_judge" : RiggedModel(kind), root.transform, Vector3.zero, stats.scale, 0f)
         };
         bool procedural = playful || kind == EnemyKind.Eel;
         CharacterAnimation acting = procedural ? null : CharacterAnimation.Attach(blender);
@@ -419,6 +424,13 @@ public class Mummy : MonoBehaviour
         enemy.maxHealth = enemy.health = stats.health * strength * Difficulty.EnemyHealth;
         enemy.floorY = position.y;
         enemy.circleSide = Random.value < 0.5f ? -1 : 1;
+        if(judge && acting && acting.Has("awaken"))
+        {
+            enemy.stoneJudge=true;
+            enemy.seated=true;
+            WitnessHall.Finish(blender);
+            enemy.JudgeHeight(2.66f);
+        }
         enemy.skin = root.GetComponentsInChildren<Renderer>();
         enemy.skinColours = new Color[enemy.skin.Length][];
         for (int r = 0; r < enemy.skin.Length; r++)
@@ -456,7 +468,7 @@ public class Mummy : MonoBehaviour
             enemy.netId = ++NextNet;      // Allocated after the fixed enemies, including before a late join.
             if (Coop.IsHost && Coop.Active) enemy.SendSpawn();
         }
-        if (acting != null) acting.Loop("idle");
+        if (acting != null) acting.Loop(enemy.seated?"seated":"idle",enemy.seated?0:.25f);
         else if (kind == EnemyKind.Mummy) model.localEulerAngles = new Vector3(8, 0, 0); // Resting, slightly slumped.
         return enemy;
     }
@@ -506,6 +518,7 @@ public class Mummy : MonoBehaviour
         if (Frozen) return;      // Developer console "freeze": every enemy stands still (for close-up checks).
         GameController game = GameController.Instance;
         if (game == null || game.Player == null || (game.Paused && !Coop.Active)) return;
+        if(seated && OnThrone())return;
         if (emerging > 0)
         {
             // Sanctuary and natron apply during the first crawl, too.
@@ -1024,9 +1037,59 @@ public class Mummy : MonoBehaviour
         }
     }
 
+    bool stoneJudge,seated;
+    float standing;
+#if PYRAMID_QA
+    internal bool OnSeat=>seated;
+#endif
+    void JudgeHeight(float h)
+    {
+        var capsule=GetComponent<CharacterController>();
+        capsule.height=h;
+        capsule.center=Vector3.up*(h*.5f);
+    }
+
+    bool OnThrone()
+    {
+        if(!seated)return false;
+        if(standing==0)
+        {
+            if(Coop.IsClient && Coop.Active)
+            {
+                if(state==State.Dormant)return true;
+            }
+            else
+            {
+                var visitor=Coop.TargetFor(transform.position);
+                if(!visitor || (state==State.Dormant &&
+                    ((visitor.position-transform.position).sqrMagnitude>35 || !CanSee(visitor))))return true;
+                state=State.Chasing;
+            }
+            standing=acting.Length("awaken");
+            acting.Play("awaken",.05f);
+            Sound.PlayAt("door_grind",transform.position+Vector3.up,.74f,.03f);
+            Debug.Log("[Witness] The judge stirs");
+        }
+        float before=standing;
+        standing-=Time.deltaTime;
+        if(before>2.25f && standing<=2.25f)
+        {
+            WitnessHall.Dust(transform);
+            JudgeHeight(stats.height);
+        }
+        if(standing<=0)
+        {
+            seated=false;
+            attackTimer=1.1f;
+            Sound.PlayAt("blade_stone",transform.position,.76f,.04f);
+            Debug.Log("[Witness] The judge stands");
+        }
+        return true;
+    }
+
     public void Wake()
     {
-        if (state != State.Dormant) return;
+        if (state != State.Dormant || seated) return;
         state = State.Chasing;
         if (Eel != null) return;
         if (toy != null)
@@ -1141,6 +1204,12 @@ public class Mummy : MonoBehaviour
     public void TakeHit(float damage, Vector3 attackerPosition, bool heavy, string weapon = null, bool fromNetwork = false)
     {
         if (IsDead || hiddenTimer > 0f || Sealed || riseTimer > 0f) return;
+        if(seated && !(Coop.IsClient && Coop.Active))
+        {
+            state=State.Chasing;
+            Sound.PlayAt("bullet_stone",transform.position+Vector3.up,.55f,.08f);
+            return;
+        }
         // The green cloud is the effect. Avoid a burst of debris, damage
         // numbers and a separate slow-motion finisher for each beetle.
         bool incense = weapon == "scarabbomb" && kind == EnemyKind.Scarab;
@@ -1154,7 +1223,7 @@ public class Mummy : MonoBehaviour
             Sound.PlayAt("enemy_hit", transform.position + Vector3.up, 0.6f, 0.15f);
             if (!Roaming) GameController.Instance.ComboHit();
             if (weapon != null) Feel.Hit(false);
-            if (toy == null && Eel == null) Carnage.Hit(this, attackerPosition, shown);
+            if (!stoneJudge && toy == null && Eel == null) Carnage.Hit(this, attackerPosition, shown);
             hurtTimer = 0.2f;
             return;
         }
@@ -1176,7 +1245,7 @@ public class Mummy : MonoBehaviour
         Sound.PlayAt("enemy_hit", transform.position + Vector3.up, 0.6f, 0.15f);
         if (!Roaming) GameController.Instance.ComboHit();
         if (weapon != null && !fromNetwork) Feel.Hit(health <= 0f);      // Version 2.17: hit marker and kill tick.
-        if (toy == null && Eel == null) Carnage.Hit(this, attackerPosition, damage);
+        if (!stoneJudge && toy == null && Eel == null) Carnage.Hit(this, attackerPosition, damage);
         ShowWear();
         hurtTimer = 0.2f;
         if (state != State.WindUp && health > 0f) Act("hit");
@@ -1233,7 +1302,8 @@ public class Mummy : MonoBehaviour
             game.SaveSoon();
             return;
         }
-        if (!Cleansed) Carnage.Death(this);
+        if(stoneJudge)WitnessHall.Dust(transform);
+        else if (!Cleansed) Carnage.Death(this);
         if (IsBoss) global::Voice.Speak("anubis_fall");
         Act("death", true);
         Vector3 mouth = transform.position + Vector3.up * stats.height * 0.6f;

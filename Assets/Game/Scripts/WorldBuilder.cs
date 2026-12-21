@@ -180,6 +180,14 @@ public static class WorldBuilder
         {
             RoomData room = level.rooms[i];
             List<Vector3> occupied = Taken(room.id);
+            if(level.number==5 && room.id=="hub")
+                for(int j=-1;j<=1;j++)
+                {
+                    var toe=Center(room)+WitnessHall.Seat(j);
+                    occupied.Add(toe);
+                    occupied.Add(toe+Vector3.right*1.3f);
+                    occupied.Add(toe-Vector3.right*1.1f);
+                }
             if (i == 0) occupied.Add(Center(room) + new Vector3(0, 0, -room.depth / 2f + 2.5f)); // The player's starting spot.
             WorldKeys.Area = "decor/" + room.id;
             Decor.Furnish(level, room, i, view.root, occupied, reflected[room.id]);
@@ -197,6 +205,7 @@ public static class WorldBuilder
         view.supplies = new SurveySupplies(level, view.root, Taken);
         ExtraEncounters.Build(level, view.root, layoutSeed);
         view.treasury?.Stock(view.root,level.number);
+        WitnessHall.Build(level,view.root);
         NetIds.Building = false;
         ExpeditionCache.Build(level, view, layoutSeed, Taken);
         if (reflected.TryGetValue("x-store",out var storeLight))
@@ -340,9 +349,10 @@ public static class WorldBuilder
             foreach (var spot in level.hotspots)
                 if (spot.room == room.id && spot.kind == "serpent" && SerpentGuardian.DoorFor(level, spot) is Door door)
                     guardedSide = door.outward;
+        bool witnesses=level.number==5 && room.id=="hub";
         if (aisles)
             foreach (Vector3 corner in new[] { new Vector3(1, 0, 1), new Vector3(-1, 0, 1), new Vector3(1, 0, -1), new Vector3(-1, 0, -1) })
-                if (Vector3.Dot(corner, guardedSide) <= 0)
+                if (Vector3.Dot(corner, guardedSide) <= 0 && !(witnesses && corner.x>0 && corner.z<0))
                     Shapes.Pillar(r, new Vector3(corner.x * w * 0.3f, 0, corner.z * d * 0.3f), h);
         // Large halls are split into aisles by carved screen walls, with gaps to walk through.
         if (aisles)
@@ -350,6 +360,8 @@ public static class WorldBuilder
                 foreach (float sideZ in new[] { -1f, 1f })
                 {
                     if (sideX * guardedSide.x + sideZ * guardedSide.z > 0) continue;
+                    // The three thrones replace the southeast screen and its column.
+                    if (witnesses && sideX>0 && sideZ<0) continue;
                     float length = d * 0.3f - 1.4f;
                     Vector3 middle = new Vector3(sideX * w * 0.3f, 1.4f, sideZ * (1.4f + length / 2f));
                     CarvedStone.Block("Screen wall",r,middle,new Vector3(.6f,2.8f,length),WallSurface(room,"west"),true);
@@ -362,6 +374,7 @@ public static class WorldBuilder
         foreach (string corner in new[] { "ne", "nw", "se", "sw" })
         {
             if (room == level.rooms[0] || room.chamfered) break;
+            if (witnesses && corner=="se") continue;
             if (usedSlots.Contains(corner) || (room.id.Length + corner[1]) % 2 == 0) continue;
             Vector3 offset = SlotOffset(room, corner) * 1.1f;
             Shapes.Jar(r, offset, 1.1f);
