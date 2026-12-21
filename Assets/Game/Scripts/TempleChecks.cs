@@ -268,6 +268,15 @@ public partial class GameController
         yield return null;
         yield return null;
         Require(hill.Revealed && hill.Vista.gameObject.activeSelf && camera.farClipPlane>600,"Reach the open sky");
+        var score = GetComponent<Music>();
+        if (!Sound.Muted)
+        {
+            for (int i = 0; i < 60 && !(score.Summit && score.Summit.isPlaying && score.Summit.volume > 0); ++i)
+                yield return new WaitForSecondsRealtime(.1f);
+            Require(score.Summit && score.Summit.isPlaying && score.Summit.loop &&
+                score.Summit.clip.name == "pyramid_summit_loop" && score.Summit.volume > 0,
+                "Summit plays the dedicated loop at the top");
+        }
         var dunes=hill.Vista.transform.Find("Model intro_dunes");
         float sand=dunes.GetComponentInChildren<Renderer>().bounds.min.y;
         // Walking alone cannot detect decorative sand hiding the stairs.
@@ -373,9 +382,19 @@ public partial class GameController
                 yield return Observe("summit-down-"+Mathf.RoundToInt(below));
             }
         }
+        if (!Sound.Muted)
+        {
+            var z = GoldenSummit.Threshold - 2f;
+            Player.TeleportTo(frame.TransformPoint(new Vector3(0, GoldenSummit.Tread(z) + .08f, z)));
+            yield return null;
+            yield return null;
+            Require(hill.Contains(Player.transform.position) && !score.Summit.isPlaying,
+                "Summit loop stops on the stair");
+        }
         Walk(-1);
         yield return null;
         yield return null;
+        Require(!score.Summit || !score.Summit.isPlaying,"No summit music below");
         Require(!hill.Vista.gameObject.activeSelf && camera.farClipPlane==oldClip,"Outdoor view shuts down on return");
         Require(SaveNow() && ContinueGame(),"Summit round trip saves");
         yield return new WaitForSeconds(.47f);

@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.13** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.14** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -226,7 +226,7 @@ Every level has six special rooms:
 | **Vault** | Opened with the guard post's bronze key. |
 | **Sealed chamber** | Opened from the gallery: by a stone weight on a pressure plate (odd-numbered levels), or by turning a sun mirror the way the chamber door's words say (even-numbered levels). When the beam strikes the lotus on the ceiling, sunlight fills the gallery. |
 
-On Level 6, look for stairs leading up to the **Golden Summit**. Light its torches to see the carved gold walls. Step close to the windows and lower your weapon to see the camp. This lookout holds no items or relics.
+On Level 6, look for stairs leading up to the **Golden Summit**. Listen for the music to change as you enter. Light the torches to see the carvings, then look out over the camp. This lookout holds no items or relics.
 
 ### Traps
 

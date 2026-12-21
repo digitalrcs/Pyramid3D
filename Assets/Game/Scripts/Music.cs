@@ -22,6 +22,8 @@ public sealed class Music : MonoBehaviour
 
 
     readonly AudioSource[] parts = new AudioSource[5];
+    AudioSource summit;
+    float summitBlend;
     AudioSource gallery;
     float galleryBlend;
     readonly float[] trims = new float[5];
@@ -77,6 +79,8 @@ public sealed class Music : MonoBehaviour
 
     void Prepare(int nextLevel)
     {
+        if (summit) summit.Stop();
+        summitBlend = 0;
         if (gallery) gallery.Stop();
         galleryBlend = 0;
         foreach (var src in parts)
@@ -198,6 +202,46 @@ public sealed class Music : MonoBehaviour
         return gain * (1 - galleryBlend);
     }
 
+    // Keep both score modes running silently underneath. Fade on the room
+    // side of the threshold so no part of this cue plays on the stairs.
+    float SummitMix(GameController game, float dt, float gain, bool ascending)
+    {
+        var hill = game.View?.summit;
+        float depth = 0;
+        if (hill && game.Player && !ascending && !game.State.won && !game.TitleOpen)
+        {
+            var at = game.Player.transform.position;
+            if (hill.Contains(at))
+            {
+                var local = hill.Room.InverseTransformPoint(at);
+                if (local.y >= -.25f && local.y < GoldenSummit.Peak)
+                    depth = local.z + GoldenSummit.Radius;
+            }
+        }
+        if (depth <= 0)
+        {
+            if (summit && summit.isPlaying) summit.Stop();
+            summitBlend = 0;
+            return gain;
+        }
+        if (!summit)
+        {
+            summit = gameObject.AddComponent<AudioSource>();
+            summit.playOnAwake = false;
+            summit.priority = 8;
+            summit.volume = summit.spatialBlend = 0;
+            summit.loop = true;
+            summit.clip = Resources.Load<AudioClip>("Music/pyramid_summit_loop");
+            if (summit.clip) summit.clip.LoadAudioData();
+            else Debug.LogWarning("[Sound] Missing summit music");
+        }
+        if (!summit.clip || summit.clip.loadState != AudioDataLoadState.Loaded) return gain;
+        if (!summit.isPlaying) summit.Play();
+        summitBlend = Mathf.Min(Mathf.Clamp01(depth / 1.5f), summitBlend + dt * 1.65f);
+        summit.volume = gain * .52f * summitBlend;
+        return gain * (1 - summitBlend);
+    }
+
     void Update()
     {
         var game = GameController.Instance;
@@ -229,6 +273,7 @@ public sealed class Music : MonoBehaviour
         quiet = Mathf.MoveTowards(quiet, duck, dt * (duck < quiet ? 3.6f : .72f));
         float mix = Volume * entry * quiet;
         if (level == 0) { parts[0].volume = .73f * trims[0] * mix; return; }
+        mix = SummitMix(game, dt, mix, ascending);
         mix = GalleryMix(game, dt, mix, ascending);
 
         // Classic's first song starts with the entry ramp, no outgoing track.
@@ -243,6 +288,7 @@ public sealed class Music : MonoBehaviour
     }
 
 #if PYRAMID_QA
+    internal AudioSource Summit => summit;
     internal AudioSource Gallery => gallery;
     internal AudioSource Part(int index) => parts[index];
     internal float Duck => quiet;
