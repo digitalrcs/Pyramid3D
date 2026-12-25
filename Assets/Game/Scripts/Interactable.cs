@@ -4,7 +4,7 @@
 
 using UnityEngine;
 
-public enum InteractKind { Item, Ankh, Hotspot, Sealed, Shrine, Shop, Partner, History, SupplyChest, TrickStone, Cache, Torch, AnubisGate, FloodSeal }
+public enum InteractKind { Item, Ankh, Hotspot, Sealed, Shrine, Shop, Partner, History, SupplyChest, TrickStone, Cache, Torch, AnubisGate, FloodSeal, Mechanism }
 
 public class Interactable : MonoBehaviour
 {
@@ -26,7 +26,7 @@ public class Interactable : MonoBehaviour
     void OnDisable() => live.Remove(this);
 
     public InteractKind kind;
-    internal int lever = -1;
+    internal int lever = -1, control = -1;
     public string itemName;     // For Item: the item picked up.
     public string hotspotId;    // For Hotspot: which hotspot in the level data. For History: the stone's codex id.
     public string label;        // Shown in the on-screen prompt.

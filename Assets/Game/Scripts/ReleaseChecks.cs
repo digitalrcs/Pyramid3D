@@ -90,6 +90,8 @@ public partial class GameController
             case "roomcats": yield return CheckRoomCats(); break;
             case "tools": yield return CheckTools(); break;
             case "surprises": yield return CheckSurprises(); break;
+            case "watch": yield return CheckWatch(); break;
+            case "festival": yield return CheckMikhail(); break;
             case "encounters": yield return CheckEncounters(); break;
             case "resume-route": yield return CheckProgression(true); break;
             case "profiles": CheckProfiles(); break;
@@ -635,6 +637,7 @@ public partial class GameController
         else View.natron.Burst(this, WorldBuilder.Center(LevelLoader.FindRoom(Level, "west")));
         yield return Await(() => View.natron.Count == 2, "Both explorers can clear a room");
         Require(axe.Target.isActiveAndEnabled == host, "Partner’s find remains available");
+        yield return CheckSharedTreasury(host, false);
         Settings.Current.lives = true;
         if (!host)
         {
@@ -669,6 +672,7 @@ public partial class GameController
             View.natron.Repels(WorldBuilder.Center(LevelLoader.FindRoom(Level, "west"))), "Rooms still safe on rejoin");
         Signal("readyAgain");
         yield return SignalFromPeer("readyAgain");
+        yield return CheckSharedTreasury(host, true);
         Require(!View.trick.button.gameObject.activeInHierarchy && (!View.trick.guest || !View.trick.guest.gameObject.activeInHierarchy),
             "Defeated toy stays gone on rejoin");
         if (!host)

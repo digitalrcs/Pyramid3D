@@ -212,8 +212,8 @@
     },
     {
       "id": "x-levers",
-      "name": "Hall of Bronze Levers",
-      "description": "Three bronze levers stand together. A verse scratched into the stone gives their order. East, then middle, then west.",
+      "name": "The Three Witnesses",
+      "description": "Three gilded rings mark the floor. From the place of the witness, broken marks become whole.",
       "art": "room38",
       "gridX": -2,
       "gridZ": 1,
@@ -229,7 +229,7 @@
     {
       "id": "x-treasury",
       "name": "Silent Treasury",
-      "description": "Beyond the lever hall, gold vessels and lapis beads gleam in low light. The air smells of old oil and long patience.",
+      "description": "Gold vessels and lapis beads glitter in low light. A sun seal rests on a stone plinth.",
       "art": "room31",
       "gridX": -3,
       "gridZ": 0,
@@ -389,7 +389,7 @@
       "toSide": "east",
       "requiresFlag": "levers-open",
       "block": "door",
-      "blockedText": "A stone door with no handle. Three bronze levers stand in the hall."
+      "blockedText": "The stone bolts are held by The Three Witnesses. Study the mechanism in the adjoining hall."
     },
     {
       "from": "east",
@@ -462,9 +462,9 @@
     {
       "id": "levers",
       "room": "x-levers",
-      "kind": "levers",
+      "kind": "mechanism",
       "slot": "c",
-      "label": "Three bronze levers"
+      "label": "The Three Witnesses"
     },
     {
       "id": "keyhole",
@@ -548,26 +548,18 @@
     },
     {
       "hotspot": "levers",
-      "action": "Pull a lever",
+      "action": "Align the witnesses",
       "needs": [],
       "requires": [],
       "flag": "levers-open",
-      "response": "The last lever thuds home. Behind you a stone door grinds open.",
+      "response": "The bolts slide back. The treasury passage opens to the left of the mechanism.",
       "hints": [
-        "The scratched verse in the lever hall gives the order.",
-        "Read the hall's description again: it names the levers in order.",
-        "Pull the east lever, then the middle lever, then the west lever."
+        "Stand in the glowing ring and face the great eye. Look for three arrows.",
+        "Read left to right. Set each handle up or down and press the central eye from inside the ring.",
+        "Left ring up-down-up, right ring down-up-down, centre ring up-up-down. Press the eye after each set."
       ],
-      "options": [
-        "West lever",
-        "Middle lever",
-        "East lever"
-      ],
-      "answer": [
-        "East lever",
-        "Middle lever",
-        "West lever"
-      ]
+      "options": [],
+      "answer": []
     },
     {
       "hotspot": "keyhole",

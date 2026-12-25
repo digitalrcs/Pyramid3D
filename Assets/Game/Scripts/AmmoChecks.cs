@@ -330,7 +330,7 @@ public partial class GameController
             if (i > 1) LoadLevel(level);
             yield return new WaitForSeconds(.4f);
             var sentries = View.root.GetComponentsInChildren<ExtraEncounters>();
-            int population = (State.difficulty == 0 ? 3 : State.difficulty == 1 ? 6 : 9) + (level >= 4 ? 1 : 0);
+            int population = (State.difficulty == 0 ? 4 : State.difficulty == 1 ? 8 : 12) + (level >= 4 ? 1 : 0);
             int lanes = 0, turns = 0;
             foreach (var r in Layout.Routes)
                 if (!r.straight && r.line.Count>=12 && r.a.room is not ("camp" or "gate") && r.b.room is not ("camp" or "gate"))

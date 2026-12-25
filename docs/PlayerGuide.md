@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.16** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.17.17** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -130,7 +130,7 @@ The table shows the default keys. Choose **Settings > Controls** to change the l
 | Hide or show the HUD (for screenshots) | F10 | |
 | Save a picture of the screen (to Pictures\Pyramid 3D) | F12 | |
 
-Use **1–9** for numbered choices. At a lever bank, face the handle you want and press **E** or **A**. Watch it move and listen for a click.
+Use **1–9** for numbered choices. For an in-room mechanism, point the crosshair at a control and press **E**, click it or use **A** on a controller. Stand back a few steps to see the whole panel. **H** offers hints.
 
 **Menus with a controller.** The D-pad or left stick moves between buttons. The picked one glows gold. **A** presses it, **B** goes back, and left and right move a slider. At the gate, a letter board appears under your answer so you can spell it with the controller.
 
@@ -223,12 +223,24 @@ Every level has six special rooms:
 | Room | How it works |
 | --- | --- |
 | **Store room** | Break jars for copper and supplies. Look for an excavation chest in Limited mode. New expeditions begin with a deep descent to the Level 1 store. Seeping water at the bottom is shallow enough to walk through. |
-| **Hall of three levers** | Pull the levers in the order its scratched verse gives. This opens a treasury that holds one of the level's puzzle tools. |
+| **Treasury hall** | Solve a different mechanism on each of the first five floors. Look inside for a puzzle tool and a sun seal worth 35 copper. At the summit, follow the scratched verse to work the three levers. |
 | **Guard post** | A tomb guardian carries the bronze key to the vault next door. Defeat it and take the key. |
 | **Vault** | Opened with the guard post's bronze key. |
 | **Sealed chamber** | Opened from the gallery: by a stone weight on a pressure plate (odd-numbered levels), or by turning a sun mirror the way the chamber door's words say (even-numbered levels). When the beam strikes the lotus on the ceiling, sunlight fills the gallery. |
 
 On Level 6, look for stairs leading up to the **Golden Summit**. Listen for the music to change as you enter. Light the torches to see the carvings, then look out over the camp. This lookout holds no items or relics.
+
+### The five treasury mechanisms
+
+| Level | What to watch |
+| --- | --- |
+| 1. Borrowed Dawn | The lit rim marks your next target. Match its colour and shape. The first seal unlocks a vane that also bends the beam. |
+| 2. The Hoursmiths | Choose REC on a drum, then record one or two actions. Select REC again to keep a single action. START changes its first beat. RUN plays the relay twice. The small X clears one drum. |
+| 3. The Little Beacon | Choose a piece on the shelf, size it in a bowl and fit it into the scene. Look for a second light across the harbour. |
+| 4. The Three Witnesses | Step onto the ring named below the handles. Read the arrows from there, set the handles and ask the Eye to judge. Watch for the next ring. |
+| 5. The Last Capstan | Join the crank to the door along the brass tracks. BACK removes a link. Check the gear train, rope and clutch before cranking. |
+
+The treasury opens to the left of the panel. In co-op you can take turns at a mechanism. Finish recording a drum before handing over to your partner. Both explorers receive the copper when one takes the sun seal.
 
 ### Traps
 
@@ -258,13 +270,15 @@ On Levels 1, 3 and 5 two Nile eels circle the entry pool. They attack divers in 
 
 You start with your **fists** and Oklahoma Smith's **service pistol**. Weapons stay with you across floors and take no satchel space. Open **Inventory > Gear** to check your equipment and see where to look for missing weapons.
 
-Three fallen explorers rest against the walls on each floor. An amber pack on the map marks gear in a room you've visited. Aim at the explorer and press **E**. If you already have the gun, take its ammunition. Search each explorer once. If your ammunition pouch is full, you can return for the rounds later.
+An amber pack marks a fallen explorer in a room you've visited. Aim and press **E** to take the weapon or its ammunition. Search each of the three explorers once. If your pouch is full, come back later.
 
 Look at a gilded sarcophagus and press **E** to slide its lid aside. Some contain ammunition, others only dust and linen. An open lid means you've searched it.
 
 Choose **Settings > Gameplay > Gun ammo** to switch between **Limited** and **Unlimited** at any point on any difficulty. Each new expedition starts with the difficulty defaults above. Explorer keeps 20 rounds and 20 shells in reserve. Unlimited fire preserves the rounds in your pouch. Switching back to Limited resumes from those counts.
 
 Open **Inventory > Gear** to check your reserves. Find ammunition in expedition chests, excavations and sarcophagi, or buy it from the trader. You can carry shells before you find the shotgun. A new floor carries your ammunition forward.
+
+In combat expeditions with **Limited** ammo, green straps and a badge of three brass cartridges mark a patrol chest. Each carries **12 pistol rounds and 3 shells**. Besides the four regular chests, Explorer has one patrol chest on each floor, Adventurer two and Legend three. In co-op both players can open the same chest once.
 
 Open a supply chest once to collect everything that fits. **Supplies collected** shows your exact gains for five seconds. To check again, open the inventory (**I**) and select **Recent events** (**6**). An open chest is empty. If your ammo pouch is full, an ordinary expedition chest stays closed for later. Excavation chests can still give you arrows and a potion if you have room.
 
@@ -335,7 +349,17 @@ Watch your armour percentage below the health bar. Armour absorbs a hit that wou
 
 ### Enemies
 
-Sentries patrol the passages between rooms. Expect up to **three** on Explorer, **six** on Adventurer and **nine** on Legend. From Level 4, each difficulty adds one more where space allows. Look for little drain openings along the base of the walls. A lone scarab can crawl out and follow you around bends. Its bite does little damage, and it gives no points or loot.
+Check corners before crossing a doorway. Ordinary rooms have extra guards, too. The busiest passages can have two patrols. Where space allows, Levels 4-6 add one more sentry to the floor totals below.
+
+| Difficulty | Passage sentries | Extra room guards | Enemies attacking at once |
+| --- | --- | --- | --- |
+| Explorer | Up to 4 | 2 | 1 |
+| Adventurer | Up to 8 | 4 | 2 |
+| Legend | Up to 12 | 6 | 3 |
+
+**Mikhail, the Drunken Pharaoh**, wanders the open halls once per floor. His first toast gives you time to choose cover. Watch his shoulder. When he draws back, step sideways, put up your shield or interrupt him with a heavy hit. Keep moving if the bottle is already in the air. Defeating him earns **30 copper**. Peaceful expeditions skip his visit and the extra guards.
+
+Look for little drain openings along the base of the walls. A lone scarab can crawl out and follow you around bends. Its bite does little damage, and it gives no points or loot.
 
 If you hear a whisper and your steps suddenly slow, look behind you. A **daughter of the pharaoh** can slow you to about a quarter of your usual walking speed without taking any health. Full speed returns as soon as she leaves or you break the spell. Turn toward her, close the gap and land two jabs or one heavy punch with **Fists**. In co-op, either explorer can break the spell. You have at least ten minutes of play before the first visit and another ten or more after each visit. The clock carries over between floors.
 
@@ -344,6 +368,7 @@ Only the trader sells the **Tyet necklace**. Save **750 copper**, then choose it
 | Enemy | First appears | Notes |
 | --- | --- | --- |
 | Mummy | Level 1 | Grows stronger on each level. Burns well. |
+| Mikhail | Level 1 | Watch for his toast. Sidestep the bottle and keep clear of his free hand. |
 | Skeleton warrior | Level 1 | Shattered by the axe. |
 | Scarab swarm | Level 1 | A scarab bomb can clear a whole nest. |
 | Nile eel | Level 1 | Watch for its jaws to open. Move away as it lunges and strike on the next pass. |

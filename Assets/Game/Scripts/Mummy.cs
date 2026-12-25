@@ -23,9 +23,9 @@
 
 using UnityEngine;
 
-public enum EnemyKind { Mummy, Guardian, Scarab, Boss, Skeleton, Cobra, Bat, Scorpion, Wraith, Priest, RubberDuck, HotDog, Eel }
+public enum EnemyKind { Mummy, Guardian, Scarab, Boss, Skeleton, Cobra, Bat, Scorpion, Wraith, Priest, RubberDuck, HotDog, Eel, Mikhail }
 
-public class Mummy : MonoBehaviour
+public partial class Mummy : MonoBehaviour
 {
     enum State { Dormant, Chasing, WindUp, Stunned, Dead }
 
@@ -39,6 +39,8 @@ public class Mummy : MonoBehaviour
     {
         switch (kind)
         {
+            case EnemyKind.Mikhail: return new Stats { health = 145, damage = 11, speed = 1.69f, wake = 14f,
+                range = 1.63f, windUp = Mikhail.ReachTime, rest = Mikhail.Recovery, height = 2.01f, radius = .365f, scale = 1 };
             case EnemyKind.Eel: return new Stats { health = 36, damage = 7, speed = 1.84f, range = 1.18f, windUp = .42f, rest = 3.1f, height = .44f, radius = .2f, scale = 1 };
             case EnemyKind.HotDog:
             case EnemyKind.RubberDuck: return new Stats { health = 55, damage = 6, speed = 3.3f, wake = 6, range = 1.65f, windUp = .48f, rest = 1.15f, height = kind == EnemyKind.HotDog ? 1.13f : 1.33f, radius = .51f, scale = 1f };
@@ -358,6 +360,7 @@ public class Mummy : MonoBehaviour
             case EnemyKind.Skeleton: return "Skeleton warrior";
             case EnemyKind.Cobra: return "Cobra";
             case EnemyKind.Eel: return "Nile eel";
+            case EnemyKind.Mikhail: return "Mikhail, the Drunken Pharaoh";
             case EnemyKind.Bat: return "Tomb bat";
             case EnemyKind.Scorpion: return "Giant scorpion";
             case EnemyKind.Wraith: return "Sand wraith";
@@ -418,11 +421,12 @@ public class Mummy : MonoBehaviour
         GameObject blender = kind switch
         {
             EnemyKind.RubberDuck => RubberDuckArt.Build(root.transform).gameObject,
+            EnemyKind.Mikhail => Shapes.Root("Mikhail", root.transform, Vector3.zero),
             EnemyKind.Eel => Shapes.Root("Nile eel", root.transform, Vector3.zero),
             EnemyKind.HotDog => HotDogArt.Build(root.transform).gameObject,
             _ => Models.Spawn(judge ? "anim_judge" : RiggedModel(kind), root.transform, Vector3.zero, stats.scale, 0f)
         };
-        bool procedural = playful || kind == EnemyKind.Eel;
+        bool procedural = playful || kind is EnemyKind.Eel or EnemyKind.Mikhail;
         CharacterAnimation acting = procedural ? null : CharacterAnimation.Attach(blender);
         if (!procedural && blender != null && acting == null) { Object.Destroy(blender); blender = null; }
         // Version 2.8: the sand wraith (a ghostly green mummy) and the fire priest (a scorched
@@ -477,6 +481,11 @@ public class Mummy : MonoBehaviour
             enemy.seated=true;
             WitnessHall.Finish(blender);
             enemy.JudgeHeight(2.66f);
+        }
+        if (kind == EnemyKind.Mikhail)
+        {
+            enemy.Festival = new Mikhail(root.transform,model);
+            enemy.rangedTimer = .66f;
         }
         enemy.skin = root.GetComponentsInChildren<Renderer>();
         enemy.skinColours = new Color[enemy.skin.Length][];
@@ -595,10 +604,19 @@ public class Mummy : MonoBehaviour
             ? game.View.arena.Opponent(game) : Coop.TargetFor(transform.position);
         if (!hunted) return;
         if (Eel != null) { Swim(game); return; }
+        if (Tour!=null && Coop.Active && Coop.Partner && !Coop.Partner.Fallen &&
+            Coop.Partner.gameObject.activeSelf && !Tour.MayHunt(hunted.position))
+        {
+            // An explorer across a wall in camp must not distract Mikhail
+            // from a second explorer standing in his path.
+            var other=hunted==game.Player.transform?Coop.Partner.transform:game.Player.transform;
+            if (Tour.MayHunt(other.position)) hunted=other;
+        }
 
         Vector3 toPlayer = hunted.position - transform.position;
         toPlayer.y = 0;
         float distance = toPlayer.magnitude;
+        if (Festival != null && FestivalStep(distance,toPlayer)) return;
         if (Roaming && Roam(game, distance)) return;
         if (kind == EnemyKind.Scarab && game.View.natron.Repels(hunted.position))
         {
@@ -648,6 +666,11 @@ public class Mummy : MonoBehaviour
             // Rearing back before the blow: the moment to block, parry or dodge.
             windUpTimer -= Time.deltaTime;
             Walk(knockback);
+            if (Festival != null && Festival.casting)
+            {
+                RaiseBottle();
+                return;
+            }
             FaceToward(toPlayer, 2f);
             float raise = 1f - Mathf.Clamp01(windUpTimer / (slamming ? 1.1f : stats.windUp));
             Animate(false, raise);
@@ -669,8 +692,10 @@ public class Mummy : MonoBehaviour
         if (screened && sidestepTimer <= 0) sidestepTimer = .55f;
         if (sidestepTimer > 0f) { sidestepTimer -= Time.deltaTime; move += Vector3.Cross(Vector3.up, toPlayer.normalized) * circleSide * pace; }
         bool engaged = IsBoss || CanEngage(distance);
-        bool keepAway = kind == EnemyKind.Priest && distance < 6f && distance > stats.range;   // Priests prefer to throw.
-        float wanted = engaged ? stats.range * 0.75f : 5.5f;
+        bool clearShot = Festival != null && engaged && distance > stats.range && distance < 14f && SeesHunted();
+        if (Festival != null && StartThrow(clearShot, distance)) return;
+        bool keepAway = (kind == EnemyKind.Priest || clearShot) && distance < 6f && distance > stats.range;   // Priests prefer to throw.
+        float wanted = clearShot && distance >= 6f ? 8.75f : engaged ? stats.range * 0.75f : 5.5f;
         bool walking = distance > wanted || keepAway;
         if (keepAway) move -= toPlayer.normalized * pace * 0.6f;
         else if (distance > wanted) move += toPlayer.normalized * pace;
@@ -868,6 +893,8 @@ public class Mummy : MonoBehaviour
     {
         if (!body.enabled) return;
         if (patrol && !patrol.Contains(transform.position + move * Time.deltaTime)) move = Vector3.zero;
+        if (Tour!=null && state!=State.Dormant && !Tour.MayHunt(transform.position+move*Time.deltaTime))
+            move=Vector3.zero;
         if (kind == EnemyKind.Scarab)
         {
             var repellent = GameController.Instance.View.natron;
@@ -990,7 +1017,7 @@ public class Mummy : MonoBehaviour
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), speed * Time.deltaTime);
     }
 
-    bool ChecksCover => kind is EnemyKind.Mummy or EnemyKind.Guardian or EnemyKind.Boss;
+    bool ChecksCover => kind is EnemyKind.Mummy or EnemyKind.Guardian or EnemyKind.Boss or EnemyKind.Mikhail;
 
     // Seeing an explorer over a wall does not let a hand or a ground shock pass through it.
     // Recheck at impact so it is possible to dodge behind cover mid-swing.
@@ -1070,6 +1097,7 @@ public class Mummy : MonoBehaviour
         if (state == State.Dead) return;
         state = State.Stunned;
         stunTimer = seconds;
+        if (Festival != null) { Festival.casting=false; Festival.Flinch(); rangedTimer=1.48f; }
         Act(acting != null && acting.Has("stun") ? "stun" : "hit");
         Vector3 away = transform.position - GameController.Instance.Player.transform.position;
         away.y = 0;
@@ -1174,6 +1202,14 @@ public class Mummy : MonoBehaviour
             Sound.PlayAt(toy.call, transform.position + Vector3.up, .5f, .08f);
             return;
         }
+        if (Festival != null)
+        {
+            Tour?.Interrupt();
+            bool drink = hunted && (hunted.position-transform.position).sqrMagnitude > 3.45f*3.45f && Festival.Toast();
+            Sound.PlayAt(drink?"potion_drink":"mummy_wake", transform.position + Vector3.up * 1.6f, .76f, .06f);
+            GameController.Instance.OnMummyWakes(this);
+            return;
+        }
         if (acting != null) Act(acting.Has("rise") ? "rise" : "idle");
         else if (kind == EnemyKind.Mummy) model.localEulerAngles = Vector3.zero;
         Vector3 mouth = transform.position + Vector3.up * stats.height * 0.9f;
@@ -1211,6 +1247,12 @@ public class Mummy : MonoBehaviour
     // Legs swing while walking; arms rise during a wind-up (raise 0..1) and drop on the strike.
     void Animate(bool walking, float raise)
     {
+        if (Festival != null)
+        {
+            Festival.Pose(Time.deltaTime, IsHunting, state==State.WindUp ? windUpTimer : 0,
+                state==State.Stunned ? stunTimer : 0);
+            return;
+        }
         if (toy != null) { toy.Animate(walking, raise); return; }
         if (acting != null)
         {
@@ -1325,7 +1367,7 @@ public class Mummy : MonoBehaviour
         if (!IsBoss && !IsJudge && toy == null && Eel == null && (kind != EnemyKind.Bat || health > 0)) Carnage.Hit(this, attackerPosition, damage);
         ShowWear();
         hurtTimer = 0.2f;
-        if (state != State.WindUp && health > 0f) Act("hit");
+        if (state != State.WindUp && health > 0f) { Act("hit"); Festival?.Flinch(); }
         Vector3 away = transform.position - attackerPosition;
         away.y = 0;
         float push = kind == EnemyKind.Boss ? 1.5f : kind == EnemyKind.Guardian ? 3f : 6f;
@@ -1446,6 +1488,13 @@ public class Mummy : MonoBehaviour
     {
         if (IsJudge || kind == EnemyKind.Bat) return;
         deathTimer += Time.deltaTime;
+        if (Festival != null)
+        {
+            Festival.Fall(deathTimer);
+            if (deathTimer>3f) model.localPosition += Vector3.down*Time.deltaTime*.46f;
+            if (deathTimer>5.5f) Destroy(gameObject);
+            return;
+        }
         if (Eel != null)
         {
             Eel.Sink(deathTimer);

@@ -58,6 +58,7 @@ public static class Codex
 
     static readonly Dictionary<EnemyKind, string> foeLore = new Dictionary<EnemyKind, string>
     {
+        { EnemyKind.Mikhail, "Two thousand years after his last feast, Mikhail still walks the halls with the royal vintage. His toast gives him away. Step aside as his shoulder draws back, block the bottle, or interrupt the throw with a heavy blow." },
         { EnemyKind.Mummy, "The wrapped dead of the pyramid, woken by the breaking of the seals. Slow, but they do not tire." },
         { EnemyKind.Guardian, "Tomb guardians sworn to the pharaoh in life and bound to the halls in death. Some carry the keys of the gate." },
         { EnemyKind.Scarab, "Swarms of flesh-eating beetles bred in the dark. Natron smoke from a scarab bomb drives them out." },
@@ -134,6 +135,7 @@ public static class Codex
                 case "wraith": add(EnemyKind.Wraith); break;
                 case "priest": add(EnemyKind.Priest); break;
             }
+        add(EnemyKind.Mikhail);
         if (Secrets.HasGrotto(level.number)) add(EnemyKind.Eel);
         return kinds;
     }

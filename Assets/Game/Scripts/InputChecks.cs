@@ -186,17 +186,59 @@ public partial class GameController
         Require(!ShopOpen && !Paused, "Leave stall");
         var levers = System.Array.Find(Level.puzzles, p => p.hotspot == "levers");
         Require(levers != null && !HasRiddle, "First riddle stays hidden until discovered");
-        var panel = View.levers;
-        int correct = System.Array.IndexOf(levers.options, levers.answer[0]);
-        Interact(panel.handles[(correct+1)%3]);
-        Require(!ChoiceOpen && panel.Progress == 0 && !Paused, "Wrong lever resets without pausing");
-        Interact(panel.handles[correct]);
-        yield return new WaitForSeconds(.35f);
-        Require(!ChoiceOpen && panel.Progress == 1 && panel.handles[correct].transform.localEulerAngles.x < 50,
-            "Correct lever moves and advances the sequence");
+        var panel = View.mechanism;
+        var here = Player.transform.position;
+        WatchFrom(panel.Station(1),panel.buttons[0].transform.position);
+        yield return new WaitForSeconds(.32f);
+        Require(Player.Target == panel.buttons[0], "Lamp is targetable");
+        yield return Press(Key.E);
+        Require(!ChoiceOpen && panel.Play.state.lamp == 1 && !Paused, "Use switches the lamp without pausing");
+        // Exercise distinct mouse and pad paths with finite ammo and a
+        // loaded pistol. Neither a click nor holding it may fire a round.
+        State.weapon="pistol";
+        Settings.Current.limitedAmmo=true;
+        State.ammo.pistol=17;
+        var mouse=InputSystem.AddDevice<Mouse>();
+        var optic=panel.buttons[1];
+        WatchFrom(panel.Station(1),optic.Shape.bounds.center);
+        yield return new WaitForSeconds(.26f);
+        Require(Player.Target==optic,"Aiming at the mirror");
+        InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Left));
+        yield return new WaitForSeconds(.34f);
+        InputSystem.QueueStateEvent(mouse,new MouseState());
+        yield return null;
+        yield return null;
+        Require(panel.Play.state.bearing==2 && State.ammo.pistol==17,"One mouse turn without a shot");
+        var front=panel.transform;
+        WatchFrom(panel.Station(1),front.TransformPoint(0,2.92f,0));
+        yield return new WaitForSeconds(.275f);
+        Require(Player.OnPanel,"Stone between controls");
+        InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Left));
+        yield return new WaitForSeconds(.14f);
+        InputSystem.QueueStateEvent(mouse,new MouseState());
+        yield return null;
+        InputSystem.RemoveDevice(mouse);
+        Require(State.ammo.pistol==17 && panel.Play.revision==2,"Misclick on panel preserves ammo");
+        Player.ToggleView();
+        WatchFrom(panel.Station(1),optic.Shape.bounds.center);
+        for(int i=0;i<9;i++)
+        {
+            yield return null;
+            var delta=Player.view.WorldToViewportPoint(optic.Shape.bounds.center)-new Vector3(.5f,.5f,0);
+            var tangent=Mathf.Tan(.5f*Player.view.fieldOfView*Mathf.Deg2Rad);
+            Player.transform.Rotate(0,Mathf.Atan(2*delta.x*tangent*Player.view.aspect)*Mathf.Rad2Deg,0);
+            Player.Pitch-=Mathf.Atan(2*delta.y*tangent)*Mathf.Rad2Deg;
+        }
+        yield return new WaitForSeconds(.21f);
+        Require(Player.Target==optic,"Shoulder camera can target mirror");
+        yield return Tap(GamepadButton.South);
+        Require(State.ammo.pistol==17,"Controller keeps ammunition");
+        Player.ToggleView();
+        Require(panel.Play.state.seals == 1,"Mirror catches the blue disc");
         int oldScore = State.score;
         ApplyRemoteFlag(levers.flag);
-        Interact(panel.handles[correct]);
+        Interact(panel.buttons[0]);
+        Player.TeleportTo(here);
         SolvePuzzle(levers);
         Require(!Paused && State.score == oldScore, "Partner completes the open puzzle just once");
         UseGate();

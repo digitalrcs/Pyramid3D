@@ -48,7 +48,7 @@ public class Coop : MonoBehaviour
 {
     public const int DefaultPort = 47515, DiscoveryPort = 47516;
     // Both explorers must support repeat ibis calls and which pouch to spend.
-    public static readonly string Version = "9-" + WorldKeys.Revision.ToString(CultureInfo.InvariantCulture);
+    public static readonly string Version = "10-" + WorldKeys.Revision.ToString(CultureInfo.InvariantCulture);
     public static Coop Instance;
     public static CoopMode Mode = CoopMode.Off;
     public static bool Active => Mode != CoopMode.Off && Instance != null && Instance.connected && Instance.welcomed;
@@ -221,7 +221,7 @@ public class Coop : MonoBehaviour
 
     static bool LocalToLevel(string message) => message switch
     {
-        "SYNC" or "EN" or "ACT" or "SPAWN" or "HIT" or "HURT" or "FLAG" or "CLAIM" or "GRANT" or "RECEIVED"
+        "VAULT" or "PRESS" or "BOTTLE" or "BURST" or "SYNC" or "EN" or "ACT" or "SPAWN" or "HIT" or "HURT" or "FLAG" or "CLAIM" or "GRANT" or "RECEIVED"
             or "SPIRIT" or "BANISH" or "IBIS" or "IBISKILLS" or "FEED" or "FEEDKEPT" or "IBISRETURN"
             or "RETURN" or "TAKE" or "NICHE" or "DEFEATED" or "BANK" or "WALL" or "JAR" or "DROP" or "GATE" or "WIN" => true,
         _ => false
@@ -299,7 +299,10 @@ public class Coop : MonoBehaviour
                 Vector3 p = enemy.transform.position;
                 if (all.Length > 0) all.Append(';');
                 all.Append(string.Format(Num, "{0},{1:0.##},{2:0.##},{3:0.##},{4:0},{5:0.#},{6},{7}", enemy.netId, p.x, p.y, p.z, enemy.transform.eulerAngles.y, enemy.health, enemy.NetState, enemy.NetWalking ? 1 : 0));
-                if (enemy.Eel != null)
+                if (enemy.Festival != null)
+                    all.Append(string.Format(Num,",0,0,{0},{1:0.###},{2:0.###},{3:0.###}",enemy.Festival.casting?1:0,
+                        enemy.RoyalWind,enemy.Festival.SipTime,enemy.RoyalStun));
+                else if (enemy.Eel != null)
                     all.Append(",0,").Append(enemy.transform.eulerAngles.x.ToString("0.#", Num));
                 else if (enemy.Cleansed) all.Append(",1");
             }
@@ -404,6 +407,7 @@ public class Coop : MonoBehaviour
                         Mummy enemy = Mummy.FindNet(I(e[0]));
                         if (enemy != null) enemy.ApplyNetState(new Vector3(F(e[1]), F(e[2]), F(e[3])), F(e[4]), F(e[5]), I(e[6]), e[7] == "1",
                             e.Length > 8 && e[8] == "1", e.Length > 9 ? F(e[9]) : 0);
+                        if (enemy && e.Length==14) enemy.PoseFestival(F(e[10]),F(e[11]),F(e[12]),F(e[13]));
                     }
                     break;
                 case "SPAWN":       // Anubis's swarm or a wandering scarab.
@@ -424,6 +428,25 @@ public class Coop : MonoBehaviour
                     game.Player.ReceiveHit(F(f[1]), new Vector3(F(f[2]), F(f[3]), F(f[4])), f[5] == "1", null);
                     break;
                 case "ASSIST": game.State.cheated = true; game.SaveSoon(); break;
+                case "BOTTLE":
+                case "BURST":
+                    if (IsClient && f.Length == 8)
+                    {
+                        var bottleAt = new Vector3(F(f[1]), F(f[2]), F(f[3]));
+                        var v = new Vector3(F(f[4]), F(f[5]), F(f[6]));
+                        if (!(bottleAt.sqrMagnitude < 1000000 && v.sqrMagnitude < 1600)) break;
+                        if (f[0]=="BOTTLE") WineBottle.Launch(game.View, bottleAt, v, true);
+                        else if (game.View.vintage) game.View.vintage.Burst(bottleAt,v.normalized);
+                    }
+                    break;
+                case "PRESS":
+                    if (IsHost && f.Length == 4 && game.View.mechanism)
+                        game.View.mechanism.Press(I(f[1]), true, I(f[2]));
+                    break;
+                case "VAULT":
+                    if (IsClient && f.Length == 4 && game.View.mechanism)
+                        game.View.mechanism.Receive(f[1], I(f[2]));
+                    break;
                 case "PULL":
                     if (IsHost && f.Length == 3) game.PullLever(I(f[1]), I(f[2]), true);
                     break;
@@ -517,6 +540,8 @@ public class Coop : MonoBehaviour
         if (s.cheated) Send("ASSIST");
         Send("SYNC", string.Join(",", NetIds.Taken), string.Join(",", s.banked), string.Join(",", NetIds.OpenedWalls), game.LevelFinished ? 1 : 0);
         game.SendLateJoinState();
+        if (game.View.mechanism) game.View.mechanism.Share();
+        if (game.View.vintage) game.View.vintage.Share();
         if (game.View.levers && game.View.levers.Progress > 0 && !game.View.levers.Open)
             Send("LEVERS", s.level, game.View.levers.Progress, -1);
         foreach (Mummy enemy in Mummy.All)

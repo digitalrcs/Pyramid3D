@@ -210,8 +210,8 @@
     },
     {
       "id": "x-levers",
-      "name": "Lever Hall of Truth",
-      "description": "Three bronze levers stand together. A verse scratched into the stone gives their order. Middle, then west, then east.",
+      "name": "The Last Capstan",
+      "description": "A chain lies slack beneath a train of wheels. A great weight holds the passage shut.",
       "art": "room49",
       "gridX": -2,
       "gridZ": 1,
@@ -227,7 +227,7 @@
     {
       "id": "x-treasury",
       "name": "Treasury of Offerings",
-      "description": "Gold vessels and jeweled crowns glimmer behind the lever hall. The air is dry and thick with old incense.",
+      "description": "Gold vessels and lapis beads glitter in low light. A sun seal rests on a stone plinth.",
       "art": "room42",
       "gridX": -3,
       "gridZ": 1,
@@ -387,7 +387,7 @@
       "toSide": "east",
       "requiresFlag": "levers-open",
       "block": "door",
-      "blockedText": "A stone door with no handle. Three bronze levers stand in the hall."
+      "blockedText": "The stone bolts are held by The Last Capstan. Study the mechanism in the adjoining hall."
     },
     {
       "from": "east",
@@ -460,9 +460,9 @@
     {
       "id": "levers",
       "room": "x-levers",
-      "kind": "levers",
+      "kind": "mechanism",
       "slot": "c",
-      "label": "Three bronze levers"
+      "label": "The Last Capstan"
     },
     {
       "id": "keyhole",
@@ -558,26 +558,18 @@
     },
     {
       "hotspot": "levers",
-      "action": "Pull a lever",
+      "action": "Thread the capstan",
       "needs": [],
       "requires": [],
       "flag": "levers-open",
-      "response": "The last lever thuds home. Behind you a stone door grinds open.",
+      "response": "The bolts slide back. The treasury passage opens to the left of the mechanism.",
       "hints": [
-        "The scratched verse in the lever hall gives the order.",
-        "Read the hall's description again: it names the levers in order.",
-        "Pull the middle lever, then the west lever, then the east lever."
+        "Start at the crank. Follow the bronze tracks to the door. Touch a wheel again to back up.",
+        "The weight needs the large wheel and the idler. Avoid reverse. Brace the sliding wheel and engage the clutch.",
+        "Large wheel, sliding wheel, idler, door. Tighten the rope, engage the clutch and turn the crank three times."
       ],
-      "options": [
-        "West lever",
-        "Middle lever",
-        "East lever"
-      ],
-      "answer": [
-        "Middle lever",
-        "West lever",
-        "East lever"
-      ]
+      "options": [],
+      "answer": []
     },
     {
       "hotspot": "keyhole",

@@ -30,7 +30,7 @@ public partial class GameController
         if (Run("statues")) yield return CheckStatues();
         if (Run("pottery")) yield return CheckPottery();
         if (Run("inventory")) yield return CheckEquipmentBook();
-        if (Run("levers")) yield return CheckHandles();
+        if (Run("levers") || scene == "treasuries") yield return CheckTreasuries();
         if (Run("movement")) yield return CheckPosture();
         if (Run("combat")) yield return CheckGunSights();
         if (Run("blades")) yield return CheckBladeMotion();

@@ -62,8 +62,8 @@ LAYOUTS = {
 
 # ----- Version 2.4: six more rooms on every level, with new ways to open them -----
 #   x-store     a store room crowded with breakable jars (open)
-#   x-levers    a lever hall: pull three levers in the order a scratched verse gives (open)
-#   x-treasury  behind the lever hall's sealed door; holds one of the level's puzzle tools
+#   x-levers    the mechanism chamber (open)
+#   x-treasury  behind the mechanism hall's sealed door; holds one of the level's puzzle tools
 #   x-guard     a guard post; its tomb guardian carries the bronze key
 #   x-vault     opened with that key at the keyhole in the guard post
 #   x-chamber   odd levels: a stone weight on the plate in the gallery opens it;
@@ -203,14 +203,25 @@ def add_extras(data, number):
         data["exits"].append(exit)
 
     room = {r["id"]: r for r in data["rooms"]}
-    # The lever hall: three levers, pulled in the verse's order.
-    order = [o.capitalize() + " lever" for o in text["order"]]
-    data["hotspots"].append({"id": "levers", "room": "x-levers", "kind": "levers", "slot": "c", "label": "Three bronze levers"})
-    data["puzzles"].append({"hotspot": "levers", "action": "Pull a lever", "needs": [], "requires": [], "flag": "levers-open",
-                            "response": "The last lever thuds home. Behind you a stone door grinds open.",
-                            "hints": ["The scratched verse in the lever hall gives the order.", "Read the hall's description again: it names the levers in order.",
-                                      "Pull the " + ", then the ".join(o.lower() for o in order) + "."],
-                            "options": ["West lever", "Middle lever", "East lever"], "answer": order})
+    # Keep the same room and flag IDs so older expeditions retain opened doors.
+    if "mechanism" in text:
+        title = room["x-levers"]["name"]
+        device = text["mechanism"]
+        door = next(e for e in data["exits"] if e["to"] == "x-treasury")
+        door["blockedText"] = f"The stone bolts are held by {title}. Study the mechanism in the adjoining hall."
+        data["hotspots"].append({"id": "levers", "room": "x-levers", "kind": "mechanism", "slot": "c", "label": title})
+        data["puzzles"].append({"hotspot": "levers", "action": device["action"], "needs": [], "requires": [], "flag": "levers-open",
+                                "response": "The bolts slide back. The treasury passage opens to the left of the mechanism.",
+                                "hints": device["hints"], "options": [], "answer": []})
+    else:
+        # The final hall still teaches the gods' lever verse.
+        order = [o.capitalize() + " lever" for o in text["order"]]
+        data["hotspots"].append({"id": "levers", "room": "x-levers", "kind": "levers", "slot": "c", "label": "Three bronze levers"})
+        data["puzzles"].append({"hotspot": "levers", "action": "Pull a lever", "needs": [], "requires": [], "flag": "levers-open",
+                                "response": "The last lever thuds home. Behind you a stone door grinds open.",
+                                "hints": ["The scratched verse in the lever hall gives the order.", "Read the hall's description again: it names the levers in order.",
+                                          "Pull the " + ", then the ".join(o.lower() for o in order) + "."],
+                                "options": ["West lever", "Middle lever", "East lever"], "answer": order})
     # The guard post: the key is carried by its guardian; the keyhole opens the vault.
     data["hotspots"].append({"id": "keyhole", "room": "x-guard", "kind": "keyhole", "slot": "c", "label": "Bronze keyhole"})
     data["puzzles"].append({"hotspot": "keyhole", "action": "Turn the bronze key", "needs": ["bronze key"], "requires": [], "flag": "vault-open",
@@ -236,7 +247,7 @@ def add_extras(data, number):
         for e in data["exits"]:
             if e["to"] == "x-chamber": e["blockedText"] = "A sealed door. Words in gold: 'Turn the sun's eye to the " + direction.lower() + ", and I will open.' A mirror stands in the gallery."
 
-    # One puzzle tool now waits in the treasury, so the lever hall must be solved.
+    # One puzzle tool now waits in the treasury, so the mechanism must be solved.
     moved = None
     for puzzle in data["puzzles"]:
         for need in puzzle["needs"]:

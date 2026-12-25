@@ -822,6 +822,7 @@ public partial class GameController : MonoBehaviour
                 return target.GetComponent<WallTorch>().Hanging ? "Light brazier with your lamp" : "Light wall torch with your lamp";
             case InteractKind.Cache: return target.GetComponent<ExpeditionCache>().Prompt(State);
             case InteractKind.SupplyChest: return "Open " + target.label;
+            case InteractKind.Mechanism: return View.mechanism.Prompt(target.control);
             case InteractKind.TrickStone: return "Press the loose stone";
             case InteractKind.AnubisGate: return View.arena.MayEnter(this) ? "Join the battle" : "Examine the seal";
             case InteractKind.Sealed: return "Examine " + target.label.ToLowerInvariant();
@@ -860,6 +861,7 @@ public partial class GameController : MonoBehaviour
             case InteractKind.Torch: target.GetComponent<WallTorch>().LightFromLamp(this); break;
             case InteractKind.Cache: target.GetComponent<ExpeditionCache>().Search(this); break;
             case InteractKind.SupplyChest: View.supplies.Open(this, target); break;
+            case InteractKind.Mechanism: View.mechanism.Press(target.control); break;
             case InteractKind.TrickStone:
                 if (View.trick?.Press(this) == true) Coop.Send("FLAG", TrickStone.Flag);
                 break;
@@ -1007,7 +1009,12 @@ public partial class GameController : MonoBehaviour
         foreach (string item in puzzle.needs) if (!State.Has(item)) missing.Add(item);
         if (missing.Count > 0) { Voice.ForHotspot(hotspot.kind, "need"); Say("You need to carry: " + string.Join(", ", missing) + ". Press " + Controls.Name("Hint") + " for a hint."); return; }
         if (!State.FlagsSet(puzzle.requires)) { Say("Something must be prepared first. Press " + Controls.Name("Hint") + " for a hint."); return; }
-        if (puzzle.hotspot == "levers") { Say("Aim at one of the bronze handles to pull it."); return; }
+        if (hotspot.kind == "mechanism") { Say(PuzzleHint(puzzle, 0)); return; }
+        if (puzzle.hotspot == "levers")
+        {
+            Say(View.mechanism ? "Point at a control on the panel and press Use." : "Aim at one of the bronze handles to pull it.");
+            return;
+        }
         if (puzzle.IsChoice) { OpenChoice(puzzle); return; }
         SolvePuzzle(puzzle);
     }
@@ -1268,6 +1275,7 @@ public partial class GameController : MonoBehaviour
 
     public void ApplyRemoteFlag(string flag)
     {
+        if (Coop.IsHost && View.mechanism && flag == TreasuryState.Flag) return;
         if (View.natron.Receive(this, flag)) return;
         foreach (var torch in View.torches)
             if (torch.Flag == flag) { torch.Ignite(this, false); return; }
@@ -1359,6 +1367,7 @@ public partial class GameController : MonoBehaviour
     {
         View.sun?.Check(State, restored);
         if (View.levers && State.flags.Contains(View.levers.Puzzle.flag)) View.levers.Show(3);
+        if (View.mechanism && State.flags.Contains(TreasuryState.Flag)) View.mechanism.Unseal();
         View.serpent?.Check(State, restored);
         if (State.level == 1) State.ibisFriend = State.flags.Contains("east-open");
         if (State.IbisRemaining > 0 && !View.ibis)
@@ -1600,6 +1609,8 @@ public partial class GameController : MonoBehaviour
 
     internal string PuzzleHint(PuzzleData puzzle, int index)
     {
+        if (puzzle.hotspot == "levers" && State.level == 4 && State.difficulty >= 2 && index >= 2)
+            return "Right ring up-up-down, left ring down-down-up, centre ring down-up-up. Press the eye after each set.";
         if (puzzle.needs.Length > 0)
         {
             foreach (string item in puzzle.needs)
@@ -1866,6 +1877,7 @@ public partial class GameController : MonoBehaviour
         { EnemyKind.Bat, new[] { "The tomb bat shrieks and dives through the torchlight.", "Tip: a bow or the pistol brings it down while it flies." } },
         { EnemyKind.Scorpion, new[] { "The giant scorpion raises its stinging tail behind hard armour.", "Tip: a war axe splits its armoured hide." } },
         { EnemyKind.Wraith, new[] { "A sand wraith! It fades away, and bullets pass straight through it.", "Tip: fire burns it as it reappears. Throw a fire flask." } },
+        { EnemyKind.Mikhail, new[] { "Mikhail raises his wine. Watch his throwing arm.", "Step aside when he winds up, or break his throw with a heavy strike." } },
         { EnemyKind.Priest, new[] { "A fire priest hurls burning orbs from the dark.", "Tip: close in and strike with your khopesh." } },
     };
     readonly System.Collections.Generic.HashSet<EnemyKind> met = new System.Collections.Generic.HashSet<EnemyKind>();
@@ -1951,6 +1963,14 @@ public partial class GameController : MonoBehaviour
         State.mummiesDefeated++;
         State.levelKills++;
         Codex.FoeDefeated(State, mummy.kind);
+        if (mummy.kind == EnemyKind.Mikhail)
+        {
+            State.score += 30;
+            State.purse += 30;
+            Say("Mikhail's last toast    +30 copper",true);
+            SaveSoon();
+            return;
+        }
         if (mummy.Eel != null)
         {
             State.score += 12;

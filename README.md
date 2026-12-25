@@ -4,9 +4,25 @@
 
 Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the scribe's clues, bring three relics back to the altar and open the gate on each floor. At the summit, five names decide whether the chamber lets you leave.
 
-[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.16/Pyramid3D-Setup-2.17.16.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.16/pyramid-intro-2.17.16.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.16)
+[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.17/Pyramid3D-Setup-2.17.17.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.17/pyramid-intro-2.17.17.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.17)
 
-## Windows 2.17.16
+## Windows 2.17.17
+
+**Mikhail, the Drunken Pharaoh**, roams the open halls. Watch for a green glint as he draws back his throwing arm. Sidestep the bottle, guard with your shield or interrupt his throw with a heavy strike.
+
+| The king in the mist | A bottle in flight |
+| --- | --- |
+| ![Mikhail holds his sealed wine bottle in a lamp-lit passage](docs/screenshots/mikhail.webp) | ![The explorer sidesteps a spinning green bottle](docs/screenshots/vintage.webp) |
+
+**Five new treasury halls** put a different puzzle on each of the first five floors. Steer a shaft of coloured light, record a clockwork relay, fit a miniature beacon, read the witnesses from the right viewpoint and build a working gear train. The sixth floor still tests your reading of the lever verse.
+
+| The Hoursmiths | Extra supplies |
+| --- | --- |
+| ![Four clockwork figures above their recording drums](docs/screenshots/hoursmiths.webp) | ![A chest with green straps and a brass cartridge badge near two jars](docs/screenshots/patrol-chest.webp) |
+
+**More guards, more ammunition.** Look for green straps and three brass cartridges on patrol chests. In Limited mode each one holds 12 pistol rounds and 3 shells. Both players can collect from the same chest in co-op.
+
+## The sacred ibis
 
 After her sixth scarab kill, the sacred ibis returns to her shrine. **Call her back** with a pouch of ibis feed. Befriend her at the Level 1 arch, buy a pouch for 50 copper and throw it on dry ground when you need her again.
 
@@ -36,7 +52,7 @@ From the new Sunken Store on the first floor, climb through six levels to the wi
 
 The trader prices both shelves in copper. **One gold coin is worth 10 copper** and a silver deben is worth 3. Spending your purse preserves your hidden gold count.
 
-Both players need **2.17.16** for co-op. Read the [release notes](docs/Release-2.17.16.md) or see [the new temple artwork](ArtSource/Art-2.17.12.md).
+Both players need **2.17.17** for co-op. Read the [release notes](docs/Release-2.17.17.md) or see [the new temple artwork](ArtSource/Art-2.17.12.md).
 
 ## The door of Anubis
 
@@ -84,7 +100,7 @@ Bring the three relics to the altar and read the scribe’s tablet. When you ent
 
 - Press **V** to switch to third person. Hold right click with a pistol or shotgun to aim down the sights. The crosshair follows recoil.
 - Jump with **Space**, crouch with **Left Ctrl** and dash with **Left Alt**. Hold right click with a khopesh or axe to raise your guard.
-- Aim at each carved lever and press **E** to pull it. Check **Inventory** for the purpose of a puzzle item and the status of each relic.
+- Aim at a treasury control and press **E** or click. Each of the first five floors has its own mechanism. The summit keeps its three carved levers. Check **Inventory** for puzzle tools and relics.
 - Watch a cobra’s tail trace its turns. Look for scorpions with jointed pincers, emerald and jewel scarabs and newly wrapped mummies.
 - Follow peaked passages through the tomb and watch torchlight ripple across flooded grottos.
 
@@ -120,13 +136,13 @@ Bring the three relics to the altar and read the scribe’s tablet. When you ent
 | --- | --- |
 | ![The low sun casts long shadows from palms and columns beside the stepped pyramid](docs/screenshots/opening-desert.webp) | ![A jackal statue overlooks two open chests and a mound of gold beneath a painted mural](docs/screenshots/opening-treasure.webp) |
 
-[Watch the 63-second opening film in 1080p at 60 fps](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.16/pyramid-intro-2.17.16.mp4)
+[Watch the 63-second opening film in 1080p at 60 fps](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.17/pyramid-intro-2.17.17.mp4)
 
 </details>
 
 ### Getting started
 
-1. Run **Pyramid3D-Setup-2.17.16.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
+1. Run **Pyramid3D-Setup-2.17.17.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
 2. Open **Pyramid 3D** from Start. The standard shortcut uses DirectX 11. **Pyramid 3D (DirectX 12)** supports ray tracing on compatible cards and can take longer to start. **Pyramid 3D (safe mode)** uses the Low preset.
 3. Select **Play solo** or **Play co-op**. For exploration without enemies, choose **Peaceful**. There are still traps.
 
@@ -136,7 +152,7 @@ Each level has sixteen rooms. Their connections, stairs and supply locations can
 
 - [Player guide](docs/PlayerGuide.md) · [Printable PDF](docs/Pyramid3D-PlayerGuide.pdf). Also installed with the game.
 - [Secrets and Cheats](docs/SecretsAndCheats.md) · [Printable PDF](docs/Pyramid3D-SecretsAndCheats.pdf). Contains spoilers and developer commands.
-- [Release changes](docs/Release-2.17.16.md) · [New temple art](ArtSource/Art-2.17.12.md) · [Earlier art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
+- [Release changes](docs/Release-2.17.17.md) · [New temple art](ArtSource/Art-2.17.12.md) · [Earlier art sources](ArtSource/Art-2.17.1.md) · [Music and sound](ArtSource/score/README.md)
 
 ### Entering the first chamber
 
@@ -158,7 +174,7 @@ Each level has sixteen rooms. Their connections, stairs and supply locations can
 
 Use **Settings > Controls** for your key bindings and **Settings > Gameplay** for camera and controller options. **Settings > Audio** offers the adaptive **Chamber orchestra**, the **Classic** score, sound samples, independent volume controls and subtitles. **Settings > Graphics > Hold frame rate** lets the game vary rendering resolution under load.
 
-Choose **Settings > Gameplay > Gun ammo** on any difficulty. New Explorer games use Unlimited. Adventurer starts with 20 pistol rounds and 20 shells, Legend with 10 of each. Both start on Limited. Changing modes preserves the remaining ammunition. Scavenge supplies or trade with a partner.
+Choose **Settings > Gameplay > Gun ammo** on any difficulty. New Explorer games use Unlimited. Adventurer starts with 20 pistol rounds and 20 shells, Legend with 10 of each. Both start on Limited. Changing modes preserves the remaining ammunition. In Limited mode, each extra patrol chest offers up to 12 pistol rounds and 3 shells. Explorer has one per floor, Adventurer two and Legend three in combat expeditions. You can also trade with a partner.
 
 ### Keeping progress
 
@@ -188,6 +204,7 @@ if ($LASTEXITCODE) { throw 'Unity build failed' }
 - **Progression** uses the QA player to check all six floors. It reloads saves, targets pickups, retries wrong answers, verifies all offerings, tests both directions of every passage and checks the final invocation. Set `-Seed` to reproduce a particular layout.
 - **RoomCats** walks the QA player through all 36 group encounters. It checks doorway timing, safe escape paths, fading, pause and reload. **Cats** checks the solitary cat in rooms and corridors.
 - **FieldGear** checks armour wear and repair prices, the live console, scarab protection, all six floors' equipment, sarcophagi, saves and the cobra's departure. **Haunt** measures movement with and without the necklace.
+- **Watch** checks patrols, guards, routes and ammunition across all six floors on each difficulty. **Festival** checks Mikhail’s animations, throws, interruption, defeat and save state.
 - **Temple** checks the imported sculptures, wall and passage lighting, wading and climbing, eel combat and the three flooded treasuries, the summit windows and spending copper.
 - **Companions** tests the ibis, Tyet necklace, torches and sun mirrors. **IbisFeed** covers the first feeding, trader prices, aiming, repeated visits, saves and the weapon wheel. **Coop** verifies shared hunts after reconnecting and checks that each call spends one pouch from the caller.
 - **All** requires the QA build and runs migration, recovery, co-op, input, audio, update, campaign, intro and frame timing checks. Supply `-SignedFixture` with a trusted existing signed game EXE to include the publisher check.

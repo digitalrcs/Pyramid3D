@@ -264,6 +264,7 @@ public static class Art
             case "w_gold": return WeaponSurface(name, "metal", new Color(1f, 0.78f, 0.36f), 0.9f, 0.78f);
             case "w_walnut": return WeaponSurface(name, "walnut", new Color(0.78f, 0.64f, 0.56f), 0f, 0.6f);
             case "w_oldwood": return WeaponSurface(name, "oldwood", new Color(0.95f, 0.9f, 0.85f), 0f, 0.4f);
+            case "patrol_strap": return WeaponSurface(name, "linen", new Color(.12f,.49f,.36f), 0f, .34f);
             case "w_leather": return WeaponSurface(name, "leather", new Color(0.62f, 0.45f, 0.32f), 0f, 0.45f);
             case "w_cord": return WeaponSurface(name, "cord", new Color(0.68f, 0.56f, 0.4f), 0f, 0.15f);
             case "canopy": return WeaponSurface(name, "linen", new Color(.15f, .34f, .43f), 0f, .3f);
@@ -567,6 +568,36 @@ public static class Art
     static readonly Dictionary<Material,Stuff> impactSurfaces = new();
     internal static bool SurfaceOf(Material material,out Stuff surface) =>
         impactSurfaces.TryGetValue(material,out surface);
+
+    internal static Material PharaohSurface(MikhailModel.Surface finish, Texture2D complexion)
+    {
+        string key = "Festival " + finish.name;
+        Color color = finish.dye;
+        if (finish.family == 14)
+        {
+            var face = WeaponSurface(key, "mummy_skin", Color.white, .01f, .3f);
+            if (complexion) face.SetTexture("_BaseColorMap", complexion);
+            face.SetFloat("_NormalScale", .46f);
+            return face;
+        }
+        if (finish.name == "Clouded jade") return Glow(color, .18f);
+        if (finish.name == "Milky lens") return Glow(color, .15f);
+        if (finish.name.EndsWith("glass") || finish.name == "Bottle glint")
+            return Plain(key, color, .21f, finish.gloss);
+        string scan = finish.family switch
+        {
+            1 => "metal", 2 => "wood", 4 => "leather", 6 => "linen", 7 or 13 => "linen_dark",
+            11 => "mummy_skin", 12 => "bone", _ => null
+        };
+        if (scan == null) return Plain(key, color, finish.metal, finish.gloss);
+        // The exposed skin scan already contains resin and ochre pigmentation.
+        if (finish.family == 11)
+        {
+            color *= .92f;
+            color.a = 1;
+        }
+        return WeaponSurface(key, scan, color, finish.metal, finish.gloss);
+    }
 
     static Material WeaponSurface(string name, string scan, Color tint, float metallic, float smoothness)
     {

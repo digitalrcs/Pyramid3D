@@ -344,7 +344,7 @@ public partial class PlayerController : MonoBehaviour
         lampLightObject.transform.parent == handLamp.transform;
 #endif
 
-    // Lower the first-person rig as one unit while admiring the skyline.
+    // Lower the first-person rig together while reading a mechanism or admiring the skyline.
     // Restore the previous pose before input, IK and combat run again.
     float summitRest;
     Vector3 displayShift;
@@ -366,7 +366,8 @@ public partial class PlayerController : MonoBehaviour
         if (!ThirdPerson && !CinematicView) PoseFirstPersonArms(state);
         else if (arms != null) arms.Show(false);   // Third person or the finishing cut: the first-person arms are hidden.
         bool resting = !ThirdPerson && !CinematicView && !Aiming && !Blocking && !Braced && !holding &&
-            attackCooldown<=0 && swingTimer<=0 && GameController.Instance.View?.summit?.LookingOutside(view.transform)==true;
+            attackCooldown<=0 && swingTimer<=0 && (GameController.Instance.View?.summit?.LookingOutside(view.transform)==true ||
+            GameController.Instance.View?.mechanism?.Reading(view.transform)==true);
         summitRest=Mathf.MoveTowards(summitRest,resting ? 1 : 0,Time.deltaTime*(resting ? 2.2f : 5.4f));
         if (!ThirdPerson && !CinematicView && summitRest>0f)
         {
@@ -505,7 +506,7 @@ public partial class PlayerController : MonoBehaviour
         {
             var hit = hits[i];
             if (found && hit.distance >= result.distance || hit.collider.transform.IsChildOf(transform)) continue;
-            if (hit.collider.isTrigger && hit.collider.GetComponent<Interactable>()?.kind is not (InteractKind.SupplyChest or InteractKind.TrickStone or InteractKind.Cache or InteractKind.Torch)) continue;
+            if (hit.collider.isTrigger && hit.collider.GetComponent<Interactable>()?.kind is not (InteractKind.SupplyChest or InteractKind.TrickStone or InteractKind.Cache or InteractKind.Torch or InteractKind.Mechanism)) continue;
             result = hit;
             found = true;
         }
@@ -936,22 +937,28 @@ public partial class PlayerController : MonoBehaviour
     // Finds what the centre dot points at. First a straight line from the eye;
     // if that misses, the usable object closest to the line of sight (within a
     // small angle and in clear view) is chosen, so aiming need not be exact.
+    internal bool OnPanel => Target && Target.hotspotId=="levers" && GameController.Instance.View.mechanism;
     internal void FindTarget()
     {
         Target = null;
         Vector3 eye = view.transform.position;
         Vector3 look = AimDirection;
-        if (CastFromView(ViewReach, out RaycastHit hit) && (hit.point - transform.position).magnitude < ReachDistance + 1f)
+        if (CastFromView(ViewReach + 2.4f, out RaycastHit hit))
         {
             Target = hit.collider.GetComponentInParent<Interactable>();
-            if (Target != null && Target.isActiveAndEnabled) return;
+            if (Target != null && Target.isActiveAndEnabled)
+            {
+                var distance = (hit.point - transform.position).magnitude;
+                if ((Target.kind == InteractKind.Mechanism || OnPanel) && distance < TreasuryMechanism.Reach ||
+                    hit.distance <= ViewReach && distance < ReachDistance + 1f) return;
+            }
             Target = null;
         }
 
         float bestAngle = AimAssistAngle;
         foreach (Interactable candidate in Interactable.Active)
         {
-            if (candidate == null || candidate.kind is InteractKind.TrickStone or InteractKind.FloodSeal) continue;
+            if (candidate == null || candidate.kind is InteractKind.TrickStone or InteractKind.FloodSeal or InteractKind.Mechanism) continue;
             Collider shape = candidate.Shape;
             if (shape == null || !shape.enabled) continue;
             Vector3 toCentre = shape.bounds.center - eye;
@@ -1094,7 +1101,7 @@ public partial class PlayerController : MonoBehaviour
         bool pressed = held && !triggerDown;
         triggerDown = held;
         if (pressingStone) { pressingStone = held; return; }
-        if (pressed && Target && Target.kind == InteractKind.TrickStone)
+        if (pressed && Target && (OnPanel || Target.kind is InteractKind.TrickStone or InteractKind.Mechanism))
         {
             pressingStone = true;
             GameController.Instance.Interact(Target);

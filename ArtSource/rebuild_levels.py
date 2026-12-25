@@ -60,6 +60,11 @@ def validate(level):
         require(set(q.get("requires", [])) <= flags, "unknown requirement for " + q["flag"])
         if q.get("options") or q.get("answer"):
             require(q.get("answer") and set(q["answer"]) <= set(q.get("options", [])), "invalid choice answer")
+    device = next((h for h in level["hotspots"] if h["id"] == "levers"), {})
+    lock = next((q for q in level["puzzles"] if q["flag"] == "levers-open"), {})
+    require(device.get("kind") == ("mechanism" if number <= 5 else "levers") and
+            lock.get("hotspot") == "levers" and len(lock.get("hints", [])) == 3 and
+            len(lock.get("answer", [])) == (0 if number <= 5 else 3), "invalid treasury mechanism")
     reachable = {"camp"}
     links = set()
     for e in level["exits"]:

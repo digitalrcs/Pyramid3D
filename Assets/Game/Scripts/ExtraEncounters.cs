@@ -86,6 +86,28 @@ internal sealed class ExtraEncounters : MonoBehaviour
                 routes.Add(candidate);
             }
 
+        // Append reinforcements after the original draw. This preserves every earlier
+        // enemy's key and kind, even on layouts where two posts share a passage.
+        int limit = Mathf.Min(available * 2, wanted + Difficulty.MaxAttackers);
+        for (int i = routes.Count; i < limit && (main.Count > 0 || side.Count > 0); i++)
+        {
+            var pool = main.Count == 0 ? side : main;
+            int index = 0;
+            for (int j = 1; j < pool.Count; j++)
+                if (pool[j].line.Count > pool[index].line.Count) index = j;
+            routes.Add(pool[index]);
+            pool.RemoveAt(index);
+        }
+        while (routes.Count < limit)
+        {
+            int longest = -1;
+            for (int i = 0; i < available; i++)
+                if (routes.LastIndexOf(routes[i]) == i &&
+                    (longest < 0 || routes[i].line.Count > routes[longest].line.Count)) longest = i;
+            if (longest < 0) break;
+            routes.Add(routes[longest]);
+        }
+
         bool peaceful = GameController.Instance.State.peaceful;
         // Mummy.Spawn varies its circling direction. Extra patrols must not
         // advance the random stream used by scarabs or subsequent systems.

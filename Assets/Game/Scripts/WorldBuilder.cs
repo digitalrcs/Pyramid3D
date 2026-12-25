@@ -15,6 +15,9 @@ public class LevelView
     public SurveySupplies supplies;
     internal TrickStone trick;
     internal LeverBank levers;
+    internal TreasuryMechanism mechanism;
+    internal Mummy mikhail;
+    internal WineBottle vintage;
     internal AnubisGate arena;
     internal RoyalHaunting haunting;
     internal Natron natron;
@@ -214,12 +217,21 @@ public static class WorldBuilder
             Secrets.BuildChamber(LevelLoader.FindRoom(level, secret.room), secret, view.root, WallThickness);
             Taken(secret.room).Add(secret.origin - secret.outward * 1.5f);
         }
+        if (view.mechanism)
+        {
+            var vault = LevelLoader.FindRoom(level, "x-treasury");
+            var (at, rotation) = SurveySupplies.Place(vault, Taken(vault.id), false);
+            view.mechanism.Prize(view.root, at, rotation);
+            Taken(vault.id).Add(at);
+        }
         view.torches = view.root.GetComponentsInChildren<WallTorch>();
         view.trick = TrickStone.Build(level, view.root, seed, Taken);
         view.supplies = new SurveySupplies(level, view.root, Taken);
         ExtraEncounters.Build(level, view.root, layoutSeed);
         view.treasury?.Stock(view.root,level.number);
         WitnessHall.Build(level,view.root);
+        RoomWatch.Build(level, view.root, layoutSeed, view.supplies, Taken);
+        RoyalTour.Install(level,view,layoutSeed);
         NetIds.Building = false;
         ExpeditionCache.Build(level, view, layoutSeed, Taken);
         if (reflected.TryGetValue("x-store",out var storeLight))
@@ -855,6 +867,7 @@ public static class WorldBuilder
             offset = guarded.face - guarded.outward * (Layout.WallThickness + SerpentGuardian.Setback) - Center(room);
         // Put the mirror on the open side of the southwest colonnade.
         // From the corner the column and its screen intersect the reflected ray.
+        if (hotspot.kind == "mechanism") offset = (level.number == 2 ? Vector3.left : Vector3.forward) * 1.75f;
         if (hotspot.kind == "sunmirror") offset.x = 1.48f - room.width * .3f;
         if (hotspot.kind == "niche")
         {
@@ -895,6 +908,17 @@ public static class WorldBuilder
                 flag = puzzle.flag;
             }
 
+        if (hotspot.kind == "mechanism")
+        {
+            t.rotation = Quaternion.Euler(0, level.number == 2 ? -90 : 0, 0);
+            // Keep the approach, controls and sight lines free of jars and posts.
+            for (int x = -2; x <= 2; ++x)
+                for (int z = -4; z <= 0; z += 2)
+                    Taken(room.id).Add(t.TransformPoint(x, 0, z));
+            view.mechanism = root.AddComponent<TreasuryMechanism>();
+            view.mechanism.Build(level, collider, hotspot.label);
+            return;
+        }
         if (Props.Build(hotspot, room, t, collider, firstFlag, flag, level))
         {
             if (guarded != null) view.serpent = t.GetComponent<SerpentGuardian>();

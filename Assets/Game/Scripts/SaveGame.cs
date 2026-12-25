@@ -51,6 +51,7 @@ public static class SaveGame
     [System.Serializable]
     public class Place
     {
+        public TreasuryState treasury;
         [NonSerialized] public int source;
         public List<string> sharedKeys, personalKeys, brokenKeys, wallKeys, enemyKeys;
         public int falls;

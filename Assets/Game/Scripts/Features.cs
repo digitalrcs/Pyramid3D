@@ -31,11 +31,13 @@ public static class Difficulty
         }
     }
 
-    public static float EnemyHealth => new[] { 0.7f, 1f, 1.25f }[Level];
-    public static float EnemyDamage => new[] { 0.55f, 0.8f, 1.15f }[Level];
-    public static int MaxAttackers => new[] { 1, 2, 3 }[Level];
-    public static float SpawnShare => new[] { 0.55f, 0.75f, 1f }[Level];   // Share of enemy spawns kept.
-    public static float Healing => new[] { 1.6f, 1f, 0.7f }[Level];
+    // These are read by every active pursuer and during healing. Avoid
+    // allocating temporary arrays in the combat loop.
+    public static float EnemyHealth => Level switch { 0 => .7f, 1 => 1f, _ => 1.25f };
+    public static float EnemyDamage => Level switch { 0 => .55f, 1 => .8f, _ => 1.15f };
+    public static int MaxAttackers => Level+1;
+    public static float SpawnShare => Level switch { 0 => .55f, 1 => .75f, _ => 1f };
+    public static float Healing => Level switch { 0 => 1.6f, 1 => 1f, _ => .7f };
 
     // Decides, the same way every time, whether a given spawn is kept at this difficulty.
     public static bool Keep(int index, int seed) => ((index * 7919 + seed * 31) % 100) / 100f < SpawnShare;

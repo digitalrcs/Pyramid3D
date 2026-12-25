@@ -68,6 +68,7 @@ public partial class GameController
         {
             position = SafeSpot, facing = Player.transform.eulerAngles.y, checkpoint = Checkpoint,
             falls = FallsThisLevel, health = State.health, room = State.room, levelFinished = LevelFinished,
+            treasury = View.mechanism?.Play.state,
             flags = new List<string>(State.flags), banked = new List<string>(State.banked), visited = new List<string>(State.visited),
             shared = NetIds.Taken.FindAll(BuiltId), personal = SaveGame.Personal.FindAll(BuiltId),
             broken = SaveGame.Broken.FindAll(BuiltId), walls = new List<int>(NetIds.OpenedWalls), defeated = new List<int>(SaveGame.Defeated),
@@ -112,6 +113,7 @@ public partial class GameController
         }
         FallsThisLevel = place.falls;
         foreach (string flag in place.flags) State.flags.Add(flag);
+        if (View.mechanism) View.mechanism.Restore(place.treasury, State.flags.Contains(TreasuryState.Flag));
         State.banked.AddRange(place.banked);
         foreach (string room in place.visited) State.visited.Add(room);
         for (int i = 0; i < place.nicheNumbers.Count && i < place.nicheGods.Count; i++) State.niches[place.nicheNumbers[i]] = place.nicheGods[i];

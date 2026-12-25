@@ -210,8 +210,8 @@
     },
     {
       "id": "x-levers",
-      "name": "Star Lever Hall",
-      "description": "Three bronze levers stand together. A verse scratched into the stone gives their order. West, then middle, then east.",
+      "name": "The Little Beacon",
+      "description": "A bronze lighthouse stands beside a miniature harbour. The larger basin makes offerings small. The smaller one makes them grow.",
       "art": "room27",
       "gridX": -2,
       "gridZ": 1,
@@ -227,7 +227,7 @@
     {
       "id": "x-treasury",
       "name": "Moon Treasury",
-      "description": "Behind the lever hall, a hidden treasury holds gold bands and lapis beads. Their dull shine is barely visible in the dark.",
+      "description": "Gold vessels and lapis beads glitter in low light. A sun seal rests on a stone plinth.",
       "art": "room30",
       "gridX": -3,
       "gridZ": 0,
@@ -387,7 +387,7 @@
       "toSide": "east",
       "requiresFlag": "levers-open",
       "block": "door",
-      "blockedText": "A stone door with no handle. Three bronze levers stand in the hall."
+      "blockedText": "The stone bolts are held by The Little Beacon. Study the mechanism in the adjoining hall."
     },
     {
       "from": "east",
@@ -460,9 +460,9 @@
     {
       "id": "levers",
       "room": "x-levers",
-      "kind": "levers",
+      "kind": "mechanism",
       "slot": "c",
-      "label": "Three bronze levers"
+      "label": "The Little Beacon"
     },
     {
       "id": "keyhole",
@@ -567,26 +567,18 @@
     },
     {
       "hotspot": "levers",
-      "action": "Pull a lever",
+      "action": "Restore the beacon",
       "needs": [],
       "requires": [],
       "flag": "levers-open",
-      "response": "The last lever thuds home. Behind you a stone door grinds open.",
+      "response": "The bolts slide back. The treasury passage opens to the left of the mechanism.",
       "hints": [
-        "The scratched verse in the lever hall gives the order.",
-        "Read the hall's description again: it names the levers in order.",
-        "Pull the west lever, then the middle lever, then the east lever."
+        "Select a part and pass it through a bowl. Both sockets need a medium piece. Fit the key first.",
+        "Use the large bowl to shrink the key. Grow the lens in the small bowl. Choose each socket after resizing its part.",
+        "Fit the medium key at the axle, then the medium lens at the beacon. Shrink the star twice for the miniature harbour."
       ],
-      "options": [
-        "West lever",
-        "Middle lever",
-        "East lever"
-      ],
-      "answer": [
-        "West lever",
-        "Middle lever",
-        "East lever"
-      ]
+      "options": [],
+      "answer": []
     },
     {
       "hotspot": "keyhole",

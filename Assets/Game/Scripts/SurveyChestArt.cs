@@ -7,14 +7,23 @@ internal static class SurveyChestArt
 {
     const string LidName = "Survey lid", LightName = "Compass light";
     static readonly Vector3 Hinge = new Vector3(0,.692f,-.357f);
-    static Mesh chest, lid, survey;
-    static Material[] chestFinish, lidFinish, surveyFinish;
+    static Mesh chest, lid, survey, patrolChest, patrolLid;
+    static Material[] chestFinish, lidFinish, surveyFinish, patrolFinish, patrolLidFinish;
 
-    internal static void Build(Transform root, bool excavation)
+    internal static void Build(Transform root, bool excavation, bool patrol)
     {
-        if (!chest || !lid) BuildChestMeshes();
-        Attach(root, chest, chestFinish);
-        Attach(root, lid, lidFinish).localPosition = Hinge;
+        if (patrol)
+        {
+            if (!patrolChest || !patrolLid) BuildChestMeshes(true, out patrolChest, out patrolFinish, out patrolLid, out patrolLidFinish);
+            Attach(root, patrolChest, patrolFinish);
+            Attach(root, patrolLid, patrolLidFinish).localPosition = Hinge;
+        }
+        else
+        {
+            if (!chest || !lid) BuildChestMeshes(false, out chest, out chestFinish, out lid, out lidFinish);
+            Attach(root, chest, chestFinish);
+            Attach(root, lid, lidFinish).localPosition = Hinge;
+        }
         if (excavation)
         {
             if (!survey) Survey().Finish("Abandoned survey", out survey, out surveyFinish);
@@ -40,13 +49,13 @@ internal static class SurveyChestArt
         return model.transform;
     }
 
-    static void BuildChestMeshes()
+    static void BuildChestMeshes(bool patrol, out Mesh body, out Material[] panels, out Mesh top, out Material[] trims)
     {
         var m = new Model();
         var cover = new Model();
         var wood = Art.Named("w_oldwood");
         var dark = Art.Named("w_walnut");
-        var leather = Art.Named("w_leather");
+        var leather = Art.Named(patrol ? "patrol_strap" : "w_leather");
         var bronze = Art.Bronze();
         var brass = Art.Named("gilt");
         var teal = Art.Named("faience");
@@ -113,7 +122,27 @@ internal static class SurveyChestArt
                     new Vector3(diameter,.014f,diameter), tilt * Quaternion.Euler(90,0,0), 32);
             Disc(bronze, 0, 2*radius);
             Disc(brass, .011f, 1.88f*radius);
-            Disc(teal, .02f, 1.72f*radius);
+            Disc(patrol ? leather : teal, .02f, 1.72f*radius);
+            if (patrol)
+            {
+                // Three embossed rounds on the lid and latch. The relief and
+                // contrasting straps read by lamplight without a floating icon.
+                for (int i=-1;i<=1;i++)
+                {
+                    float x=i*radius*.404f, y=i==0?0:-.068f;
+                    void Stamp(Material material,float lift,float width,float length,float depth)
+                    {
+                        var centre=origin+tilt*new Vector3(x,(y+lift)*radius,.029f);
+                        model.Prism(material,centre,new Vector3(width*radius,length*radius,depth*radius),tilt,10);
+                    }
+                    Stamp(brass,-.51f,.308f,.069f,.15f);
+                    Stamp(brass,-.095f,.264f,.665f,.15f);
+                    Stamp(amber,.29f,.231f,.17f,.106f);
+                    Stamp(amber,.406f,.164f,.082f,.074f);
+                    Stamp(amber,.452f,.079f,.038f,.055f);
+                }
+                return;
+            }
             for (int i = 0; i < 8; i++)
             {
                 Quaternion direction = tilt * Quaternion.Euler(0,0,45*i);
@@ -128,8 +157,8 @@ internal static class SurveyChestArt
         }
         Compass(m, new Vector3(0,.366f,.355f), Quaternion.identity, .172f);
         Compass(cover, new Vector3(0,.771f,0), Quaternion.Euler(-90,0,0), .202f);
-        m.Finish("Surveyor's trunk", out chest, out chestFinish);
-        cover.Finish(LidName, out lid, out lidFinish, Hinge);
+        m.Finish(patrol ? "Patrol magazine" : "Surveyor's trunk", out body, out panels);
+        cover.Finish(LidName, out top, out trims, Hinge);
     }
 
     static Model Survey()

@@ -56,6 +56,63 @@ public class PlayTest : MonoBehaviour
         Application.Quit(game.State.won ? 0 : 1);
     }
 
+    // Drive the same colliders and game actions as a player, including the
+    // relay's real-time second lap. Never set the room's flag directly.
+    internal static IEnumerator VisitTreasury(GameController g,System.Action<string> fail,bool aim=false)
+    {
+        var m = g.View.mechanism;
+        var me = g.Player;
+        var old = me.transform.position;
+        var turn = me.transform.rotation;
+        var pitch = me.Pitch;
+        int floor = g.State.level;
+        int[] sequence = floor switch
+        {
+            1 => new[]{0,1,1,0,0,2,2,1,1,0,0,2,2,1,1},
+            2 => new[]{10,0,4,21,21,11,5,6,40},
+            3 => new[]{0,3,5,1,4,6,2,3,3,7},
+            4 when g.State.difficulty>=2 => new[]{0,1,3,0,1,2,3,1,3},
+            4 => new[]{0,2,3,0,1,2,3,0,3},
+            _ => new[]{1,5,6,7,8,9,0,0,0}
+        };
+        foreach (int id in sequence)
+        {
+            var foot = floor==4 ? m.Station(m.Ring) : m.transform.TransformPoint(0,0,-4.09f);
+            me.TeleportTo(foot + Vector3.up*.06f);
+            var obj = m.buttons[id];
+            var d = obj.Shape.bounds.center - foot - Vector3.up*1.6f;
+            me.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(d,Vector3.up));
+            me.Pitch = -Mathf.Atan2(d.y,new Vector2(d.x,d.z).magnitude)*Mathf.Rad2Deg;
+            Physics.SyncTransforms();
+            yield return new WaitForSeconds(aim?.265f:floor==2?.195f:.048f);
+            if(aim)
+            {
+                me.FindTarget();
+                if(me.Target!=obj)
+                {
+                    fail("Floor "+floor+" cannot aim at "+id+" hit "+(me.Target ? me.Target.label : "nothing"));
+                    yield break;
+                }
+            }
+            int rev = m.Play.revision;
+            g.Interact(aim?me.Target:obj);
+            if(m.Play.revision==rev){fail("Floor "+floor+" control "+id+" did not respond at "+foot);yield break;}
+        }
+        if(floor==2)
+        {
+            me.transform.rotation=m.transform.rotation;
+            me.Pitch=-2;
+            float until=Time.time+16;
+            while(m.Play.replay&&Time.time<until)yield return null;
+        }
+        if (!m.Play.state.released || !g.State.flags.Contains(TreasuryState.Flag))
+        { fail("Floor "+floor+" treasury did not release: "+m.Play.result);yield break; }
+        if (floor==3 && !m.Play.state.star){fail("Beacon star");yield break;}
+        me.TeleportTo(old);
+        me.transform.rotation=turn;
+        me.Pitch=pitch;
+    }
+
     internal IEnumerator PlayLevel(System.Action<string> fail, bool stopAtGate = false)
     {
         game = GameController.Instance;
@@ -98,7 +155,13 @@ public class PlayTest : MonoBehaviour
                 bool carried = true;
                 foreach (string need in puzzle.needs) if (!game.State.Has(need)) carried = false;
                 if (!carried) continue;
-                if (puzzle.hotspot == "levers")
+                if (puzzle.hotspot == "levers" && game.View.mechanism)
+                {
+                    string error=null;
+                    yield return VisitTreasury(game,message=>error=message);
+                    if(error!=null){fail(error);yield break;}
+                }
+                else if (puzzle.hotspot == "levers")
                 {
                     var bank = game.View.levers;
                     if (!bank) { fail("missing physical levers"); yield break; }

@@ -1,6 +1,6 @@
 # Pyramid 3D | Secrets and Cheats
 
-**Player Guide addendum · Windows 2.17.16** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Player Guide addendum · Windows 2.17.17** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > **Spoiler warning.** This addendum gives away hidden places, every puzzle answer and the developer console. Read only what you need.
 
@@ -55,7 +55,17 @@ The trader pays **10 copper per gold coin**, **3 per silver** and **1 per copper
 
 In **Settings > Gameplay > Gun ammo**, choose **Limited** or **Unlimited** on any difficulty. Explorer begins with Unlimited selected. Adventurer begins with 20 rounds and 20 shells, Legend with 10 each. Switching the setting preserves your ammunition.
 
-In Limited mode, look for four chests on each floor. The central hall, gallery and study each hold up to 14 pistol rounds and 4 shells. The excavation chest in the store room holds up to 22 rounds, 5 shells, 6 arrows and a potion. Your pouch holds 120 rounds and 40 shells. Make room before opening a chest. Each explorer can collect from it once.
+In Limited mode the central hall, gallery and study each hold up to 14 pistol rounds and 4 shells. The excavation chest in the store room holds up to 22 rounds, 5 shells, 6 arrows and a potion. These four chests supply **64 pistol rounds and 17 shells** per floor, including on Peaceful expeditions.
+
+Look for green straps and three brass cartridges. Each patrol chest holds 12 pistol rounds and 3 shells. In combat expeditions these chests supplement the four regular ones.
+
+| Difficulty | Extra chest locations | Pistol rounds per floor | Shells per floor |
+| --- | --- | --- | --- |
+| Explorer | West room | 76 | 20 |
+| Adventurer | West and east rooms | 88 | 23 |
+| Legend | West room, east room and guard post | 100 | 26 |
+
+These totals count chest contents only. Your pouch holds 120 rounds and 40 shells. Make room before opening a chest. Each explorer can collect from it once.
 
 ---
 
@@ -139,18 +149,27 @@ Puzzle tools can move between expeditions. The mechanisms and answers below stay
 
 On Levels 1–5, lay all three relics on the altar and read the study tablet. In the gate hall, defeat Anubis or wait for him to bow in Peaceful mode. On Level 6, make the offerings and speak the final word at the throne to wake him. The entrance seals during combat. Take cover behind the pillars. A fallen explorer can rejoin a partner by pressing **E** at the door from outside.
 
-### Lever halls
+### The treasury halls
 
-Read the verse, then aim at each handle and press **E** to pull it in the room. A correct handle stays down. A wrong move resets the bank.
+Aim and press **E**, click or use **A**. Each of the first five halls opens a treasury to the left. Take the sun seal inside for **35 copper** each. These directions start with an untouched mechanism.
 
-| Level | Order to pull |
-| --- | --- |
-| 1 | East, West, Middle |
-| 2 | Middle, East, West |
-| 3 | West, Middle, East |
-| 4 | East, Middle, West |
-| 5 | Middle, West, East |
-| 6 | West, East, Middle |
+**1. Borrowed Dawn.** Match the receivers from left to right. Light the blue disc, then the amber star, then the pearl crescent. For the first, turn the lamp once and mirror twice. For each remaining receiver, turn the lamp twice, the vane twice and the mirror twice. The vane also steers the beam.
+
+**2. The Hoursmiths.** Press REC on drum I and choose **Lift**, then **Throw**. Leave START at 1. Press START twice on drum II to set beat 3. Record **Pull**, then **Return** on II. Leave the other two empty. Press RUN and wait for two laps. A second solution uses pairs of **Lift / Lay**, **Take / Seat** and **Pull / Return** starting on beats 1, 3 and 5.
+
+**3. The Little Beacon.** Shrink the key once and fit it to the axle. Enlarge the lens once and fit it to the tower. Shrink the star twice and place it in the harbour for **45 copper**, even after the door opens.
+
+**4. The Three Witnesses.** Set all three handles as shown from the named ring, reading left to right. Press the Eye after each row. A handle keeps its position when you move.
+
+| Stage | Explorer and Adventurer | Legend |
+| --- | --- | --- |
+| 1 | Left ring. Up, down, up. | Right ring. Up, up, down. |
+| 2 | Right ring. Down, up, down. | Left ring. Down, down, up. |
+| 3 | Centre ring. Up, up, down. | Centre ring. Down, up, up. |
+
+**5. The Last Capstan.** From the crank select **Large**, **Slider**, **Idler**, then **Door**. Tighten the rope and engage the clutch. Turn the crank three times. Use BACK to remove a bad link.
+
+**6. Hall of the Gods' Levers.** Pull **West**, **East**, then **Middle**. A wrong pull resets the bank.
 
 ### The obelisks, the pool and the judges
 
@@ -162,7 +181,7 @@ Read the verse, then aim at each handle and press **E** to pull it in the room. 
 
 Tools can move between expeditions. Aim at the mechanism and press **H** again to find the tool in your current game.
 
-- **Amber Mask** — From Whispering Hall, head west through Bell Chamber to the Hall of Bronze Levers. Pull **East, Middle, West**. Take the **wooden mallet** from Silent Treasury. Return to the bell and strike **Sun, River, Moon**. Go north into Mask Vault.
+- **Amber Mask** — From Whispering Hall, head west through Bell Chamber to The Three Witnesses. Set the handles and press the Eye from each of the three rings as shown above. Take the **wooden mallet** from Silent Treasury. Return to the bell and strike **Sun, River, Moon**. Go north into Mask Vault.
 - **Golden Reed** — At the Reed Door east of Whispering Hall, play low, high, then low on the **reed flute**. Search the Musician's Tomb to the north.
 - **Echo Pearl** — Take the **tuning fork** to Echo Crossing. Aim at the **tuning plate**, use the fork and cross the bridge east to Pearl Niche. The sun mirror in the same room opens a different chamber.
 
@@ -280,6 +299,7 @@ Press **Esc** and type **khufu** on the main pause screen. Resume play. The key 
 | `view X Y Z YAW PITCH` | Fly mode, standing at that spot measured from the centre of your room, looking that way (for screenshots) |
 | `fps` | Show the frame rate, the graphics preset and DirectX version |
 | `rooms`, `tp ROOM` | List rooms or travel by name or ID. Use `tp camp` to return. |
+| `tp puzzle`, `enemy mikhail` | Face this floor’s treasury puzzle or travel to Mikhail while he is still alive. |
 | `tp descent`, `tp spring`, `tp pool`, `tp summit` | Visit the stairs or spring on Level 1, the pool ledge on Levels 1, 3 and 5, or the window on Level 6. Travel marks the run Assisted. |
 | `secret [N]`, `idol` | Stand before a hidden wall; go to the idol shrine |
 | `passage [N]`, `enemy [KIND]` | Go to a passage; stand facing an enemy |

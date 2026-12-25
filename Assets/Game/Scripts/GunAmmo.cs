@@ -24,6 +24,9 @@ public sealed class GunAmmo
 
     public int opened; // Four personal chests per floor. Bit positions are part of the save format.
     public const int PerFloor = 4;
+    // Independent bits keep every pre-existing excavation claim in place.
+    public int caches;
+    public const int CachesPerFloor = 3;
     const int Pistols = 120, Shells = 40;
 
     public int Count(string id) => id switch
@@ -53,15 +56,16 @@ public sealed class GunAmmo
         pistol = Mathf.Clamp(pistol, 0, Pistols);
         shotgun = Mathf.Clamp(shotgun, 0, Shells);
         opened &= 0xFFFFFF;
+        caches &= (1 << (6 * CachesPerFloor)) - 1;
     }
 
     public bool Full => pistol == Pistols && shotgun == Shells;
 
-    internal List<string> Refill(bool excavation)
+    internal List<string> Refill(bool excavation, bool patrol = false)
     {
         int p = pistol, s = shotgun;
-        pistol += excavation ? 22 : 14;
-        shotgun += excavation ? 5 : 4;
+        pistol += patrol ? 12 : excavation ? 22 : 14;
+        shotgun += patrol ? 3 : excavation ? 5 : 4;
         Clamp();
         var gains = new List<string>(excavation ? 5 : 3);
         if (pistol > p) gains.Add("Pistol +" + (pistol - p));
