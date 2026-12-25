@@ -29,6 +29,23 @@ internal sealed class TreasuryMechanism : MonoBehaviour
         Refresh(false);
     }
 
+    internal Vector3 Approach => transform.TransformPoint(0, .08f, -4.25f);
+
+    // A saved spot beside the old levers can now be inside the stone case
+    // or too close to read the panel. Keep existing puzzle positions exact.
+    internal void ClearOldLevers(SaveGame.Place place)
+    {
+        if (place.treasury != null && place.treasury.floor > 0) return;
+        var checkpoint = transform.InverseTransformPoint(place.checkpoint);
+        if (Mathf.Abs(checkpoint.x) < 3.1f && Mathf.Abs(checkpoint.y) < 2f && Mathf.Abs(checkpoint.z) < .9f)
+            place.checkpoint = Approach;
+        if (place.room != "x-levers") return;
+        var at = transform.InverseTransformPoint(place.position);
+        if (Mathf.Abs(at.x) >= 3.1f || Mathf.Abs(at.y) >= 2f || at.z <= -3f || at.z > .9f) return;
+        place.position = Approach;
+        place.facing = transform.eulerAngles.y;
+    }
+
     internal void Restore(TreasuryState save, bool open)
     {
         int level = Play.Floor;

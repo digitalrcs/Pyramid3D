@@ -888,11 +888,11 @@ public partial class DevConsole : MonoBehaviour
     void Teleport(string name)
     {
         string wanted = name.ToLowerInvariant();
-        if (wanted == "puzzle" || wanted == "mechanism")
+        if (wanted == "puzzle" || wanted == "mechanism" || (wanted == "x-levers" && game.View.mechanism))
         {
             var m = game.View.mechanism;
             if (!m) { Teleport("x-levers"); return; }
-            MovePlayer(m.transform.TransformPoint(0,.08f,-4.25f));
+            MovePlayer(m.Approach);
             game.Player.transform.rotation = m.transform.rotation;
             game.Player.Pitch = -2;
             Print("Treasury mechanism. Aim at a control and interact.");

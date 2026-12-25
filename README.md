@@ -4,9 +4,11 @@
 
 Explore a six-storey tomb as Oklahoma Smith, alone or with a friend. Follow the scribe's clues, bring three relics back to the altar and open the gate on each floor. At the summit, five names decide whether the chamber lets you leave.
 
-[Download the Windows installer](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.17/Pyramid3D-Setup-2.17.17.exe) · [Watch the opening film](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.17/pyramid-intro-2.17.17.mp4) · [Release notes and checksums](https://github.com/digitalrcs/Pyramid3D/releases/tag/v2.17.17)
+[Get the latest signed Windows release](https://github.com/digitalrcs/Pyramid3D/releases/latest) · [Download the matching player guide](https://github.com/digitalrcs/Pyramid3D/releases/latest/download/Pyramid3D-PlayerGuide.pdf) · [Opening film](#opening-film)
 
-## Windows 2.17.17
+## Windows source 2.17.17
+
+The download page lists the current signed release. Check its version before starting a game with a friend. Both players need the same build.
 
 **Mikhail, the Drunken Pharaoh**, roams the open halls. Watch for a green glint as he draws back his throwing arm. Sidestep the bottle, guard with your shield or interrupt his throw with a heavy strike.
 
@@ -52,7 +54,7 @@ From the new Sunken Store on the first floor, climb through six levels to the wi
 
 The trader prices both shelves in copper. **One gold coin is worth 10 copper** and a silver deben is worth 3. Spending your purse preserves your hidden gold count.
 
-Both players need **2.17.17** for co-op. Read the [release notes](docs/Release-2.17.17.md) or see [the new temple artwork](ArtSource/Art-2.17.12.md).
+For co-op with Mikhail and the five treasury puzzles, both players need **2.17.17**. Read the [release notes](docs/Release-2.17.17.md) or see [the new temple artwork](ArtSource/Art-2.17.12.md).
 
 ## The door of Anubis
 
@@ -129,6 +131,8 @@ Bring the three relics to the altar and read the scribe’s tablet. When you ent
 
 </details>
 
+### Opening film
+
 <details>
 <summary>Two scenes from the opening film</summary>
 
@@ -136,13 +140,13 @@ Bring the three relics to the altar and read the scribe’s tablet. When you ent
 | --- | --- |
 | ![The low sun casts long shadows from palms and columns beside the stepped pyramid](docs/screenshots/opening-desert.webp) | ![A jackal statue overlooks two open chests and a mound of gold beneath a painted mural](docs/screenshots/opening-treasure.webp) |
 
-[Watch the 63-second opening film in 1080p at 60 fps](https://github.com/digitalrcs/Pyramid3D/releases/download/v2.17.17/pyramid-intro-2.17.17.mp4)
+The [latest release](https://github.com/digitalrcs/Pyramid3D/releases/latest) includes the 63-second opening film in 1080p at 60 fps. Choose the **pyramid-intro** MP4 under **Assets**.
 
 </details>
 
 ### Getting started
 
-1. Run **Pyramid3D-Setup-2.17.17.exe**. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
+1. Under **Assets** on the [release page](https://github.com/digitalrcs/Pyramid3D/releases/latest), download and run the **Pyramid3D-Setup** file ending in `.exe`. Windows should identify the publisher as **Daniel Roberts Jr.** The installer defaults to your Windows account.
 2. Open **Pyramid 3D** from Start. The standard shortcut uses DirectX 11. **Pyramid 3D (DirectX 12)** supports ray tracing on compatible cards and can take longer to start. **Pyramid 3D (safe mode)** uses the Low preset.
 3. Select **Play solo** or **Play co-op**. For exploration without enemies, choose **Peaceful**. There are still traps.
 

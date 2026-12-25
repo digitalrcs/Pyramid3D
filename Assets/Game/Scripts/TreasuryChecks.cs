@@ -27,6 +27,21 @@ public partial class GameController
             var cabinet = View.mechanism;
             Require(cabinet && !View.levers && !cabinet.Play.state.released, "New mechanism "+floor);
             var origin=cabinet.transform.position;
+            var near = cabinet.transform.TransformPoint(0, .15f, -1.45f);
+            var legacy = new SaveGame.Place { room="x-levers", position=near, checkpoint=origin };
+            cabinet.ClearOldLevers(legacy);
+            Require(legacy.position == cabinet.Approach && legacy.checkpoint == cabinet.Approach &&
+                Mathf.Abs(Mathf.DeltaAngle(legacy.facing,cabinet.transform.eulerAngles.y)) < .1f,
+                "Old lever save resumes at a clear view on "+floor);
+            legacy.position = cabinet.Station(0);
+            legacy.checkpoint = View.playerStart;
+            cabinet.ClearOldLevers(legacy);
+            Require(legacy.position == cabinet.Station(0) && legacy.checkpoint == View.playerStart,
+                "Older saves clear of the panel keep their position");
+            legacy.position = near;
+            legacy.treasury = cabinet.Play.state;
+            cabinet.ClearOldLevers(legacy);
+            Require(legacy.position == near,"Current save keeps its position");
             var stand=cabinet.transform.TransformPoint(0,0,-4.44f);
             var middle=origin+Vector3.up*1.73f;
             WatchFrom(stand,middle);

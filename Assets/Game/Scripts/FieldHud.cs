@@ -236,9 +236,14 @@ public partial class Hud
         float s = scale;
         GUIStyle type = Styled(center,MiddleCenter,17);
         float k = Mathf.Max(27*s,type.CalcSize(Content(key)).x + 13*s);
-        float w = Mathf.Min(Screen.width*.61f - k,type.CalcSize(Content(prompt)).x + 24*s);
+        // Keep the action above the mechanism. A label below the reticle
+        // otherwise covers the next tooth, socket or recorded gesture.
+        bool panel = player.OnPanel || (target.kind == InteractKind.Mechanism && target.control != TreasuryState.Prize);
+        float limit = Screen.width * .61f;
+        if (panel) limit = Mathf.Min(limit, Mathf.Max(180*s, Screen.width - 970*s));
+        float w = Mathf.Min(limit - k,type.CalcSize(Content(prompt)).x + 24*s);
         float h = Mathf.Max(32*s,type.CalcHeight(Content(prompt),w - 18*s)+9*s);
-        float x = cx - (k+w)*.5f, y = cy + 31*s;
+        float x = cx - (k+w)*.5f, y = panel ? 23*s : cy + 31*s;
         Fill(new Rect(x,y,k+w,h),deep);
         Fill(new Rect(x+3*s,y+3*s,k,h-6*s),amber);
         Label(new Rect(x+3*s,y,k,h),key,16*s,MenuView.Ink,true,MiddleCenter);
