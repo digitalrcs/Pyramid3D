@@ -1,6 +1,6 @@
 # Pyramid 3D | Player Guide
 
-**Windows 2.17.19** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
+**Windows 2.18.1** · © 2026 DigitalRCS · [digitalrcs.com](https://digitalrcs.com)
 
 > This guide leaves the answers to you. The optional **Secrets and Cheats** addendum contains puzzle solutions, hidden rooms and the developer tools.
 
@@ -53,7 +53,7 @@ Room positions, passages and hiding places for puzzle tools change with each exp
 1. Download the Windows installer from [the latest official release](https://github.com/digitalrcs/Pyramid3D/releases/latest). Run Setup, then open **Pyramid 3D** from Start.
 2. Choose **Play solo**, enter an explorer name and choose a difficulty. Try **Peaceful** to learn the rooms without enemies. Traps still work.
 3. The opening film runs for about a minute. Press a key, click or press **Start** on a controller to skip it.
-4. Aim the centre dot at the **hurricane lantern**. Press **E** to pick it up and **L** to light it. Use **H** for a hint and **M** to get your bearings.
+4. You already carry the **hurricane lantern**. Press **L** or **Y** at camp. The sun rises on the carving of Akhet. Take the curved sword on the right with **E** or **A**. Use **H** for a hint and **M** to get your bearings.
 
 ### Main menu
 
@@ -84,6 +84,10 @@ Open **Explorers & scores** and choose **Clear saved games…**. Pick **Current 
 
 Enemies that are not attacking circle and wait their turn.
 
+### Steam explorers
+
+Each Steam account keeps its own explorers. To bring one over from standalone Windows, open **Explorers & scores** and choose **Copy Windows explorer**. Review the name and confirm the copy. The original stays in place. The copies progress independently from then on.
+
 ### Saving and recovery
 
 Pyramid 3D saves at the start of a level, after important actions, about every 20 seconds during play and when you pause or leave. Wait for **Progress saved**. In co-op the host saves the shared expedition.
@@ -107,7 +111,11 @@ The table shows the default keys. Choose **Settings > Controls** to change the l
 | Use / take what the centre dot points at | E | A |
 | Push a suspicious wall or press a loose stone | Aim at it and press E | A |
 | Quick attack | Left click | Right trigger (tap) |
-| Heavy attack | Hold left click, release | Right trigger (hold) |
+| Heavy melee attack | Hold left click, release | Hold right trigger, release |
+| Shoot one arrow | Left click | Right trigger |
+| Fine aim with the bow | Hold right click | Hold left trigger |
+| Mark a spot for your partner | T or tap the middle button | Tap D-pad up |
+| Rescue a fallen partner | E, standing nearby | A, standing nearby |
 | Aim down the sights of a gun | Hold right click | Hold left trigger |
 | Block or parry a melee blow | Hold right click | Hold left trigger |
 | Jump | Space | A when nothing is in reach |
@@ -157,13 +165,19 @@ Only the **Crystal of Thoth** from a flooded grotto on Level **1, 3 or 5** unloc
 
 Switch between **Current level** and **Next level** with **N** or **Y / Triangle** on a controller. If you assigned **N** to the map, use **P** instead. The preview expires when you ascend. You start the new floor with its normal exploration map.
 
-The map shows visited rooms and your trail. Select a known room to centre the map. Use the mouse wheel or **+ / -** to zoom. Drag or use **W A S D** to pan. On a controller, use **LB / RB** to zoom and the right stick to pan. **Fit map** brings the whole explored area back into view. Solo play pauses while you read. In co-op the world keeps moving.
+The **Explored** view shows visited rooms and your trail. Select a known room to centre the map. Use the mouse wheel or **+ / -** to zoom. Drag or use **W A S D** to pan. On a controller, use **LB / RB** to zoom and the right stick to pan. **Fit map** brings the whole explored area back into view. Solo play pauses while you read. In co-op the world keeps moving.
+
+Choose **Directions** to see the main rooms on this floor. Click a room, use **Tab**, arrows and **Enter**, or use the D-pad and **A**. Green traces a path through open doors. The line beneath the map tells you which doorway to take first. Red marks sealed passages. Select the same destination again to clear it. Hidden chambers stay hidden and choosing a room does not count as a visit.
+
+### Explorer honors
+
+Open the book with **J** or **I** and press **7** for **Honors**. On a controller, use the shoulder buttons to turn pages. Find every secret on a floor to earn its seal. Collect 60 gold coins and five golden idols to earn Royal collector. You can also see the Court guardian honor and your best archery scores here. Honors stay with the explorer across expeditions.
 
 ### Journal (J)
 
 Holds every tablet, riddle and clue you have read. Read it when you are stuck. The tablets are needed at the gate and in the final chamber.
 
-**The codex** is the journal's right-hand page. It fills in as you play:
+**The codex** has its own page in the book. It fills in as you play:
 
 - **Relics:** each relic is written up the first time you pick it up.
 - **Foes:** each kind of enemy is written up when you defeat the first one.
@@ -194,6 +208,11 @@ Your satchel holds **8 items**. Use **Gear** for weapons and ammunition. You can
 
 Look at a mechanism and press **H**. Press it again to locate the missing tool. At the altar, **H** helps you track an outstanding offering. These hints leave your score unassisted.
 
+Open **Settings > Gameplay** to change how much help appears as you explore.
+
+- **Object labels** starts on **All**. Choose **Focused** to see text after aiming directly at an object for 0.35 seconds. Ordinary wall torches stay unlabelled in this mode. **Off** hides the text. In every mode, the ring shows when you can act. Press **E** or **Xbox A** immediately.
+- **Room notices** starts **On**. Turn it off to hide arrival banners and room descriptions. Read descriptions in **Recent events**. Warnings, rewards and requested hints stay visible.
+
 A short clue may appear beneath the level name if you linger. Turn **Room hints** off in **Settings > Gameplay** to rely on your own observations. You can still ask for a hint at any time.
 
 For the complete floor, choose **Full map & relics** in the developer tools. Select a bright entry to zoom to it. This marks the run **Assisted**. See *Secrets and Cheats* for the controls.
@@ -205,7 +224,7 @@ For the complete floor, choose **Full map & relics** in the developer tools. Sel
 - **Lighting the tomb.** The camp and the hall of Anubis start lit. Hidden chambers have their own lights. Elsewhere, press **L** to light your hurricane lantern. Aim at a cold wall torch or hanging bowl and press **E**. Each flame brightens the surrounding stone and stays lit when you return. The lantern rides on your left hip when both hands are busy.
 - **The sacred ibis.** Give her grain at the Level 1 arch. She warns you of danger and leaves after killing six scarabs. **Gear** shows how many hunts remain across floors and saves. Choose **Settings > Gameplay > Ibis companion > Hidden** to hide her while she helps.
 - **The pharaoh’s cats.** Pause in a doorway and look for eyes in the mist. Groups of ghost cats scatter and fade when you step inside. A lone cat may meow or follow you at a distance in the halls. All of them are harmless, even in Peaceful mode.
-- **Your camp** has a relic altar and a trader. On Level 1, take the lantern and bronze khopesh before you leave. Return to the altar with each relic.
+- **Your camp** has a relic altar and a trader. On Level 1, light your lantern and take the bronze khopesh before you leave. Return to the altar with each relic.
 - **Puzzle tools** are spread across rooms and passage alcoves. Aim at a mechanism and press **E**. If you see a choice, read the clue and select the actions in order. A wrong step lets you retry without losing the item. Watch the tool move into place when you succeed. Installed parts free up satchel space. Keep reusable tools like the mirror for later puzzles.
 - **Crossings** have a control on the near edge of the gap. Look for the bronze ring, the broken ledge or the tuning plate. Wait for the deck to finish moving before you cross.
 - **Readables.** Tablets and scratched verses hold clues. They are copied into your journal.
@@ -228,7 +247,7 @@ Every level has six special rooms:
 | **Vault** | Opened with the guard post's bronze key. |
 | **Sealed chamber** | Opened from the gallery: by a stone weight on a pressure plate (odd-numbered levels), or by turning a sun mirror the way the chamber door's words say (even-numbered levels). When the beam strikes the lotus on the ceiling, sunlight fills the gallery. |
 
-On Level 6, look for stairs leading up to the **Golden Summit**. Listen for the music to change as you enter. Light the torches to see the carvings, then look out over the camp. This lookout holds no items or relics.
+On Level 6, look for stairs leading up to the **Golden Summit**. Listen for the music to change as you enter. Light the torches to see the carvings. Look down for the camp, then across the valley for the avenues and terraces of the Court of the Nine Bows. This lookout holds no items or relics.
 
 ### The five treasury mechanisms
 
@@ -241,6 +260,12 @@ On Level 6, look for stairs leading up to the **Golden Summit**. Listen for the 
 | 5. The Last Capstan | Join the crank to the door along the brass tracks. BACK removes a link. Check the gear train, rope and clutch before cranking. |
 
 The treasury opens to the left of the panel. In co-op you can take turns at a mechanism. Finish recording a drum before handing over to your partner. Both explorers receive the copper when one takes the sun seal.
+
+### Three door puzzles
+
+The five treasury halls keep their own mechanisms. Three other doors ask you to use a second clue after you find the tool. On Level 4, bring the bronze key to **Echo Lock**. On Level 5, take the stone weight to **The Hollow Scarab**. On Level 6, use the mirror at **Solar Ferry**.
+
+Use the mouse, a number key or the controller to pick a move. **Next move** gives a clue for the current board. **Reset board** returns the pieces to the start. You can step away and return. In co-op the board is shared, so take turns moving the pieces.
 
 ### Traps
 
@@ -264,6 +289,16 @@ On Levels 1, 3 and 5 two Nile eels circle the entry pool. They attack divers in 
 
 ---
 
+### The Court of the Nine Bows
+
+Explore the Ibis sanctuary on Level 1. Look for a blue and gold scarab with spread wings. Both partners must use it to travel. The Court lends you a bow and keeps your own equipment safe. Press **L** or **Y** for the lantern and use **E** or **A** on each wall torch. **M** shows the passage, the terraces and your next destination.
+
+One click or trigger press fires a full-strength arrow. Aim ahead of moving targets. The loan supplies unlimited arrows. Use the gold disc between the kings to reach **Abner and Atticus Hall**. Watch for vultures circling outside the parapet. You can make the trip before clearing the hunt. In Peaceful the passage and both ranges remain open, with no attacking creatures.
+
+Choose **Practice** to hit three suns or **Nine Trials** to time a round of nine. During a round, combat pauses for both players. The other archer gets first choice of the next round for 20 seconds. Finish all nine to record your score. Fewest arrows and fastest time are separate personal bests. Using the stand again ends an unfinished round.
+
+Return through the lower passage and use the scarab to get your gear back. If you save and quit or black out here, you wake at the sanctuary with your gear. Lit torches and fallen guardians stay recorded.
+
 ## 6. Combat
 
 ### Weapons
@@ -272,37 +307,45 @@ You start with your **fists** and Oklahoma Smith's **service pistol**. Weapons s
 
 An amber pack marks a fallen explorer in a room you've visited. Aim and press **E** to take the weapon or its ammunition. Search each of the three explorers once. If your pouch is full, come back later.
 
-Face a gilded sarcophagus and press **E** to slide its lid aside. Some hold only dust and linen. When you find ammunition, the rounds and shells rise briefly into view as you collect them. If you have no space for them, the lid stays closed. Come back after using some ammunition.
+Face a gilded sarcophagus and press **E** to slide its lid aside. Some hold only dust and linen. When you find ammunition, the rounds and shells rise briefly into view as you collect them. If you have no space for them, the lid stays closed. Come back after using some ammunition. Keep room to back away when a lid opens. A cobra or scorpion may be waiting inside.
 
 Choose **Settings > Gameplay > Gun ammo** to switch between **Limited** and **Unlimited** at any point on any difficulty. Each new expedition starts with the difficulty defaults above. Explorer keeps 20 rounds and 20 shells in reserve. Unlimited fire preserves the rounds in your pouch. Switching back to Limited resumes from those counts.
 
 Open **Inventory > Gear** to check your reserves. Find ammunition in expedition chests, excavations and sarcophagi, or buy it from the trader. You can carry shells before you find the shotgun. A new floor carries your ammunition forward.
 
+Small stands hold loose arrows, a potion, ammunition or copper. Aim at the supplies and press **E** or **A** once, just as you would for a chest. The stand stays behind. A full potion belt or full ammunition pouch leaves the goods for later. In co-op each explorer gets their own share.
+
 In combat expeditions with **Limited** ammo, green straps and a badge of three brass cartridges mark a patrol chest. Each carries **12 pistol rounds and 3 shells**. Besides the four regular chests, Explorer has one patrol chest on each floor, Adventurer two and Legend three. In co-op both players can open the same chest once.
 
 Open a supply chest once to collect everything that fits. **Supplies collected** shows your exact gains for five seconds. To check again, open the inventory (**I**) and select **Recent events** (**6**). An open chest is empty. If your ammo pouch is full, an ordinary expedition chest stays closed for later. Excavation chests can still give you arrows and a potion if you have room.
 
+At the excavation, the survey chart, striped measuring rod and brass level each break with one hit. You can still open the chest. In co-op you share the damage to the instruments and each collect your own supplies.
+
 | Weapon | Style | Strong against | Weak against |
 | --- | --- | --- | --- |
 | Fists | Tap to jab or hold and release for a heavy punch | Scarabs, the pharaoh’s daughters | Guardians, scorpions, Anubis |
-| Pistol | Ranged | Bats, cobras | Wraiths (bullets pass through), guardians, scorpions, Anubis |
-| Khopesh (curved sword) | Balanced | Mummies, fire priests, cobras | — |
-| War axe | Slow, heavy, staggers | Skeletons, guardians, scorpions | — |
-| Bow | Hold to draw, release to shoot; needs arrows | Bats, fire priests | — |
-| Fire flask | Trails flame in flight. Only the burst on impact deals damage. Stand clear of it. | Mummies, wraiths, scarabs | — |
+| Pistol | Precise at close and medium range | Bats, cobras, eels | Skeletons, guardians, scorpions, Anubis. Wraiths are immune. |
+| Khopesh | Quick curved blade | Mummies, fire priests, cobras, Nomads | Guardians, scorpions |
+| War axe | Slow, heavy, staggers | Skeletons, guardians, scorpions | Wraiths, Mikhail |
+| Bow | One click or RT press per arrow | Bats, fire priests, Nomads | Skeletons, scorpions, wraiths |
+| Fire flask | Burns on impact. Keep clear. | Mummies, wraiths | Guardians, Anubis. Fire priests are immune. |
 | **Scarab bomb** | Clears the room or passage where it lands. A green fringe along the walls keeps scarabs out for the rest of the expedition. | Scarab swarms | Other enemies take only a sting |
-| Shotgun | Short range, wide spread | Bats, scarabs | Wraiths, Anubis |
-| Dynamite | An 8 m blast. Keep clear. | Groups | Dangerous up close |
+| Shotgun | Short range, wide spread | Skeletons, bats, scarabs | Guardians, Anubis. Wraiths are immune. |
+| Dynamite | Strongest near the centre of an 8 m blast | Groups | Anubis, guardians, Mikhail, wraiths |
 
-Hold the right mouse button with a gun to line up its sights. The reticle follows recoil. With the khopesh or axe, the same button raises a guard. The lantern rides on your belt whenever both hands are busy.
+**Aim and recoil.** Hold right click or LT to aim, or guard with a blade. Aim for the head. The shotgun kicks hardest, the bow least. Let the sight settle.
+
+**Arrow flight.** Watch the bright tail. The sight is set for 14 m. For longer level shots, place the first lower tick over a target at 20 m or the second at 30 m. Lead moving targets. Embedded arrows stay visible briefly.
+
+**Weapon mastery.** Each explorer earns +3%, +6% and +10% damage after 3, 8 and 16 credited kills with the same weapon. Your current bonus appears beside the weapon. Throwables and the Court's loaned bow have fixed power.
 
 Listen for a hard knock on stone, a hollow thump on wood, a metallic ring or the sharp tap of clay. Strike a jar again if it only shakes.
 
-**Finishing camera.** Defeating Mikhail, a tomb guardian, a giant scorpion or the last enemy in a room can trigger a slow-motion side view. It lasts at least 2.2 seconds and follows nearby enemies until they fade. Press fire, aim, use or dodge again to resume early. Turn off **Finishing camera** in **Settings > Gameplay** to keep your usual view.
+**Finishing camera.** Defeating Mikhail, a tomb guardian, a giant scorpion or the last enemy in a room can trigger a slow-motion side view. It lasts at least 2.2 seconds and follows the impact and fall. Press fire, aim, use or dodge again to resume early. Turn off **Finishing camera** in **Settings > Gameplay** to keep your usual view.
 
 Scarab bombs come in pairs: one pair lies in the room of each level's first scarab swarm, jars sometimes hold them, and the trader sells them.
 
-Hits show **"Effective!"** or **"Barely scratched"** so you learn which weapon to use.
+Look for **Effective!**, **Resisted** and **Immune**. Switch weapons if a hit has no effect.
 
 ### The trader's stall
 
@@ -322,15 +365,15 @@ Breaking jars can add about **200 copper** per floor. Look for extra treasure be
 | Healing potion (the belt holds 6) | Heals 50 over 2 seconds | 25 |
 | Two scarab bombs | Keep scarabs out of two separate areas | 30 |
 | Ibis feed (**F** on Supplies, **9** on Weapons) | Calls your ibis back for six more scarab kills | 50 |
-| Ten arrows (needs the bow) | 45 each, fully drawn | 20 |
-| Three fire flasks | Burst of 70 across 3 m | 45 |
+| Ten arrows (needs the bow) | 42 base damage each | 20 |
+| Three fire flasks | Up to 64 base damage within 3 m | 45 |
 | Hide shield | Blocks almost every blow | 60 |
 | Royal armour | Starts at 100% and stops 20 ordinary hits | 120 |
 | Repair armour (**R**) | Restores missing condition, even after breakage | 1 to 60 |
 | Ten pistol rounds | Pistol ammunition | 18 |
 | Four shotgun shells | You can carry shells before you own the gun. | 12 |
 | Shotgun | Wide spread at close range. Uses shells from your pouch. | 48 |
-| **Dynamite**, three sticks | Blast of 500 across 8 m; clears a whole room. Throw it well away: it hurts you within 4 m | 480 |
+| **Dynamite**, three sticks | Up to 210 base damage within 8 m. Stay more than 4 m away to avoid the blast. | 480 |
 | Tyet necklace (**0**) | Worn automatically. Prevents ghost slowdown on every floor. | 750 |
 
 Select an item or press its key to buy. On **Supplies**, **9** buys the shotgun and **8** buys four shells. One 60-copper chest covers both. Press **Tab** for **Weapons**, including the khopesh (45 copper), war axe (110) and bow with ten arrows (90).
@@ -357,9 +400,11 @@ Check corners before crossing a doorway. Ordinary rooms have extra guards, too. 
 | Adventurer | Up to 8 | 4 | 2 |
 | Legend | Up to 12 | 6 | 3 |
 
+A corner can break a guard’s line of sight. Once a guard has seen you, it can follow your recent turns for up to **18 seconds** after losing sight of you. A solid wall or closed door can block a blow. In co-op an exposed partner can draw pursuit. A guard that has already started a swing stays committed to its target.
+
 **Mikhail, the Drunken Pharaoh**, patrols the halls. Listen for a groan or belch. When he drinks and draws back his arm, sidestep, raise your shield or interrupt him with a heavy hit. A bottle already in the air can still hit you after he falls.
 
-Mikhail can return after about **five minutes of active play** on the same floor. Pausing stops the countdown. Your save keeps the time left. Only his first defeat on each floor earns you **30 copper and 30 points**. Peaceful mode keeps him and the extra guards away.
+Mikhail can return **once per floor**. His wait lasts **32 to 68 seconds** of active play. He looks for a clear passage out of sight, so it can take longer to encounter him. Pausing or visiting the Court stops the countdown. Your save keeps the time left. Only his first defeat on each floor earns you **30 copper and 30 points**. Peaceful mode keeps him and the extra guards away.
 
 Look for little drain openings along the base of the walls. A lone scarab can crawl out and follow you around bends. Its bite does little damage, and it gives no points or loot.
 
@@ -371,7 +416,8 @@ Only the trader sells the **Tyet necklace**. Save **750 copper**, then choose it
 | --- | --- | --- |
 | Mummy | Level 1 | Grows stronger on each level. Burns well. |
 | Mikhail | Level 1 | Watch for his toast. Sidestep the bottle and keep clear of his free hand. |
-| Skeleton warrior | Level 1 | Shattered by the axe. |
+| Skeleton warrior | Level 1 | Listen for rattling bones. Use the axe or close shotgun blasts. Some reassemble once after you leave. |
+| Nomad | Patrol | Listen for his grunt. Parry the cane or sidestep it. A clean hit can take up to 25 copper on Explorer or 50 on higher difficulties. Defeat the thief to get your own money back. |
 | Scarab swarm | Level 1 | A scarab bomb can clear a whole nest. |
 | Nile eel | Level 1 | Watch for its jaws to open. Move away as it lunges and strike on the next pass. |
 | Tomb guardian | Level 1 | One carries the vault key. Take cover behind a wall to block a swing. |
@@ -382,6 +428,8 @@ Only the trader sells the **Tyet necklace**. Save **750 copper**, then choose it
 | Stone judge | Level 5 | Only the centre judge rises. Keep clear of his blade. When he bows, the fight is over. |
 | Fire priest | Level 6 | Hurls fireballs. Close in with the khopesh. |
 | **Anubis** | Every gate | The level boss. Bring the offerings and read the tablet, or speak the final word at the throne on Level 6. Hide behind columns and stones to slow his pursuit. |
+
+**The Court hunt.** Share 16 sentries, two drakes and Wadjet with your partner. Sidestep a charging Flintback. Move when a Dune Maw stirs the sand. Shoot a drake's glowing head before it spits fire. In the upper hall, aim for Wadjet's head above the royal barque. When the last defender falls, listen for the call to return to the pyramid.
 
 Wounded enemies show a health bar, darken as they are hurt, and stay hurt if you run and come back.
 
@@ -404,7 +452,7 @@ Difficulty changes how fast you heal over time and where your second wind stops.
 
 Below 25 health you hear your **heartbeat** and the edges of the screen pulse red: drink a potion or find an ankh. While a potion works, the edges glow green.
 
-**Recovery.** When your health runs out, you wake at your last lit shrine, at camp or just outside an active Anubis battle. Your satchel stays with you.
+**Recovery.** A partner can rescue you in place. If you black out in the Court, both return to the Ibis sanctuary. Elsewhere you wake outside the Anubis battle, at your last shrine or at camp. You keep your gear.
 
 **Limited lives.** Enable this under **Settings > Gameplay** to start with three lives. Each blackout costs one. Reaching a new level or crossing another 1,500 points earns a life, up to nine. At zero, solo play restarts the level. In co-op you return to camp or the battle entrance and your partner keeps playing.
 
@@ -425,9 +473,9 @@ The standard Windows shortcut uses DirectX 11. For ray tracing on a supported ca
 | **Low** | Integrated graphics or under 3.5 GB video memory | 67% | Half-resolution textures, reduced shadows, FXAA |
 | **Medium** | 3.5 GB or more | 85% | Fog, reflections, ambient occlusion, SMAA |
 | **High** | Ray tracing card, or 7 GB or more | 100% | Full shadows, TAA |
-| **Ultra** | Ray tracing card with 10 GB or more | 100% | Ray-traced reflections and ambient occlusion |
+| **Ultra** | Ray tracing card with 10 GB or more below 7 million pixels | 100% | Ray-traced reflections and ambient occlusion |
 
-Turn on **Hold frame rate** under **Graphics** to let the game reduce rendering resolution during demanding scenes. Under **Display**, the **Performance overlay** shows your frame rate. Vertical sync takes priority over a manual frame limit.
+For 4K, start on **High**. You can choose **Ultra** for ray tracing on a supported card. Turn on **Hold frame rate** under **Graphics** to let the game reduce rendering resolution during demanding scenes. Under **Display**, the **Performance overlay** shows your frame rate. Vertical sync takes priority over a manual frame limit.
 
 | Page | Options |
 | --- | --- |
@@ -435,7 +483,7 @@ Turn on **Hold frame rate** under **Graphics** to let the game reduce rendering 
 | **Display** | Resolution, window mode, vertical sync, frame rate limit, low latency and performance overlay |
 | **Audio** | Pick **Chamber orchestra** for a score that follows the action or **Classic** for the earlier music. Use **Wind, water and echoes** to adjust the surrounding sounds. Torches, lamps and fire jets stay silent. Fire flasks and fireballs use **Sound effects**. Adjust **Character voices** or enable **Subtitles for voices** to read dialogue even with voices muted. |
 | **Controls** | Change a keyboard binding or restore defaults |
-| **Gameplay** | Room hints, ibis companion visibility, gun ammo, mouse, controller, field of view, camera shake, finishing camera, limited lives, feedback and combat effects |
+| **Gameplay** | Object labels, room notices, room hints, ibis companion visibility, gun ammo, mouse, controller, field of view, camera shake, finishing camera, limited lives, feedback and combat effects |
 | **Chat** | Co-op text chat, word filter, hiding your partner's messages; voice chat, push to talk or open mic, microphone, microphone volume, automatic level, noise suppression, open mic sensitivity, level meter, microphone test, partner's volume, mute (see section 10) |
 | **Family** | Parental controls (see section 11) |
 
@@ -444,8 +492,8 @@ Turn on **Hold frame rate** under **Graphics** to let the game reduce rendering 
 In **Settings > Gameplay > Combat effects**, choose **Off**, **Normal** or **High**.
 
 - **Off** — no blood, splashes or marks.
-- **Normal** — creatures that bleed spray droplets, carry wound marks and leave pools. Mummies bleed old dark blood; scarabs and scorpions green ichor; skeletons, wraiths and priests throw out bone, mist and embers.
-- **High** — as Normal, and the dead break apart; stains last longer.
+- **Normal** gives most enemies a short fall before they break apart. Bones, wrappings, armour and scales scatter against stone. Creatures that bleed leave marks.
+- **High** makes most campaign enemies burst immediately, with extra pieces. Special story encounters keep their own endings.
 
 Parental controls can lock Carnage off (section 11).
 
@@ -482,13 +530,17 @@ Choose **Explorers & scores**, type a name and select **Add & use**. Each explor
 
 ## 10. Play together (co-op)
 
-Two explorers can share a pyramid. Install the same version on both PCs. One explorer hosts and keeps the shared save. Joining someone else's game leaves your solo save alone.
+Two explorers can share a pyramid. Install the same gameplay version on both PCs. This release is standalone. The Steam edition is still in testing. One explorer hosts and keeps the shared save. Joining someone else's game leaves your solo save alone.
 
 ### Hosting
 
 1. Open **Play co-op** on the main menu.
 2. Choose **Host saved expedition**, or pick a difficulty and select **Host new expedition**. During solo play, open **Play co-op** from the pause menu and choose **Host this expedition**.
 3. Tell your partner the home address and port on the waiting screen. Stay in the game while they join.
+
+### Steam friends (Steam testing only)
+
+In the Steam edition, a host with an open seat can choose **Invite a Steam friend**. Select an online friend, review the address and port they will receive, then choose **Send invite**. Your partner can review the invitation and choose **Join expedition** or **Decline**. An invitation still needs a direct path between the PCs. Use the normal network or address options when either of you plays the standalone edition.
 
 ### Joining
 
@@ -511,7 +563,14 @@ The host keeps track of shared puzzle items, doors, hidden walls, enemies and re
 
 ### Your own gear
 
-Each explorer finds their own lantern, weapons, arrows, fire flasks, healing potions, shield, royal armour and healing ankhs. Each of you can choose your own gun ammo setting. Searching a chest, fallen explorer or sarcophagus leaves your partner’s supplies untouched. A scarab bomb protects both of you.
+Each explorer starts with a lantern and finds their own weapons, arrows, fire flasks, healing potions, shield, royal armour and healing ankhs. Each of you can choose your own gun ammo setting. Searching a chest, fallen explorer or sarcophagus leaves your partner’s supplies untouched. A scarab bomb protects both of you.
+
+### Working together
+
+- **Mark a spot.** Aim and press **T**, tap the middle mouse button or tap D-pad up. The marker lasts nine seconds. Hold the wheel button instead to change weapons.
+- **Rescue.** Reach a fallen partner before the 25-second timer runs out. Stand within two steps with a clear path and press **E** or **A**. Your partner gets up with 65 health and brief protection. You both earn 25 points. If both of you fall, the countdown shortens.
+- **Twin seals.** Light both lamps. Stand on different camp seals for about two seconds to earn 50 points, 20 copper each and supplies where you have space.
+- **Double strike.** Hit the same enemy within three seconds of each other for extra damage and five points. A partner can set up a hit in the Court too.
 
 ### Giving and asking
 
@@ -592,7 +651,7 @@ A parent can lock options with a **PIN** in **Settings > Family**. The controls 
 
 ## 13. Updates
 
-Choose **Update to** on the main menu to review an available version. Finish your expedition session and confirm the update. After verification, Setup closes the game and installs the new files. Restart from the standard shortcut if the game does not reopen. Your explorer folders stay in place.
+In the Steam edition, use Steam to manage updates. In the standalone edition, choose **Update to** on the main menu to review an available version. Finish your expedition session and confirm the update. After verification, Setup closes the game and installs the new files. Restart from the standard shortcut if the game does not reopen. Your explorer folders stay in place.
 
 ---
 
@@ -616,6 +675,20 @@ Choose **Update to** on the main menu to review an available version. Finish you
 
 ---
 
+### Reading a drake's attack
+
+<figure>
+<img src="screenshots/sun-drake.jpg" alt="The Sun Drake fires as it dives in front of the pyramid.">
+<figcaption><strong>Sun Drake, Abner and Atticus Hall.</strong> Listen for the roar. The head marks where the next fireball will land.</figcaption>
+</figure>
+
+| What you see | What to do |
+| --- | --- |
+| The jaws light up and the drake roars | Shoot the head before release. Once the fireball leaves the jaws, sidestep or take cover behind stone. |
+| The drake banks | Follow the chest with your aim. Lead the turn a little. Hold right mouse or LT for a finer adjustment. |
+| The wings pull back between columns | The Ochre Drake can still pass through the gap. Move to the side of the next pillar to keep it in view. |
+| The feet reach for the terrace | A landing gives you time to line up another shot. Stay clear of the walking path and watch for a second burst of fire. |
+
 ## Two views from the expedition
 
 <figure>
@@ -624,12 +697,10 @@ Choose **Update to** on the main menu to review an available version. Finish you
 </figure>
 
 <figure>
-<img src="screenshots/golden-summit.webp" alt="A flock of ibises crosses the sky above palms, a tent and a campfire.">
-<figcaption><strong>The Golden Summit, Level 6.</strong> Step up to the central window. Look just below the palms for your campfire and tent.</figcaption>
+<img src="screenshots/summit-court.webp" alt="Ibises cross above the Court of the Nine Bows as seen from the Golden Summit.">
+<figcaption><strong>The Golden Summit, Level 6.</strong> Look through the central window. The avenue leads past the columns to the Court of the Nine Bows.</figcaption>
 </figure>
 
 ## Credits and licence
 
-Pyramid 3D is © 2026 DigitalRCS. All rights reserved. The installed **Licenses** folder includes the game licence, font licences and credits for art, sound, voices and music.
-
-**DigitalRCS** · [digitalrcs.com](https://digitalrcs.com)
+© 2026 [DigitalRCS](https://digitalrcs.com). All rights reserved. The installed **Licenses** folder lists game and font licences and credits for art, sound, voices and music. See **ArtSource** in the project for sources.
